@@ -8,6 +8,7 @@ import { applyHelps, requestHelps } from './alliance';
 import { armyWire, heroRows, progressXp } from './army';
 import { sendMail, unreadMails } from './mail';
 import { fuelMaxOf, pacing, rates, vipLv, warmPct } from './model';
+import { defendRaids, loadRaids, pvpSync } from './pvp';
 import { loadRallies } from './rally';
 import { allianceSync, allyCounts } from './social';
 import { lockCity, loadCity, saveCity } from './state';
@@ -72,7 +73,11 @@ async function cityTx<T>(
       tickCity(a, now);
       // rally marches read their rally (resolving it when it has arrived) before marches settle
       await loadRallies(tx, a, now);
+      // raid marches read their raids; raids on this city are locked here and resolved below
+      await loadRaids(tx, a);
       settleMarches(a, now);
+      // raids that reached this city fight the troops at home (this city's own marches settled first)
+      await defendRaids(tx, a, now);
       tickBait(a, now);
       settleColossus(a.social.col, now, a.quest.idx, pacing(a));
       const out = await fn(a, now, tx);
@@ -169,6 +174,7 @@ export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []): 
     world: worldWire(a, now),
     mail: { unread: a.mailUnread },
     alliance: allianceSync(a, now),
+    pvp: pvpSync(a, now),
     signin: { day: a.meta.signinDay, last: a.meta.signinLast },
     events,
   };

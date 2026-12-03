@@ -176,7 +176,8 @@ export function refreshWorldInfo(c: City): void {
   i.baitMax = baitMax(ctx.hutLv);
 }
 
-export type NewMail = Omit<MailWire, 'id' | 'createdAt' | 'expiresAt' | 'read' | 'claimed'>;
+export type NewMail = Omit<MailWire, 'id' | 'createdAt' | 'expiresAt' | 'read' | 'claimed' | 'scout'> &
+  Partial<Pick<MailWire, 'scout'>>;
 
 /** Put a mail in the local mailbox (newest first). */
 export function addLocalMail(c: City, m: NewMail): MailWire {
@@ -184,6 +185,7 @@ export function addLocalMail(c: City, m: NewMail): MailWire {
   const now = c.now();
   const mail: MailWire = {
     ...m,
+    scout: m.scout ?? null,
     id: `m${lw.seq++}`,
     createdAt: now,
     expiresAt: now + MAIL_TTL_MS,

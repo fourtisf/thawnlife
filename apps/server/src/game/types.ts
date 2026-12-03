@@ -10,7 +10,9 @@ import type {
   Spots,
   Stats,
   SurvivorRow,
+  IncomingRaid,
   Point,
+  RaidView,
   RallyView,
   WorldData,
   WorldObj,
@@ -31,6 +33,34 @@ export type {
   Stats,
   SurvivorRow,
 } from '@thawline/shared';
+
+/** The city's PvP data (M6). */
+export interface PvpData {
+  /** Newbie protection given up by attacking. */
+  givenUp: boolean;
+  /** Recent scouts: target player id → when (ms). */
+  scouts: Record<string, number>;
+}
+
+/** A `Raid` row as read with `SELECT … FOR UPDATE`. */
+export interface RaidRow {
+  id: string;
+  stateId: number;
+  attackerId: string;
+  defenderId: string;
+  marchId: string;
+  troops: unknown;
+  hero: string | null;
+  bonus: unknown;
+  attacker: unknown;
+  fromX: number;
+  fromY: number;
+  sentAt: Date;
+  arriveAt: Date;
+  status: string;
+  seed: number;
+  result: unknown;
+}
 
 /** Fractional accumulators carried between ticks. */
 export interface Acc {
@@ -149,6 +179,16 @@ export interface CityAgg {
   timersAtLoad: Map<string, number>;
   /** Rallies this city's rally marches belong to (loaded before marches settle). */
   rallies: Map<string, RallyView>;
+  /** The city's `pvp` JSON: newbie protection given up, recent scouts (M6). */
+  pvp: PvpData;
+  /** Raids this city's raid marches wait on (loaded and locked before marches settle). */
+  raids: Map<string, RaidView>;
+  /** Raid rows marching on this city, locked at load (the arrived ones resolve after marches settle). */
+  defend: RaidRow[];
+  /** Raids still on their way to this city (set after they are resolved; for the sync). */
+  incoming: IncomingRaid[];
+  /** Chief power written with the city (the power leaderboard after commit). */
+  savedPower: number | null;
   /** Sent after commit: messages for other players and timer jobs for their cities. */
   fanout: { to: string[]; msg: RealtimeMessage }[];
   pokes: { playerId: string; ref: string; at: number }[];

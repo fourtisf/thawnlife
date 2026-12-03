@@ -5,6 +5,7 @@ import type { Tx } from '../db';
 import { withCity, syncPayload } from '../game/service';
 import type { CityAgg, GameEvent } from '../game/types';
 import { viewKey } from '../game/viewcache';
+import { powerKey } from '../game/ranks';
 import { nextAt } from '@thawline/shared';
 
 /**
@@ -12,7 +13,7 @@ import { nextAt } from '@thawline/shared';
  * research, training, healing and every march's next stage) and drop stale world-map views.
  */
 export async function afterCommit(
-  ctx: Pick<AppContext, 'hub' | 'timers' | 'cache'>,
+  ctx: Pick<AppContext, 'hub' | 'timers' | 'cache' | 'ranks'>,
   a: CityAgg,
   now: number,
   events: GameEvent[],
@@ -20,6 +21,13 @@ export async function afterCommit(
   for (const e of events) ctx.hub.publish(a.playerId, { ...e });
   await sendOut(ctx, a);
   await scheduleTimers(ctx, a, now);
+  await rankPower(ctx, a);
+}
+
+/** The Chief power board follows every saved city (M6). */
+export async function rankPower(ctx: Pick<AppContext, 'ranks'>, a: CityAgg): Promise<void> {
+  if (a.savedPower === null || !a.world) return;
+  await ctx.ranks.set(powerKey(a.world.state.id), a.playerId, a.savedPower);
 }
 
 /** Messages for other players (alliance chat, helps, rallies) and timer jobs that tick their cities. */
@@ -73,6 +81,7 @@ export async function readCity<T>(
   const r = await withCity(ctx.db, req.playerId, ctx.clock, fn);
   await sendOut(ctx, r.agg);
   await scheduleTimers(ctx, r.agg, r.now);
+  await rankPower(ctx, r.agg);
   return r;
 }
 

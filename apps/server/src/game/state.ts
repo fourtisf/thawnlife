@@ -30,6 +30,7 @@ import { revealSpots } from './spots';
 import { cityPower, progressXp } from './army';
 import { placeCity, stateInfo } from './states';
 import { newWorldAgg, worldData } from './worldplay';
+import { pvpData } from './pvp';
 import { loadAlly, socialData } from './social';
 
 const emptySpots = (): Spots => ({ t: {}, k: {}, kf: [], ice: {}, ch: {}, dp: [], pod: [0, 0] });
@@ -97,6 +98,8 @@ export async function createCity(
       lastTickAt: new Date(now),
       lastHarvestAt: new Date(now),
       lawCdUntil: new Date(now),
+      // no Peace Shield: newbie protection (M6) covers a new city
+      shieldUntil: new Date(0),
       buildings: {
         create: initialBuildings().map((b) => ({
           slot: b.slot,
@@ -242,6 +245,11 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     allyCounts: null,
     timersAtLoad: new Map(),
     rallies: new Map(),
+    pvp: pvpData(c.pvp),
+    raids: new Map(),
+    defend: [],
+    incoming: [],
+    savedPower: null,
     fanout: [],
     pokes: [],
     heroSnap: new Map(p.heroes.map((h) => [h.heroId, heroJson(h)])),
@@ -299,9 +307,10 @@ export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
       stats: json(a.stats),
       acc: json(a.acc),
       bliz: json(a.bliz),
-      power: cityPower(a),
+      power: (a.savedPower = cityPower(a)),
       ...(a.world ? { world: json(a.world.data) } : {}),
       social: json(a.social),
+      pvp: json(a.pvp),
     },
   });
   await tx.player.update({

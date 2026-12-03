@@ -5,4 +5,5 @@ export * from './city';
 export * from './army';
 export * from './world';
 export * from './alliance';
+export * from './pvp';
 export * from './i18n/index';

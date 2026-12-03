@@ -107,6 +107,7 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
     mail: { unread: c.mailUnread },
     alliance: allianceOf(c),
     signin: { day: 0, last: '' },
+    pvp: { shieldUntil: 0, newbieUntil: 0, incoming: [], scouts: {} },
     events: [],
   };
 }

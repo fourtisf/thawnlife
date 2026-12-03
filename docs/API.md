@@ -338,6 +338,70 @@ Alliance errors answer **409**: `not_in_alliance`, `already_in_alliance`, `allia
 `already_in_rally`, `rally_marching`, `not_titan`, `colossus_locked`, `colossus_live`,
 `colossus_gone`, `bad_damage`.
 
+## PvP and rankings (M6)
+
+Rules live in `packages/shared/src/pvp` (raid battle, plunder, protection, arena, seasons) and the
+raid march in the shared world module. The server side is `apps/server/src/game/pvp.ts` (raids,
+scouting, shield), `arena.ts`, `boards.ts` (leaderboards and seasons) and `ranks.ts` (sorted sets).
+
+**`SyncPayload.pvp`** (`PvpSync`): `shieldUntil` (Peace Shield), `newbieUntil` (0 once given up),
+`incoming` raids (`IncomingRaid`: attacker, start point, `t0`, `ta`, troop count) and recent
+`scouts` (target id → when). World-map city tiles carry the chief's `id`, alliance `tag` and
+`protectedUntil` (shield or newbie protection).
+
+| Method | Path               | Body                           | Result                                                                                                                                        |
+| ------ | ------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/scout`           | `{ playerId }` + key           | `ScoutResultBody` `{ report, mailId }`: 30 meat; the army at home, stock, watchtowers and power. The target gets a `mail.scouted.title` mail. |
+| POST   | `/raid/send`       | `{ playerId, n, hero? }` + key | `RaidSendResultBody` `{ march, raidId }`: a `pvp` march to the target's city. Sending ends my own shield and newbie protection.               |
+| POST   | `/march/recall`    | `{ id }` of a raid march       | `{ march }`: before the arrival only (`raid_arrived` after it); the target's warning goes away.                                               |
+| POST   | `/shield/activate` | – + key                        | `ShieldResultBody` `{ shieldUntil }`: 120 gems, 2 h, added on top of a shield already up.                                                     |
+| GET    | `/rank/:board`     | `power`, `alliance`, `arena`   | `RankBody` `{ board, season, endsAt, stateId, rows, me, rewards }`: the top 50 and my row (my alliance's on the alliance board).              |
+| GET    | `/arena`           | –                              | `ArenaBody`: season, points, rank, wins, losses, tickets (and regeneration), team, team power and the three offered opponents.                |
+| POST   | `/arena/refresh`   | –                              | `ArenaBody` with a new list; at most once every 5 s (`refresh_cooldown`).                                                                     |
+| POST   | `/arena/battle`    | `{ i }` + key                  | Intent `{ result: ArenaBattleResultBody, state }`: `{ win, chance, delta, points, reward, opp, team, teamPow, anim, arena }`. One ticket.     |
+
+**Targets.** Scouts and raids reach cities of my own state only, never my own alliance, and never a
+protected city: a Peace Shield or the 3-day newbie protection (`newbieUntil`, from account creation;
+given up by the first raid I send). Shielded or protected targets answer `target_protected`.
+
+**Raids.** `/raid/send` writes my march and a `Raid` row (troops, hero and troop bonus at send),
+warns the defender (`raid.incoming`) and queues a timer job on the defender's city at the arrival.
+The defender's own transaction (that job, or any request of theirs after the arrival) fights the
+raid against the troops at home with their defence bonus plus 5% per watchtower level. The
+defender's dead go 80% to the infirmary, the attacker's 50%. The winner's plunder is at most 35%
+of each resource and no more than the march can carry. The defender's transaction stores the
+result on the row, mails a `def` report and queues a job on the attacker. The attacker's march
+waits for the result, then turns home with the plunder, a `pvp` report and, for a win, 60 Chief XP
+and 12 alloy. A shield raised before the arrival sends the raid home untouched
+(`note: 'shielded'`). Tailwind does not speed up a raid's way out. No transaction locks two
+cities: raid rows are locked after the City row, in id order.
+
+**Leaderboards.** Redis sorted sets: `lb:power:<state>` (each saved city updates its Chief power),
+`lb:alliance:<state>` (rebuilt from SQL at most once a minute) and `lb:arena:<season>`
+(cross-state, updated by every fight). A board whose marker is gone is rebuilt from the database.
+Without Redis the same sets live in memory.
+
+**Seasons.** Weekly, from Monday 2026-01-05 00:00 UTC (`seasonOf`). The worker closes the
+previous season every 10 minutes, and arena requests close it before touching points. One
+transaction per board writes a `LeaderboardSnapshot` (unique per state, board and season; top 100) and the reward mails (`mail.season.title`, gems attached, deduplicated per board and season).
+Chief power is snapshotted when the season closes.
+
+**Arena.** Every player's row keeps a defence snapshot (team and power), updated on their own arena
+requests. The offered list takes the closest real teams around 0.8×, 1× and 1.22× my team power
+(within 0.7–1.45× of each target); generated teams fill the gaps. A fight rolls the prototype
+chance on a server seed: a win gives 18–32 points, 10 gems and Chief XP, a loss costs 6–12 points
+(never below 0). A real defender moves by half the attacker's change the other way. Tickets: 5,
+one back every `pacing.arenaTicketRegenSec` (2 h in production). A new list follows every fight.
+Points reset the first time a row is used in a new season.
+
+Audit rows: `pvp.scout`, `pvp.shield`, `raid.send`, `raid.recall`, `raid.defend`, `raid.shielded`,
+`arena.battle` (seed, chance, deltas), `arena.win` (reward). Raid loot is audited with the march's
+return (`world.march`).
+
+PvP errors answer **409** (`bad_board` 400, `target_not_found` 404): `cannot_attack_self`,
+`same_alliance`, `target_protected`, `other_state`, `raid_arrived`, `no_tickets`, `bad_opponent`,
+`refresh_cooldown`, `no_team`.
+
 ## WebSocket `/ws?token=<accessToken>`
 
 Browsers cannot set headers on a WebSocket, so the access token goes in the query. A bad token
@@ -360,6 +424,9 @@ refused line answers `{ type: 'error', code }`. Messages (`PushMessage`):
 | `alliance.updated`                                         | Membership, rank or tech changed (`reason`).                             |
 | `alliance.gift`                                            | Gifts arrived (`{ n }`).                                                 |
 | `rally.updated`                                            | A rally started, changed members, was cancelled or resolved.             |
+| `raid.incoming` / `raid.cancelled`                         | A raid set off for my city (`{ raid: IncomingRaid }`) / was recalled.    |
+| `raid.defended`                                            | My city fought a raid (`{ id, raided, from, lost }`), with its report.   |
+| `city.scouted`                                             | Someone scouted my city (`{ by: { name, tag } }`).                       |
 
 Fan-out uses Redis pub/sub (`thaw:p:<playerId>`) across API instances, or an in-process hub when
 `REDIS_URL` is empty.

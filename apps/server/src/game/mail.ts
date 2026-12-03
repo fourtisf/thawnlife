@@ -1,5 +1,5 @@
 /** Mailbox. Titles/bodies are i18n keys (or literal text for admin broadcasts). */
-import type { BattleReport } from '@thawline/shared';
+import type { BattleReport, ScoutReport } from '@thawline/shared';
 import type { Prisma } from '@prisma/client';
 import type { Tx } from '../db';
 
@@ -13,6 +13,7 @@ export interface MailData {
   params?: Record<string, string | number>;
   scene?: number;
   report?: BattleReport;
+  scout?: ScoutReport;
 }
 
 export interface MailInput {

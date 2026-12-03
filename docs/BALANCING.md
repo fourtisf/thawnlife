@@ -227,6 +227,37 @@ reads them, so the server, local mode and the tests use the same numbers.
   - Damage cap: every source (torch bolts, watchtowers, Flare, the leader's ultimate) at its fastest
     for the whole fight, the best hit roll, +25% headroom.
 
+## PvP and rankings (M6)
+
+Numbers live in `packages/content/src/pvp.ts` (`PVP`) and the pacing profiles
+(`arenaTicketRegenSec`).
+
+- **Protection.** 3 days of newbie protection from account creation, given up by the first raid
+  sent. Peace Shield: 120 gems for 2 h; a second one adds 2 h on top. Sending a raid drops the
+  shield.
+- **Scouting.** 30 meat. A report counts as fresh for 10 minutes. The target is told.
+- **Raids.**
+  - Battle: the prototype march battle (attack against HP with troop-type counters, no luck roll). The defender fights
+    with the troops at home, its own troop bonus and +5% attack and defence per watchtower level.
+  - Losses: the defender's dead are 80% wounded, the attacker's 50%.
+  - Plunder (win only): `min(35%, load ÷ total stock)` of each resource.
+  - Win reward: 60 Chief XP and 12 alloy.
+- **Local rivals (offline play).** The prototype's rival cities, kept for local play: power
+  `max(6000, my power) × factor` with a ±2% wobble every 10 minutes, an army of 18% of that, loot
+  of 22% / 12% / 15% (wood / coal / meat). Damage and loot recover over 10 minutes. NPC raids start
+  at Chief level 4 from rivals up to 1.4× my power, with a 45 s warning.
+- **Arena.**
+  - 5 tickets; one back every 120 s (demo) / 2 h (production).
+  - Opponents around 0.8×, 1× and 1.22× my team power (at least 150), real teams within 0.7–1.45×
+    of each target, generated ones (±8%) otherwise.
+  - Win chance: the expedition formula `clamp(0.5 + (team ÷ enemy − 1) × 1.6, 0.04, 0.97)`.
+  - Win +18–32 points, 10 gems and the `arenaWins` Chief XP; loss −6–12 points (floor 0). A real
+    defender moves by half the attacker's change, the other way.
+- **Seasons.** Weekly from Monday 2026-01-05 00:00 UTC. Rewards in gems:
+  - Chief power (per state): #1 500, #2 300, #3 200, #4–10 100.
+  - Arena (cross-state): #1 300, #2–3 200, #4–10 100, #11–100 30.
+  - Alliances: ranked by summed member power, no reward yet.
+
 ## Known gaps to tune in soft launch
 
 - The prototype was balanced for roughly the first hours (HANDOFF §9). Furnace 10–15, tier 4
@@ -242,3 +273,5 @@ reads them, so the server, local mode and the tests use the same numbers.
   - marches per day, beast level reached, and chapters explored by day 1, 3 and 7.
 - World march and gather speeds have no production values in HANDOFF §7; they keep the
   prototype's numbers.
+- PvP: raid frequency, plunder share and the 2 h arena ticket refill need live data; the season
+  rewards are placeholders until the economy pass (M7).

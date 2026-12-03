@@ -35,6 +35,7 @@ model Player {
   audits        AuditLog[]
   idempotency   IdempotencyRecord[]
   member        AllianceMember?
+  arena         ArenaPlayer?
 }
 
 model RefreshToken {
@@ -92,6 +93,8 @@ model City {
   world         Json?
   /// Alliance side of the city (M5): donations, help and rally counters, the Frost Colossus schedule.
   social        Json?
+  /// PvP side of the city (M6): newbie protection given up, recent scouts.
+  pvp           Json?
   player        Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   buildings      Building[]
@@ -443,4 +446,67 @@ model Rally {
 
   @@index([allianceId, status])
   @@index([stateId, tid])
+}
+
+/// A raid on another player's city (M6). Resolved once, in the defender's transaction; the
+/// attacker's march reads the result. No transaction ever locks both cities.
+model Raid {
+  id         String   @id @default(uuid()) @db.Uuid
+  stateId    Int
+  attackerId String   @db.Uuid
+  defenderId String   @db.Uuid
+  marchId    String
+  /// The march's troops, lead hero and troop bonus at send time.
+  troops     Json
+  hero       String?
+  bonus      Json
+  /// The attacker's name and alliance tag at send time (the defender's warning and report).
+  attacker   Json
+  fromX      Int
+  fromY      Int
+  sentAt     DateTime
+  arriveAt   DateTime
+  /// march · done · shielded · recalled · gone
+  status     String   @default("march")
+  seed       Int
+  result     Json?
+
+  @@index([defenderId, status])
+  @@index([attackerId, status])
+}
+
+/// Arena standing (M6): season points and record, the defence snapshot (team heroes and power)
+/// other players fight, tickets and the opponents currently offered.
+model ArenaPlayer {
+  playerId  String   @id @db.Uuid
+  stateId   Int
+  name      String
+  season    Int
+  points    Int      @default(0)
+  wins      Int      @default(0)
+  losses    Int      @default(0)
+  pow       Int      @default(0)
+  defense   Json
+  tickets   Int
+  ticketsAt DateTime
+  opps      Json
+  refreshAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([pow])
+  @@index([season, points])
+}
+
+/// A finished season's board (M6), written once (the unique key makes closing a season idempotent).
+model LeaderboardSnapshot {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// 0 for the cross-state arena board.
+  stateId   Int
+  board     String
+  period    Int
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@unique([stateId, board, period])
 }

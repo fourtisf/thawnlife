@@ -71,13 +71,17 @@ export interface Proto {
   makeArmy(pow: number, wts: Record<string, number>, maxTier: number): Troops;
   powT(tr: Troops): number;
   armyBon(hero: string | null): { atk: number; hp: number };
+  /** Chief power the prototype's rivals scale with (`power()`). */
+  setPow(p: number): void;
+  /** Prototype `resolveRaid` (set `S.raid` first). */
+  resolveRaid(): void;
 }
 
 export function loadProto(): Proto {
   const src = [
     protoLine('const TAU=Math.PI*2'),
     protoLine('function mulberry32'),
-    'let NOW=0;const now=()=>NOW;let RNG=Math.random;Math.random=()=>RNG();',
+    'let NOW=0;const now=()=>NOW;let RNG=Math.random;Math.random=()=>RNG();let POW=0;const power=()=>POW;',
     `const S={seed:1,pity:0,heroes:{},hlv:{},hstar:{},gear:{hood:0,coat:0,gloves:0,charm:0,boots:0,belt:0},pets:{fox:{lv:1,cd:0}},chiefLv:1,chiefXp:0,gems:0,alloy:0,
       wounded:{shield:[0,0,0,0],lance:[0,0,0,0],bow:[0,0,0,0]},troops:{shield:[0,0,0,0],lance:[0,0,0,0],bow:[0,0,0,0]},marches:[],mseq:1,
       st2:{marches:0,gathered:0,beasts:0,dig:0,explore:0},st:{kills:0},wm:{nd:{},bk:{},rv:{},scout:{},dug:{},titanLv:1,titanHp:0},
@@ -93,7 +97,7 @@ export function loadProto(): Proto {
     protoBlock('function agg', '/* troop icons'),
     protoBlock('const MW=2600', 'function threat('),
     protoLine('function beastRew'),
-    protoBlock('const marchProg=', '/* ---------- rival raids'),
+    protoBlock('const marchProg=', '/* ---------- march dialog'),
     protoBlock('const ARTS=', 'const CH='),
     protoBlock('const CH=', 'const chOk='),
     protoLine('const chOk='),
@@ -107,7 +111,7 @@ export function loadProto(): Proto {
     protoBlock('const FISH=', 'function openFishing'),
     protoLine('const byType='),
     protoLine('function mkRep'),
-    `out.p={S,B,WM,setNow:t=>{NOW=t},setRandom:r=>{RNG=r},sendMarch,recall,updMarches,beastRew,marchSpd,loadOf,rollFish,digLoot,scouts,getArt:()=>m_art,setArt:v=>{m_art=v},makeArmy,powT,armyBon};`,
+    `out.p={S,B,WM,setNow:t=>{NOW=t},setRandom:r=>{RNG=r},sendMarch,recall,updMarches,beastRew,marchSpd,loadOf,rollFish,digLoot,scouts,getArt:()=>m_art,setArt:v=>{m_art=v},makeArmy,powT,armyBon,setPow:p=>{POW=p},resolveRaid};`,
   ].join('\n');
   const ctx = { out: {} as { p?: Proto } };
   vm.runInNewContext(src, ctx);

@@ -4,8 +4,10 @@
  * march needs the object. Marches lock the rows they touch (`SELECT … FOR UPDATE`, always after
  * the player's own city row), so two players cannot take the same units or kill the same camp.
  */
-import { WORLD } from '@thawline/content';
+import { WORLD, pacingFor } from '@thawline/content';
 import {
+  newbieUntil,
+  protectedUntil,
   objDef,
   sectorDefs,
   sectorKey,
@@ -20,6 +22,7 @@ import {
 import { Prisma } from '@prisma/client';
 import type { Db, Tx } from '../db';
 import { GameError } from '../errors';
+import { pvpData } from './pvp';
 import type { StateInfo } from './states';
 import { viewKey, type ViewCache } from './viewcache';
 
@@ -127,10 +130,21 @@ async function buildSector(db: Db, s: StateInfo, sx: number, sy: number, now: nu
   const cities = await db.city.findMany({
     where: { stateId: s.id, slot: { gte: base, lt: base + per } },
     select: {
+      playerId: true,
       slot: true,
       power: true,
       furnaceLvl: true,
-      player: { select: { name: true, meta: { select: { chiefLv: true } } } },
+      shieldUntil: true,
+      profile: true,
+      pvp: true,
+      player: {
+        select: {
+          name: true,
+          createdAt: true,
+          meta: { select: { chiefLv: true } },
+          member: { select: { alliance: { select: { tag: true } } } },
+        },
+      },
     },
   });
   return {
@@ -147,6 +161,16 @@ async function buildSector(db: Db, s: StateInfo, sx: number, sy: number, now: nu
           power: c.power,
           furnaceLvl: c.furnaceLvl,
           chiefLv: c.player.meta?.chiefLv ?? 1,
+          id: c.playerId,
+          tag: c.player.member?.alliance.tag ?? null,
+          protectedUntil: protectedUntil(
+            c.shieldUntil.getTime(),
+            newbieUntil(
+              c.player.createdAt.getTime(),
+              pvpData(c.pvp).givenUp,
+              pacingFor(c.profile === 'demo' ? 'demo' : 'production'),
+            ),
+          ),
         },
       ];
     }),

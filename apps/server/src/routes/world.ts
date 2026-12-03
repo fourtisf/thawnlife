@@ -7,6 +7,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { pacingFor } from '@thawline/content';
 import {
   ArmyError,
   buyBait,
@@ -14,6 +15,8 @@ import {
   chooseStory,
   countsOf,
   HERO_IDS,
+  newbieUntil,
+  protectedUntil,
   recallMarch,
   resolveCast,
   sendMarch,
@@ -32,6 +35,7 @@ import type { AppContext } from '../context';
 import { badRequest, GameError, notFound } from '../errors';
 import { addStat2, pushLevelUps } from '../game/army';
 import { builtLvl } from '../game/model';
+import { pvpData, recallRaid } from '../game/pvp';
 import { leaveRally } from '../game/rally';
 import { withCity } from '../game/service';
 import { slotHome, stateInfo } from '../game/states';
@@ -90,7 +94,17 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promis
         slot: true,
         power: true,
         furnaceLvl: true,
-        player: { select: { name: true, meta: { select: { chiefLv: true } } } },
+        shieldUntil: true,
+        profile: true,
+        pvp: true,
+        player: {
+          select: {
+            name: true,
+            createdAt: true,
+            meta: { select: { chiefLv: true } },
+            member: { select: { alliance: { select: { tag: true } } } },
+          },
+        },
       },
     });
 
@@ -115,6 +129,16 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promis
       power: me.power,
       furnaceLvl: me.furnaceLvl,
       chiefLv: me.player.meta?.chiefLv ?? 1,
+      id: req.playerId,
+      tag: me.player.member?.alliance.tag ?? null,
+      protectedUntil: protectedUntil(
+        me.shieldUntil.getTime(),
+        newbieUntil(
+          me.player.createdAt.getTime(),
+          pvpData(me.pvp).givenUp,
+          pacingFor(me.profile === 'demo' ? 'demo' : 'production'),
+        ),
+      ),
     };
     const now = ctx.clock();
     const v = await worldView(ctx.db, ctx.cache, s, box, mine, now);
@@ -168,6 +192,7 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promis
       if (rm?.k === 'rally' && rm.st === 'rally')
         return { march: marchWire(await leaveRally(tx, a, now, rm)) };
       const m = recallMarch(worldCtx(a, now), w.data, id, w.objs);
+      if (m.k === 'pvp') await recallRaid(tx, a, m);
       a.events.push({ type: 'march.updated', id: m.id, k: m.k, st: m.st, why: 'recalled' });
       return { march: marchWire(m) };
     });

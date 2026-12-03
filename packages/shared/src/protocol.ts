@@ -9,10 +9,13 @@ import type {
   AllianceTechId,
   ArtifactId,
   QuestMetric,
+  RankBoard,
+  RankReward,
 } from '@thawline/content';
 import type { ColossusFinish, TechLevels } from './alliance/rules';
 import type { Rates } from './city/economy';
-import type { HeroId, Replay, TroopType } from './army/rules';
+import type { HeroId, Replay, TroopType, Troops } from './army/rules';
+import type { ArenaOpp, Res3 } from './pvp/rules';
 import type { ArmyData, ExpeditionResult, PowerBreakdown, RecruitResult } from './army/state';
 import type { SiteDef, WorldObjKind } from './world/gen';
 import type { TypeCounts } from './world/rules';
@@ -118,7 +121,15 @@ export type GameEvent =
   | { type: 'report.new'; id: string; mailId: string; win: boolean; replay: Replay }
   /** Scouts found a frontier chapter (it is ready to read). */
   | { type: 'story.found'; ch: number }
-  | { type: 'mail.new'; id: string; cat: MailCat };
+  | { type: 'mail.new'; id: string; cat: MailCat }
+  /** A raid on my city was resolved (M6): `raided` when the attackers won and took `lost`. */
+  | {
+      type: 'raid.defended';
+      id: string;
+      raided: boolean;
+      from: { name: string; tag: string | null };
+      lost: Res3;
+    };
 
 /** Messages pushed over `/ws` (game events plus connection housekeeping). */
 export type PushMessage =
@@ -190,6 +201,11 @@ export interface CityTile {
   furnaceLvl: number;
   chiefLv: number;
   me: boolean;
+  /** The chief's player id (scout and raid target) and alliance tag (M6). */
+  id: string;
+  tag: string | null;
+  /** Peace Shield or newbie protection until (ms): no scouting or raiding before then. */
+  protectedUntil: number;
 }
 
 /** `GET /world/view?x&y&w&h`. */
@@ -242,6 +258,8 @@ export interface MailWire {
   read: boolean;
   claimed: boolean;
   report: BattleReport | null;
+  /** A scout report (M6). */
+  scout: ScoutReport | null;
 }
 
 /** `GET /mail/list`. */
@@ -308,6 +326,8 @@ export interface SyncPayload {
   mail: { unread: number };
   /** Alliance membership, donations, gifts, helps, rallies today and the Frost Colossus (M5). */
   alliance: AllianceSync;
+  /** Peace Shield, newbie protection, raids on the way and recent scouts (M6). */
+  pvp: PvpSync;
   signin: { day: number; last: string };
   events: GameEvent[];
 }
@@ -590,3 +610,149 @@ export type AllianceEvent =
   | { type: 'alliance.updated'; reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' }
   | { type: 'alliance.gift'; n: number }
   | { type: 'rally.updated'; rally: RallyWire };
+
+// ------------------------------------------------------------------ PvP and rankings (M6)
+
+/** A raid marching on my city. */
+export interface IncomingRaid {
+  id: string;
+  from: { id: string; name: string; tag: string | null };
+  /** Where it set off, when, and when it lands (ms). */
+  x: number;
+  y: number;
+  t0: number;
+  ta: number;
+  /** Troops in the march (its size shows on the map). */
+  n: number;
+}
+
+export interface PvpSync {
+  shieldUntil: number;
+  /** Newbie protection end (0 once given up by attacking). */
+  newbieUntil: number;
+  incoming: IncomingRaid[];
+  /** Recent scouts: target player id → when (ms). */
+  scouts: Record<string, number>;
+}
+
+/** `POST /scout`. */
+export interface ScoutBody {
+  playerId: string;
+}
+
+/** What scouts saw (prototype scout report): the army at home and what can be looted. */
+export interface ScoutReport {
+  id: string;
+  name: string;
+  tag: string | null;
+  at: number;
+  fl: number;
+  power: number;
+  troops: Troops;
+  armyPow: number;
+  stock: Res3;
+  towers: number;
+}
+
+export interface ScoutResultBody {
+  report: ScoutReport;
+  mailId: string;
+}
+
+/** `POST /raid/send`. */
+export interface RaidSendBody {
+  playerId: string;
+  n: TypeCounts;
+  hero?: HeroId | null;
+}
+
+export interface RaidSendResultBody {
+  march: MarchWire;
+  raidId: string;
+}
+
+/** `POST /shield/activate` (120 gems). */
+export interface ShieldResultBody {
+  shieldUntil: number;
+}
+
+export interface RankRow {
+  rank: number;
+  /** Player id, or alliance id on the alliance board. */
+  id: string;
+  name: string;
+  tag: string | null;
+  value: number;
+  /** Chief level (power board), members (alliance board), wins (arena). */
+  lv: number;
+  /** State number (cross-state arena board). */
+  state: number | null;
+  me: boolean;
+}
+
+/** `GET /rank/:board`. */
+export interface RankBody {
+  board: RankBoard;
+  season: number;
+  endsAt: number;
+  /** The state ranked (null for the cross-state arena). */
+  stateId: number | null;
+  rows: RankRow[];
+  /** My row (my alliance's on the alliance board); null when unranked. */
+  me: RankRow | null;
+  rewards: RankReward[];
+}
+
+/** An arena opponent on the wire. */
+export type ArenaOppWire = ArenaOpp & { pts: number };
+
+/** `GET /arena`. */
+export interface ArenaBody {
+  season: number;
+  endsAt: number;
+  points: number;
+  /** Cross-state rank (null before the first fight). */
+  rank: number | null;
+  wins: number;
+  losses: number;
+  tickets: number;
+  ticketsAt: number;
+  ticketMax: number;
+  regenSec: number;
+  team: HeroId[];
+  teamPow: number;
+  opps: ArenaOppWire[];
+  /** The list can be refreshed again from (ms). */
+  refreshAt: number;
+}
+
+/** `POST /arena/battle`. */
+export interface ArenaBattleBody {
+  /** Index in the offered list. */
+  i: number;
+}
+
+export interface ArenaBattleResultBody {
+  win: boolean;
+  chance: number;
+  delta: number;
+  points: number;
+  reward: { g: number; xp: number } | null;
+  opp: ArenaOppWire;
+  team: HeroId[];
+  teamPow: number;
+  anim: number;
+  arena: ArenaBody;
+}
+
+/**
+ * WebSocket events (server → client) added in M6:
+ * - `raid.incoming` `{ raid: IncomingRaid }`: a raid set off for my city
+ * - `raid.cancelled` `{ id }`: it was recalled
+ * - `city.scouted` `{ by: { name, tag } }`
+ * The defender's result arrives as game events (`raid.defended`, `report.new`, `mail.new`).
+ */
+export type PvpEvent =
+  | { type: 'raid.incoming'; raid: IncomingRaid }
+  | { type: 'raid.cancelled'; id: string }
+  | { type: 'city.scouted'; by: { name: string; tag: string | null } };

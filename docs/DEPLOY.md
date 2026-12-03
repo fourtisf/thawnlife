@@ -176,13 +176,16 @@ PM2 runs three processes:
   limits through Redis.
 - `thawline-worker`: one BullMQ worker. It finishes build, research, training and healing timers
   at their end time, resolves each world-map march stage (arrival, battle, work, return) on time,
-  and pushes the events to connected clients.
+  and pushes the events to connected clients. It also resolves raids at their arrival in the
+  defender's city (M6), and every 10 minutes closes the previous PvP season on every board
+  (`thaw-seasons` queue). Closing is idempotent, so a second worker is safe.
 - `thawline-admin`: the admin dashboard.
 
 The API stays correct without the worker, because every request runs the lazy tick first (marches
 included). Without the worker, pushes are lost and a finished march holds its node until its owner
-next makes a request. Redis also caches world-map sector views for 15 s (`wv:*` keys); losing
-the cache only costs database reads. Logs: `sudo -u deploy pm2 logs thawline-api --lines 100`.
+next makes a request. Redis also caches world-map sector views for 15 s (`wv:*` keys) and holds the leaderboards
+(`lb:*` sorted sets, M6); losing either only costs database reads, since boards are rebuilt from
+PostgreSQL. Arena requests close a finished season themselves when the worker has not yet. Logs: `sudo -u deploy pm2 logs thawline-api --lines 100`.
 
 ### 5.5 Nginx for api and admin
 

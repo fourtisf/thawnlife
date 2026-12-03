@@ -80,6 +80,7 @@ export function worldCtx(a: CityAgg, now: number): WorldCtx {
     roadsLv: a.ally?.tech.roads ?? 0,
     ironLv: a.ally?.tech.iron ?? 0,
     rally: (rid) => a.rallies.get(rid) ?? null,
+    raid: (rid) => a.raids.get(rid) ?? null,
   };
 }
 
@@ -190,6 +191,21 @@ export function settleMarches(a: CityAgg, now: number): void {
   }
   for (const rep of out.reports) {
     const rally = rep.kind === 'rally';
+    if (rep.kind === 'pvp') {
+      w.outbox.push({
+        mail: {
+          cat: 'report',
+          title: rep.win ? 'mail.report.pvp.win.title' : 'mail.report.pvp.lose.title',
+          body: 'mail.report.body',
+          data: {
+            params: { name: rep.city?.name ?? '', tag: rep.city?.tag ?? '@pvp.noTag' },
+            report: rep,
+          },
+        },
+        report: rep,
+      });
+      continue;
+    }
     w.outbox.push({
       mail: {
         cat: 'report',

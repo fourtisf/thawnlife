@@ -36,6 +36,7 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext): Promise
           read: !!m.readAt,
           claimed: !!m.claimedAt,
           report: d.report ?? null,
+          scout: d.scout ?? null,
         };
       }),
       unread: rows.filter((m) => !m.readAt).length,

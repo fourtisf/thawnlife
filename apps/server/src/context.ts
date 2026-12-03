@@ -5,6 +5,7 @@ import type { TokenConfig } from './auth/tokens';
 import type { Hub } from './realtime/hub';
 import type { TimerScheduler } from './jobs/timers';
 import type { ViewCache } from './game/viewcache';
+import type { RankStore } from './game/ranks';
 
 /** Everything route handlers need; tests swap the clock, identity verifier and Redis-backed parts. */
 export interface AppContext {
@@ -17,4 +18,6 @@ export interface AppContext {
   timers: TimerScheduler;
   /** World-map sector views (M4). */
   cache: ViewCache;
+  /** Leaderboards on Redis sorted sets (M6). */
+  ranks: RankStore;
 }

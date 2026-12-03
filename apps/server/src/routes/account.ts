@@ -3,6 +3,9 @@ import { z } from 'zod';
 import type { AppContext } from '../context';
 import { GameError } from '../errors';
 import { leaveAlliance } from '../game/alliance';
+import { forfeitRaids } from '../game/pvp';
+import { arenaKey, powerKey } from '../game/ranks';
+import { seasonOf } from '@thawline/shared';
 import { withCity } from '../game/service';
 import { cityIntent, sendOut } from './helpers';
 
@@ -34,10 +37,13 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
     z.object({ confirm: z.literal('DELETE') }).parse(req.body);
     // leave the alliance first (leadership hand-over, member count, rallies), then drop the rows
     // that are keyed by player id without a foreign key
+    let stateId: number | null = null;
     try {
-      const r = await withCity(ctx.db, req.playerId, ctx.clock, (a, now, tx) =>
-        a.ally ? leaveAlliance(tx, a, now) : null,
-      );
+      const r = await withCity(ctx.db, req.playerId, ctx.clock, async (a, now, tx) => {
+        stateId = a.world?.state.id ?? null;
+        await forfeitRaids(tx, a, now);
+        return a.ally ? leaveAlliance(tx, a, now) : null;
+      });
       await sendOut(ctx, r.agg);
     } catch (e) {
       // a player without a city has no alliance to leave
@@ -49,6 +55,8 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
       ctx.db.allianceGift.deleteMany({ where: { playerId: req.playerId } }),
       ctx.db.player.delete({ where: { id: req.playerId } }),
     ]);
+    if (stateId !== null) await ctx.ranks.remove(powerKey(stateId), req.playerId);
+    await ctx.ranks.remove(arenaKey(seasonOf(ctx.clock())), req.playerId);
     return { ok: true };
   });
 }

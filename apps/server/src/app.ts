@@ -13,6 +13,7 @@ import { createDb } from './db';
 import { GameError } from './errors';
 import { createTimerScheduler } from './jobs/timers';
 import { createViewCache } from './game/viewcache';
+import { createRankStore } from './game/ranks';
 import { authPlugin } from './plugins/auth';
 import { createHub } from './realtime/hub';
 import { accountRoutes } from './routes/account';
@@ -22,6 +23,7 @@ import { authRoutes } from './routes/auth';
 import { cityRoutes } from './routes/city';
 import { mailRoutes } from './routes/mail';
 import { progressRoutes } from './routes/progress';
+import { pvpRoutes } from './routes/pvp';
 import { wsRoutes } from './routes/ws';
 import { worldRoutes } from './routes/world';
 
@@ -55,6 +57,7 @@ export async function buildApp(
     hub: overrides.hub ?? createHub(config.REDIS_URL),
     timers: overrides.timers ?? createTimerScheduler(config.REDIS_URL),
     cache: overrides.cache ?? createViewCache(config.REDIS_URL, overrides.clock ?? Date.now),
+    ranks: overrides.ranks ?? createRankStore(config.REDIS_URL, overrides.clock ?? Date.now),
   };
 
   await app.register(cors, {
@@ -107,11 +110,18 @@ export async function buildApp(
   await app.register(async (i) => mailRoutes(i, ctx));
   await app.register(async (i) => worldRoutes(i, ctx));
   await app.register(async (i) => allianceRoutes(i, ctx));
+  await app.register(async (i) => pvpRoutes(i, ctx));
   await app.register(async (i) => accountRoutes(i, ctx));
   await app.register(async (i) => wsRoutes(i, ctx));
 
   app.addHook('onClose', async () => {
-    await Promise.allSettled([ctx.hub.close(), ctx.timers.close(), ctx.cache.close(), limiterRedis?.quit()]);
+    await Promise.allSettled([
+      ctx.hub.close(),
+      ctx.timers.close(),
+      ctx.cache.close(),
+      ctx.ranks.close(),
+      limiterRedis?.quit(),
+    ]);
     if (!overrides.db) await ctx.db.$disconnect();
   });
   const out = app as unknown as FastifyInstance & { ctx: AppContext };

@@ -486,6 +486,7 @@ const wireMail = (id: string, over: Partial<MailWire> = {}): MailWire => ({
   read: false,
   claimed: false,
   report: null,
+  scout: null,
   ...over,
 });
 

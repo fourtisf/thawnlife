@@ -6,6 +6,7 @@
  */
 import {
   GAME_DATA,
+  PVP,
   WORLD,
   type ArtifactId,
   type ArtifactSetId,
@@ -30,6 +31,7 @@ import {
   troopCount,
   troopPow,
   typeCount,
+  type Bonus,
   type Replay,
   type Troops,
 } from '../army/rules';
@@ -45,6 +47,7 @@ import {
   type Wallet,
 } from '../army/state';
 import type { ObjDef, Point, SiteDef } from './gen';
+import type { RaidResult, Res3 } from '../pvp/rules';
 import {
   artifactSet,
   baitMax,
@@ -78,7 +81,7 @@ const fail = (code: string): never => {
 
 // ------------------------------------------------------------------ types
 
-export type MarchKind = 'gather' | 'beast' | 'dig' | 'explore' | 'rally';
+export type MarchKind = 'gather' | 'beast' | 'dig' | 'explore' | 'rally' | 'pvp';
 /** `rally`: waiting for the Titan rally to set off (M5). */
 export type MarchStage = 'rally' | 'out' | 'work' | 'back';
 
@@ -112,10 +115,12 @@ export interface March {
   rep: string | null;
   /** Why the march turned back on arrival without working. */
   note: string | null;
-  /** Titan rally (M5): the rally id, when the gather ends, and the trip home (ms). */
+  /** Titan rally (M5): the rally id, when the gather ends, and the trip home (ms). Raids (M6) keep their raid id in `rid`. */
   rid?: string;
   tg?: number;
   rt?: number;
+  /** Raid (M6): the target city's chief (name and alliance tag at send time). */
+  who?: { name: string; tag: string | null };
 }
 
 /** A shared world object with its live state. */
@@ -205,6 +210,14 @@ export interface RallyResult {
   reward: WorldReward;
 }
 
+/** What the attacker's city knows of its raid when it settles (M6). */
+export interface RaidView {
+  id: string;
+  /** `shielded`: a shield was up when the march arrived; `cancelled`: the raid is gone. */
+  status: 'march' | 'done' | 'shielded' | 'cancelled';
+  result: RaidResult | null;
+}
+
 /** What a member's city knows of its rally when it settles. */
 export interface RallyView {
   id: string;
@@ -227,16 +240,20 @@ export interface WorldCtx {
   ironLv: number;
   /** Titan rallies this city's rally marches belong to (M5); missing = cancelled. */
   rally?: (rid: string) => RallyView | null;
+  /** Raids this city's raid marches belong to (M6); missing = cancelled. */
+  raid?: (rid: string) => RaidView | null;
 }
 
-export type WorldStat = 'marches' | 'beasts' | 'gathered' | 'dig' | 'explore' | 'fish' | 'rallies';
+export type WorldStat = 'marches' | 'beasts' | 'gathered' | 'dig' | 'explore' | 'fish' | 'rallies' | 'raids';
 
 export interface BattleReport {
   id: string;
-  kind: 'beast' | 'rally';
+  /** `pvp`: my raid on a city; `def`: a raid on my city (M6). */
+  kind: 'beast' | 'rally' | 'pvp' | 'def';
   at: number;
   win: boolean;
-  target: { t: BeastKind | 'titan'; lv: number; x: number; y: number };
+  /** A city's `lv` is its Furnace level. */
+  target: { t: BeastKind | 'titan' | 'city'; lv: number; x: number; y: number };
   hero: HeroId | null;
   mine: Troops;
   lostMine: Troops;
@@ -258,6 +275,9 @@ export interface BattleReport {
     maxHp: number;
     totalPow: number;
   };
+  /** Raids (M6): the other chief, what changed hands and the Watchtower levels in the defence. */
+  city?: { name: string; tag: string | null };
+  pvp?: { plunder: Res3; towers: number; lost?: Res3 };
 }
 
 export interface ArtifactGrant {
@@ -630,6 +650,73 @@ export function joinRallyMarch(
   return m;
 }
 
+// ------------------------------------------------------------------ raids (M6)
+
+export interface RaidSendReq {
+  /** The raid's id and the target (a city tile id, or a prototype rival in local play). */
+  rid: string;
+  tid: string;
+  x: number;
+  y: number;
+  who: { name: string; tag: string | null };
+  n?: TypeCounts;
+  hero?: HeroId | null;
+}
+
+/**
+ * Send a raid (prototype `openMarch('pvp')` → `sendMarch`). The march waits at the target until the
+ * raid is resolved (the server resolves it in the defender's city), then comes home with the loot.
+ */
+export function sendRaidMarch(
+  ctx: WorldCtx,
+  A: ArmyData,
+  D: WorldData,
+  req: RaidSendReq,
+  id: string,
+  seed: number,
+): March {
+  if (D.marches.length >= slotsOf(ctx)) fail('march_slots_full');
+  if (D.marches.some((m) => m.k === 'pvp' && m.tid === req.tid && m.st === 'out')) fail('already_there');
+  const { tr, hero } = pickMarch(ctx, A, D, req.n, req.hero);
+  addTroops(A.troops, tr, -1);
+  const ms = travelFromHome(ctx, A, D, req.x, req.y);
+  const m: March = {
+    id,
+    k: 'pvp',
+    tid: req.tid,
+    x: req.x,
+    y: req.y,
+    hx: ctx.home.x,
+    hy: ctx.home.y,
+    tr,
+    hero,
+    t0: ctx.now,
+    ta: ctx.now + ms,
+    tw: null,
+    tb0: null,
+    tb: null,
+    st: 'out',
+    want: 0,
+    res: null,
+    art: null,
+    seed: seed >>> 0,
+    rep: null,
+    note: null,
+    rid: req.rid,
+    who: { name: req.who.name, tag: req.who.tag },
+  };
+  D.marches.push(m);
+  return m;
+}
+
+/** The attacker's bonus for a raid, sent with it (the server fights it later in the defender's city). */
+export const raidBonus = (
+  ctx: Pick<WorldCtx, 'ironLv'>,
+  A: ArmyData,
+  D: WorldData,
+  hero: HeroId | null,
+): Bonus => worldBonus(ctx, A, D, hero);
+
 const startBack = (m: March, t: number) => {
   m.st = 'back';
   m.tb0 = t;
@@ -661,6 +748,8 @@ export function recallMarch(ctx: WorldCtx, D: WorldData, id: string, objs: Map<s
   // rallies: leave with leaveRallyMarch while gathering; once on the road they go to the end
   if (m.k === 'rally') fail(m.st === 'rally' ? 'rally_use_leave' : 'rally_marching');
   const now = ctx.now;
+  // a raid at its target is fighting: it comes home with its result
+  if (m.k === 'pvp' && now >= m.ta) fail('raid_arrived');
   if (m.st === 'work') {
     const o = objs.get(m.tid);
     if (m.k === 'gather' && o) {
@@ -689,8 +778,8 @@ export function recallMarch(ctx: WorldCtx, D: WorldData, id: string, objs: Map<s
 export function tailwind(D: WorldData, now: number): number {
   let n = 0;
   for (const m of D.marches) {
-    // a rally reaches the titan together, so only its trip home speeds up
-    if (m.st === 'out' && m.ta > now && m.k !== 'rally') {
+    // a rally reaches the titan together, and a raid's target has its warning: only their trips home speed up
+    if (m.st === 'out' && m.ta > now && m.k !== 'rally' && m.k !== 'pvp') {
       m.ta = now;
       n++;
     } else if (m.st === 'back' && (m.tb ?? 0) > now) {
@@ -713,7 +802,7 @@ export const nextAt = (m: March): number =>
 
 /** Object ids the march's next stage needs (for loading and locking). */
 export const marchNeeds = (m: March): string | null =>
-  m.k === 'explore' || m.k === 'rally' || m.st === 'back' ? null : m.tid;
+  m.k === 'explore' || m.k === 'rally' || m.k === 'pvp' || m.st === 'back' ? null : m.tid;
 
 function arrive(
   ctx: WorldCtx,
@@ -848,6 +937,38 @@ function arriveRally(ctx: WorldCtx, A: ArmyData, m: March, r: RallyResult, out: 
   startBack(m, t);
 }
 
+/** A raid march reaches its target: losses, report and plunder from the resolved raid. */
+function arriveRaid(ctx: WorldCtx, A: ArmyData, m: March, r: RaidResult, out: WorldOutcome) {
+  const t = m.ta;
+  const mine = cloneTroops(m.tr);
+  const lostMine = cutTroops(m.tr, r.lossA);
+  const wounded = addWounded(A, ctx.infirmaryLv, lostMine, PVP.raid.woundedAttack);
+  m.res = r.reward ? { ...r.reward } : null;
+  const rep: BattleReport = {
+    id: `${m.id}:r`,
+    kind: 'pvp',
+    at: t,
+    win: r.win,
+    target: { t: 'city', lv: r.fl, x: m.x, y: m.y },
+    hero: m.hero,
+    mine,
+    lostMine,
+    wounded,
+    enemy: r.def,
+    lostEnemy: r.lostDef,
+    minePow: troopPow(mine),
+    enemyPow: r.defPow,
+    reward: m.res,
+    replay: replayOf('pvp', mine, lostMine, r.def, r.lostDef, r.win, m.hero),
+    city: { name: m.who?.name ?? '', tag: m.who?.tag ?? null },
+    pvp: { plunder: { ...r.plunder }, towers: r.towers },
+  };
+  m.rep = rep.id;
+  out.reports.push(rep);
+  if (r.win) stat(out, 'raids');
+  startBack(m, t);
+}
+
 function workDone(m: March, objs: Map<string, WorldObj>, out: WorldOutcome) {
   const t = m.tw ?? m.ta;
   const o = objs.get(m.tid);
@@ -935,6 +1056,25 @@ export function settleWorld(
         arriveRally(ctx, A, m, v.result, out);
         out.changed.add(m.id);
       }
+      continue;
+    }
+    if (m.k === 'pvp' && m.st === 'out') {
+      // without a raid source (client between syncs) the server decides
+      if (!ctx.raid) {
+        blocked.add(m.id);
+        continue;
+      }
+      const v = ctx.raid(m.rid ?? '');
+      if (!v || v.status === 'cancelled' || v.status === 'shielded') {
+        const why = v?.status === 'shielded' ? 'shielded' : 'raid_gone';
+        m.note = why;
+        startBack(m, m.ta);
+        out.turned.push({ id: m.id, k: m.k, why });
+      } else if (!v.result) {
+        blocked.add(m.id);
+        continue;
+      } else arriveRaid(ctx, A, m, v.result, out);
+      out.changed.add(m.id);
       continue;
     }
     if (m.st === 'out') {

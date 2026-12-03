@@ -39,6 +39,7 @@ import {
   makeArmy,
   marchCap,
   mulberry32,
+  questLater,
   newArmy,
   recruit,
   regenEnergy,
@@ -684,5 +685,17 @@ describe('intents', () => {
     applyArmyIntent(ctxOf(), A, W, { t: 'skins.buy', id: 'pine' });
     expect(A.skins).toContain('pine');
     expect(ARMY.skins.giftOnly).toEqual(['ember']);
+  });
+});
+
+describe('quests unlocked by M3', () => {
+  it('no longer lets hero, expedition, gear or training quests be skipped', () => {
+    expect(questLater({ m: 'heroCount' })).toBe(false);
+    expect(questLater({ m: 'maxStar' })).toBe(false);
+    expect(questLater({ m: 'expeditionCleared' })).toBe(false);
+    expect(questLater({ m: 'gearForged' })).toBe(false);
+    expect(questLater({ m: 'stat2', key: 'trained' })).toBe(false);
+    expect(questLater({ m: 'stat2', key: 'beasts' })).toBe(true);
+    expect(questLater({ m: 'inAlliance' })).toBe(true);
   });
 });

@@ -139,6 +139,66 @@ so a report lost in transit is re-sent unchanged.
 | POST   | `/account/name`   | `{ name }` (2–16 letters, digits, space, `_ . -`) | `{ name }`.                                                          |
 | POST   | `/account/delete` | `{ confirm: 'DELETE' }`                           | Hard-deletes the player and everything it owns (App Store 5.1.1(v)). |
 
+## Heroes and army (M3)
+
+Every rule lives in the shared army module (`packages/shared/src/army`). The server runs the same
+actions as the client and local mode, against its own state and clock. The army is stored in the
+`Army` table: troops, wounded, the training and healing queues, gear, pets, skins, the expedition
+stage, energy and the AFK clock. Heroes stay in `Hero`. The leader, team, pity and Chief level stay
+in `PlayerMeta`. A player from before M3 gets an army on their next request, and its AFK clock
+starts then.
+
+| Method | Path                 | Body                                                  | Result                                                                                                                                                         |
+| ------ | -------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/heroes/recruit`    | `{ n: 1\|10 }` + `Idempotency-Key` (**required**)     | `RecruitResultBody` `{ ids, news, pity, banner }`. Gems are paid first. The first recruit ever gives an unowned SR/R hero. Duplicates become shards.           |
+| POST   | `/expedition/battle` | `{}` + `Idempotency-Key` (**required**)               | `ExpeditionResultBody` `{ stage, boss, team, teamPow, enemyPow, chance, win, reward, anim, levelUps }`. Costs 1 energy. A win advances the stage and pays out. |
+| POST   | `/heroes/levelup`    | `{ id }`                                              | `HeroState` `{ lvl, stars, shards }`. Costs tomes, capped by stars.                                                                                            |
+| POST   | `/heroes/starup`     | `{ id }`                                              | `HeroState`. Costs shards.                                                                                                                                     |
+| POST   | `/heroes/leader`     | `{ id }`                                              | `{ leader }`. The leader's passive applies to the city (Bram gathering, Oren burn, Dax builds, …).                                                             |
+| POST   | `/heroes/team`       | `{ ids: HeroId[] }` (≤ 3, owned, distinct)            | `{ team }`.                                                                                                                                                    |
+| POST   | `/troops/train`      | `{ k: 'shield'\|'lance'\|'bow', tier: 0–3, n }`       | `TrainQueue` `{ k, t, n, startAt, endAt, totalMs }`. Needs a War Camp. Tiers unlock with its level. `n` is clamped to the camp's batch size.                   |
+| POST   | `/troops/heal`       | `{}`                                                  | `HealQueue` `{ tr, n, startAt, endAt, totalMs }`. Heals every wounded troop the infirmary can take.                                                            |
+| POST   | `/afk/collect`       | `{}` + `Idempotency-Key`                              | `{ loot, hours }`. Loot since the last collect, capped at `pacing.afkMaxHours` (12 h in production).                                                           |
+| POST   | `/gear/upgrade`      | `{ slot }` + `Idempotency-Key`                        | `{ slot, lvl }`. Costs alloy and coal (the last level also costs gems).                                                                                        |
+| POST   | `/pets/feed`         | `{ id }`                                              | `{ id, lv }`. Costs pet food.                                                                                                                                  |
+| POST   | `/pets/adopt`        | `{ id }` + `Idempotency-Key`                          | `{ id }`. Gem price from content. The Frost Owl is not for sale: it arrives at Chief Lv.5.                                                                     |
+| POST   | `/pets/skill`        | `{ id }` + `Idempotency-Key`                          | `{ id, reward?, tailwind?, warcry? }`. Fox: Forage (wood and coal). Hound: Warcry for the next world battle. Owl: Tailwind (marches arrive in M4).             |
+| POST   | `/skins/buy`         | `{ id }` + `Idempotency-Key`                          | `{ id }`. Wears the skin. Gift-only skins (Ember Lord) answer `skin_gift_only`.                                                                                |
+| POST   | `/skins/wear`        | `{ id }`                                              | `{ id }`. Pine adds the gathering bonus to harvest reports.                                                                                                    |
+| POST   | `/build/speedup`     | `{ slot: 'train'\|'heal', kind }` + `Idempotency-Key` | `{ ok }`. Same kinds and gem price as buildings. The queue then finishes in the same request when it reaches zero.                                             |
+| POST   | `/city/skill`        | `{ id: 'ult' }`                                       | `{ id, hero, until }`. The leader's ultimate (18 s cooldown): Oren refuels the furnace, Dax takes 60 s off every build and research, Lyra cures the sick.      |
+
+Rules:
+
+- **Bodies** are the intent without `t` (`armyIntentBody`), validated with zod. Unknown keys are
+  dropped.
+- **Randomness:** recruits and expedition battles draw from a fresh server seed (`rngFor(seed, …)`).
+  The audit row stores the seed, so a draw can be replayed. Without an `Idempotency-Key` they
+  answer 400 `idempotency_required`. A retry with the same key replays the stored result and never
+  draws again.
+- **Idempotent intents:** the gem- and loot-spending intents (`ARMY_IDEMPOTENT`: AFK collect, gear,
+  pet adopt and skill, skin buy) store their result when an `Idempotency-Key` is sent.
+- **Queues:** training and healing end on server time inside the lazy tick. Each end emits
+  `timer.done` (kind `train` / `heal`) and `army.trained` / `army.healed`. The BullMQ worker
+  schedules a job at `endAt`, so the push arrives without a request.
+- **Energy** regenerates by 1 every `pacing.energyRegenSec` (90 s) up to `army.energyCap`
+  (VIP-dependent).
+- **Chief XP:** after every request, city progress (stats, quests, building levels) becomes Chief
+  XP. Rewards with `xp` add to it too. A level-up grants gems and alloy, emits `chief.level`, and
+  writes a `chief.level` audit row (`ref: L<lv>`). At Lv.5 the Frost Owl joins, and an owl mail
+  (`mail.owl.title` / `mail.owl.body`) is sent.
+- **Big chests** in harvest reports also give shards of the current banner hero.
+- **Audit:** each spend or grant writes one row. The reason is the intent type
+  (`heroes.recruit`, `expedition.battle`, `troops.train`, …), and the delta is the wallet change.
+  Chief level-up rewards are not in that delta: they have their own row.
+
+`SyncPayload.army` is an `ArmyWire`: `ArmyData` without the XP bookkeeping, plus `banner`,
+`bannerEndsAt`, `energyCap` and the `power` breakdown (`chiefPower`). `heroes` and `leaderHeroId`
+are derived from it.
+
+Army errors answer **409** with the shared `ArmyError` code. A malformed request (`bad_request`)
+answers 400.
+
 ## WebSocket `/ws?token=<accessToken>`
 
 Browsers cannot set headers on a WebSocket, so the access token goes in the query. A bad token
@@ -146,13 +206,13 @@ closes the socket with code **4401**; the client refreshes its token and reconne
 text frame `ping` to get `{ type: 'pong', serverNow }`; the client does this every 25 s through
 proxies. Messages (`PushMessage`):
 
-| `type`                                                     | When                                                     |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| `hello`                                                    | On connect, with `serverNow`.                            |
-| `city.updated`                                             | After any intent on this player (other devices re-sync). |
-| `timer.done`                                               | A build/research finished (from the timer worker).       |
-| `storm.start` / `storm.end`                                | Storm edges, with level and reward.                      |
-| `survivor.rescued`, `quest.done`, `furnace.out`, `offline` | City events from a tick.                                 |
+| `type`                                                     | When                                                                     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `hello`                                                    | On connect, with `serverNow`.                                            |
+| `city.updated`                                             | After any intent on this player (other devices re-sync).                 |
+| `timer.done`                                               | A build, research, training or healing finished (from the timer worker). |
+| `storm.start` / `storm.end`                                | Storm edges, with level and reward.                                      |
+| `survivor.rescued`, `quest.done`, `furnace.out`, `offline` | City events from a tick.                                                 |
 
 Fan-out uses Redis pub/sub (`thaw:p:<playerId>`) across API instances, or an in-process hub when
 `REDIS_URL` is empty.
@@ -178,4 +238,9 @@ Codes by area:
   `unknown_achievement`, `achievement_incomplete`, `already_claimed`, `nothing_to_claim`.
 - **Mail:** `mail_not_found`, `mail_expired`.
 - **City state:** `unknown_chest`, `cooldown`, `no_fuel`, `city_not_found`.
+- **Heroes and army (409):** `hero_not_owned`, `hero_max_level`, `hero_max_stars`,
+  `not_enough_tomes`, `not_enough_shards`, `bad_team`, `no_team`, `no_energy`, `camp_required`,
+  `tier_locked`, `train_busy`, `heal_busy`, `nothing_to_heal`, `nothing_to_collect`, `gear_max`,
+  `not_enough_alloy`, `not_enough_pet_food`, `pet_locked`, `pet_owned`, `pet_not_owned`,
+  `pet_max_level`, `skin_owned`, `skin_not_owned`, `skin_gift_only`; `idempotency_required` (400).
 - **Generic:** `bad_request`, `rate_limited`, `internal`.

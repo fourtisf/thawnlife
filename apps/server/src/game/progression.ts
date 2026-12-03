@@ -3,6 +3,7 @@
  * Day boundaries use UTC (the prototype used the device's local date, which the client controls).
  */
 import { GAME_DATA } from '@thawline/content';
+import { ownedHeroes } from '@thawline/shared';
 import { GameError, badRequest } from '../errors';
 import { vipLv } from './model';
 import { grant, type Reward } from './rewards';
@@ -130,11 +131,11 @@ export function achievementValue(a: CityAgg, id: string): number {
     case 'furn':
       return a.city.furnaceLvl;
     case 'hero':
-      return [...a.heroes.values()].filter((h) => h.stars > 0).length;
+      return ownedHeroes(a.army).length;
     case 'lvl':
-      return a.meta.chiefLv;
+      return a.army.chiefLv;
     case 'gear':
-      return s2.gearTotal ?? 0;
+      return Object.values(a.army.gear).reduce((n, l) => n + l, 0);
     case 'sch':
       return a.stats.research;
     default:

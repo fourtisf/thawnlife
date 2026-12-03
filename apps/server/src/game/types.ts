@@ -1,10 +1,10 @@
 /** In-memory aggregate of one player's city, loaded inside a transaction and saved back. */
 import type { PacingProfile } from '@thawline/content';
 import type {
+  ArmyData,
   BlizState,
   BuildingRow,
   GameEvent,
-  HeroRow,
   ResearchQ,
   Spots,
   Stats,
@@ -62,10 +62,6 @@ export interface CityAgg {
     passPrem: boolean;
     signinDay: number;
     signinLast: string;
-    chiefXp: number;
-    chiefLv: number;
-    pity: number;
-    leaderHeroId: string | null;
   };
   city: {
     furnaceLvl: number;
@@ -99,7 +95,14 @@ export interface CityAgg {
   research: Record<string, number>;
   resQ: ResearchQ | null;
   quest: { idx: number; base: number };
-  heroes: Map<string, HeroRow>;
+  /**
+   * Heroes, troops, expedition, Chief level, gear, pets and skins (shared `ArmyData`). The single
+   * source of truth in memory: heroes, leader, team, pity and Chief level persist to `Hero` and
+   * `PlayerMeta`, the rest to `Army`.
+   */
+  army: ArmyData;
+  /** Leader ultimate cooldown end (ms). */
+  ultCdUntil: number;
 
   // change tracking for persistence
   dirtyBuildings: Set<string>;
@@ -107,7 +110,8 @@ export interface CityAgg {
   newLaws: Set<string>;
   dirtyResearch: Set<string>;
   resQChanged: boolean;
-  dirtyHeroes: Set<string>;
+  /** Hero rows as loaded (JSON per hero) so only changed heroes are written back. */
+  heroSnap: Map<string, string>;
   audits: AuditEntry[];
   events: GameEvent[];
 }

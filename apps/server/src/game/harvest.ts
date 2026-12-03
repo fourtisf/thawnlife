@@ -11,9 +11,10 @@
  */
 import { randomInt } from 'node:crypto';
 import { CITY } from '@thawline/content';
-import { carryCap, clamp, gatherMul, mulberry32, randInt } from '@thawline/shared';
+import { bannerHero, carryCap, clamp, gatherMul, mulberry32, randInt } from '@thawline/shared';
 import { z } from 'zod';
 import { grant, type Reward } from './rewards';
+import { pacing } from './model';
 import { coalHarvestable, takeCoal, takeLogs, treeHarvestable } from './spots';
 import type { CityAgg } from './types';
 import { layoutFor } from './world';
@@ -60,7 +61,7 @@ const BURST_ACTIONS = 8;
 
 export function maxActions(a: CityAgg, windowSec: number, now: number): number {
   const G = CITY.gather;
-  const mul = gatherMul(a.research.axes ?? 0, a.meta.leaderHeroId === 'bram', false);
+  const mul = gatherMul(a.research.axes ?? 0, a.army.leader === 'bram', a.army.skin === 'pine');
   const chiefRate = mul / Math.min(G.treeDurSec, G.coalDurSec);
   const working = a.survivors.filter((s) => !(s.sickUntil !== null && s.sickUntil > now)).length;
   const workerRate = working / CITY.survivors.workSec;
@@ -136,7 +137,13 @@ export function applyHarvest(a: CityAgg, r: HarvestReport, now: number): Harvest
     a.stats.chests++;
     const big = !!L[i]?.big;
     let reward: Reward;
-    if (big) reward = { g: randInt(rng, CH.big.gems[0], CH.big.gems[1]), t: CH.big.tomes, s5: CH.big.s5 };
+    if (big)
+      reward = {
+        g: randInt(rng, CH.big.gems[0], CH.big.gems[1]),
+        t: CH.big.tomes,
+        s5: CH.big.s5,
+        sh: { [bannerHero(now, pacing(a).bannerRotationSec)]: CH.big.bannerShards },
+      };
     else {
       reward = {
         g: randInt(rng, CH.small.gems[0], CH.small.gems[1]),

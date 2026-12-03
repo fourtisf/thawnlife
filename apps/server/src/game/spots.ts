@@ -11,6 +11,8 @@ import {
   survivorDefaultJob,
   survivorName,
   survivorTrait,
+  ownsHero,
+  type HeroId,
 } from '@thawline/shared';
 import { activeBuilding, pacing } from './model';
 import { grant } from './rewards';
@@ -113,7 +115,7 @@ export function revealSpots(a: CityAgg, now: number): void {
   });
   if (!S.pod[0] && warmAt(a, L.pod.x, L.pod.y)) {
     S.pod = [1, 1];
-    if (a.heroes.get(CITY.pod.hero)?.stars) grant(a, { g: CITY.pod.duplicateGems }, 'pod.duplicate');
+    if (ownsHero(a.army, CITY.pod.hero as HeroId)) grant(a, { g: CITY.pod.duplicateGems }, 'pod.duplicate');
     else grant(a, { hero: CITY.pod.hero }, 'pod');
   }
   void now;

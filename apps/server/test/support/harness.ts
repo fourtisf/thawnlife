@@ -6,6 +6,7 @@ import { buildApp } from '../../src/app';
 import { createIdentityVerifier } from '../../src/auth/providers';
 import { loadConfig } from '../../src/config';
 import { createDb } from '../../src/db';
+import type { TimerScheduler } from '../../src/jobs/timers';
 import { createHub } from '../../src/realtime/hub';
 import { TEST_DB } from './global-setup';
 
@@ -54,7 +55,9 @@ export async function idToken(
 
 const sharedDb = createDb(TEST_DB);
 
-export async function makeApp(opts: { profile?: 'production' | 'demo'; env?: Record<string, string> } = {}) {
+export async function makeApp(
+  opts: { profile?: 'production' | 'demo'; env?: Record<string, string>; timers?: TimerScheduler } = {},
+) {
   const k = await keysPromise;
   const clock = { t: T0 };
   const config = loadConfig({
@@ -73,6 +76,7 @@ export async function makeApp(opts: { profile?: 'production' | 'demo'; env?: Rec
     db: sharedDb,
     clock: () => clock.t,
     hub: createHub(''),
+    ...(opts.timers ? { timers: opts.timers } : {}),
     verifier: createIdentityVerifier({
       appleClientIds: [APPLE_AUD],
       googleClientIds: [GOOGLE_AUD],

@@ -4,6 +4,8 @@ import { packWarm, type SyncPayload } from '@thawline/shared';
 
 export type { SyncPayload } from '@thawline/shared';
 import type { Db, Tx } from '../db';
+import { armyWire, heroRows, progressXp } from './army';
+import { sendMail } from './mail';
 import { fuelMaxOf, rates, vipLv, warmPct } from './model';
 import { lockCity, loadCity, saveCity } from './state';
 import { tickCity } from './tick';
@@ -33,6 +35,15 @@ export async function withCity<T>(
       const now = clock();
       tickCity(a, now);
       const out = await fn(a, now, tx);
+      progressXp(a);
+      for (const e of a.events)
+        if (e.type === 'chief.level' && e.owl)
+          await sendMail(tx, playerId, now, {
+            cat: 'system',
+            title: 'mail.owl.title',
+            body: 'mail.owl.body',
+            dedupeKey: 'pet:owl',
+          });
       a.player.lastSeenAt = now;
       const events = a.events;
       await saveCity(tx, a);
@@ -107,8 +118,9 @@ export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []): 
       total: GAME_DATA.quests.length,
       metric: QUEST_BINDINGS[a.quest.idx]?.metric ?? null,
     },
-    heroes: [...a.heroes.values()],
-    leaderHeroId: a.meta.leaderHeroId,
+    heroes: heroRows(a),
+    leaderHeroId: a.army.leader,
+    army: armyWire(a, now),
     signin: { day: a.meta.signinDay, last: a.meta.signinLast },
     events,
   };

@@ -26,6 +26,7 @@ model Player {
 
   city          City?
   meta          PlayerMeta?
+  army          Army?
   refreshTokens RefreshToken[]
   heroes        Hero[]
   mails         Mail[]
@@ -175,6 +176,30 @@ model PlayerMeta {
   signinLast   String   @default("")
   chiefXp      Int      @default(0)
   chiefLv      Int      @default(1)
+  player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+}
+
+/// Troops, queues, expedition, gear, pets and skins (M3). Heroes stay in `Hero`; leader, team, pity
+/// and Chief level in `PlayerMeta`. Queues and nested state are JSON in the shared `ArmyData` shape.
+model Army {
+  playerId     String   @id @db.Uuid
+  troops       Json
+  wounded      Json
+  trainQ       Json?
+  healQ        Json?
+  gear         Json
+  pets         Json
+  skins        Json
+  skin         String   @default("frost")
+  xpBase       Json?
+  counts       Json
+  stage        Int      @default(1)
+  energy       Int      @default(10)
+  energyAt     DateTime @default(now())
+  afkAt        DateTime @default(now())
+  warcry       Boolean  @default(false)
+  firstRecruit Boolean  @default(false)
+  ultCdUntil   DateTime @default(now())
   player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 }
 

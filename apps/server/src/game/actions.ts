@@ -18,7 +18,7 @@ import {
   pylonLimit,
   questBase,
   questComplete,
-  QUEST_LATER_METRICS,
+  questLater,
   researchSeconds,
   researchStep,
   upgradeSeconds,
@@ -42,7 +42,7 @@ import { finishTimers } from './tick';
 import type { BuildingRow, CityAgg } from './types';
 import { layoutFor } from './world';
 
-const dax = (a: CityAgg) => ({ dax: a.meta.leaderHeroId === 'dax' });
+const dax = (a: CityAgg) => ({ dax: a.army.leader === 'dax' });
 const st2 = (a: CityAgg, k: string, n = 1) => {
   a.stats.st2 ??= {};
   a.stats.st2[k] = (a.stats.st2[k] ?? 0) + n;
@@ -128,12 +128,22 @@ export function placePylon(a: CityAgg, x: number, y: number, now: number): Build
 
 export type SpeedKind = 'free' | 's5' | 's60' | 'gem';
 
-/** Speed up a building timer (`slot`) or the research queue (`slot === 'research'`). */
+/**
+ * Speed up a building timer (`slot`), the research queue (`'research'`), or the troop training /
+ * healing queue (`'train'` / `'heal'`).
+ */
 export function speedUp(a: CityAgg, slot: string, kind: SpeedKind, now: number): void {
   const S = CITY.speedups;
   let endsAt: number;
   let set: (v: number) => void;
-  if (slot === 'research') {
+  if (slot === 'train' || slot === 'heal') {
+    const q = slot === 'train' ? a.army.trainQ : a.army.healQ;
+    if (!q) throw new GameError('no_timer');
+    endsAt = q.endAt;
+    set = (v) => {
+      q.endAt = v;
+    };
+  } else if (slot === 'research') {
     const q = a.resQ;
     if (!q) throw new GameError('no_timer');
     endsAt = q.endsAt;
@@ -225,7 +235,7 @@ export function claimQuest(a: CityAgg, idx: number): Record<string, unknown> {
 export function skipQuest(a: CityAgg, idx: number): void {
   if (idx !== a.quest.idx) throw new GameError('quest_not_current');
   const b = QUEST_BINDINGS[idx];
-  if (!b || !QUEST_LATER_METRICS.has(b.metric.m)) throw new GameError('quest_not_skippable');
+  if (!b || !questLater(b.metric)) throw new GameError('quest_not_skippable');
   advanceQuest(a);
 }
 

@@ -13,6 +13,7 @@ import {
   prodMul,
   productionRates,
   recomputeHeat,
+  ownedHeroes,
   steadyWarm,
   survivorBeds,
   vipLevel,
@@ -125,6 +126,7 @@ export function rates(a: CityAgg, now: number): Rates {
 }
 
 export function questView(a: CityAgg): QuestView {
+  const owned = ownedHeroes(a.army);
   return {
     stats: a.stats,
     stats2: a.stats.st2 ?? {},
@@ -133,8 +135,10 @@ export function questView(a: CityAgg): QuestView {
       const b = a.buildings.get(id);
       return b ? { built: b.built, lvl: b.lvl } : undefined;
     },
-    heroes: new Set(a.heroes.keys()),
-    maxStar: Math.max(0, ...[...a.heroes.values()].map((h) => h.stars)),
+    heroes: new Set(owned),
+    maxStar: Math.max(0, ...owned.map((id) => a.army.heroes[id]!.stars)),
+    expeditionCleared: a.army.stage - 1,
+    gearForged: Object.values(a.army.gear).some((l) => l > 0) ? 1 : 0,
     freePylons: pylons(a).filter((b) => b.slot !== 'pylonA' && b.built).length,
     thawPct: warmPct(a),
     lawCount: a.laws.size,

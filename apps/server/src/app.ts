@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import { GAME_DATA } from '@thawline/content';
+import { ArmyError } from '@thawline/shared';
 import { Redis } from 'ioredis';
 import { ZodError } from 'zod';
 import { createIdentityVerifier } from './auth/providers';
@@ -14,6 +15,7 @@ import { createTimerScheduler } from './jobs/timers';
 import { authPlugin } from './plugins/auth';
 import { createHub } from './realtime/hub';
 import { accountRoutes } from './routes/account';
+import { armyRoutes } from './routes/army';
 import { authRoutes } from './routes/auth';
 import { cityRoutes } from './routes/city';
 import { mailRoutes } from './routes/mail';
@@ -74,9 +76,14 @@ export async function buildApp(
   await app.register(websocket);
   await app.register(authPlugin, { tokens: ctx.tokens });
 
-  app.setErrorHandler((err: FastifyError | GameError | ZodError, _req, reply) => {
+  app.setErrorHandler((err: FastifyError | GameError | ArmyError | ZodError, _req, reply) => {
     if (err instanceof GameError)
       return reply.status(err.status).send({ error: err.code, message: err.message });
+    // shared army rules reject with the same stable codes
+    if (err instanceof ArmyError)
+      return reply
+        .status(err.code === 'bad_request' ? 400 : 409)
+        .send({ error: err.code, message: err.code });
     if (err instanceof ZodError)
       return reply.status(400).send({ error: 'bad_request', issues: err.issues.slice(0, 5) });
     const status = (err as FastifyError).statusCode ?? 500;
@@ -90,6 +97,7 @@ export async function buildApp(
   app.get('/health', async () => ({ ok: true, game: GAME_DATA.meta.name, time: ctx.clock() }));
   await app.register(async (i) => authRoutes(i, ctx));
   await app.register(async (i) => cityRoutes(i, ctx));
+  await app.register(async (i) => armyRoutes(i, ctx));
   await app.register(async (i) => progressRoutes(i, ctx));
   await app.register(async (i) => mailRoutes(i, ctx));
   await app.register(async (i) => accountRoutes(i, ctx));

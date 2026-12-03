@@ -5,6 +5,8 @@
  */
 import type { QuestMetric } from '@thawline/content';
 import type { Rates } from './city/economy';
+import type { HeroId, TroopType } from './army/rules';
+import type { ArmyData, ExpeditionResult, PowerBreakdown, RecruitResult } from './army/state';
 
 export type StatKey =
   'wood' | 'mined' | 'fed' | 'rescued' | 'storms' | 'kills' | 'chests' | 'research' | 'deep';
@@ -78,7 +80,10 @@ export type WireReward = Partial<
 > & { sh?: Record<string, number>; hero?: string };
 
 export type GameEvent =
-  | { type: 'timer.done'; kind: 'build' | 'research'; ref: string; lvl: number }
+  | { type: 'timer.done'; kind: 'build' | 'research' | 'train' | 'heal'; ref: string; lvl: number }
+  | { type: 'army.trained'; k: TroopType; t: number; n: number }
+  | { type: 'army.healed'; n: number }
+  | { type: 'chief.level'; lv: number; reward: { g: number; a: number }; owl: boolean }
   | { type: 'storm.start'; level: number; endAt: number }
   | { type: 'storm.end'; level: number; reward: Record<string, number> }
   | { type: 'survivor.rescued'; idx: number; name: string }
@@ -92,6 +97,20 @@ export type PushMessage =
   | { type: 'hello'; serverNow: number }
   | { type: 'pong'; serverNow: number }
   | { type: 'city.updated'; serverNow: number };
+
+/** Army state on the wire: `ArmyData` without server bookkeeping, plus derived values. */
+export type ArmyWire = Omit<ArmyData, 'xpBase'> & {
+  /** Limited-banner SSR right now and when it rotates (ms). */
+  banner: HeroId;
+  bannerEndsAt: number;
+  energyCap: number;
+  power: PowerBreakdown;
+};
+
+/** `POST /heroes/recruit` result. */
+export type RecruitResultBody = RecruitResult;
+/** `POST /expedition/battle` result. */
+export type ExpeditionResultBody = ExpeditionResult;
 
 /** `GET /me/sync` and the `state` of every intent response. */
 export interface SyncPayload {
@@ -141,6 +160,7 @@ export interface SyncPayload {
   quest: { idx: number; base: number; total: number; metric: QuestMetric | null };
   heroes: HeroRow[];
   leaderHeroId: string | null;
+  army: ArmyWire;
   signin: { day: number; last: string };
   events: GameEvent[];
 }

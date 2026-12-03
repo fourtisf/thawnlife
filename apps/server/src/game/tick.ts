@@ -37,6 +37,7 @@ import {
   vipLv,
 } from './model';
 import { grant } from './rewards';
+import { regenArmyEnergy, settleArmy } from './army';
 import type { CityAgg } from './types';
 import { revealSpots } from './spots';
 
@@ -52,6 +53,7 @@ export function tickCity(a: CityAgg, now: number): void {
   a.city.lastTickAt = now;
   refreshWarm(a, now);
   revealSpots(a, now);
+  regenArmyEnergy(a, now);
 }
 
 // ------------------------------------------------------------------ offline
@@ -92,6 +94,7 @@ function nextBoundary(a: CityAgg, t: number, end: number): number {
   for (const b of a.buildings.values())
     if (b.buildEndsAt !== null && b.buildEndsAt > t && b.buildEndsAt < n) n = b.buildEndsAt;
   if (a.resQ && a.resQ.endsAt > t && a.resQ.endsAt < n) n = a.resQ.endsAt;
+  for (const q of [a.army.trainQ, a.army.healQ]) if (q && q.endAt > t && q.endAt < n) n = q.endAt;
   if (!a.bliz.active && a.bliz.nextAt > t && a.bliz.nextAt < n) n = a.bliz.nextAt;
   if (a.bliz.active && a.bliz.active.endAt > t && a.bliz.active.endAt < n) n = a.bliz.active.endAt;
   const od = a.acc.over ?? 0;
@@ -127,7 +130,7 @@ function economyStep(a: CityAgg, dt: number, now: number): void {
     (dt * F.burnIntervalSec) /
     secondsPerFuel({
       overdrive: overActive(a, now),
-      oren: a.meta.leaderHeroId === 'oren',
+      oren: a.army.leader === 'oren',
       alloyLvl: a.research.alloy ?? 0,
       hearthLaw: a.laws.has('hearth'),
     });
@@ -256,6 +259,7 @@ export function finishTimers(a: CityAgg, now: number): void {
     a.events.push({ type: 'timer.done', kind: 'research', ref: q.techId, lvl: q.toLvl });
     refreshWarm(a, now);
   }
+  settleArmy(a, now);
 }
 
 /** Next level's max for a building kind (helper for actions). */

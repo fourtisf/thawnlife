@@ -283,7 +283,8 @@ describe('buildings', () => {
       { 'idempotency-key': 'spd-1' },
     );
     expect(sp.body.error).toBeUndefined();
-    expect(sp.body.state.player.gems).toBe(100_000 - formula.speedUpGems(remain));
+    // (the DB jump to furnace Lv.8 also earned Chief XP: compare with the balance just before)
+    expect(sp.body.state.player.gems).toBe(r.body.state.player.gems - formula.speedUpGems(remain));
     expect(sp.body.state.city.furnaceLvl).toBe(9);
     // replaying the same key does not charge again
     const replay = await g.post(

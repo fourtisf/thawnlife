@@ -19,6 +19,11 @@ export async function afterCommit(
       jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 'b:' + b.slot, at: b.buildEndsAt }));
   if (a.resQ && a.resQ.endsAt > now)
     jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 'r:' + a.resQ.techId, at: a.resQ.endsAt }));
+  const { trainQ, healQ } = a.army;
+  if (trainQ && trainQ.endAt > now)
+    jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 't:train', at: trainQ.endAt }));
+  if (healQ && healQ.endAt > now)
+    jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 'h:heal', at: healQ.endAt }));
   await Promise.allSettled(jobs);
 }
 

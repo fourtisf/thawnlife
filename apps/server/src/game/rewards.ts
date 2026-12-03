@@ -1,5 +1,12 @@
 /** Granting and spending. Every change to gems or premium items writes an audit entry. */
+import {
+  addChiefXp,
+  addShards as addArmyShards,
+  grantHero as grantArmyHero,
+  isHeroId,
+} from '@thawline/shared';
 import { GameError } from '../errors';
+import { pushLevelUps, wallet } from './army';
 import type { CityAgg } from './types';
 
 export type Reward = Partial<
@@ -11,9 +18,6 @@ export interface Cost {
   c: number;
   m: number;
 }
-
-/** Shards granted for a duplicate hero (GAME_DATA.heroRules.gacha.duplicate: "+10 shards"). */
-export const DUPLICATE_SHARDS = 10;
 
 export function grant(a: CityAgg, r: Reward | null | undefined, reason: string, ref?: string): void {
   if (!r) return;
@@ -30,32 +34,20 @@ export function grant(a: CityAgg, r: Reward | null | undefined, reason: string, 
   if (r.pf) C.petFood += r.pf;
   if (r.bait) C.bait += r.bait;
   if (r.acoin) C.allianceCoins += r.acoin;
-  if (r.xp) a.meta.chiefXp += r.xp;
   if (r.sh) for (const [id, n] of Object.entries(r.sh)) addShards(a, id, n);
   if (r.hero) grantHero(a, r.hero);
   a.audits.push({ reason, ref, delta: r as Record<string, unknown> });
+  // Chief XP last: its level-ups write their own audit rows and events
+  if (r.xp) pushLevelUps(a, addChiefXp(a.army, wallet(a), r.xp));
 }
 
 export function addShards(a: CityAgg, heroId: string, n: number): void {
-  const h = a.heroes.get(heroId);
-  if (h) h.shards += n;
-  else a.heroes.set(heroId, { heroId, lvl: 1, stars: 0, shards: n });
-  a.dirtyHeroes.add(heroId);
+  if (isHeroId(heroId)) addArmyShards(a.army, heroId, n);
 }
 
 /** Returns true when the hero is new (a duplicate becomes shards). */
 export function grantHero(a: CityAgg, heroId: string): boolean {
-  const h = a.heroes.get(heroId);
-  if (h && h.stars > 0) {
-    h.shards += DUPLICATE_SHARDS;
-    a.dirtyHeroes.add(heroId);
-    return false;
-  }
-  if (h) h.stars = 1;
-  else a.heroes.set(heroId, { heroId, lvl: 1, stars: 1, shards: 0 });
-  if (!a.meta.leaderHeroId) a.meta.leaderHeroId = heroId;
-  a.dirtyHeroes.add(heroId);
-  return true;
+  return isHeroId(heroId) ? grantArmyHero(a.army, heroId) : false;
 }
 
 export const canAffordCost = (a: CityAgg, c: Cost): boolean =>

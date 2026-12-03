@@ -1,9 +1,19 @@
 /** Builds a server `SyncPayload` mirroring a client city (tests mutate it to simulate the server). */
 import { CITY, GAME_DATA } from '@thawline/content';
-import { packWarm, type SyncPayload } from '@thawline/shared';
+import { chiefPower, newArmy, packWarm, type ArmyWire, type SyncPayload } from '@thawline/shared';
 import type { City } from '../../src/sim/city';
 
 const b64 = (u: Uint8Array): string => Buffer.from(u).toString('base64');
+
+/** A fresh server army (the M3 client keeps its own; tests that need it set fields on it). */
+function armyOf(now: number): ArmyWire {
+  const { xpBase: _x, ...a } = newArmy(now);
+  const power = chiefPower(
+    { furnaceLvl: 1, buildingLevels: 0, survivors: 0, warmCells: 0 },
+    { ...a, xpBase: null },
+  );
+  return { ...a, banner: 'kaia', bannerEndsAt: now + 900_000, energyCap: 10, power };
+}
 
 export function payloadOf(c: City, now = c.now()): SyncPayload {
   return {
@@ -62,6 +72,7 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
     quest: { idx: c.quest, base: c.qBase, total: GAME_DATA.quests.length, metric: null },
     heroes: [],
     leaderHeroId: null,
+    army: armyOf(now),
     signin: { day: 0, last: '' },
     events: [],
   };

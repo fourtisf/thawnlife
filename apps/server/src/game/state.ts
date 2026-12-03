@@ -6,6 +6,12 @@ import { CITY, pacingFor, type PacingProfile } from '@thawline/content';
 import {
   countWarm,
   createHeatField,
+  emptyGear,
+  emptyTroops,
+  isHeroId,
+  newArmy,
+  type ArmyData,
+  type HeroId,
   heatSignature,
   heatSources,
   initialWarm,
@@ -14,13 +20,14 @@ import {
   recomputeHeat,
   unpackWarm,
 } from '@thawline/shared';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { Tx } from '../db';
 import { notFound } from '../errors';
 import { heatInputsOf, initialBuildings, questView } from './model';
 import type { Acc, BlizState, CityAgg, Spots, Stats } from './types';
 import { layoutFor } from './world';
 import { revealSpots } from './spots';
+import { progressXp } from './army';
 
 const emptySpots = (): Spots => ({ t: {}, k: {}, kf: [], ice: {}, ch: {}, dp: [], pod: [0, 0] });
 const emptyStats = (): Stats => ({
@@ -105,6 +112,7 @@ export async function createCity(
   const a = await loadCity(tx, playerId);
   revealSpots(a, now);
   a.quest.base = questBase(questView(a), 0);
+  progressXp(a); // records the Chief XP baseline
   await saveCity(tx, a);
   if (S.gems) await tx.player.update({ where: { id: playerId }, data: { gems: S.gems } });
 }
@@ -119,6 +127,7 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     include: {
       meta: true,
       heroes: true,
+      army: true,
       city: {
         include: {
           buildings: true,
@@ -156,10 +165,6 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
       passPrem: m.passPrem,
       signinDay: m.signinDay,
       signinLast: m.signinLast,
-      chiefXp: m.chiefXp,
-      chiefLv: m.chiefLv,
-      pity: m.pity,
-      leaderHeroId: m.leaderHeroId,
     },
     city: {
       furnaceLvl: c.furnaceLvl,
@@ -218,15 +223,14 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
         }
       : null,
     quest: { idx: c.quest?.idx ?? 0, base: c.quest?.base ?? 0 },
-    heroes: new Map(
-      p.heroes.map((h) => [h.heroId, { heroId: h.heroId, lvl: h.lvl, stars: h.stars, shards: h.shards }]),
-    ),
+    army: armyFromRows(p, m),
+    ultCdUntil: p.army ? p.army.ultCdUntil.getTime() : 0,
+    heroSnap: new Map(p.heroes.map((h) => [h.heroId, heroJson(h)])),
     dirtyBuildings: new Set(),
     dirtySurvivors: new Set(),
     newLaws: new Set(),
     dirtyResearch: new Set(),
     resQChanged: false,
-    dirtyHeroes: new Set(),
     audits: [],
     events: [],
   };
@@ -286,12 +290,14 @@ export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
       passPrem: M.passPrem,
       signinDay: M.signinDay,
       signinLast: M.signinLast,
-      chiefXp: M.chiefXp,
-      chiefLv: M.chiefLv,
-      pity: M.pity,
-      leaderHeroId: M.leaderHeroId,
+      chiefXp: a.army.chiefXp,
+      chiefLv: a.army.chiefLv,
+      pity: a.army.pity,
+      leaderHeroId: a.army.leader,
+      team: json(a.army.team),
     },
   });
+  await saveArmy(tx, a);
   await tx.questProgress.upsert({
     where: { cityId: a.playerId },
     create: { cityId: a.playerId, idx: a.quest.idx, base: a.quest.base },
@@ -356,14 +362,6 @@ export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
       });
     else await tx.researchQueue.deleteMany({ where: { cityId: a.playerId } });
   }
-  for (const heroId of a.dirtyHeroes) {
-    const h = a.heroes.get(heroId)!;
-    await tx.hero.upsert({
-      where: { playerId_heroId: { playerId: a.playerId, heroId } },
-      create: { playerId: a.playerId, heroId, lvl: h.lvl, stars: h.stars, shards: h.shards },
-      update: { lvl: h.lvl, stars: h.stars, shards: h.shards },
-    });
-  }
   if (a.audits.length)
     await tx.auditLog.createMany({
       data: a.audits.map((e) => ({
@@ -378,8 +376,93 @@ export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
   a.newLaws.clear();
   a.dirtyResearch.clear();
   a.resQChanged = false;
-  a.dirtyHeroes.clear();
   a.audits = [];
+}
+
+const heroJson = (h: { lvl: number; stars: number; shards: number }) => `${h.lvl}/${h.stars}/${h.shards}`;
+
+type ArmyRow = NonNullable<Awaited<ReturnType<Tx['army']['findUnique']>>>;
+
+/**
+ * The in-memory army from its rows. Players created before M3 have no `Army` row yet: they get a
+ * fresh one (starter troops, full energy) dated from their last visit, keeping their heroes.
+ */
+function armyFromRows(
+  p: {
+    lastSeenAt: Date;
+    heroes: { heroId: string; lvl: number; stars: number; shards: number }[];
+    army: ArmyRow | null;
+  },
+  m: { leaderHeroId: string | null; team: unknown; pity: number; chiefLv: number; chiefXp: number },
+): ArmyData {
+  const r = p.army;
+  const A = newArmy(p.lastSeenAt.getTime());
+  if (r) {
+    const j = <T>(v: unknown, d: T): T => (v === null || v === undefined ? d : (v as T));
+    A.troops = j(r.troops, emptyTroops());
+    A.wounded = j(r.wounded, emptyTroops());
+    A.trainQ = j(r.trainQ, null);
+    A.healQ = j(r.healQ, null);
+    A.gear = { ...emptyGear(), ...j(r.gear, {}) };
+    A.pets = j(r.pets, A.pets);
+    A.skins = j(r.skins, A.skins);
+    A.skin = r.skin as ArmyData['skin'];
+    A.xpBase = j(r.xpBase, null);
+    A.counts = { ...A.counts, ...j(r.counts, {}) };
+    A.stage = r.stage;
+    A.energy = r.energy;
+    A.energyAt = r.energyAt.getTime();
+    A.afkAt = r.afkAt.getTime();
+    A.warcry = r.warcry;
+    A.firstRecruit = r.firstRecruit;
+  }
+  for (const h of p.heroes)
+    if (isHeroId(h.heroId)) A.heroes[h.heroId] = { lvl: h.lvl, stars: h.stars, shards: h.shards };
+  A.leader = m.leaderHeroId && isHeroId(m.leaderHeroId) ? m.leaderHeroId : null;
+  A.team = (Array.isArray(m.team) ? (m.team as string[]) : []).filter(isHeroId) as HeroId[];
+  A.pity = m.pity;
+  A.chiefLv = m.chiefLv;
+  A.chiefXp = m.chiefXp;
+  return A;
+}
+
+async function saveArmy(tx: Tx, a: CityAgg): Promise<void> {
+  const A = a.army;
+  const nul = (v: unknown) => (v === null ? Prisma.DbNull : json(v));
+  const data = {
+    troops: json(A.troops),
+    wounded: json(A.wounded),
+    trainQ: nul(A.trainQ),
+    healQ: nul(A.healQ),
+    gear: json(A.gear),
+    pets: json(A.pets),
+    skins: json(A.skins),
+    skin: A.skin,
+    xpBase: nul(A.xpBase),
+    counts: json(A.counts),
+    stage: A.stage,
+    energy: A.energy,
+    energyAt: new Date(A.energyAt),
+    afkAt: new Date(A.afkAt),
+    warcry: A.warcry,
+    firstRecruit: A.firstRecruit,
+    ultCdUntil: new Date(a.ultCdUntil),
+  };
+  await tx.army.upsert({
+    where: { playerId: a.playerId },
+    create: { playerId: a.playerId, ...data },
+    update: data,
+  });
+  for (const [heroId, h] of Object.entries(A.heroes)) {
+    const sig = heroJson(h);
+    if (a.heroSnap.get(heroId) === sig) continue;
+    await tx.hero.upsert({
+      where: { playerId_heroId: { playerId: a.playerId, heroId } },
+      create: { playerId: a.playerId, heroId, lvl: h.lvl, stars: h.stars, shards: h.shards },
+      update: { lvl: h.lvl, stars: h.stars, shards: h.shards },
+    });
+    a.heroSnap.set(heroId, sig);
+  }
 }
 
 export { countWarm };

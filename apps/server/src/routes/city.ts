@@ -13,6 +13,7 @@ import {
   startResearch,
   useOverdrive,
 } from '../game/actions';
+import { useUlt } from '../game/army';
 import { applyHarvest, HarvestReport } from '../game/harvest';
 import { fuelMaxOf } from '../game/model';
 import { loadCity } from '../game/state';
@@ -59,10 +60,15 @@ export async function cityRoutes(app: FastifyInstance, ctx: AppContext): Promise
     });
   });
 
-  /** City skills with an economic effect (overdrive burns triple fuel). */
+  /**
+   * City skills with an economic effect: overdrive burns triple fuel; the leader's ultimate refuels
+   * (Oren), rushes timers (Dax) or cures the sick (Lyra).
+   */
   app.post('/city/skill', async (req) => {
-    const { id } = z.object({ id: z.literal('over') }).parse(req.body);
-    return cityIntent(ctx, req, (a, now) => ({ id, until: useOverdrive(a, now) }));
+    const { id } = z.object({ id: z.enum(['over', 'ult']) }).parse(req.body);
+    return cityIntent(ctx, req, (a, now) =>
+      id === 'over' ? { id, until: useOverdrive(a, now) } : { id, ...useUlt(a, now) },
+    );
   });
 
   app.post('/build/start', async (req) => {

@@ -248,22 +248,25 @@ test('Ice fishing: odds, cast, hook and reel', async ({ page }) => {
   await expect(sheet(page).locator('#fsGo')).toHaveText('HOLD TO REEL');
   // hold the line: the reel runs (progress moves), then land it — under software WebGL the
   // minigame runs at a few frames a second, too slow to play out in a test
-  const go = await sheet(page).locator('#fsGo').boundingBox();
-  await page.mouse.move(go!.x + go!.width / 2, go!.y + go!.height / 2);
-  await page.mouse.down();
+  // press and release with pointer events only: a real mouse up after the catch would complete a
+  // click on the button, which casts again once the result is in
+  const pointer = (type: 'pointerdown' | 'pointerup') =>
+    sheet(page)
+      .locator('#fsGo')
+      .evaluate((el, t) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true })), type);
+  await pointer('pointerdown');
   const prog = () => page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.fishing.reel?.prog ?? -1);
   const p0 = await prog();
   await expect.poll(prog, { timeout: 30_000 }).not.toBe(p0);
   await page.evaluate(() => {
     const T = (window as unknown as { THAW: Thaw }).THAW;
     const r = T.fishing.reel;
-    // the game clock crawls under software WebGL: move the bite back so the landing is not
-    // refused as impossibly fast (too_fast keeps the cast open)
+    // move the bite back so the forced landing is never refused as impossibly fast
     if (T.city.world.cast) T.city.world.cast.biteAt = T.city.now() - 60_000;
     if (r && r.prog > 0) r.prog = 5;
   });
   await expect(sheet(page).locator('#fsMsg')).toHaveText(/catch!|snapped/, { timeout: 60_000 });
-  await page.mouse.up();
+  await pointer('pointerup');
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.world.cast), {
       timeout: 15_000,

@@ -1,0 +1,72 @@
+# Device QA checklist (M8)
+
+Run this on real hardware before the soft launch. The cloud CI renders WebGL in software
+(SwiftShader), so it checks behaviour, not frame rate.
+
+## Devices
+
+| Tier   | Android                                    | iOS                         |
+| ------ | ------------------------------------------ | --------------------------- |
+| Low    | 3 GB RAM, Mali-G52 class (e.g. Galaxy A13) | iPhone SE (2nd gen), iOS 16 |
+| Mid    | Pixel 6a or Galaxy A54                     | iPhone 12                   |
+| High   | Galaxy S23 / Pixel 8                       | iPhone 15 Pro               |
+| Tablet | 10" Android tablet                         | iPad (9th gen)              |
+
+## Frame rate and thermals (M1 pass criterion)
+
+- [ ] **60 fps target** on mid and high tier, with no stutter longer than 50 ms. Measure in these
+      situations:
+  - city view at furnace 1 with no storm;
+  - a storm with 20+ wolves and wraiths;
+  - overdrive, Sera's Firestorm;
+  - the Frost Colossus fight.
+
+  Measure with Android GPU Inspector / Xcode Instruments, or a debug frame-time overlay.
+
+- [ ] **Low tier holds at least 30 fps**, otherwise lower the lighting resolution and particle
+      caps.
+- [ ] **Thermals:** after 20 minutes of play the device is not throttling below target. Record
+      battery drain per 30 minutes.
+- [ ] **Memory:** no growth over 30 minutes; the app is not killed when sent to the background
+      and resumed.
+- [ ] **Side by side with `docs/Thawline.html`** on the same device: the same feel for movement,
+      chopping, carrying, thaw, the storm and the HUD.
+
+## Input and layout
+
+- [ ] The virtual joystick works in the lower half, and buttons never steal a drag.
+- [ ] Notches, punch-holes, the iOS home indicator, Android gesture navigation: no HUD element is
+      cut off (safe-area insets).
+- [ ] Portrait and landscape on phones and tablets: every modal fits and scrolls; no horizontal
+      scroll.
+- [ ] System font scaling at 130%: text does not overlap.
+
+## Network and server authority (M2 pass criteria)
+
+- [ ] **Reinstall:** delete the app, reinstall, sign in with Apple/Google, and the same city comes
+      back.
+- [ ] **Clock tampering:** change the device clock ±1 day mid-session. Timers, storms and energy do
+      not move, and nothing finishes early.
+- [ ] **Airplane mode mid-session:** a toast appears, gathering keeps being collected, and on
+      reconnect it is re-sent. A rejected or lost intent is rolled back.
+- [ ] **Background for over 60 s, then return:** the welcome sheet shows the server's offline
+      earnings.
+- [ ] Slow 3G profile: actions stay responsive (optimistic), and no duplicate rewards after
+      retries.
+
+## Heroes and army (M3)
+
+- [ ] Recruit ×1 / ×10: odds are visible before paying; the reveal animation is smooth; gems are
+      charged once even with a double tap or a flaky network.
+- [ ] Training and healing finish on server time while the app is closed (the push arrives, if
+      enabled in M7).
+- [ ] The expedition battle animation plays at full speed on the low tier.
+
+## Store and platform
+
+- [ ] Sign in with Apple and Google on device; account linking from the guest account.
+- [ ] In-app account deletion works and signs out (store requirement).
+- [ ] IAP sandbox purchases (M7): validated by the server, restored on reinstall.
+- [ ] Push permission prompt only after a meaningful moment (M7).
+- [ ] Audio: respects the silent switch (iOS), ducks for calls, resumes after an interruption.
+- [ ] Localization (EN, ID): no truncated strings on the low-tier phone.

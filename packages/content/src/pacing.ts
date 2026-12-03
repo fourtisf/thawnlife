@@ -32,6 +32,8 @@ export interface Pacing {
   baitRegenSec: number;
   /** AFK camp cap, hours (VIP may extend). */
   afkMaxHours: number;
+  /** Expedition energy regeneration, seconds per point. */
+  energyRegenSec: number;
   /** Tree regrow time on the city map, seconds. */
   treeRegrowSec: number;
 }
@@ -52,6 +54,7 @@ export const DEMO_PACING: Pacing = {
   titanRalliesPerDay: null,
   baitRegenSec: 120,
   afkMaxHours: 8,
+  energyRegenSec: 90,
   treeRegrowSec: 28,
 };
 
@@ -74,6 +77,7 @@ export const PRODUCTION_PACING: Pacing = {
   titanRalliesPerDay: 3,
   baitRegenSec: 10 * 60,
   afkMaxHours: 12,
+  energyRegenSec: 90,
   treeRegrowSec: 28,
 };
 

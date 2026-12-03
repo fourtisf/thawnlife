@@ -1,0 +1,119 @@
+/**
+ * Heroes, army and Chief tuning ported from the prototype (v0.7) code. GAME_DATA.json holds the
+ * tables (heroes, troop tiers, gear costs, Chief XP curve…); the constants and formula
+ * coefficients the prototype hard-coded live here, so live-ops can tune them in one place.
+ * `@thawline/shared/army` reads every value below; none is duplicated in game code.
+ */
+import type { HeroId, PetId, SkinId } from './schema';
+
+export const ARMY = {
+  heroes: {
+    /** Order of the roster (prototype `Object.keys(HEROES)`). Random picks index into it. */
+    order: ['sera', 'kaia', 'bram', 'nika', 'lyra', 'oren', 'dax'] as HeroId[],
+    /** Level cap = base + perStar × stars (prototype `lvCap`). */
+    lvCap: { base: 10, perStar: 10 },
+    maxStars: 5,
+    /** heroPow = round(base × rarity × (1 + lvl·(L−1)) × (1 + star·(S−1))). */
+    pow: { base: 100, lvl: 0.12, star: 0.35 },
+    /** heroMul = (1 + lvl·(L−1)) × (1 + star·(S−1)). Scales ultimates and the leader bonus. */
+    mul: { lvl: 0.08, star: 0.25 },
+    /** Leader troop bonus = rarity × atk × heroMul (attack); hp share of that for health. */
+    leaderBonus: { atk: 0.05, hpShare: 0.6 },
+    /** Tomes to level up from L: perLevel × L. */
+    tomesPerLevel: 8,
+    /** Team size for expedition and arena. */
+    teamSize: 3,
+  },
+  gacha: {
+    /** SSR heroes that take turns on the limited banner (prototype `['kaia','sera']`). */
+    bannerCycle: ['kaia', 'sera'] as HeroId[],
+    /** The first recruit ever gives an unowned non-SSR hero (prototype `firstRecruit`). */
+    firstRecruitNonSsr: true,
+    duplicateShards: 10,
+  },
+  troops: {
+    /** Batch = base + perCamp × max(1, camp level). */
+    batch: { base: 40, perCamp: 20 },
+    /** March capacity = base + perCamp × max(1, camp) + perChief × chief level. */
+    marchCap: { base: 120, perCamp: 60, perChief: 10 },
+    /** Wounded capacity = base + perInfirmary × infirmary level. */
+    woundCap: { base: 300, perInfirmary: 150 },
+    /** Training-time divisor per camp level above 1, and the Militia Drills law divisor. */
+    trainCampBonus: 0.08,
+    drillsDivisor: 1.15,
+    minTrainSec: 3,
+    /** Healing: share of the wood and meat training cost, seconds per troop, minimum seconds. */
+    heal: { costShare: 0.4, secPerTroop: 0.25, minSec: 3 },
+    /** Chief XP per troops trained (prototype `chiefXP(ceil(n/5))`). */
+    xpPerTrained: 5,
+  },
+  battle: {
+    counterBonus: 0.35,
+    counterPenalty: 0.25,
+    maxWinnerLoss: 0.85,
+    winnerLossFactor: 0.5,
+    attackerLoserLoss: 0.75,
+    warcryAtk: 0.2,
+    emberSkinAtk: 0.05,
+  },
+  expedition: {
+    /** Stage power = round(base × growth^(stage − 1)). */
+    enemyPow: { base: 220, growth: 1.2 },
+    /** Win chance = clamp(0.5 + (team/enemy − 1) × slope, min, max). */
+    chance: { slope: 1.6, min: 0.04, max: 0.97 },
+    bossEvery: 5,
+    /** Reward on a win: tomes base + perStage × stage, gems base (+ boss), boss shards. */
+    reward: { tomesBase: 10, tomesPerStage: 2, gems: 5, bossGems: 20, bossShards: 5 },
+    energyCap: 10,
+    /** VIP level that adds `vipEnergyBonus` to the cap. */
+    vipEnergyLevel: 4,
+    vipEnergyBonus: 5,
+  },
+  chief: {
+    maxLevel: 60,
+    /** Level-up reward: gems perLevel.g × L, alloy perLevel.a × L. */
+    levelReward: { g: 10, a: 5 },
+    /** XP per building level gained and per quest completed (prototype `updXP`). */
+    xpPerBuildingLevel: 25,
+    xpPerQuest: 20,
+    /** Chief level that unlocks the Frost Owl by mail. */
+    owlAtLevel: 5,
+  },
+  gear: {
+    maxLevel: 40,
+    /** Quality steps every N levels (Common → Legendary). */
+    qualityEvery: 8,
+    statPerLevel: 0.5,
+    /** Boots add march speed at this multiple of the stat. */
+    spdMult: 1.2,
+    powPerLevel: 60,
+  },
+  pets: {
+    maxLevel: 30,
+    /** Feed cost = perLevel × L + base pet food. */
+    feed: { perLevel: 5, base: 5 },
+    powPerLevel: 90,
+    /** Gem price to adopt without meeting the unlock condition. */
+    adoptGems: { owl: 300, hound: 980 } as Partial<Record<PetId, number>>,
+    /** Snow Fox Forage: wood and coal per pet level. */
+    foragePerLevel: 250,
+  },
+  skins: {
+    default: 'frost' as SkinId,
+    /** Ember Lord comes only with the first top-up (M7). */
+    giftOnly: ['ember'] as SkinId[],
+    /** Gameplay bonuses (GAME_DATA keeps only the text). */
+    chopMine: { pine: 0.03 } as Partial<Record<SkinId, number>>,
+    marchSpeed: { aurora: 0.05 } as Partial<Record<SkinId, number>>,
+    troopAtk: { ember: 0.05 } as Partial<Record<SkinId, number>>,
+  },
+  /** Chief power (prototype `power`). */
+  power: {
+    furnacePerLvl: 1200,
+    buildingPerLvl: 450,
+    perSurvivor: 150,
+    heroMult: 4,
+    perWarmCell: 1.5,
+    perChiefLvl: 200,
+  },
+} as const;

@@ -1,0 +1,688 @@
+import { describe, expect, it } from 'vitest';
+import vm from 'node:vm';
+import { ARMY, DEMO_PACING, GAME_DATA, PRODUCTION_PACING } from '@thawline/content';
+import {
+  addChiefXp,
+  adoptPet,
+  afkLoot,
+  aggregate,
+  applyArmyIntent,
+  armyBonus,
+  armyIntentBody,
+  armyIntentPath,
+  ArmyError,
+  ARMY_INTENT_TYPES,
+  bannerEndsAt,
+  bannerHero,
+  batchMax,
+  buySkin,
+  chiefPower,
+  cityXp,
+  collectAfk,
+  cutTroops,
+  emptyTroops,
+  energyCap,
+  expeditionBattle,
+  feedPet,
+  fight,
+  GACHA_ODDS,
+  gearCost,
+  gearQuality,
+  gearStat,
+  grantHero,
+  healCost,
+  heroLvCap,
+  heroMul,
+  heroPow,
+  HERO_IDS,
+  levelUpHero,
+  makeArmy,
+  marchCap,
+  mulberry32,
+  newArmy,
+  recruit,
+  regenEnergy,
+  rollHero,
+  setTeam,
+  settleQueues,
+  stagePow,
+  starUpHero,
+  startHeal,
+  startTrain,
+  teamOf,
+  tiersUnlocked,
+  trainCost,
+  trainSeconds,
+  troopPow,
+  upgradeGear,
+  usePetSkill,
+  wearSkin,
+  winChance,
+  woundCap,
+  woundedShare,
+  xpNeed,
+  type ArmyCtx,
+  type ArmyData,
+  type Gear,
+  type HeroId,
+  type Troops,
+  type Wallet,
+} from '../src/index';
+import { protoBlock, protoLine } from './support/prototype';
+
+// ------------------------------------------------------------------ the prototype, in a VM
+
+interface Proto {
+  S: Record<string, unknown> & {
+    pity: number;
+    gear: Gear;
+    pets: Record<string, { lv: number }>;
+    chiefLv: number;
+    chiefXp: number;
+    gems: number;
+    alloy: number;
+    wounded: Troops;
+    afkAt: number;
+    stage: number;
+    skin: string;
+    warcry: number;
+    hlv: Record<string, number>;
+    hstar: Record<string, number>;
+    laws: string[];
+  };
+  B: Record<string, { built: boolean; lvl: number }>;
+  setNow(t: number): void;
+  setRandom(r: () => number): void;
+  heroPow(id: string): number;
+  heroMul(id: string): number;
+  rollHero(): string;
+  bannerHero(): string;
+  bannerEnds(): number;
+  fight(
+    a: Troops,
+    d: Troops,
+    ab: { atk: number; hp: number },
+    db: { atk: number; hp: number },
+  ): ReturnType<typeof fight>;
+  agg(t: Troops): ReturnType<typeof aggregate>;
+  cut(t: Troops, f: number): Troops;
+  toWounded(l: Troops, f: number): Troops;
+  makeArmy(pow: number, w: Record<string, number>, mt: number): Troops;
+  stagePow(s: number): number;
+  xpNeed(l: number): number;
+  chiefXP(n: number): void;
+  trainCost(t: number, n: number): { w: number; c: number; m: number };
+  trainTime(t: number, n: number): number;
+  healCost(): { c: { w: number; c: number; m: number }; n: number; time: number };
+  gearCost(l: number): { a: number; c: number; g: number };
+  gq(l: number): number;
+  gearStat(s: string): number;
+  armyBon(h: string | null): { atk: number; hp: number };
+  afkLoot(): { o: Record<string, number>; h: number };
+  tierMax(l: number): number;
+  batchMax(): number;
+  woundCap(): number;
+  marchCap(): number;
+}
+
+function loadProto(): Proto {
+  const src = [
+    protoLine('const TAU=Math.PI*2'),
+    'let NOW=0;const now=()=>NOW;let RNG=Math.random;Math.random=()=>RNG();',
+    'const S={pity:0,heroes:{},hlv:{},hstar:{},gear:{hood:0,coat:0,gloves:0,charm:0,boots:0,belt:0},pets:{fox:{lv:1,cd:0}},chiefLv:1,chiefXp:0,gems:0,alloy:0,wounded:{shield:[0,0,0,0],lance:[0,0,0,0],bow:[0,0,0,0]},troops:{shield:[0,0,0,0],lance:[0,0,0,0],bow:[0,0,0,0]},marches:[],afkAt:0,stage:1,skin:"frost",warcry:0,laws:[]};',
+    'const B={};const law=id=>S.laws.includes(id);const setDone=()=>false;const atLv=()=>0;',
+    'const grant=r=>{S.gems+=r.g||0;S.alloy+=r.a||0;};const mail=()=>{};const banner=()=>{};const Snd={sfx(){}};',
+    protoBlock('const HEROES={', 'const scaleCost='),
+    protoLine('function rollHero'),
+    protoBlock('const TTYPES=', '/* bonuses */'),
+    protoBlock('const GEAR=', '/* battle */'),
+    protoBlock('function agg', '/* troop icons'),
+    protoLine('const stagePow='),
+    protoBlock('const xpNeed=', 'const XPK='),
+    protoLine('function trainCost'),
+    protoLine('const trainTime='),
+    protoLine('function healCost'),
+    protoLine('const gearCost='),
+    protoLine('const AFK_MAX='),
+    protoLine('const afkRate='),
+    protoLine('function afkLoot'),
+    `out.p={S,B,setNow:t=>{NOW=t},setRandom:r=>{RNG=r},heroPow,heroMul,rollHero,bannerHero,bannerEnds,fight,agg,cut,toWounded,makeArmy,
+      stagePow,xpNeed,chiefXP,trainCost,trainTime,healCost,gearCost,gq,gearStat,armyBon,afkLoot,tierMax,batchMax,woundCap,marchCap};`,
+  ].join('\n');
+  const ctx = { out: {} as { p?: Proto } };
+  vm.runInNewContext(src, ctx);
+  return ctx.out.p!;
+}
+
+const P = loadProto();
+const T0 = 1_780_000_000_000;
+
+const ctxOf = (o: Partial<ArmyCtx> = {}): ArmyCtx => ({
+  now: T0,
+  pacing: DEMO_PACING,
+  campLv: 1,
+  infirmaryLv: 0,
+  drills: false,
+  vip: 0,
+  ...o,
+});
+const wallet = (o: Partial<Wallet> = {}): Wallet => ({
+  wood: 0,
+  coal: 0,
+  meat: 0,
+  gems: 0,
+  alloy: 0,
+  petFood: 0,
+  tomes: 0,
+  ...o,
+});
+const randTroops = (rng: () => number, max: number): Troops => {
+  const t = emptyTroops();
+  for (const k of ['shield', 'lance', 'bow'] as const)
+    for (let i = 0; i < 4; i++) t[k][i] = rng() < 0.3 ? 0 : Math.floor(rng() * max);
+  return t;
+};
+const code = (fn: () => unknown): string => {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof ArmyError) return e.code;
+    throw e;
+  }
+  return 'ok';
+};
+
+// ------------------------------------------------------------------ formulas vs the prototype
+
+describe('hero formulas', () => {
+  it('match the prototype heroPow / heroMul / lvCap for every hero, level and star', () => {
+    for (const id of HERO_IDS)
+      for (let s = 1; s <= 5; s++)
+        for (let l = 1; l <= heroLvCap(s); l += 3) {
+          P.S.hlv[id] = l;
+          P.S.hstar[id] = s;
+          expect(heroPow(id, l, s)).toBe(P.heroPow(id));
+          expect(heroMul(l, s)).toBeCloseTo(P.heroMul(id), 12);
+        }
+    expect([1, 2, 3, 4, 5].map(heroLvCap)).toEqual([20, 30, 40, 50, 60]);
+    expect(HERO_IDS).toEqual(Object.keys(GAME_DATA.heroes));
+  });
+
+  it('rolls exactly like the prototype from the same random stream', () => {
+    for (const rot of [900]) {
+      const ours = mulberry32(99);
+      P.setRandom(mulberry32(99));
+      let pity = 0;
+      P.S.pity = 0;
+      for (let i = 0; i < 6000; i++) {
+        const now = T0 + i * 7 * 60_000;
+        P.setNow(now);
+        expect(bannerHero(now, rot)).toBe(P.bannerHero());
+        expect(bannerEndsAt(now, rot)).toBe(P.bannerEnds());
+        const r = rollHero(ours, pity, bannerHero(now, rot));
+        pity = r.pity;
+        expect(r.id).toBe(P.rollHero());
+        expect(pity).toBe(P.S.pity);
+      }
+    }
+  });
+
+  it('publishes the GAME_DATA odds, keeps them over many pulls and never passes pity', () => {
+    expect(GACHA_ODDS).toMatchObject({ SSR: 0.05, SR: 0.35, R: 0.6, pity: 50, cost1: 100, cost10: 900 });
+    const rng = mulberry32(7);
+    const n = 200_000;
+    const count = { SSR: 0, SR: 0, R: 0 } as Record<string, number>;
+    let banner = 0;
+    let pity = 0;
+    let dry = 0;
+    let maxDry = 0;
+    for (let i = 0; i < n; i++) {
+      const r = rollHero(rng, pity, 'kaia');
+      pity = r.pity;
+      const rar = GAME_DATA.heroes[r.id].rar;
+      count[rar]!++;
+      if (rar === 'SSR') {
+        if (r.id === 'kaia') banner++;
+        dry = 0;
+      } else maxDry = Math.max(maxDry, ++dry);
+    }
+    expect(maxDry).toBeLessThan(50);
+    // pity lifts the SSR rate a little above the base 5%
+    expect(count.SSR! / n).toBeGreaterThan(0.05);
+    expect(count.SSR! / n).toBeLessThan(0.065);
+    expect(count.SR! / n).toBeCloseTo((0.35 * (1 - count.SSR! / n)) / 0.95, 1);
+    expect(banner / count.SSR!).toBeGreaterThan(0.7);
+  });
+});
+
+describe('troop formulas', () => {
+  it('match the prototype costs, batch, capacities and tier unlocks', () => {
+    for (let camp = 0; camp <= 15; camp++) {
+      P.B.camp = { built: camp > 0, lvl: camp };
+      P.B.infirmary = { built: camp > 0, lvl: camp };
+      P.S.chiefLv = camp + 2;
+      expect(tiersUnlocked(camp)).toBe(P.tierMax(camp));
+      expect(batchMax(camp)).toBe(P.batchMax());
+      expect(woundCap(camp)).toBe(P.woundCap());
+      expect(marchCap(camp, camp + 2)).toBe(P.marchCap());
+      for (let t = 0; t < 4; t++)
+        for (const n of [1, 7, 40, 300]) {
+          expect(trainCost(t, n)).toEqual(P.trainCost(t, n));
+          P.S.laws = [];
+          expect(trainSeconds(t, n, camp, false, DEMO_PACING.troopTrainSecondsEach)).toBeCloseTo(
+            P.trainTime(t, n),
+            9,
+          );
+          P.S.laws = ['drills'];
+          expect(trainSeconds(t, n, camp, true, DEMO_PACING.troopTrainSecondsEach)).toBeCloseTo(
+            P.trainTime(t, n),
+            9,
+          );
+        }
+    }
+    // production pacing only swaps the per-troop seconds
+    expect(trainSeconds(3, 10, 1, false, PRODUCTION_PACING.troopTrainSecondsEach)).toBe(400);
+  });
+
+  it('heals for 40% of wood and meat at 0.25 s per troop, like the prototype', () => {
+    const rng = mulberry32(3);
+    for (let i = 0; i < 50; i++) {
+      const w = randTroops(rng, 200);
+      P.S.wounded = w;
+      const p = P.healCost();
+      const o = healCost(w);
+      expect(o.cost).toEqual(p.c);
+      expect(o.n).toBe(p.n);
+      expect(o.seconds).toBeCloseTo(p.time, 9);
+    }
+  });
+});
+
+describe('battle model', () => {
+  it('replicates the prototype fight() outcome for thousands of random battles', () => {
+    const rng = mulberry32(2026);
+    let wins = 0;
+    for (let i = 0; i < 3000; i++) {
+      const a = randTroops(rng, 400);
+      const d = randTroops(rng, 400);
+      const ab = { atk: 1 + rng() * 0.6, hp: 1 + rng() * 0.4 };
+      const db = { atk: 1 + rng() * 0.6, hp: 1 + rng() * 0.4 };
+      const ours = fight(a, d, ab, db);
+      const proto = P.fight(a, d, ab, db);
+      expect(ours.win).toBe(proto.win);
+      for (const k of ['lossA', 'lossD', 'dA', 'dD', 'ratio'] as const)
+        expect(ours[k]).toBeCloseTo(proto[k], 9);
+      expect(aggregate(a)).toEqual(P.agg(a));
+      if (ours.win) wins++;
+    }
+    expect(wins).toBeGreaterThan(900);
+    expect(wins).toBeLessThan(2100);
+  });
+
+  it('follows the counter triangle: Shieldwall beats an equal force of Lancers', () => {
+    const a = emptyTroops();
+    const d = emptyTroops();
+    a.shield[0] = 100;
+    d.lance[0] = 100;
+    const one = { atk: 1, hp: 1 };
+    expect(fight(a, d, one, one).win).toBe(true);
+    expect(fight(d, a, one, one).win).toBe(false);
+    // the defender loses everything; a beaten attacker loses 75%
+    expect(fight(a, d, one, one).lossD).toBe(1);
+    expect(fight(d, a, one, one).lossA).toBe(0.75);
+  });
+
+  it('cuts losses, fills the infirmary best tiers first and builds NPC armies like the prototype', () => {
+    const rng = mulberry32(11);
+    for (let i = 0; i < 200; i++) {
+      const tr = randTroops(rng, 300);
+      const frac = rng();
+      const ours = structuredClone(tr);
+      const theirs = structuredClone(tr);
+      const lostO = cutTroops(ours, frac);
+      const lostP = P.cut(theirs, frac);
+      expect(lostO).toEqual(lostP);
+      expect(ours).toEqual(theirs);
+      const inf = Math.floor(rng() * 4);
+      P.B.infirmary = { built: inf > 0, lvl: inf };
+      P.S.wounded = emptyTroops();
+      expect(woundedShare(lostO, 0.5, woundCap(inf))).toEqual(P.toWounded(lostP, 0.5));
+      const pow = Math.floor(rng() * 20000);
+      const w = { shield: rng() * 3, lance: rng() * 3, bow: rng() * 3 + 0.1 };
+      const mt = Math.floor(rng() * 4);
+      expect(makeArmy(pow, w, mt)).toEqual(P.makeArmy(pow, w, mt));
+    }
+  });
+
+  it('computes troop bonuses (gear, hound, leader, skin, warcry) like the prototype armyBon', () => {
+    const rng = mulberry32(5);
+    for (let i = 0; i < 100; i++) {
+      const A = newArmy(T0);
+      for (const k of Object.keys(A.gear) as (keyof Gear)[]) A.gear[k] = Math.floor(rng() * 41);
+      const hound = rng() < 0.5 ? Math.floor(rng() * 30) + 1 : 0;
+      if (hound) A.pets.hound = { lv: hound, readyAt: 0 };
+      A.skin = (['frost', 'pine', 'aurora', 'ember'] as const)[Math.floor(rng() * 4)]!;
+      A.warcry = rng() < 0.5;
+      const h = HERO_IDS[Math.floor(rng() * HERO_IDS.length)]!;
+      A.heroes[h] = { lvl: 1 + Math.floor(rng() * 30), stars: 1 + Math.floor(rng() * 5), shards: 0 };
+      P.S.gear = { ...A.gear };
+      P.S.pets = hound ? { fox: { lv: 1 }, hound: { lv: hound } } : { fox: { lv: 1 } };
+      P.S.skin = A.skin;
+      P.S.warcry = A.warcry ? 1 : 0;
+      P.S.hlv[h] = A.heroes[h]!.lvl;
+      P.S.hstar[h] = A.heroes[h]!.stars;
+      const o = armyBonus(A, h);
+      const p = P.armyBon(h);
+      expect(o.atk).toBeCloseTo(p.atk, 12);
+      expect(o.hp).toBeCloseTo(p.hp, 12);
+      for (const st of ['hp', 'atk', 'spd', 'def'] as const)
+        expect(gearStat(A.gear, st)).toBeCloseTo(P.gearStat(st), 12);
+    }
+  });
+});
+
+describe('expedition, AFK, Chief and gear tables', () => {
+  it('match the prototype stage power, AFK loot, XP curve and gear costs', () => {
+    for (let s = 1; s <= 80; s++) expect(stagePow(s)).toBe(P.stagePow(s));
+    for (let L = 1; L <= 60; L++) expect(xpNeed(L)).toBe(P.xpNeed(L));
+    expect(GAME_DATA.chief.xpPerLevel.length).toBe(30);
+    for (let lv = 0; lv < 40; lv++) {
+      expect(gearCost(lv)).toEqual(P.gearCost(lv));
+      expect(gearQuality(lv)).toBe(P.gq(lv));
+    }
+    expect(gearCost(40)).toBeNull();
+    for (const stage of [1, 4, 17])
+      for (const h of [0, 0.3, 1, 5.5, 8, 30]) {
+        P.S.stage = stage;
+        P.S.afkAt = T0;
+        P.setNow(T0 + h * 3_600_000);
+        const p = P.afkLoot();
+        const o = afkLoot(stage, T0, T0 + h * 3_600_000, DEMO_PACING.afkMaxHours);
+        expect(o.hours).toBeCloseTo(p.h, 9);
+        expect(o.loot).toEqual(p.o);
+      }
+  });
+
+  it('levels the Chief like the prototype chiefXP, with gems and alloy each level', () => {
+    const rng = mulberry32(8);
+    const A = newArmy(T0);
+    const W = wallet();
+    Object.assign(P.S, { chiefLv: 1, chiefXp: 0, gems: 0, alloy: 0, pets: { fox: { lv: 1 } } });
+    for (let i = 0; i < 400; i++) {
+      const n = Math.floor(rng() * 3000);
+      addChiefXp(A, W, n);
+      P.chiefXP(n);
+      expect([A.chiefLv, A.chiefXp, W.gems, W.alloy]).toEqual([
+        P.S.chiefLv,
+        P.S.chiefXp,
+        P.S.gems,
+        P.S.alloy,
+      ]);
+    }
+  });
+
+  it('wins about as often as the power-ratio formula says', () => {
+    expect(winChance(100, 100)).toBe(0.5);
+    expect(winChance(1, 1000)).toBe(0.04);
+    expect(winChance(5000, 100)).toBe(0.97);
+    expect(winChance(125, 100)).toBeCloseTo(0.9, 12);
+  });
+});
+
+// ------------------------------------------------------------------ actions
+
+describe('hero actions', () => {
+  it('gives an unowned SR/R hero on the first recruit, then rolls; duplicates become shards', () => {
+    const A = newArmy(T0);
+    const W = wallet({ gems: 2000 });
+    const r = recruit(ctxOf(), A, W, 1, mulberry32(1));
+    expect(W.gems).toBe(1900);
+    expect(GAME_DATA.heroes[r.ids[0]!].rar).not.toBe('SSR');
+    expect(r.news).toEqual([true]);
+    expect(A.firstRecruit).toBe(true);
+    expect(A.leader).toBe(r.ids[0]);
+    expect(A.team).toEqual([r.ids[0]]);
+    const ten = recruit(ctxOf(), A, W, 10, mulberry32(2));
+    expect(W.gems).toBe(1000);
+    expect(ten.ids.length).toBe(10);
+    expect(A.counts.recruits).toBe(11);
+    const dupes = ten.news.filter((x) => !x).length;
+    const shards = HERO_IDS.reduce((s, id) => s + (A.heroes[id]?.shards ?? 0), 0);
+    expect(shards).toBe(dupes * 10);
+    expect(A.team.length).toBeLessThanOrEqual(3);
+    expect(code(() => recruit(ctxOf(), A, wallet({ gems: 50 }), 1, mulberry32(3)))).toBe('not_enough_gems');
+  });
+
+  it('guarantees the banner hero by pity and rotates the banner on the pacing profile', () => {
+    const A = newArmy(T0);
+    A.firstRecruit = true;
+    A.pity = 49;
+    const W = wallet({ gems: 100 });
+    const r = recruit(ctxOf({ pacing: PRODUCTION_PACING }), A, W, 1, () => 0.99);
+    expect(r.ids).toEqual([bannerHero(T0, PRODUCTION_PACING.bannerRotationSec)]);
+    expect(A.pity).toBe(0);
+    const week = 7 * 24 * 3600 * 1000;
+    expect(bannerHero(T0, PRODUCTION_PACING.bannerRotationSec)).not.toBe(
+      bannerHero(T0 + week, PRODUCTION_PACING.bannerRotationSec),
+    );
+  });
+
+  it('levels with 8×lvl tomes up to the star cap and stars up with 10/20/40/80 shards', () => {
+    const A = newArmy(T0);
+    grantHero(A, 'bram');
+    const W = wallet({ tomes: 8 });
+    levelUpHero(A, W, 'bram');
+    expect(A.heroes.bram!.lvl).toBe(2);
+    expect(W.tomes).toBe(0);
+    expect(code(() => levelUpHero(A, W, 'bram'))).toBe('not_enough_tomes');
+    A.heroes.bram!.lvl = 20;
+    expect(code(() => levelUpHero(A, wallet({ tomes: 1e6 }), 'bram'))).toBe('hero_max_level');
+    expect(code(() => starUpHero(A, 'bram'))).toBe('not_enough_shards');
+    A.heroes.bram!.shards = 10 + 20 + 40 + 80;
+    for (let s = 1; s < 5; s++) starUpHero(A, 'bram');
+    expect(A.heroes.bram).toMatchObject({ stars: 5, shards: 0 });
+    expect(code(() => starUpHero(A, 'bram'))).toBe('hero_max_stars');
+    expect(code(() => levelUpHero(A, W, 'sera'))).toBe('hero_not_owned');
+  });
+
+  it('sets a valid team, else fights with the three strongest heroes', () => {
+    const A = newArmy(T0);
+    for (const id of ['bram', 'oren', 'dax', 'sera'] as HeroId[]) grantHero(A, id);
+    A.team = [];
+    expect(teamOf(A)[0]).toBe('sera');
+    expect(code(() => setTeam(A, ['bram', 'bram']))).toBe('bad_team');
+    expect(code(() => setTeam(A, ['bram', 'kaia']))).toBe('hero_not_owned');
+    setTeam(A, ['oren', 'dax']);
+    expect(teamOf(A)).toEqual(['oren', 'dax']);
+  });
+});
+
+describe('troop actions', () => {
+  it('trains one batch at a time with tier unlocks and finishes on time with Chief XP', () => {
+    const A = newArmy(T0);
+    const W = wallet({ wood: 10_000, coal: 10_000, meat: 10_000 });
+    expect(code(() => startTrain(ctxOf({ campLv: 0 }), A, W, 'shield', 0, 10))).toBe('camp_required');
+    expect(code(() => startTrain(ctxOf({ campLv: 2 }), A, W, 'shield', 1, 10))).toBe('tier_locked');
+    const q = startTrain(ctxOf({ campLv: 1 }), A, W, 'bow', 0, 500);
+    expect(q.n).toBe(60); // clamped to the batch
+    expect(W.wood).toBe(10_000 - 6 * 60);
+    expect(q.endAt - q.startAt).toBe(Math.round(60 * 1.2 * 1000));
+    expect(code(() => startTrain(ctxOf(), A, W, 'bow', 0, 1))).toBe('train_busy');
+    expect(settleQueues(A, W, q.endAt - 1).trained).toBeNull();
+    const s = settleQueues(A, W, q.endAt);
+    expect(s.trained).toMatchObject({ k: 'bow', n: 60 });
+    expect(A.troops.bow[0]).toBe(40 + 60);
+    expect(A.chiefXp).toBe(12);
+    expect(code(() => startTrain(ctxOf(), A, wallet(), 'bow', 0, 1))).toBe('not_enough_resources');
+  });
+
+  it('heals every wounded troop for 40% of the cost', () => {
+    const A = newArmy(T0);
+    A.wounded.shield[1] = 100;
+    const W = wallet({ wood: 10_000, meat: 10_000 });
+    const q = startHeal(ctxOf(), A, W);
+    expect(W.wood).toBe(10_000 - 400);
+    expect(W.meat).toBe(10_000 - 320);
+    expect(q.totalMs).toBe(25_000);
+    expect(A.wounded.shield[1]).toBe(0);
+    expect(code(() => startHeal(ctxOf(), A, W))).toBe('heal_busy');
+    settleQueues(A, W, q.endAt);
+    expect(A.troops.shield[1]).toBe(100);
+    expect(code(() => startHeal(ctxOf(), A, W))).toBe('nothing_to_heal');
+  });
+});
+
+describe('expedition & AFK actions', () => {
+  it('spends energy, regenerates it on the pacing clock and pays tomes, gems and boss shards', () => {
+    const A = newArmy(T0);
+    grantHero(A, 'sera');
+    A.heroes.sera!.lvl = 20;
+    const W = wallet();
+    const ctx = ctxOf();
+    const r = expeditionBattle(ctx, A, W, () => 0.01);
+    expect(r).toMatchObject({ stage: 1, win: true, teamPow: heroPow('sera', 20, 1), enemyPow: 220 });
+    expect(r.reward).toMatchObject({ t: 12, g: 5, xp: 15 });
+    expect(A.stage).toBe(2);
+    expect(A.energy).toBe(9);
+    expect(W).toMatchObject({ tomes: 12, gems: 5 });
+    A.stage = 5;
+    const boss = expeditionBattle(ctx, A, W, () => 0.01);
+    expect(boss.boss).toBe(true);
+    expect(Object.values(boss.reward!.sh!)).toEqual([5]);
+    // a loss still spends energy and keeps the stage
+    const lose = expeditionBattle(ctx, A, W, () => 0.999);
+    expect(lose.win).toBe(false);
+    expect(A.stage).toBe(6);
+    expect(A.energy).toBe(7);
+    regenEnergy(ctxOf({ now: T0 + 90_000 * 2 + 5 }), A);
+    expect(A.energy).toBe(9);
+    regenEnergy(ctxOf({ now: T0 + 90_000 * 50 }), A);
+    expect(A.energy).toBe(10);
+    expect(energyCap(4)).toBe(15);
+    A.energy = 0;
+    A.energyAt = T0 + 90_000 * 50;
+    expect(code(() => expeditionBattle(ctxOf({ now: T0 + 90_000 * 50 }), A, W, () => 0))).toBe('no_energy');
+    expect(code(() => expeditionBattle(ctx, newArmy(T0), W, () => 0))).toBe('no_team');
+  });
+
+  it('collects AFK loot capped by the pacing profile', () => {
+    const A = newArmy(T0);
+    A.stage = 3;
+    const W = wallet();
+    expect(code(() => collectAfk(ctxOf(), A, W))).toBe('nothing_to_collect');
+    const r = collectAfk(ctxOf({ now: T0 + 20 * 3_600_000, pacing: PRODUCTION_PACING }), A, W);
+    expect(r.hours).toBe(12);
+    expect(W).toMatchObject({
+      wood: 300 * 3 * 12,
+      coal: 160 * 3 * 12,
+      meat: 200 * 3 * 12,
+      tomes: 8 * 3 * 12,
+      alloy: 3 * 3 * 12,
+    });
+    expect(A.afkAt).toBe(T0 + 20 * 3_600_000);
+  });
+});
+
+describe('Chief, gear, pets and skins', () => {
+  it('turns city progress into Chief XP after a baseline, and the owl joins at Lv.5', () => {
+    const A = newArmy(T0);
+    const W = wallet();
+    const stats = { wood: 10, mined: 0, fed: 0, rescued: 0, kills: 0, research: 0, chests: 0 };
+    expect(cityXp(A, { stats, quest: 0, buildingLevels: 1 })).toBe(0);
+    const xp = cityXp(A, {
+      stats: { ...stats, wood: 30, rescued: 2, research: 1 },
+      quest: 2,
+      buildingLevels: 3,
+    });
+    expect(xp).toBe(20 * 1 + 2 * 15 + 40 + 2 * 25 + 2 * 20);
+    const ups = addChiefXp(A, W, 120 + 158 + 209 + 276);
+    expect(ups.map((u) => u.lv)).toEqual([2, 3, 4, 5]);
+    expect(ups[3]!.owl).toBe(true);
+    expect(A.pets.owl).toEqual({ lv: 1, readyAt: 0 });
+    expect(W.gems).toBe(10 * (2 + 3 + 4 + 5));
+  });
+
+  it('upgrades gear with alloy and coal, ascending with gems every 8 levels', () => {
+    const A = newArmy(T0);
+    const W = wallet({ alloy: 1e6, coal: 1e6, gems: 39 });
+    for (let i = 0; i < 8; i++) upgradeGear(A, W, 'gloves');
+    expect(A.gear.gloves).toBe(8);
+    expect(code(() => upgradeGear(A, W, 'gloves'))).toBe('not_enough_gems');
+    W.gems = 40;
+    upgradeGear(A, W, 'gloves');
+    expect(W.gems).toBe(0);
+    A.gear.gloves = 40;
+    expect(code(() => upgradeGear(A, W, 'gloves'))).toBe('gear_max');
+    expect(code(() => upgradeGear(A, wallet(), 'hood'))).toBe('not_enough_alloy');
+  });
+
+  it('feeds, adopts and uses pets with cooldowns', () => {
+    const A = newArmy(T0);
+    const W = wallet({ petFood: 10, gems: 1000 });
+    expect(feedPet(A, W, 'fox')).toBe(2);
+    expect(W.petFood).toBe(0);
+    expect(code(() => feedPet(A, W, 'fox'))).toBe('not_enough_pet_food');
+    const s = usePetSkill(ctxOf(), A, W, 'fox');
+    expect(s.reward).toEqual({ w: 500, c: 500 });
+    expect(code(() => usePetSkill(ctxOf({ now: T0 + 599_000 }), A, W, 'fox'))).toBe('cooldown');
+    expect(code(() => usePetSkill(ctxOf(), A, W, 'hound'))).toBe('pet_not_owned');
+    adoptPet(A, W, 'hound');
+    expect(W.gems).toBe(20);
+    usePetSkill(ctxOf(), A, W, 'hound');
+    expect(A.warcry).toBe(true);
+    expect(code(() => adoptPet(A, W, 'hound'))).toBe('pet_owned');
+    expect(code(() => adoptPet(A, W, 'fox'))).toBe('pet_owned');
+  });
+
+  it('buys and wears skins; the Ember Lord is a first top-up gift only', () => {
+    const A = newArmy(T0);
+    const W = wallet({ gems: 1000 });
+    buySkin(A, W, 'pine');
+    expect(A.skin).toBe('pine');
+    expect(W.gems).toBe(520);
+    expect(code(() => buySkin(A, W, 'aurora'))).toBe('not_enough_gems');
+    expect(code(() => buySkin(A, W, 'ember'))).toBe('skin_gift_only');
+    expect(code(() => buySkin(A, W, 'pine'))).toBe('skin_owned');
+    wearSkin(A, 'frost');
+    expect(A.skin).toBe('frost');
+    expect(code(() => wearSkin(A, 'aurora'))).toBe('skin_not_owned');
+  });
+
+  it('adds up Chief power like the prototype power()', () => {
+    const A: ArmyData = newArmy(T0);
+    grantHero(A, 'sera');
+    grantHero(A, 'oren');
+    A.gear.hood = 3;
+    A.chiefLv = 4;
+    const p = chiefPower({ furnaceLvl: 3, buildingLevels: 7, survivors: 5, warmCells: 801 }, A);
+    const expected =
+      3 * 1200 +
+      7 * 450 +
+      5 * 150 +
+      (heroPow('sera', 1, 1) + heroPow('oren', 1, 1)) * 4 +
+      Math.floor(801 * 1.5) +
+      troopPow(A.troops) +
+      3 * 60 +
+      1 * 90 +
+      4 * 200;
+    expect(p.total).toBe(expected);
+    expect(p.troops).toBe(60 * 3 + 40 * 3 + 40 * 3);
+  });
+});
+
+describe('intents', () => {
+  it('map to the HANDOFF routes and dispatch to the actions', () => {
+    expect(ARMY_INTENT_TYPES.map(armyIntentPath)).toContain('/heroes/levelup');
+    expect(armyIntentPath('troops.train')).toBe('/troops/train');
+    expect(armyIntentBody({ t: 'troops.train', k: 'bow', tier: 0, n: 5 })).toEqual({
+      k: 'bow',
+      tier: 0,
+      n: 5,
+    });
+    const A = newArmy(T0);
+    const W = wallet({ gems: 480 });
+    applyArmyIntent(ctxOf(), A, W, { t: 'skins.buy', id: 'pine' });
+    expect(A.skins).toContain('pine');
+    expect(ARMY.skins.giftOnly).toEqual(['ember']);
+  });
+});

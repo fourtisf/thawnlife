@@ -7,3 +7,4 @@ export * from './city/economy';
 export * from './city/quests';
 export * from './city/survivors';
 export * from './protocol';
+export * from './army/index';

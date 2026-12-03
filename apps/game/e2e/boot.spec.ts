@@ -43,6 +43,11 @@ test('begin starts the run and the chief walks', async ({ page, isMobile }) => {
   await page.waitForFunction(() => (window as unknown as { THAW: ThawHandle }).THAW.game.started);
   await expect(page.locator('#start')).toBeHidden();
   const p0 = await city(page);
+  const moved = async () => {
+    const p = await city(page);
+    return Math.hypot(p.x - p0.x, p.y - p0.y);
+  };
+  // hold the input until the chief has walked (CI renders with software WebGL at a low frame rate)
   if (isMobile) {
     // virtual joystick: drag from a point in the lower half of the screen
     const vp = page.viewportSize()!;
@@ -51,14 +56,12 @@ test('begin starts the run and the chief walks', async ({ page, isMobile }) => {
     await page.mouse.move(sx, sy);
     await page.mouse.down();
     await page.mouse.move(sx + 60, sy, { steps: 6 });
-    await page.waitForTimeout(700);
+    await expect.poll(moved, { timeout: 8000 }).toBeGreaterThan(10);
     await page.mouse.up();
   } else {
     await page.keyboard.down('KeyD');
-    await page.waitForTimeout(700);
+    await expect.poll(moved, { timeout: 8000 }).toBeGreaterThan(10);
     await page.keyboard.up('KeyD');
   }
-  const p1 = await city(page);
-  expect(Math.hypot(p1.x - p0.x, p1.y - p0.y)).toBeGreaterThan(10);
   expect(errors).toEqual([]);
 });

@@ -1,0 +1,384 @@
+/**
+ * City screens (prototype openBuilding, openBuildMenu, openResearch, openSurvivors, openLaws,
+ * speedBtns / wireSpeed, cityTabs, hopeBox). All text via i18n; names come from GAME_DATA.
+ */
+import { CITY, GAME_DATA, t, type ResearchId } from '@thawline/content';
+import { researchSeconds, researchStep } from '@thawline/shared';
+import {
+  bLvlMax,
+  busyBuilders,
+  freeMs,
+  freePylCount,
+  freePylLimit,
+  gemCostFor,
+  lawCooldownMs,
+  maxBuilders,
+  nextPylonCost,
+  placePylon,
+  remainMs,
+  setRole,
+  signLaw,
+  speedUp,
+  startResearch,
+  startUpgrade,
+  upCost,
+  upTime,
+  type SpeedKind,
+} from '../../sim/actions';
+import type { BuildTimer, Item, ResearchQueue } from '../../sim/types';
+import { canAffordHave, costHtml, esc, fmtN, fmtT, icI } from '../format';
+import { buildingEffect, cityHopeMul, cityHopeTarget } from '../model';
+import type { ScreenHost } from './host';
+
+type Tab = 'build' | 'surv' | 'laws';
+
+function cityTabs(a: Tab): string {
+  const tab = (id: Tab, key: 'city.tab.buildings' | 'city.tab.survivors' | 'city.tab.laws') =>
+    `<button class="tab ${a === id ? 'on' : ''}" data-ct2="${id}">${esc(t(key))}</button>`;
+  return `<div class="tabs">${tab('build', 'city.tab.buildings')}${tab('surv', 'city.tab.survivors')}${tab('laws', 'city.tab.laws')}</div>`;
+}
+
+function wireCityTabs(h: ScreenHost): void {
+  for (const b of h.modal.all('[data-ct2]'))
+    b.onclick = () => {
+      const k = b.dataset.ct2;
+      if (k === 'build') h.openBuildMenu();
+      else if (k === 'surv') h.openSurvivors();
+      else h.openLaws();
+    };
+}
+
+function hopeBox(h: ScreenHost): string {
+  const c = h.city;
+  const v = Math.round(c.hope);
+  const tg = Math.round(cityHopeTarget(c));
+  const trend = tg > v ? t('city.hope.rising') : tg < v ? t('city.hope.falling') : t('city.hope.steady');
+  return `<div class="hopebox"><div class="hb-l"><span class="m-kicker">${esc(t('city.hope.title'))}</span><b class="${v < 30 ? 'low' : v > 70 ? 'high' : ''}">${v}</b><small>${esc(trend)} → ${tg}</small></div><div class="grow"><div class="tbar hope"><i style="width:${v}%"></i></div><p class="wc-sm">${esc(t('city.hope.note', { m: cityHopeMul(c).toFixed(2) }))}</p></div></div>`;
+}
+
+const have = (h: ScreenHost) => ({ wood: h.city.wood, coal: h.city.coal, meat: h.city.meat });
+
+function speedBtns(h: ScreenHost, bd: BuildTimer | ResearchQueue): string {
+  const c = h.city;
+  const r = remainMs(c, bd);
+  const out: string[] = [];
+  if (r <= freeMs(c))
+    out.push(`<button class="btn ember" data-sp="free">${esc(t('city.speed.finishFree'))}</button>`);
+  else {
+    if (c.sp5 > 0)
+      out.push(
+        `<button class="btn ghost sm" data-sp="s5">${icI('speed')} ${esc(t('city.speed.s5', { n: c.sp5 }))}</button>`,
+      );
+    if (c.sp60 > 0)
+      out.push(
+        `<button class="btn ghost sm" data-sp="s60">${icI('speed')} ${esc(t('city.speed.s60', { n: c.sp60 }))}</button>`,
+      );
+    out.push(
+      `<button class="btn ice sm" data-sp="gem">${esc(t('city.speed.finish'))} · ${icI('gem')} ${gemCostFor(r)}</button>`,
+    );
+  }
+  const note =
+    t('city.speed.freeNote', { t: fmtT(freeMs(c) / 1000) }) +
+    (c.vipLv() >= 2
+      ? t('city.speed.vip2')
+      : t('city.speed.vip2Hint', { t: fmtT(CITY.speedups.vip2FreeSec) }));
+  return `<div class="row" style="margin-top:6px">${out.join('')}</div><div class="note">${esc(note)}</div>`;
+}
+
+function wireSpeed(h: ScreenHost, bd: BuildTimer | ResearchQueue, after: () => void): void {
+  for (const b of h.modal.all('[data-sp]'))
+    b.onclick = () => {
+      speedUp(h.city, bd, b.dataset.sp as SpeedKind);
+      after();
+    };
+}
+
+// ------------------------------------------------------------------ building
+
+export function openBuilding(h: ScreenHost, id: string): void {
+  const c = h.city;
+  const b = c.B[id];
+  if (!b) return;
+  const icon = `<div class="port" style="width:76px;height:76px;background:radial-gradient(circle,#2a4a66,#0e1e2e)"><canvas data-spr="${esc(b.spr)}" width="152" height="152"></canvas></div>`;
+  let body = '';
+  const reopen = () => h.modal.reopen(() => openBuilding(h, id));
+  if (b.build) {
+    const r = remainMs(c, b.build);
+    const p = 1 - r / b.build.total;
+    body = `<div class="sec">${esc(b.build.first ? t('city.building.underConstruction') : t('city.building.upgradingTo', { lvl: b.build.toLvl }))}</div><div style="font:900 26px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" id="bTime">${fmtT(r / 1000)}</div><div class="tbar"><i id="bBar" style="width:${p * 100}%"></i></div>${speedBtns(h, b.build)}`;
+  } else {
+    const cost = upCost(b);
+    const max = bLvlMax(c, b);
+    const at = b.lvl >= max || !cost;
+    const kv = (k: string, v: string | number) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
+    const extra =
+      b.kind === 'furnace'
+        ? kv(t('city.building.fuel'), `${c.fuel} / ${c.fuelMax()}`) + kv(t('city.building.heatPower'), b.lvl)
+        : b.kind === 'pylon'
+          ? kv(t('city.building.coalBuffer'), `${b.buf} / ${CITY.pylon.bufferMax}`) +
+            kv(t('city.building.heatPower'), b.lvl + 1)
+          : b.kind === 'shelter'
+            ? kv(t('city.building.survivors'), `${c.workers.length} / ${c.survCap()}`)
+            : b.kind === 'infirmary'
+              ? kv(t('city.building.sickNow'), c.workers.filter((w) => w.sick).length)
+              : '';
+    const featureBtns = (): string =>
+      (b.kind === 'lab'
+        ? `<button class="btn ice" id="bRes">${esc(t('city.building.research'))}</button>`
+        : '') +
+      (b.kind === 'camp' && b.built
+        ? `<button class="btn ice" id="bTrain">${esc(t('city.building.train'))}</button>`
+        : '') +
+      (b.kind === 'fish'
+        ? `<button class="btn ice" id="bFish">${esc(t('city.building.fish'))}</button>`
+        : '');
+    const next = at
+      ? b.kind === 'furnace' || !cost
+        ? '—'
+        : t('city.building.furnaceFirst')
+      : buildingEffect(c, b.kind, b.lvl + 1);
+    body = `<div class="kv">${kv(t('city.building.now', { lvl: b.lvl }), buildingEffect(c, b.kind, b.lvl))}${kv(at ? t('city.building.maxLevel') : t('city.building.next', { lvl: b.lvl + 1 }), next)}${extra}</div>`;
+    if (!at && cost) {
+      body += `<div class="sec">${esc(t('city.building.upgradeCost'))}</div><div class="costs">${costHtml(cost, have(h))}<span class="cost">⏱ ${fmtT(upTime(c, b))}</span></div>
+    <div class="row"><button class="btn ember" id="bUp" ${canAffordHave(cost, have(h)) ? '' : 'disabled'}>${esc(t('city.building.upgradeTo', { lvl: b.lvl + 1 }))}</button>${featureBtns()}</div>
+    <div class="note">${esc(t('city.building.builders', { busy: busyBuilders(c), max: maxBuilders(c) }))}${b.kind !== 'furnace' ? esc(t('city.building.capNote')) : ''}</div>`;
+    } else {
+      const fb = featureBtns();
+      if (fb) body += `<div class="row">${fb}</div>`;
+    }
+  }
+  const kicker = b.frozen ? t('city.building.frozen') : t('city.building.kicker');
+  const title = esc(b.name) + (b.built ? ' · ' + esc(t('city.lv', { lvl: b.lvl })) : '');
+  const desc = b.desc || (b.kind === 'furnace' ? t('city.building.furnaceDesc') : '');
+  const html = `<div style="display:flex;gap:14px;align-items:center">${icon}<div><div class="m-kicker">${esc(kicker)}</div><h2>${title}</h2><p class="sub">${esc(desc)}</p></div></div>${body}`;
+  const bd = b.build;
+  h.modal.open(
+    html,
+    null,
+    bd
+      ? () => {
+          if (!b.build) {
+            reopen();
+            return;
+          }
+          const r = remainMs(c, b.build);
+          const tm = h.modal.$('bTime');
+          if (tm) {
+            tm.textContent = fmtT(r / 1000);
+            h.modal.$('bBar')!.style.width = (1 - r / b.build.total) * 100 + '%';
+          }
+        }
+      : null,
+  );
+  if (bd) wireSpeed(h, bd, reopen);
+  const u = h.modal.$('bUp');
+  if (u)
+    u.onclick = () => {
+      if (startUpgrade(c, b)) reopen();
+    };
+  const rs = h.modal.$('bRes');
+  if (rs) rs.onclick = () => h.openResearch();
+  const tr = h.modal.$('bTrain');
+  if (tr) tr.onclick = () => h.comingSoon(t('city.feature.troops'));
+  const fi = h.modal.$('bFish');
+  if (fi) fi.onclick = () => h.comingSoon(t('city.feature.fishing'));
+}
+
+// ------------------------------------------------------------------ build menu
+
+export function openBuildMenu(h: ScreenHost): void {
+  const c = h.city;
+  const n = freePylCount(c);
+  const lim = freePylLimit(c);
+  const cost = nextPylonCost(c);
+  const rows = c.plots
+    .map((b) => {
+      const st = b.built
+        ? t('city.build.built', { lvl: b.lvl })
+        : b.build
+          ? t('city.build.underConstruction')
+          : !c.plotUnlocked(b)
+            ? t('city.build.unlocksAt', { n: (b.unlockQ ?? 0) + 1 })
+            : !c.plotLand(b)
+              ? t('city.build.frozen')
+              : t('city.build.ready');
+      return `<div class="li"><canvas class="lic" data-spr="${esc(b.spr)}" width="80" height="80"></canvas><div class="grow"><h4>${esc(b.name)}</h4><p>${esc(st)}</p></div><button class="btn ghost sm" data-loc="${esc(b.id)}">${esc(t('city.build.show'))}</button></div>`;
+    })
+    .join('');
+  const full = n >= lim;
+  const html = `<div class="m-kicker">${esc(t('city.kicker'))}</div><h2>${esc(t('city.build.title'))}</h2>${cityTabs('build')}<p class="sub">${esc(t('city.build.sub', { busy: busyBuilders(c), max: maxBuilders(c) }))}</p>
+  <div class="feat" style="margin-top:14px"><h3>${esc(t('city.build.pylonTitle'))}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">${esc(t('city.build.pylonText', { n, lim }))}</div><div class="costs" style="margin-top:10px">${costHtml(cost, have(h))}</div>
+  <button class="btn ember" id="placeP" ${full ? 'disabled' : ''}>${esc(full ? t('city.build.limit', { lvl: (n + 1) * 2 }) : t('city.build.placeHere'))}</button></div>
+  <div class="sec">${esc(t('city.build.town'))}</div><div class="list">${rows}</div>${!c.builder2 && c.vipLv() < 3 ? `<div class="note">${esc(t('city.build.twoBuilders'))}</div>` : ''}`;
+  h.modal.open(html);
+  wireCityTabs(h);
+  h.modal.$('placeP')!.onclick = () => {
+    if (placePylon(c)) h.modal.close();
+  };
+  for (const btn of h.modal.all('[data-loc]'))
+    btn.onclick = () => {
+      const o = c.B[btn.dataset.loc!];
+      if (!o) return;
+      h.locateAt(o.x, o.y - 20, 14);
+      h.modal.close();
+      h.toast(t('city.toast.arrowTo', { name: esc(o.name) }), 'good');
+    };
+}
+
+// ------------------------------------------------------------------ research
+
+const RESEARCH = GAME_DATA.research;
+const RES_IDS = Object.keys(RESEARCH) as ResearchId[];
+
+export function openResearch(h: ScreenHost): void {
+  const c = h.city;
+  const lab = c.B.lab;
+  if (!lab?.built) {
+    h.toast(t('city.toast.needLab'), 'bad');
+    return;
+  }
+  const branches = new Map<string, ResearchId[]>();
+  for (const id of RES_IDS) {
+    const br = RESEARCH[id].branch;
+    if (!branches.has(br)) branches.set(br, []);
+    branches.get(br)!.push(id);
+  }
+  const dax = { dax: c.hero === 'dax' };
+  const node = (id: ResearchId): string => {
+    const R = RESEARCH[id];
+    const L = c.res[id];
+    const nx = L + 1;
+    const maxed = L >= R.max;
+    const act = c.resQ?.id === id;
+    const step = researchStep(id, L);
+    const lock = nx > lab.lvl;
+    const desc = R.levels[Math.max(0, (maxed ? L : nx) - 1)]?.effect ?? '';
+    const head = `<h4>${esc(R.name)}</h4><div class="lv">${esc(t('city.research.lv', { lvl: L, max: R.max }))}</div><p>${esc(desc)}</p>`;
+    if (maxed || !step)
+      return `<div class="rnode">${head}<button class="btn ghost" disabled>${esc(t('city.research.maxed'))}</button></div>`;
+    if (act)
+      return `<div class="rnode on">${head}<button class="btn ghost" disabled>${esc(t('city.research.active'))}</button></div>`;
+    const k = step.cost;
+    const own = { w: c.wood, c: c.coal, m: c.meat };
+    const mc =
+      (['w', 'c', 'm'] as const)
+        .map(
+          (key) =>
+            `<span class="${own[key] >= k[key] ? '' : 'no'}">${icI({ w: 'wood', c: 'coal', m: 'meat' }[key])}${fmtN(k[key])}</span>`,
+        )
+        .join('') + `<span>⏱${fmtT(researchSeconds(id, L, lab.lvl, dax))}</span>`;
+    const dis = lock || !!c.resQ || !canAffordHave(k, have(h));
+    return `<div class="rnode">${head}<div class="mc">${mc}</div><button class="btn ${lock ? 'ghost' : 'ember'}" data-rs="${id}" ${dis ? 'disabled' : ''}>${esc(lock ? t('city.research.needLab', { lvl: nx }) : t('city.research.start'))}</button></div>`;
+  };
+  const q = c.resQ;
+  const qName = q ? (RESEARCH[q.id as ResearchId]?.name ?? q.id) : '';
+  const top = q
+    ? `<div class="li" style="margin-top:12px"><div class="grow"><h4>${esc(t('city.research.researching', { name: qName, lvl: q.toLvl }))}</h4><div class="tbar"><i id="rBar" style="width:${(1 - remainMs(c, q) / q.total) * 100}%"></i></div><p id="rTime">${esc(t('city.research.left', { t: fmtT(remainMs(c, q) / 1000) }))}</p></div></div>${speedBtns(h, q)}`
+    : '';
+  const cols = [...branches.entries()]
+    .map(([br, ids]) => `<div class="rcolm"><h5>${esc(br)}</h5>${ids.map(node).join('')}</div>`)
+    .join('');
+  const html = `<div class="m-kicker">${esc(t('city.research.kicker', { lvl: lab.lvl }))}</div><h2>${esc(t('city.research.title'))}</h2><p class="sub">${esc(t('city.research.sub'))}</p>${top}
+  <div class="rgrid" style="margin-top:14px">${cols}</div>`;
+  const reopen = () => h.modal.reopen(() => openResearch(h));
+  h.modal.open(
+    html,
+    null,
+    q
+      ? () => {
+          if (!c.resQ) {
+            reopen();
+            return;
+          }
+          const r = remainMs(c, c.resQ);
+          const tm = h.modal.$('rTime');
+          if (tm) {
+            tm.textContent = t('city.research.left', { t: fmtT(r / 1000) });
+            h.modal.$('rBar')!.style.width = (1 - r / c.resQ.total) * 100 + '%';
+          }
+        }
+      : null,
+  );
+  if (q) wireSpeed(h, q, reopen);
+  for (const b of h.modal.all('[data-rs]'))
+    b.onclick = () => {
+      startResearch(c, b.dataset.rs as ResearchId);
+      reopen();
+    };
+}
+
+// ------------------------------------------------------------------ survivors
+
+const TRAITS = GAME_DATA.survivors.traits as Record<string, string>;
+
+export function openSurvivors(h: ScreenHost): void {
+  const c = h.city;
+  const cap = c.survCap();
+  const rows = c.workers
+    .map((w, k) => {
+      const st = w.sick
+        ? t('city.surv.sick')
+        : k >= cap
+          ? t('city.surv.noBed')
+          : w.state === 'work'
+            ? t('city.surv.working')
+            : w.state === 'back'
+              ? t('city.surv.hauling')
+              : t('city.surv.walking');
+      const job = (r: Item, key: 'city.surv.wood' | 'city.surv.coal') =>
+        `<button class="${w.role === r ? 'on' : ''}" data-job="${k}:${r}">${icI(r)} ${esc(t(key))}</button>`;
+      return `<div class="li sv"><span class="sv-av" style="background:${esc(w.col)}">${esc(w.name[0] ?? '?')}</span><div class="grow"><h4>${esc(w.name)} <span class="trait">${esc(w.trait)}</span></h4><p>${esc(TRAITS[w.trait] ?? '')} · <b class="${w.sick || k >= cap ? 'bad' : ''}">${esc(st)}</b></p></div><div class="seg">${job('wood', 'city.surv.wood')}${job('coal', 'city.surv.coal')}</div></div>`;
+    })
+    .join('');
+  const sick = c.workers.filter((w) => w.sick).length;
+  const html = `<div class="m-kicker">${esc(t('city.kicker'))}</div><h2>${esc(t('city.surv.title'))}</h2>${cityTabs('surv')}${hopeBox(h)}<div class="kv"><div><span>${esc(t('city.surv.count'))}</span><b>${esc(t('city.surv.beds', { n: c.workers.length, cap }))}</b></div><div><span>${esc(t('city.surv.sickLabel'))}</span><b>${sick}</b></div></div>
+    <div class="list">${rows || `<p class="sub center">${esc(t('city.surv.none'))}</p>`}</div>`;
+  h.modal.open(html);
+  wireCityTabs(h);
+  for (const b of h.modal.all('[data-job]'))
+    b.onclick = () => {
+      const [k, r] = (b.dataset.job ?? '').split(':');
+      setRole(c, Number(k), r as Item);
+      h.modal.reopen(() => openSurvivors(h));
+    };
+}
+
+// ------------------------------------------------------------------ laws
+
+type LawDef = (typeof GAME_DATA.laws)[number] & { x?: string };
+const LAWS = GAME_DATA.laws as readonly LawDef[];
+
+export function openLaws(h: ScreenHost): void {
+  const c = h.city;
+  const cd = lawCooldownMs(c);
+  const mins = Math.round(c.pacing.lawCooldownSec / 60);
+  const sub =
+    esc(t('city.laws.sub', { n: mins })) + (cd ? ' ' + t('city.laws.next', { t: esc(fmtT(cd / 1000)) }) : '');
+  const cards = LAWS.map((l) => {
+    const on = c.laws.has(l.id);
+    const blockedBy = l.x && c.laws.has(l.x) ? LAWS.find((x) => x.id === l.x) : undefined;
+    const tail = on
+      ? `<span class="pill2 good">${esc(t('city.laws.inForce'))}</span>`
+      : blockedBy
+        ? `<span class="pill2 bad">${esc(t('city.laws.blockedBy', { name: blockedBy.n }))}</span>`
+        : `<button class="btn ${cd ? 'ghost' : 'ember'} sm" data-law="${esc(l.id)}" ${cd ? 'disabled' : ''}>${esc(t('city.laws.sign'))}</button>`;
+    return `<div class="lawc ${on ? 'on' : ''} ${blockedBy ? 'blocked' : ''}"><span class="law-ic">${esc(l.ic)}</span><b>${esc(l.n)}</b><small>${esc(l.d)}</small>${tail}</div>`;
+  }).join('');
+  const html = `<div class="m-kicker">${esc(t('city.kicker'))}</div><h2>${esc(t('city.laws.title'))}</h2>${cityTabs('laws')}${hopeBox(h)}<p class="sub">${sub}</p>
+  <div class="laws">${cards}</div>`;
+  const reopen = () => h.modal.reopen(() => openLaws(h));
+  h.modal.open(
+    html,
+    null,
+    cd
+      ? () => {
+          if (c.lawCD <= c.now()) reopen();
+        }
+      : null,
+  );
+  wireCityTabs(h);
+  for (const b of h.modal.all('[data-law]'))
+    b.onclick = () => {
+      if (signLaw(c, b.dataset.law!)) reopen();
+    };
+}

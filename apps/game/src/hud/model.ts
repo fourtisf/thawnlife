@@ -1,0 +1,275 @@
+/**
+ * Pure HUD view-model helpers derived from the simulation (prototype updHUD maths, `power`,
+ * `guideTarget`, quest progress text, BDEF `eff` strings). No DOM: unit-tested headless.
+ */
+import { CITY, GAME_DATA, QUEST_BINDINGS, t, type I18nKey } from '@thawline/content';
+import {
+  C,
+  D2,
+  HX,
+  HY,
+  clamp,
+  formula,
+  furnaceRadiusTiles,
+  hopeMul,
+  hopeTarget,
+  prodMul,
+  pylonRadiusTiles,
+} from '@thawline/shared';
+import type { City } from '../sim/city';
+import { hopeInputs } from '../sim/systems';
+import type { Building } from '../sim/types';
+import { canSkipQuest } from '../sim/quests-extra';
+import { fmtT } from './format';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+export interface Locate extends Point {
+  /** Game time (City.time) until which the arrow points here. */
+  until: number;
+}
+
+/** 0 at noon … 1 at midnight (prototype `nightAmt`). */
+export const nightAmt = (day: number): number => (1 - Math.cos(day * Math.PI * 2)) / 2;
+
+export function dayPhaseKey(day: number): I18nKey {
+  const n = nightAmt(day);
+  return n < 0.25
+    ? 'hud.phase.day'
+    : n < 0.6
+      ? day < 0.5
+        ? 'hud.phase.dusk'
+        : 'hud.phase.dawn'
+      : 'hud.phase.night';
+}
+
+/** Displayed town temperature in °C (prototype updHUD). */
+export function temperature(c: City): number {
+  const storm = c.bliz.state === 'storm';
+  return c.fuel > 0
+    ? 2 + c.furnace.lvl * 4 + (c.overdrive > 0 ? 8 : 0) - (storm ? 16 : 0)
+    : storm
+      ? -34
+      : -21;
+}
+
+const RARITY = GAME_DATA.heroRules.rarityPowerMult as Record<string, number>;
+/** Hero power at its current level/stars. Levels and stars arrive in M3: level 1, 1 star. */
+export const heroPower = (id: string): number => {
+  const h = (GAME_DATA.heroes as Record<string, { rar: string }>)[id];
+  return h ? Math.round(100 * (RARITY[h.rar] ?? 1)) : 0;
+};
+
+/** Chief power (prototype `power`). Troops, gear, pets and Chief levels are 0 / level 1 in M1. */
+export function power(c: City): number {
+  let p = c.furnace.lvl * 1200;
+  for (const b of Object.values(c.B)) if (b.built && b.kind !== 'furnace') p += 450 * b.lvl;
+  p += c.workers.length * 150;
+  for (const id of c.heroes) p += heroPower(id) * 4;
+  p += Math.floor(c.warmN * 1.5);
+  const chiefLv = 1;
+  return p + chiefLv * 200;
+}
+
+/** Building whose context button shows when the Chief stands near it (prototype ctxB). */
+export function contextBuilding(c: City): Building | null {
+  const P = c.P;
+  let best: Building | null = null;
+  let bd = 1e12;
+  for (const b of Object.values(c.B)) {
+    if (!b.built && !b.build) continue;
+    const rad = b.kind === 'furnace' ? 175 : Math.max(95, b.fw * 0.75 + 45);
+    const d = D2(P.x, P.y, b.x, b.y - 10);
+    if (d < rad * rad && d < bd) {
+      bd = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+export const cityProdMul = (c: City): number =>
+  prodMul({
+    monthlyCard: c.monthly,
+    vipLvl: c.vipLv(),
+    sawsLvl: c.res.saws,
+    laws: c.laws,
+    hope: c.hope,
+    lighthouseSet: false,
+    pumpStory: false,
+    allianceHearthLvl: 0,
+  });
+
+export const cityHopeTarget = (c: City): number => hopeTarget(hopeInputs(c));
+export const cityHopeMul = (c: City): number => hopeMul(c.hope);
+
+/** War Camp troop tier unlocked at a camp level (prototype `tierMax`). */
+const tierMax = (L: number): number => (L >= 9 ? 4 : L >= 6 ? 3 : L >= 3 ? 2 : L >= 1 ? 1 : 0);
+
+/** Effect line for a building at level L (prototype BDEF[kind].eff). */
+export function buildingEffect(c: City, kind: string, L: number): string {
+  const P = CITY.production;
+  const perMin = (perSec: number) => Math.round(Math.round(perSec * 60) * L * cityProdMul(c));
+  switch (kind) {
+    case 'furnace':
+      return t('city.eff.furnace', {
+        r: Math.round(furnaceRadiusTiles(L) * C),
+        p: L,
+        f: GAME_DATA.meta.fuelTank[clamp(L, 1, 15) - 1] ?? 0,
+      });
+    case 'sawmill':
+      return t('city.eff.sawmill', { n: perMin(P.sawmillPerSecPerLvl) });
+    case 'hunter':
+      return t('city.eff.hunter', { n: perMin(P.hunterPerSecPerLvl) });
+    case 'drill':
+      return t('city.eff.drill', { n: perMin(P.drillPerSecPerLvl) });
+    case 'shelter':
+      return t('city.eff.shelter', { n: CITY.survivors.bedsPerShelterLvl * L });
+    case 'fish':
+      return t('city.eff.fish', { bait: 8 + 2 * L, rare: 15 * (L - 1) });
+    case 'camp':
+      return t('city.eff.camp', { n: 40 + 20 * L, tier: tierMax(L), spd: 8 * (L - 1) });
+    case 'tower':
+      return t('city.eff.tower', {
+        dmg: CITY.towers.dmgBase + L + c.res.arrows,
+        r: CITY.towers.rangeBase + CITY.towers.rangePerLvl * L,
+      });
+    case 'pylon':
+      return t('city.eff.pylon', { r: Math.round(pylonRadiusTiles(L, c.res.pipes) * C), p: L + 1 });
+    case 'lab':
+      return t('city.eff.lab', { n: Math.round(CITY.research.labSpeedPerLvl * 100 * L), lvl: L });
+    case 'infirmary':
+      return t('city.eff.infirmary', { n: formula.healTime(L) });
+    default:
+      return '';
+  }
+}
+
+// ------------------------------------------------------------------ quests & guide
+
+export interface QuestView {
+  /** "3 / 43" or "✓" when the list is finished. */
+  num: string;
+  text: string;
+  /** Progress bar 0..100. */
+  pct: number;
+  prog: string;
+  hint: string;
+  reward: (typeof GAME_DATA.quests)[number]['reward'] | null;
+  /** The quest measures a system that is not in this build: offer Skip. */
+  skippable: boolean;
+}
+
+export function questView(c: City): QuestView {
+  const q = GAME_DATA.quests[c.quest];
+  const total = GAME_DATA.quests.length;
+  if (!q) {
+    const p = c.pct();
+    return {
+      num: '✓',
+      text: t('city.quest.allDone'),
+      pct: p,
+      prog: p.toFixed(1) + '%',
+      hint: '',
+      reward: null,
+      skippable: false,
+    };
+  }
+  const v = clamp(c.questValue(), 0, q.target);
+  const suffix = q.text.includes('%') ? '%' : q.text.includes('150K') ? 'K' : '';
+  const skippable = canSkipQuest(c);
+  const hint = skippable ? t('city.quest.laterHint') : q.hint || t('hud.quest.followArrow');
+  return {
+    num: `${c.quest + 1} / ${total}`,
+    text: q.text,
+    pct: (v / q.target) * 100,
+    prog: `${v} / ${q.target}${suffix}`,
+    hint,
+    reward: q.reward,
+    skippable,
+  };
+}
+
+const nearestOf = <T extends Point>(c: City, arr: readonly T[], f: (o: T) => boolean): Point | null => {
+  let best: T | null = null;
+  let bd = 1e12;
+  for (const o of arr) {
+    if (!f(o)) continue;
+    const d = D2(c.P.x, c.P.y, o.x, o.y);
+    if (d < bd) {
+      bd = d;
+      best = o;
+    }
+  }
+  return best ? { x: best.x, y: best.y - 24 } : null;
+};
+
+const FURNACE_TGT: Point = { x: HX, y: HY + 40 };
+
+/** Where the guide arrow points (prototype `guideTarget` + each quest's `tgt`). */
+export function guideTarget(c: City, locate: Locate | null): Point | null {
+  if (locate && c.time < locate.until) return { x: locate.x, y: locate.y };
+  if (c.qDone) return null;
+  const b = QUEST_BINDINGS[c.quest];
+  if (!b || !GAME_DATA.quests[c.quest]) return null;
+  const m = b.metric;
+  if (m.m === 'stat' && m.key === 'wood') {
+    if (c.carry.length >= 8) {
+      const z = c.feedZone();
+      return { x: z.x, y: z.y };
+    }
+    return nearestOf(c, c.trees, (o) => c.treeReady(o));
+  }
+  if (m.m === 'stat' && m.key === 'fed') {
+    if (c.carry.includes('coal')) {
+      const z = c.feedZone();
+      return { x: z.x, y: z.y };
+    }
+    return nearestOf(c, c.coals, (o) => c.coalReady(o));
+  }
+  if (m.m === 'stat' && m.key === 'rescued') return nearestOf(c, c.ices, (o) => !o.done);
+  if (m.m === 'hasHero') return { x: c.pod.x, y: c.pod.y - 30 };
+  if (m.m === 'stat' && m.key === 'deep') {
+    const d = c.deeps
+      .filter((z) => !z.done)
+      .sort((a, z) => a.need - z.need || D2(a.x, a.y, HX, HY) - D2(z.x, z.y, HX, HY))[0];
+    return d ? { x: d.x, y: d.y } : null;
+  }
+  if (!b.target) return null;
+  if (b.target === 'furnace') return { ...FURNACE_TGT };
+  const tb = c.B[b.target];
+  if (!tb) return null;
+  return { x: tb.x, y: tb.y - (b.target === 'fishhut' ? 30 : 20) };
+}
+
+/** Timer chip label for the top row (prototype renderTrow). */
+export interface TimerChip {
+  key: string;
+  cls: string;
+  label: string;
+  time: string;
+}
+export function timerChips(c: City, max: number): TimerChip[] {
+  const out: TimerChip[] = [];
+  const now = c.now();
+  for (const b of Object.values(c.B))
+    if (b.build && !b.build.first)
+      out.push({
+        key: 'b:' + b.id,
+        cls: '',
+        label: `🔨 ${b.name}`,
+        time: fmtT(Math.max(0, b.build.endAt - now) / 1000),
+      });
+  if (c.resQ) {
+    const name = GAME_DATA.research[c.resQ.id as keyof typeof GAME_DATA.research]?.name ?? c.resQ.id;
+    out.push({
+      key: 'res',
+      cls: '',
+      label: `🧪 ${name}`,
+      time: fmtT(Math.max(0, c.resQ.endAt - now) / 1000),
+    });
+  }
+  return out.slice(0, max);
+}

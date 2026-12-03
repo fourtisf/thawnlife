@@ -1,20 +1,22 @@
-import { Application, Text } from 'pixi.js';
-import { GAME_DATA } from '@thawline/content';
+import './styles/main.css';
+import { Game } from './game';
+import { LocalCityRepository } from './sim/save';
+
+declare const __APP_VERSION__: string;
 
 async function boot(): Promise<void> {
-  const app = new Application();
-  await app.init({ background: '#06101b', resizeTo: window, antialias: true });
-  document.getElementById('app')!.appendChild(app.canvas);
-  const title = new Text({
-    text: GAME_DATA.meta.name,
-    style: { fill: '#e8f3ff', fontSize: 48, fontFamily: 'Georgia', letterSpacing: 6 },
+  const root = document.getElementById('app')!;
+  const params = new URLSearchParams(location.search);
+  const profile = params.get('pacing') === 'demo' ? 'demo' : 'production';
+  const seedParam = params.get('seed');
+  const game = await Game.create({
+    root,
+    version: __APP_VERSION__,
+    profile,
+    repo: new LocalCityRepository(),
+    seed: seedParam ? Number(seedParam) | 0 : undefined,
   });
-  title.anchor.set(0.5);
-  const place = () => title.position.set(app.screen.width / 2, app.screen.height / 2);
-  place();
-  app.renderer.on('resize', place);
-  app.stage.addChild(title);
-  (window as unknown as { __THAW_READY__: boolean }).__THAW_READY__ = true;
+  (window as unknown as { THAW: unknown }).THAW = game.debugHandle();
 }
 
 void boot();

@@ -1,0 +1,581 @@
+/**
+ * DOM HUD controller (prototype updHUD, renderTrow, toast, banner, fly icons, start screen and
+ * button wiring). Reads the simulation every frame; player actions go through `sim/actions`.
+ *
+ * M1 covers the city. Buttons for systems that ship later (heroes, troops, world map, battle,
+ * alliance, mail, events, pass, shop, daily gift, first top-up, VIP, profile) keep the
+ * prototype layout and open a "coming in a later update" sheet.
+ */
+import { GAME_DATA, t } from '@thawline/content';
+import { clamp, lerp } from '@thawline/shared';
+import { Snd } from '../core/audio';
+import {
+  chiefPortrait,
+  fillIcons,
+  heroPortrait,
+  type IconAtlas,
+  type SpriteAtlasSPR,
+} from '../render/painters';
+import { bLvlMax, remainMs, useSkill, type SkillId } from '../sim/actions';
+import type { City } from '../sim/city';
+import type { BannerKind, ToastKind } from '../sim/presenter';
+import { skipQuest } from '../sim/quests-extra';
+import type { OfflineReport } from '../sim/save';
+import type { Building, Reward } from '../sim/types';
+import { FlyLayer } from './fly';
+import { esc, fmtN, fmtT, rewardHtml } from './format';
+import { Modal } from './modal';
+import {
+  contextBuilding,
+  dayPhaseKey,
+  guideTarget,
+  power,
+  questView,
+  temperature,
+  timerChips,
+  type Locate,
+  type Point,
+} from './model';
+import { openBuilding, openBuildMenu, openLaws, openResearch, openSurvivors } from './screens/city';
+import type { ScreenHost } from './screens/host';
+import { showComingSoon, showStormResult, showWelcome, type StormReward } from './screens/results';
+
+export interface HudDeps {
+  city: City;
+  atlas: { ICON: IconAtlas; SPR: SpriteAtlasSPR };
+  drawMinimap(canvas: HTMLCanvasElement): void;
+  worldToScreen(x: number, y: number): { x: number; y: number };
+  /** Start screen buttons. */
+  onBegin(): void;
+  onNewGame(): void;
+  /** Persist now (after purchases/modals). */
+  save(): void;
+  version: string;
+}
+
+/** Later-milestone features reachable from the HUD, keyed by the i18n feature name. */
+type Feature =
+  | 'city.feature.heroes'
+  | 'city.feature.troops'
+  | 'city.feature.world'
+  | 'city.feature.battle'
+  | 'city.feature.alliance'
+  | 'city.feature.mail'
+  | 'city.feature.events'
+  | 'city.feature.pass'
+  | 'city.feature.shop'
+  | 'city.feature.daily'
+  | 'city.feature.firstTopUp'
+  | 'city.feature.vip'
+  | 'city.feature.profile'
+  | 'city.feature.rank'
+  | 'city.feature.fishing';
+
+const HUD_TICK = 0.08;
+const MINI_TICK = 0.25;
+const TROW_TICK = 0.5;
+const NARROW = 760;
+
+export class Hud implements ScreenHost {
+  readonly city: City;
+  readonly modal: Modal;
+  readonly fly: FlyLayer;
+  private readonly root: HTMLElement;
+  private readonly deps: HudDeps;
+  private readonly els = new Map<string, HTMLElement>();
+  private started = false;
+  private locate: Locate | null = null;
+  private ctxB: Building | null = null;
+  private disp = { w: 0, c: 0, g: 0, m: 0 };
+  private hudT = 0;
+  private miniT = 0;
+  private trowT = 0;
+  private shownHero: string | null = null;
+  private trowKey = '';
+  private qRewKey = '';
+
+  constructor(root: HTMLElement, deps: HudDeps) {
+    this.root = root;
+    this.deps = deps;
+    this.city = deps.city;
+    this.modal = new Modal(root, deps.atlas);
+    this.fly = new FlyLayer(root, deps.atlas);
+    const c = this.city;
+    this.disp = { w: c.wood, c: c.coal, g: c.gems, m: c.meat };
+    fillIcons(root, deps.atlas);
+    const av = this.$('avC');
+    if (av instanceof HTMLCanvasElement) chiefPortrait(av);
+    this.addQuestSkip();
+    this.wire();
+    this.hookCity();
+  }
+
+  // ------------------------------------------------------------------ public API
+
+  /** True while a modal/sheet is open: the simulation pauses (prototype `S.paused`). */
+  get paused(): boolean {
+    return this.modal.isOpen;
+  }
+
+  get isStarted(): boolean {
+    return this.started;
+  }
+
+  toast(html: string, kind: ToastKind = ''): void {
+    const box = this.$('toasts');
+    if (!box) return;
+    const d = document.createElement('div');
+    d.className = 'glass toast ' + (kind || '');
+    d.innerHTML = '<span class="tw">' + html + '</span>';
+    box.appendChild(d);
+    fillIcons(d, this.deps.atlas);
+    while (box.children.length > 4) box.removeChild(box.firstChild!);
+    setTimeout(() => {
+      d.classList.add('out');
+      setTimeout(() => d.remove(), 400);
+    }, 2900);
+  }
+
+  banner(title: string, sub: string, kind: BannerKind = ''): void {
+    const b = this.$('banner');
+    if (!b) return;
+    this.$('bnT')!.textContent = title;
+    this.$('bnS')!.textContent = sub || '';
+    b.className = '';
+    void b.offsetWidth;
+    b.className = 'show ' + (kind || '');
+  }
+
+  flyIcon(type: string, worldX: number, worldY: number, delayMs = 0): void {
+    if (!this.started) return;
+    const p = this.deps.worldToScreen(worldX, worldY);
+    this.fly.fly(type, p.x, p.y, delayMs);
+  }
+
+  packFull(): void {
+    const pk = this.$('pack');
+    if (!pk) return;
+    pk.classList.remove('full');
+    void pk.offsetWidth;
+    pk.classList.add('full');
+  }
+
+  bump(res: 'wood' | 'coal' | 'meat' | 'gems'): void {
+    const p = this.$(res)?.parentElement;
+    if (!p) return;
+    p.classList.remove('bump');
+    void p.offsetWidth;
+    p.classList.add('bump');
+  }
+
+  showStart(hasSave: boolean): void {
+    const st = this.$('start');
+    if (!st) return;
+    st.style.opacity = '1';
+    st.classList.remove('hide');
+    if (hasSave) {
+      this.$('btnBegin')!.textContent = t('hud.start.continue');
+      this.$('btnNew')!.classList.remove('hide');
+    }
+  }
+
+  /** Fade out the start screen and reveal the HUD (the Begin button calls this, then onBegin). */
+  hideStart(): void {
+    const st = this.$('start');
+    if (st) {
+      st.style.transition = 'opacity .6s';
+      st.style.opacity = '0';
+      setTimeout(() => st.classList.add('hide'), 600);
+    }
+    const hud = this.$('hud')!;
+    hud.classList.remove('hide');
+    hud.classList.add('intro');
+    setTimeout(() => hud.classList.remove('intro'), 1700);
+    this.started = true;
+    this.fly.enabled = true;
+    const c = this.city;
+    this.disp = { w: c.wood, c: c.coal, g: c.gems, m: c.meat };
+    this.hudT = 0;
+    this.miniT = 0;
+    this.trowT = 0;
+  }
+
+  showWelcome(report: OfflineReport, done?: () => void): void {
+    showWelcome(this, report, done);
+  }
+
+  showStormResult(r: StormReward, kills: number): void {
+    showStormResult(this, r, kills);
+  }
+
+  guideTarget(): Point | null {
+    return guideTarget(this.city, this.locate);
+  }
+
+  // ------------------------------------------------------------------ ScreenHost
+
+  save(): void {
+    this.deps.save();
+  }
+
+  sfx(name: Parameters<typeof Snd.sfx>[0]): void {
+    Snd.sfx(name);
+  }
+
+  locateAt(x: number, y: number, sec: number): void {
+    this.locate = { x, y, until: this.city.time + sec };
+  }
+
+  openBuilding(id: string): void {
+    openBuilding(this, id);
+  }
+  openBuildMenu(): void {
+    if (this.started) openBuildMenu(this);
+  }
+  openResearch(): void {
+    openResearch(this);
+  }
+  openSurvivors(): void {
+    if (this.started) openSurvivors(this);
+  }
+  openLaws(): void {
+    if (this.started) openLaws(this);
+  }
+  comingSoon(feature: string): void {
+    if (this.started) showComingSoon(this, feature);
+  }
+
+  /** E key / context button: open the building the Chief stands next to. */
+  openContext(): void {
+    if (this.ctxB) this.openBuilding(this.ctxB.id);
+  }
+
+  closeModal(): void {
+    if (this.modal.isOpen) this.modal.close();
+  }
+
+  /** Skills from buttons or hotkeys (ignored while paused or before start). */
+  skill(k: SkillId): void {
+    if (!this.started || this.paused) return;
+    useSkill(this.city, k);
+  }
+
+  toggleSound(): void {
+    Snd.setMuted(!Snd.muted);
+    const b = this.$('btnSound');
+    if (b) b.style.opacity = Snd.muted ? '0.45' : '1';
+  }
+
+  feature(key: Feature): void {
+    this.comingSoon(t(key));
+  }
+
+  // ------------------------------------------------------------------ per frame
+
+  update(dt: number): void {
+    if (!this.started) return;
+    const c = this.city;
+    const d = this.disp;
+    const k = Math.min(1, dt * 9);
+    for (const [key, v] of [
+      ['w', c.wood],
+      ['c', c.coal],
+      ['g', c.gems],
+      ['m', c.meat],
+    ] as const) {
+      d[key] = lerp(d[key], v, k);
+      if (Math.abs(d[key] - v) < 0.6) d[key] = v;
+    }
+    this.miniT -= dt;
+    if (this.miniT <= 0) {
+      this.miniT = MINI_TICK;
+      const mc = this.$('miniC');
+      if (mc instanceof HTMLCanvasElement) this.deps.drawMinimap(mc);
+    }
+    this.hudT -= dt;
+    if (this.hudT > 0) return;
+    this.hudT = HUD_TICK;
+    this.render();
+    this.trowT -= HUD_TICK;
+    if (this.trowT <= 0) {
+      this.trowT = TROW_TICK;
+      this.renderTrow();
+    }
+  }
+
+  private render(): void {
+    const c = this.city;
+    const d = this.disp;
+    const narrow = window.innerWidth < NARROW;
+    this.text('wood', fmtN(d.w));
+    this.text('coal', fmtN(d.c));
+    this.text('meat', fmtN(d.m));
+    this.text('gems', fmtN(d.g));
+    const r = c.rates;
+    const rate = (v: number) => (v > 0 ? t('city.hud.rate', { n: Math.round(v * 60) }) : '');
+    this.text('wRate', rate(r.w));
+    this.text('cRate', rate(r.c));
+    this.text('mRate', rate(r.m));
+    this.toggle('meatPill', 'hungry', c.meat <= 0 && c.workers.length > 0);
+    const cap = c.survCap();
+    const n = c.workers.length;
+    this.text('surv', `${Math.min(n, cap)}/${cap}${n > cap ? ` (+${n - cap})` : ''}`);
+    this.text('power', power(c).toLocaleString('en-US'));
+    this.text('fLv', String(c.furnace.lvl));
+    this.text('fLv2', String(c.furnace.lvl));
+    this.text('btnVip', t('hud.chief.vip', { lvl: c.vipLv() }));
+    const storm = c.bliz.state === 'storm';
+    const temp = temperature(c);
+    this.text('tempV', `${temp > 0 ? '+' : ''}${temp}°C`);
+    this.toggle('tempLine', 'cold', temp < 0);
+
+    // quest panel
+    const q = questView(c);
+    this.text('qNum', q.num);
+    this.text('qText', q.text);
+    this.width('qBar', q.pct);
+    this.text('qProg', q.prog);
+    this.text('qHint', q.hint);
+    const rh = q.reward ? rewardHtml(q.reward) : '';
+    const qr = this.$('qRew');
+    if (qr && this.qRewKey !== rh) {
+      qr.innerHTML = rh;
+      this.qRewKey = rh;
+      fillIcons(qr, this.deps.atlas);
+    }
+    this.$('qSkip')?.classList.toggle('hide', !q.skippable);
+
+    // valley
+    const pct = c.pct();
+    this.text('vPct', pct.toFixed(1) + '%');
+    this.width('vBar', pct);
+    this.text('vSurv', t('hud.valley.frozen', { n: c.ices.filter((o) => !o.done).length }));
+    this.text('vDeep', t('hud.valley.deep', { n: c.deeps.filter((z) => !z.done).length }));
+    this.text('miniLbl', t('city.mini.label', { n: Math.floor(pct) }));
+    const fm = c.fuelMax();
+    this.text('fuelT', `${c.fuel} / ${fm}`);
+    this.width('fuelBar', (c.fuel / fm) * 100);
+    this.toggle('fuelBarW', 'low', c.fuel < fm * 0.25);
+    const f = c.furnace;
+    this.$('fHpW')?.classList.toggle('hide', !(storm || (f.hp ?? 0) < (f.maxhp ?? 0) - 1));
+    this.width('fHp', ((f.hp ?? 0) / (f.maxhp ?? 1)) * 100);
+    const hope = Math.round(c.hope);
+    this.text('hopeV', String(hope));
+    this.$('hopeV')?.parentElement?.classList.toggle('low', c.hope < 30);
+    const sick = c.workers.filter((w) => w.sick).length;
+    this.text(
+      'vWork',
+      t('hud.valley.workers', { n: Math.min(n, cap) - sick }) +
+        (c.meat <= 0 && n ? t('city.hud.hungry') : ''),
+    );
+    this.text('vSick', sick ? t('city.hud.sick', { n: sick }) : '');
+
+    // storm pill
+    const z = c.bliz;
+    this.toggle('storm', 'warn', z.state === 'calm' && z.t <= 20);
+    this.toggle('storm', 'active', storm);
+    if (storm) {
+      const beasts = c.enemies.filter((e) => e.raid && !e.dead).length + z.queue.length;
+      this.text('stLbl', t(narrow ? 'hud.storm.liveNarrow' : 'hud.storm.live', { n: beasts }));
+      this.text('stT', fmtT(Math.max(0, z.t)));
+    } else {
+      this.text('stLbl', t(narrow ? 'hud.storm.inNarrow' : 'hud.storm.in'));
+      this.text('stT', fmtT(z.t));
+    }
+    this.text('dayPhase', t(dayPhaseKey(c.day)));
+
+    // pack & player
+    const wood = c.carry.filter((i) => i === 'wood').length;
+    this.text('pWood', String(wood));
+    this.text('pCoal', String(c.carry.length - wood));
+    this.text('pCap', `${c.carry.length} / ${c.cap}`);
+    const warm = c.isWarm(c.P.x, c.P.y);
+    this.text(
+      'zoneState',
+      t(c.carry.length >= c.cap ? 'hud.zone.full' : warm ? 'hud.zone.warm' : 'hud.zone.freezing'),
+    );
+    this.toggle('zoneState', 'cold', !warm);
+    this.width('pHp', (c.P.hp / c.P.maxhp) * 100);
+    this.toggle('php', 'low', c.P.hp < c.P.maxhp * 0.35);
+
+    // skills
+    const threat =
+      storm || c.enemies.some((e) => !e.dead && (e.x - c.P.x) ** 2 + (e.y - c.P.y) ** 2 < 300 * 300);
+    for (const [id, key] of [
+      ['skFlare', 'flare'],
+      ['skOver', 'over'],
+      ['skUlt', 'ult'],
+    ] as const) {
+      const el = this.$(id);
+      if (!el) continue;
+      const p = clamp(c.cds[key] / c.cdMax[key], 0, 1);
+      el.querySelector<HTMLElement>('.cd')?.style.setProperty('--p', String(p));
+      el.classList.toggle('ready', p === 0 && threat && (key !== 'ult' || !!c.hero));
+    }
+    if (c.hero !== this.shownHero) {
+      this.shownHero = c.hero;
+      const uc = this.$('ultC');
+      if (c.hero && uc instanceof HTMLCanvasElement) heroPortrait(uc, c.hero);
+      this.toggle('skUlt', 'locked', !c.hero);
+      const h = c.hero ? (GAME_DATA.heroes as Record<string, { ult: string }>)[c.hero] : undefined;
+      this.text('ultLbl', h ? h.ult : t('hud.skill.hero'));
+    }
+
+    // notification dots: daily gift, pass and events arrive in later milestones
+    for (const id of ['giftDot', 'passDot', 'evDot']) this.$(id)?.classList.add('hide');
+    for (const [b, dot] of [
+      ['btnGift', 'giftDot'],
+      ['btnPass', 'passDot'],
+      ['btnHeroes', 'heroDot'],
+      ['btnBattle', 'batDot'],
+      ['btnAlly', 'allyDot'],
+      ['btnEvents', 'evDot'],
+    ] as const)
+      this.toggle(b, 'notify', !(this.$(dot)?.classList.contains('hide') ?? true));
+
+    // context button
+    this.ctxB = contextBuilding(c);
+    const cb = this.$('ctxBtn');
+    if (cb) {
+      const b = this.ctxB;
+      if (b && c.P.down <= 0) {
+        cb.classList.remove('hide');
+        const label = b.build
+          ? `${b.name} · ${fmtT(remainMs(c, b.build) / 1000)}`
+          : `${b.name} · ${t('city.lv', { lvl: b.lvl })} ${b.lvl < bLvlMax(c, b) ? '⬆' : ''}`;
+        this.text('ctxTxt', label);
+      } else cb.classList.add('hide');
+    }
+  }
+
+  private renderTrow(): void {
+    const tr = this.$('trow');
+    if (!tr) return;
+    const list = timerChips(this.city, window.innerWidth < NARROW ? 2 : 4);
+    const key = list.map((o) => o.key).join('|');
+    if (this.trowKey !== key) {
+      tr.innerHTML = list
+        .map(
+          (o) =>
+            `<button class="glass tchip ${o.cls}" data-act="${esc(o.key)}">${esc(o.label)} <b>${esc(o.time)}</b></button>`,
+        )
+        .join('');
+      this.trowKey = key;
+    } else
+      list.forEach((o, i) => {
+        const el = tr.children[i]?.querySelector('b');
+        if (el && el.textContent !== o.time) el.textContent = o.time;
+      });
+  }
+
+  // ------------------------------------------------------------------ wiring
+
+  private wire(): void {
+    const on = (id: string, fn: () => void) => {
+      const el = this.$(id);
+      if (el) el.onclick = fn;
+    };
+    on('btnBegin', () => {
+      Snd.init();
+      Snd.resume();
+      Snd.sfx('ui');
+      this.hideStart();
+      this.deps.onBegin();
+    });
+    on('btnNew', () => this.deps.onNewGame());
+    on('btnBuild', () => this.openBuildMenu());
+    on('ctxBtn', () => this.openContext());
+    on('btnSound', () => this.toggleSound());
+    on('skFlare', () => this.skill('flare'));
+    on('skOver', () => this.skill('over'));
+    on('skUlt', () => this.skill('ult'));
+    on('btnShop', () => this.feature('city.feature.shop'));
+    on('gemPlus', () => this.feature('city.feature.shop'));
+    on('btnGift', () => this.feature('city.feature.daily'));
+    on('btnHeroes', () => this.feature('city.feature.heroes'));
+    on('btnEvents', () => this.feature('city.feature.events'));
+    on('btnPass', () => this.feature('city.feature.pass'));
+    on('btnBattle', () => this.feature('city.feature.battle'));
+    on('btnAlly', () => this.feature('city.feature.alliance'));
+    on('btnVip', () => this.feature('city.feature.vip'));
+    on('btnWorld', () => this.feature('city.feature.world'));
+    on('btnTroops', () => this.feature('city.feature.troops'));
+    on('btnMail', () => this.feature('city.feature.mail'));
+    on('btnFirst', () => this.feature('city.feature.firstTopUp'));
+    this.root.querySelector<HTMLElement>('.chief')?.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('#btnVip')) return;
+      this.feature('city.feature.profile');
+    });
+    this.$('trow')?.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (!b) return;
+      const a = b.dataset.act ?? '';
+      if (a.startsWith('b:')) this.openBuilding(a.slice(2));
+      else if (a === 'res') this.openResearch();
+    });
+  }
+
+  private addQuestSkip(): void {
+    const q = this.$('quest');
+    if (!q || this.$('qSkip')) return;
+    const b = document.createElement('button');
+    b.id = 'qSkip';
+    b.className = 'btn ghost sm hide';
+    b.style.cssText = 'margin-top:8px;width:100%;position:relative';
+    b.textContent = t('city.quest.skip');
+    b.onclick = () => {
+      if (skipQuest(this.city)) {
+        this.toast(t('city.toast.questSkipped'), '');
+        Snd.sfx('ui');
+        this.deps.save();
+      }
+    };
+    q.appendChild(b);
+    this.els.set('qSkip', b);
+  }
+
+  private hookCity(): void {
+    const c = this.city;
+    const prevComplete = c.onQuestComplete;
+    c.onQuestComplete = (i: number, reward: Reward) => {
+      prevComplete?.(i, reward);
+      const el = this.$('quest');
+      this.fly.reward(reward, el);
+      this.toast(t('city.toast.questComplete', { r: rewardHtml(reward) }), 'ember');
+      if (el) {
+        el.classList.remove('done');
+        void el.offsetWidth;
+        el.classList.add('done');
+      }
+    };
+    const prevStart = c.onQuestStart;
+    c.onQuestStart = (i: number) => {
+      prevStart?.(i);
+      this.deps.save();
+    };
+  }
+
+  // ------------------------------------------------------------------ DOM helpers
+
+  private $(id: string): HTMLElement | null {
+    let el = this.els.get(id);
+    if (el && el.isConnected) return el;
+    el = this.root.querySelector<HTMLElement>('#' + id) ?? undefined;
+    if (el) this.els.set(id, el);
+    return el ?? null;
+  }
+
+  private text(id: string, v: string): void {
+    const el = this.$(id);
+    if (el && el.textContent !== v) el.textContent = v;
+  }
+
+  private width(id: string, pct: number): void {
+    const el = this.$(id);
+    if (el) el.style.width = clamp(pct, 0, 100) + '%';
+  }
+
+  private toggle(id: string, cls: string, on: boolean): void {
+    this.$(id)?.classList.toggle(cls, on);
+  }
+}

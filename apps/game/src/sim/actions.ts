@@ -1,0 +1,352 @@
+/**
+ * Player-initiated actions (prototype CONSTRUCTION, SKILLS, LAWS, SURVIVORS jobs). Each returns
+ * whether it succeeded; failures explain themselves through the presenter, as in the prototype.
+ * In M2 these become intents sent to the server (applied optimistically here).
+ */
+import { CITY, GAME_DATA, t as tr, type ResearchId } from '@thawline/content';
+import {
+  C,
+  HX,
+  HY,
+  buildersMax,
+  buildingMaxLevel,
+  canAfford,
+  D2,
+  freeFinishSec,
+  formula,
+  lawBlockedBy,
+  lawDef,
+  pylonCost,
+  pylonLimit,
+  researchSeconds,
+  researchStep,
+  upgradeSeconds,
+  upgradeStep,
+  type BuildingKind,
+  type Cost,
+} from '@thawline/shared';
+import type { City } from './city';
+import { applyResearch, hitEnemy, startFirst, updBuilds } from './systems';
+import type { BuildTimer, Building, Item, ResearchQueue } from './types';
+
+const DAX = 0.85;
+
+export function busyBuilders(c: City): number {
+  return Object.values(c.B).filter((b) => b.build && !b.build.first).length;
+}
+export function maxBuilders(c: City): number {
+  return buildersMax(c.vipLv(), c.builder2);
+}
+export const bLvlMax = (c: City, b: Building): number =>
+  buildingMaxLevel(b.kind as BuildingKind, c.furnace.lvl);
+
+export function upCost(b: Building): Cost | null {
+  return upgradeStep(b.kind as BuildingKind, b.lvl)?.cost ?? null;
+}
+/** Upgrade duration in seconds (pacing + Dax applied). */
+export function upTime(c: City, b: Building): number {
+  return upgradeSeconds(b.kind as BuildingKind, b.lvl, c.pacing, { dax: c.hero === 'dax' });
+}
+
+const have = (c: City): Cost => ({ w: c.wood, c: c.coal, m: c.meat });
+function pay(c: City, k: Cost): void {
+  c.wood -= k.w;
+  c.coal -= k.c;
+  c.meat -= k.m;
+}
+
+export function startUpgrade(c: City, b: Building): boolean {
+  if (b.build) return false;
+  if (b.lvl >= bLvlMax(c, b)) {
+    c.fx.toast(
+      b.kind === 'furnace' ? tr('sim.toast.furnaceMax') : tr('sim.toast.furnaceFirst', { lvl: b.lvl + 1 }),
+      'bad',
+    );
+    return false;
+  }
+  const k = upCost(b);
+  if (!k) return false;
+  if (!canAfford(have(c), k)) {
+    c.fx.toast(tr('sim.toast.noRes'), 'bad');
+    c.fx.sfx('ui');
+    return false;
+  }
+  if (busyBuilders(c) >= maxBuilders(c)) {
+    c.fx.toast(tr('sim.toast.buildersBusy'), 'bad');
+    return false;
+  }
+  pay(c, k);
+  const t = upTime(c, b) * 1000;
+  const now = c.now();
+  b.build = { toLvl: b.lvl + 1, startAt: now, endAt: now + t, total: t };
+  c.fx.sfx('build');
+  c.fx.toast(tr('sim.toast.upgradeStarted', { name: b.name, lvl: b.lvl + 1 }), 'ember');
+  c.onBuildingChanged?.(b);
+  return true;
+}
+
+export function startResearch(c: City, id: ResearchId): boolean {
+  const lab = c.B.lab!;
+  const L = c.res[id] + 1;
+  const def = GAME_DATA.research[id];
+  if (!lab.built) {
+    c.fx.toast(tr('city.toast.needLab'), 'bad');
+    return false;
+  }
+  if (c.resQ) {
+    c.fx.toast(tr('sim.toast.alreadyResearching'), 'bad');
+    return false;
+  }
+  if (L > def.max) return false;
+  if (L > lab.lvl) {
+    c.fx.toast(tr('sim.toast.needLabLv', { lvl: L }), 'bad');
+    return false;
+  }
+  const step = researchStep(id, c.res[id]);
+  if (!step) return false;
+  if (!canAfford(have(c), step.cost)) {
+    c.fx.toast(tr('sim.toast.noRes'), 'bad');
+    return false;
+  }
+  pay(c, step.cost);
+  const t = researchSeconds(id, c.res[id], lab.lvl, { dax: c.hero === 'dax' }) * 1000;
+  const now = c.now();
+  c.resQ = { id, toLvl: L, startAt: now, endAt: now + t, total: t };
+  c.fx.sfx('build');
+  return true;
+}
+
+export const remainMs = (c: City, bd: BuildTimer | ResearchQueue): number => Math.max(0, bd.endAt - c.now());
+export const freeMs = (c: City): number => freeFinishSec(c.vipLv()) * 1000;
+export const gemCostFor = (ms: number): number => formula.speedUpGems(ms / 1000);
+
+export type SpeedKind = 'free' | 's5' | 's60' | 'gem';
+export function speedUp(c: City, bd: BuildTimer | ResearchQueue, kind: SpeedKind): boolean {
+  const r = remainMs(c, bd);
+  const S = CITY.speedups;
+  if (kind === 'free' && r <= freeMs(c)) bd.endAt = c.now();
+  else if (kind === 's5' && c.sp5 > 0) {
+    c.sp5--;
+    bd.endAt -= S.s5Sec * 1000;
+  } else if (kind === 's60' && c.sp60 > 0) {
+    c.sp60--;
+    bd.endAt -= S.s60Sec * 1000;
+  } else if (kind === 'gem') {
+    const k = gemCostFor(r);
+    if (c.gems < k) {
+      c.fx.toast(tr('sim.toast.noGems'), 'bad');
+      return false;
+    }
+    c.gems -= k;
+    bd.endAt = c.now();
+  } else return false;
+  c.fx.sfx('coin');
+  updBuilds(c);
+  return true;
+}
+
+export function freePylCount(c: City): number {
+  return c.pylons().filter((b) => b.id !== 'pylonA').length;
+}
+export function freePylLimit(c: City): number {
+  return pylonLimit(c.furnace.lvl);
+}
+export function nextPylonCost(c: City): Cost {
+  return pylonCost(freePylCount(c));
+}
+
+export function placePylon(c: City): boolean {
+  const P = c.P;
+  const n = freePylCount(c);
+  const PY = CITY.pylon;
+  if (n >= freePylLimit(c)) {
+    c.fx.toast(tr('sim.toast.pylonLimit', { lvl: (n + 1) * 2 }), 'bad');
+    return false;
+  }
+  if (!c.isWarm(P.x, P.y)) {
+    c.fx.toast(tr('sim.toast.pylonThawed'), 'bad');
+    return false;
+  }
+  if (D2(P.x, P.y, HX, HY) < PY.minDistFurnace ** 2) {
+    c.fx.toast(tr('sim.toast.pylonFurnace'), 'bad');
+    return false;
+  }
+  for (const b of Object.values(c.B))
+    if (
+      (b.built || b.build) &&
+      b.id !== 'furnace' &&
+      D2(P.x, P.y, b.x, b.y) < (b.kind === 'pylon' ? PY.minDistPylon : PY.minDistBuilding) ** 2
+    ) {
+      c.fx.toast(tr('sim.toast.tooClose', { name: b.name }), 'bad');
+      return false;
+    }
+  for (const s of c.solids)
+    if (s.t === 'c' && D2(P.x, P.y, s.x, s.y) < (s.r! + 30) ** 2) {
+      c.fx.toast(tr('sim.toast.inTheWay'), 'bad');
+      return false;
+    }
+  const k = pylonCost(n);
+  if (!canAfford(have(c), k)) {
+    c.fx.toast(tr('sim.toast.noRes'), 'bad');
+    return false;
+  }
+  pay(c, k);
+  let i = 1;
+  while (c.B['pyl' + i]) i++;
+  const b = createPylon(c, 'pyl' + i, Math.round(P.x), Math.round(P.y));
+  P.y += 40;
+  startFirst(c, b);
+  return true;
+}
+
+export function createPylon(c: City, id: string, x: number, y: number): Building {
+  return c.addB(id, { kind: 'pylon', spr: 'pylon', x, y, fw: 40, fh: 22, name: 'Heat Pylon', unlockQ: null });
+}
+
+// ------------------------------------------------------------------ laws & jobs
+export function lawCooldownMs(c: City): number {
+  return Math.max(0, c.lawCD - c.now());
+}
+export function signLaw(c: City, id: string): boolean {
+  const l = lawDef(id);
+  if (!l || c.laws.has(id) || lawBlockedBy(id, c.laws) || c.lawCD > c.now()) return false;
+  c.laws.add(id);
+  // The first law is instant because lawCD starts at 0; every law then starts the cooldown.
+  c.lawCD = c.now() + c.pacing.lawCooldownSec * 1000;
+  c.hope = Math.max(
+    0,
+    Math.min(100, c.hope + (l.hope > 0 ? CITY.hope.lawSignBonusPos : CITY.hope.lawSignBonusNeg)),
+  );
+  c.fx.banner(l.n.toUpperCase(), tr('sim.banner.lawSub'), '');
+  c.fx.sfx('build');
+  c.invalidateHeat();
+  return true;
+}
+
+export function setRole(c: City, k: number, role: Item): void {
+  const w = c.workers[k];
+  if (!w) return;
+  w.role = role;
+  c.roles[k] = role;
+  if (w.target) {
+    w.target.claimBy = null;
+    w.target = null;
+  }
+  if (w.state === 'go' || w.state === 'work') w.state = 'seek';
+  c.fx.sfx('ui');
+}
+
+// ------------------------------------------------------------------ skills
+export type SkillId = 'flare' | 'over' | 'ult';
+export function useSkill(c: City, k: SkillId): boolean {
+  const P = c.P;
+  if (P.down > 0) return false;
+  if (k === 'ult' && !c.hero) {
+    c.fx.toast(tr('sim.toast.needHero'), 'bad');
+    return false;
+  }
+  if (c.cds[k] > 0) {
+    c.fx.sfx('ui');
+    return false;
+  }
+  const alive = c.enemies.filter((e) => !e.dead);
+  if (k === 'flare') {
+    const F = CITY.skills.flare;
+    c.cds.flare = c.cdMax.flare;
+    c.fx.fx.ring({ x: P.x, y: P.y - 12, r0: 10, r1: F.radius, dur: 0.45, c: '255,170,90', w: 14 });
+    c.fx.fx.embers(P.x, P.y - 30, 40, 300);
+    for (const e of alive)
+      if (D2(P.x, P.y, e.x, e.y) < F.radius ** 2) {
+        hitEnemy(c, e, F.dmg + c.res.torch, P.x, P.y);
+        e.stun = Math.max(e.stun, F.stun);
+      }
+    c.fx.sfx('flare');
+    c.shake = Math.min(1, c.shake + 0.15);
+  } else if (k === 'over') {
+    if (c.fuel <= 0 && c.coal <= 0) {
+      c.fx.toast(tr('sim.toast.noCoal'), 'bad');
+      return false;
+    }
+    c.cds.over = c.cdMax.over;
+    c.overdrive = CITY.skills.over.duration;
+    c.flash = 0.5;
+    const fr = GAME_DATA.meta.furnaceHeatRadiusTiles[c.furnace.lvl] ?? 9;
+    c.fx.fx.ring({ x: HX, y: HY - 60, r0: 30, r1: fr * C * 1.3, dur: 0.9, c: '255,120,50', w: 22 });
+    c.fx.fx.embers(HX, HY - 120, 60, 340);
+    c.fx.sfx('over');
+    c.shake = Math.min(1, c.shake + 0.35);
+    c.fx.toast(tr('sim.toast.overdrive'), 'ember');
+    c.invalidateHeat();
+  } else {
+    c.cds.ult = c.cdMax.ult;
+    const id = c.hero!;
+    c.fx.sfx('ult');
+    c.shake = Math.min(1, c.shake + 0.3);
+    // Hero levels/stars arrive in M3; until then the hero multiplier is 1.
+    const m = 1;
+    if (id === 'bram') {
+      c.fx.fx.ring({ x: P.x, y: P.y, r0: 20, r1: 240, dur: 0.6, c: '170,210,255', w: 20 });
+      for (const e of alive)
+        if (D2(P.x, P.y, e.x, e.y) < 260 * 260) {
+          e.stun = 3;
+          hitEnemy(c, e, 3 * m, P.x, P.y);
+        }
+    } else if (id === 'sera') {
+      c.fx.fx.ring({ x: P.x, y: P.y - 10, r0: 20, r1: 280, dur: 0.7, c: '255,140,60', w: 28 });
+      c.fx.fx.embers(P.x, P.y - 20, 90, 380);
+      for (const e of alive) if (D2(P.x, P.y, e.x, e.y) < 300 * 300) hitEnemy(c, e, 8 * m, P.x, P.y);
+      c.seraAura = 20;
+      c.flash = 0.4;
+      c.invalidateHeat();
+    } else if (id === 'kaia') {
+      for (const e of alive)
+        if (D2(P.x, P.y, e.x, e.y) < 600 * 600) {
+          c.fx.fx.zap(e.x, e.y - 14);
+          hitEnemy(c, e, 6 * m, e.x, e.y - 100);
+        }
+      c.flash = 0.3;
+      c.fx.sfx('zap');
+    } else if (id === 'nika') {
+      const tg = [...alive].sort((a, b) => D2(a.x, a.y, P.x, P.y) - D2(b.x, b.y, P.x, P.y)).slice(0, 10);
+      for (let i = 0; i < 10; i++) {
+        const e = tg[i % Math.max(1, tg.length)];
+        if (e)
+          c.bolts.push({ x: P.x, y: P.y - 40, tgt: e, dmg: 3 * m, col: '218,255,240', spd: 700, l: 1.6 });
+      }
+      c.fx.fx.ring({ x: P.x, y: P.y, r0: 10, r1: 120, dur: 0.4, c: '200,255,235', w: 10 });
+    } else if (id === 'lyra') {
+      P.hp = P.maxhp;
+      for (const w of c.workers)
+        if (w.sick) {
+          w.sick = 0;
+          w.state = 'seek';
+        }
+      c.fx.fx.ring({ x: P.x, y: P.y, r0: 10, r1: 300, dur: 0.8, c: '255,230,160', w: 20 });
+      c.fx.toast(tr('sim.toast.healed'), 'good');
+    } else if (id === 'oren') {
+      c.fuel = c.fuelMax();
+      c.fx.fx.ring({ x: HX, y: HY - 60, r0: 30, r1: 260, dur: 0.8, c: '255,200,120', w: 20 });
+      c.fx.fx.embers(HX, HY - 80, 60, 260);
+      c.fx.toast(tr('sim.toast.stoked'), 'ember');
+    } else if (id === 'dax') {
+      let n = 0;
+      for (const b of Object.values(c.B))
+        if (b.build) {
+          b.build.endAt -= 60000;
+          n++;
+        }
+      if (c.resQ) {
+        c.resQ.endAt -= 60000;
+        n++;
+      }
+      c.fx.toast(
+        n ? tr(n > 1 ? 'sim.toast.rushMany' : 'sim.toast.rushOne', { n }) : tr('sim.toast.rushNone'),
+        'good',
+      );
+      updBuilds(c);
+    }
+  }
+  return true;
+}
+
+export { applyResearch, DAX };

@@ -1,0 +1,25 @@
+/**
+ * Chief outfit palettes (prototype `SKINS` / `skinPal`). Colours come from GAME_DATA.skins so live-ops
+ * data stays the single source; unknown ids fall back to the default Frost Warden outfit.
+ */
+import { GAME_DATA, type SkinId } from '@thawline/content';
+
+export interface SkinPalette {
+  /** Coat gradient stops: left, middle (0.55), right. */
+  coat: readonly [string, string, string];
+  hood: string;
+  /** Back arm sleeve. */
+  a1: string;
+  /** Front arm sleeve. */
+  a2: string;
+  scarf: string;
+}
+
+export const DEFAULT_SKIN: SkinId = 'frost';
+
+const isSkinId = (id: string): id is SkinId => Object.prototype.hasOwnProperty.call(GAME_DATA.skins, id);
+
+export function skinPalette(id: string | null | undefined): SkinPalette {
+  const s = GAME_DATA.skins[id && isSkinId(id) ? id : DEFAULT_SKIN];
+  return { coat: s.coat, hood: s.hood, a1: s.a1, a2: s.a2, scarf: s.scarf };
+}

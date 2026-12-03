@@ -1,0 +1,326 @@
+/**
+ * Local persistence for M1 (single-player). M2 replaces the storage with the server, but keeps
+ * this snapshot shape as the client cache. Versioned; unknown versions start a fresh city.
+ */
+import { CITY } from '@thawline/content';
+import {
+  HX,
+  HY,
+  packWarm,
+  unpackWarm,
+  countWarm,
+  productionRates,
+  prodMul,
+  offlineWindow,
+} from '@thawline/shared';
+import { City } from './city';
+import { createPylon } from './actions';
+import { applyResearch, equipHero, spawnWorker } from './systems';
+import type { BuildTimer, Item, ResearchQueue } from './types';
+import type { Presenter } from './presenter';
+import type { PacingProfile } from '@thawline/content';
+
+export const SAVE_VERSION = 1;
+
+export interface CitySave {
+  v: number;
+  seed: number;
+  savedAt: number;
+  profile: PacingProfile;
+  res: {
+    wood: number;
+    coal: number;
+    meat: number;
+    gems: number;
+    fuel: number;
+    tomes: number;
+    sp5: number;
+    sp60: number;
+    alloy: number;
+  };
+  research: City['res'];
+  resQ: ResearchQueue | null;
+  st: City['st'];
+  quest: number;
+  qBase: number;
+  hope: number;
+  laws: string[];
+  lawCD: number;
+  roles: Item[];
+  heroes: string[];
+  hero: string | null;
+  day: number;
+  bliz: { t: number; level: number };
+  furnaceHp: number;
+  P: { x: number; y: number };
+  B: Record<
+    string,
+    {
+      kind: string;
+      x: number;
+      y: number;
+      built: boolean;
+      lvl: number;
+      build: BuildTimer | null;
+      pw: number;
+      pc: number;
+      buf: number;
+    }
+  >;
+  warm: string;
+  trees: [number, number][];
+  coals: [number, number][];
+  ices: number[];
+  chests: number[];
+  deeps: number[];
+  pod: [number, number];
+  workers: number;
+  sick: number[];
+}
+
+const b64 = (u: Uint8Array): string => {
+  let s = '';
+  for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]!);
+  return btoa(s);
+};
+const unb64 = (s: string): Uint8Array => {
+  const bin = atob(s);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+};
+
+export function snapshot(c: City): CitySave {
+  const B: CitySave['B'] = {};
+  for (const id in c.B) {
+    const b = c.B[id]!;
+    B[id] = {
+      kind: b.kind,
+      x: b.x,
+      y: b.y,
+      built: b.built,
+      lvl: b.lvl,
+      build: b.build,
+      pw: b.pw,
+      pc: b.pc,
+      buf: b.buf,
+    };
+  }
+  return {
+    v: SAVE_VERSION,
+    seed: c.seed,
+    savedAt: c.now(),
+    profile: c.pacingProfile,
+    res: {
+      wood: c.wood,
+      coal: c.coal,
+      meat: c.meat,
+      gems: c.gems,
+      fuel: c.fuel,
+      tomes: c.tomes,
+      sp5: c.sp5,
+      sp60: c.sp60,
+      alloy: c.alloy,
+    },
+    research: { ...c.res },
+    resQ: c.resQ,
+    st: { ...c.st },
+    quest: c.quest,
+    qBase: c.qBase,
+    hope: c.hope,
+    laws: [...c.laws],
+    lawCD: c.lawCD,
+    roles: [...c.roles],
+    heroes: [...c.heroes],
+    hero: c.hero,
+    day: c.day,
+    bliz: { t: c.bliz.state === 'calm' ? c.bliz.t : 60, level: c.bliz.level },
+    furnaceHp: c.furnace.hp ?? 0,
+    P: { x: Math.round(c.P.x), y: Math.round(c.P.y) },
+    B,
+    warm: b64(packWarm(c.warm)),
+    trees: c.trees.map((t) => [t.logs, Math.round(t.stumpT)]),
+    coals: c.coals.map((k) => [k.found ? 1 : 0, k.coal]),
+    ices: c.ices.map((o) => (o.done ? 2 : o.found ? 1 : 0)),
+    chests: c.chests.map((o) => (o.found ? 1 : 0) + (o.opened ? 2 : 0)),
+    deeps: c.deeps.map((d) => (d.done ? 1 : 0)),
+    pod: [c.pod.found ? 1 : 0, c.pod.opened ? 1 : 0],
+    workers: c.workers.length,
+    sick: c.workers.map((w) => (w.sick ? 1 : 0)),
+  };
+}
+
+export interface OfflineReport {
+  secs: number;
+  eff: number;
+  w: number;
+  c: number;
+  m: number;
+  builds: string[];
+}
+
+/** Rebuild a city from a snapshot; returns the city and an offline-earnings report (≥ 60 s away). */
+export function restore(o: CitySave, fx: Presenter): { city: City; offline: OfflineReport | null } {
+  const c = new City(o.seed, fx, o.profile);
+  Object.assign(c, {
+    wood: o.res.wood,
+    coal: o.res.coal,
+    meat: o.res.meat,
+    gems: o.res.gems,
+    fuel: o.res.fuel,
+    tomes: o.res.tomes,
+    sp5: o.res.sp5,
+    sp60: o.res.sp60,
+    alloy: o.res.alloy,
+    resQ: o.resQ,
+    quest: o.quest,
+    qBase: o.qBase,
+    hope: o.hope,
+    lawCD: o.lawCD,
+    roles: o.roles,
+    day: o.day,
+  });
+  c.res = { ...c.res, ...o.research };
+  c.st = { ...c.st, ...o.st };
+  c.laws = new Set(o.laws);
+  c.heroes = new Set(o.heroes);
+  if (o.hero && c.heroes.has(o.hero)) equipHero(c, o.hero);
+  c.bliz.t = Math.max(60, o.bliz.t);
+  c.bliz.level = o.bliz.level;
+  for (const id in o.B) {
+    const d = o.B[id]!;
+    if (!c.B[id]) {
+      if (d.kind === 'pylon') createPylon(c, id, d.x, d.y);
+      else continue;
+    }
+    Object.assign(c.B[id]!, {
+      built: d.built,
+      lvl: d.lvl,
+      build: d.build,
+      pw: d.pw || 0,
+      pc: d.pc || 0,
+      buf: d.buf || 0,
+    });
+  }
+  const F = CITY.furnace;
+  c.furnace.maxhp = c.furnace.lvl === 1 ? CITY.start.furnaceHp : F.hpBase + F.hpPerLvl * c.furnace.lvl;
+  c.furnace.hp = Math.min(c.furnace.maxhp, o.furnaceHp || c.furnace.maxhp);
+  c.warm = unpackWarm(unb64(o.warm));
+  c.warmN = countWarm(c.warm);
+  o.trees.forEach((t, i) => {
+    const tr = c.trees[i];
+    if (tr) {
+      tr.logs = t[0];
+      tr.stumpT = t[1];
+    }
+  });
+  o.coals.forEach((k, i) => {
+    const co = c.coals[i];
+    if (co) {
+      co.found = !!k[0];
+      co.coal = k[1];
+    }
+  });
+  o.ices.forEach((v, i) => {
+    const ic = c.ices[i];
+    if (ic) {
+      ic.found = v >= 1;
+      ic.done = v === 2;
+    }
+  });
+  o.chests.forEach((v, i) => {
+    const ch = c.chests[i];
+    if (ch) {
+      ch.found = !!(v & 1);
+      ch.opened = !!(v & 2);
+    }
+  });
+  o.deeps.forEach((v, i) => {
+    const d = c.deeps[i];
+    if (d) d.done = !!v;
+  });
+  c.pod.found = !!o.pod[0];
+  c.pod.opened = !!o.pod[1];
+  for (let i = 0; i < o.workers; i++)
+    spawnWorker(c, HX + (c.rand() - 0.5) * 180, HY + 40 + c.rand() * 70, true);
+  c.P.x = o.P.x;
+  c.P.y = o.P.y;
+  applyResearch(c);
+  c.P.hp = c.P.maxhp;
+  c.rebuildSolids();
+  c.updateHeatField(true);
+  for (const b of Object.values(c.B))
+    if (b.built && b.id !== 'furnace' && b.kind !== 'tower') b.frozen = !c.isWarm(b.x, b.y - 6);
+
+  // Offline earnings (prototype applySave): production while away, capped and scaled.
+  const ow = offlineWindow(c.vipLv());
+  const secs = Math.min(ow.capSec, Math.max(0, (c.now() - o.savedAt) / 1000));
+  const m = prodMul({
+    monthlyCard: c.monthly,
+    vipLvl: c.vipLv(),
+    sawsLvl: c.res.saws,
+    laws: c.laws,
+    hope: c.hope,
+    lighthouseSet: false,
+    pumpStory: false,
+    allianceHearthLvl: 0,
+  });
+  const r = productionRates(
+    {
+      sawmill: { lvl: c.B.sawmill!.lvl, active: c.B.sawmill!.built && !c.B.sawmill!.frozen },
+      drill: { lvl: c.B.drill!.lvl, active: c.B.drill!.built && !c.B.drill!.frozen },
+      hunter: { lvl: c.B.hunter!.lvl, active: c.B.hunter!.built && !c.B.hunter!.frozen },
+    },
+    m,
+  );
+  const builds = Object.values(c.B)
+    .filter((b) => b.build && b.build.endAt <= c.now())
+    .map((b) => b.name + (b.build!.first ? '' : ' Lv.' + b.build!.toLvl));
+  const offline =
+    secs >= CITY.offline.minSec
+      ? {
+          secs,
+          eff: ow.efficiency,
+          w: r.w * secs * ow.efficiency,
+          c: r.c * secs * ow.efficiency,
+          m: r.m * secs * ow.efficiency,
+          builds,
+        }
+      : null;
+  return { city: c, offline };
+}
+
+/** Storage adapter; M2 swaps this for the server sync client. */
+export interface CityRepository {
+  load(): CitySave | null;
+  save(s: CitySave): void;
+  clear(): void;
+}
+
+export class LocalCityRepository implements CityRepository {
+  constructor(private readonly key = 'thawline_city_v1') {}
+  load(): CitySave | null {
+    try {
+      const raw = localStorage.getItem(this.key);
+      if (!raw) return null;
+      const o = JSON.parse(raw) as CitySave;
+      return o && o.v === SAVE_VERSION ? o : null;
+    } catch {
+      return null;
+    }
+  }
+  save(s: CitySave): void {
+    try {
+      localStorage.setItem(this.key, JSON.stringify(s));
+    } catch {
+      /* storage full or blocked: progress stays in memory */
+    }
+  }
+  clear(): void {
+    try {
+      localStorage.removeItem(this.key);
+    } catch {
+      /* ignore */
+    }
+  }
+}

@@ -80,6 +80,21 @@ export function coalHarvestable(a: CityAgg, i: number): boolean {
   return !(i === DRILL_COAL_INDEX && activeBuilding(a, 'drill'));
 }
 
+/** A new survivor joins the city (rescued from the ice, or a story choice). */
+export function addSurvivor(a: CityAgg): void {
+  const idx = a.survivors.length;
+  const s = {
+    idx,
+    name: survivorName(idx),
+    trait: survivorTrait(idx, a.seed),
+    job: survivorDefaultJob(idx),
+    sickUntil: null,
+  };
+  a.survivors.push(s);
+  a.dirtySurvivors.add(idx);
+  a.events.push({ type: 'survivor.rescued', idx, name: s.name });
+}
+
 /** Discover everything the heat has reached; rescue survivors and open the hero pod. */
 export function revealSpots(a: CityAgg, now: number): void {
   const L = layoutFor(a.seed);
@@ -91,17 +106,7 @@ export function revealSpots(a: CityAgg, now: number): void {
     if (!S.ice[i] && warmAt(a, o.x, o.y)) {
       S.ice[i] = 2;
       a.stats.rescued++;
-      const idx = a.survivors.length;
-      const s = {
-        idx,
-        name: survivorName(idx),
-        trait: survivorTrait(idx, a.seed),
-        job: survivorDefaultJob(idx),
-        sickUntil: null,
-      };
-      a.survivors.push(s);
-      a.dirtySurvivors.add(idx);
-      a.events.push({ type: 'survivor.rescued', idx, name: s.name });
+      addSurvivor(a);
     }
   });
   L.chests.forEach((o, i) => {

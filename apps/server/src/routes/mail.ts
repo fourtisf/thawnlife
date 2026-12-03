@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
+import type { MailCat, MailListBody, MailWire, WireReward } from '@thawline/shared';
 import { z } from 'zod';
 import type { AppContext } from '../context';
 import { GameError, notFound } from '../errors';
+import type { MailData } from '../game/mail';
 import { grant, type Reward } from '../game/rewards';
 import { cityIntent } from './helpers';
 
@@ -10,7 +12,7 @@ const Id = z.string().uuid();
 export async function mailRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   app.addHook('preHandler', app.authenticate);
 
-  app.get('/mail/list', async (req) => {
+  app.get('/mail/list', async (req): Promise<MailListBody> => {
     const now = new Date(ctx.clock());
     const rows = await ctx.db.mail.findMany({
       where: { playerId: req.playerId, expiresAt: { gt: now } },
@@ -18,17 +20,24 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext): Promise
       take: 100,
     });
     return {
-      mails: rows.map((m) => ({
-        id: m.id,
-        cat: m.cat,
-        title: m.title,
-        body: m.body,
-        attachments: m.attachments,
-        createdAt: m.createdAt.getTime(),
-        expiresAt: m.expiresAt.getTime(),
-        read: !!m.readAt,
-        claimed: !!m.claimedAt,
-      })),
+      mails: rows.map((m): MailWire => {
+        const d = (m.data ?? {}) as MailData;
+        return {
+          id: m.id,
+          // older reward mails (welcome) show under SYSTEM
+          cat: (m.cat === 'reward' ? 'system' : m.cat) as MailCat,
+          title: m.title,
+          body: m.body,
+          params: d.params ?? null,
+          scene: d.scene ?? null,
+          attachments: (m.attachments ?? null) as WireReward | null,
+          createdAt: m.createdAt.getTime(),
+          expiresAt: m.expiresAt.getTime(),
+          read: !!m.readAt,
+          claimed: !!m.claimedAt,
+          report: d.report ?? null,
+        };
+      }),
       unread: rows.filter((m) => !m.readAt).length,
     };
   });

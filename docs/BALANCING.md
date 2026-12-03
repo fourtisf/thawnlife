@@ -144,6 +144,55 @@ point for real players:
 - **Chief power** = furnace·1200 + building levels·450 + survivors·150 + hero power·4 + warm
   cells·1.5 + troop power + gear·60 + pet levels·90 + Chief level·200.
 
+## World map (M4)
+
+The tuning lives in `packages/content/src/world.ts` (`WORLD`). GAME_DATA holds the tables (nodes,
+beasts, story, artifacts, fish). The shared world module reads both, so local mode, the server and
+the tests use the same numbers.
+
+- **States.**
+  - 12 × 12 sectors of 2600 × 1900, with up to 16 city slots per sector: about 2,300 cities a
+    state (HANDOFF: 1,500–3,000).
+  - Each sector is generated like the prototype map (7 lakes, 6 ranges, 34 woods; 25 nodes, 18
+    beast camps, an Ice Titan, 6 mounds). Object rings move out by 160 to leave the centre to the
+    cities; levels subtract it again, so the level mix matches the prototype.
+- **Marches.**
+  - Speed `55 · (1 + boots·1.2 + owl + aurora 5%) · Starfall 1.05 · Under the Ice 1.08` units/s.
+  - 2 march slots, 3 from VIP 3. Capacity is the army march cap.
+  - Dig and explore send 10 scouts. Digging takes 8 s.
+- **Gathering.**
+  - Node amounts per level come from GAME_DATA (`world.nodes.<type>.amt`), Lv 1–5.
+  - Load per troop by tier; alloy load ÷ 20.
+  - Rate `60 · (1 + 0.1·lv)` per second (alloy 3), +2%/Lv with the fox, ×1.1 with the Miner's
+    Legacy set. At least 4 s.
+  - An emptied node regrows after 180 s.
+- **Beasts.**
+  - Power `260 · 1.55^(lv−1)`. Max troop tier `floor((lv−1)/3)`.
+  - Win reward: wood `110·lv`, coal `60·lv`, meat `80·lv`, alloy `6·lv + 4`, XP `14·lv`. Pet food
+    `ceil(lv/2)` from Lv 2; gems `5·(lv − 4)` from Lv 5.
+  - Artifacts from Lv 5: 6% for Fang or Claw. Respawn 120 s.
+- **Mounds.** 300–700 wood, 150–350 coal, 8 tokens, 4–10 alloy, a 35% chance of 5–20 gems, and a
+  28% chance of an artifact. Back after 600 s.
+- **Ice Titan.**
+  - HP `400,000 · 1.8^(lv−1)`. Army `5000 · 1.6^(lv−1)` (shield-heavy, tier 4).
+  - Rallies arrive in M5.
+- **Frontier story.**
+  - Five chapters at Furnace 1–5.
+  - Scouts bring 10 tokens. A choice gives 120 XP and 30 tokens, plus its own effect (GAME_DATA
+    story).
+  - Permanent perks: Iron Orchard +10% production, Under the Ice +8% march speed, Winter Engine
+    +5 Hope.
+- **Artifacts.**
+  - Four sets of three. A duplicate becomes 20 tokens.
+  - Set bonuses: Lighthouse +5% production, Miner's Legacy +10% gathering, Fauna +5% troop attack,
+    Starfall +5% march speed and troop health.
+- **Ice fishing.**
+  - Bait max `8 + 2·max(1, hut)`. Bait regenerates per the pacing profile; +5 bait costs 30 gems.
+  - Rare+ weights ×`(1 + 0.15·(hut − 1))`.
+  - Bite after 1.4–3.8 s, a 0.95 s hook window. Reel from 40%: +40%/s in the zone, −15%/s
+    outside, so the fastest catch is 1.5 s after the bite.
+  - Rare+ fish: an 18% artifact chance (Log, Key, Fang).
+
 ## Known gaps to tune in soft launch
 
 - The prototype was balanced for roughly the first hours (HANDOFF §9). Furnace 10–15, tier 4
@@ -155,4 +204,7 @@ point for real players:
   - first recruit;
   - expedition stage by day 1, 3 and 7;
   - gem balance at day 3;
-  - the share of clamped harvest reports.
+  - the share of clamped harvest reports;
+  - marches per day, beast level reached, and chapters explored by day 1, 3 and 7.
+- World march and gather speeds have no production values in HANDOFF §7; they keep the
+  prototype's numbers.

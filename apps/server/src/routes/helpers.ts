@@ -4,16 +4,40 @@ import type { AppContext } from '../context';
 import type { Tx } from '../db';
 import { withCity, syncPayload } from '../game/service';
 import type { CityAgg, GameEvent } from '../game/types';
+import { viewKey } from '../game/viewcache';
+import { nextAt } from '@thawline/shared';
 
-/** Push tick/intent events over WebSocket and queue timer jobs after the transaction commits. */
+/**
+ * After the transaction commits: push tick/intent events over WebSocket, queue timer jobs (builds,
+ * research, training, healing and every march's next stage) and drop stale world-map views.
+ */
 export async function afterCommit(
-  ctx: AppContext,
+  ctx: Pick<AppContext, 'hub' | 'timers' | 'cache'>,
   a: CityAgg,
   now: number,
   events: GameEvent[],
 ): Promise<void> {
   for (const e of events) ctx.hub.publish(a.playerId, { ...e });
+  await scheduleTimers(ctx, a, now);
+}
+
+/** Queue timer jobs for everything still running and drop world-map views this request changed. */
+export async function scheduleTimers(
+  ctx: Pick<AppContext, 'timers' | 'cache'>,
+  a: CityAgg,
+  now: number,
+): Promise<void> {
   const jobs: Promise<void>[] = [];
+  if (a.world) {
+    for (const m of a.world.data.marches) {
+      const at = nextAt(m);
+      jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 'm:' + m.id, at: Math.max(at, now) }));
+    }
+    if (a.world.dirtySectors.size) {
+      jobs.push(ctx.cache.del([...a.world.dirtySectors].map((k) => viewKey(a.world!.state.id, k))));
+      a.world.dirtySectors.clear();
+    }
+  }
   for (const b of a.buildings.values())
     if (b.buildEndsAt !== null && b.buildEndsAt > now)
       jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 'b:' + b.slot, at: b.buildEndsAt }));
@@ -25,6 +49,20 @@ export async function afterCommit(
   if (healQ && healQ.endAt > now)
     jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 'h:heal', at: healQ.endAt }));
   await Promise.allSettled(jobs);
+}
+
+/**
+ * A read that still runs the lazy tick (it may settle marches): schedules the follow-up timers.
+ * Events stay in the response (the caller returns them or drops them).
+ */
+export async function readCity<T>(
+  ctx: AppContext,
+  req: FastifyRequest,
+  fn: (a: CityAgg, now: number, tx: Tx) => T | Promise<T>,
+) {
+  const r = await withCity(ctx.db, req.playerId, ctx.clock, fn);
+  await scheduleTimers(ctx, r.agg, r.now);
+  return r;
 }
 
 /** Run an intent on the player's city and answer with `{ result, state }`. */

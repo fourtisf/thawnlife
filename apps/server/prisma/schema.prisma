@@ -83,6 +83,12 @@ model City {
   lawCdUntil    DateTime @default(now())
   lastTickAt    DateTime @default(now())
   shieldUntil   DateTime @default(now())
+  /// World map (M4): state and city slot (null until placed), Chief power shown on the map, and
+  /// the player's world data (marches, frontier story, artifacts, fishing) in the shared `WorldData` shape.
+  stateId       Int?
+  slot          Int?
+  power         Int      @default(0)
+  world         Json?
   player        Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   buildings      Building[]
@@ -91,6 +97,8 @@ model City {
   researchLevels ResearchLevel[]
   researchQueue  ResearchQueue?
   quest          QuestProgress?
+
+  @@unique([stateId, slot])
 }
 
 model Building {
@@ -226,6 +234,8 @@ model Mail {
   readAt      DateTime?
   claimedAt   DateTime?
   expiresAt   DateTime
+  /// i18n params, story chapter link and battle report (M4): `{ params?, scene?, report? }`.
+  data        Json?
   /// De-duplicates system mails (e.g. 'welcome', 'broadcast:<id>').
   dedupeKey   String?
   player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
@@ -282,4 +292,34 @@ model IdempotencyRecord {
   player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@id([playerId, key])
+}
+
+/// A state: one world-map shard of `sectorsX × sectorsY` sectors (terrain and object positions are
+/// generated from `seed` on both sides). New players fill the newest open state; a full state closes
+/// and the next one opens.
+model State {
+  id        Int      @id
+  seed      Int
+  sectorsX  Int
+  sectorsY  Int
+  capacity  Int
+  open      Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+/// Live state of a shared world object (resource node, beast camp, Ice Titan, mound). Rows are
+/// sparse: an object without a row is untouched (full, available). `id` is `"sx.sy.<kind><n>"`.
+model WorldObject {
+  stateId   Int
+  id        String
+  sector    String
+  left      Int?
+  readyAt   DateTime?
+  /// March working here (gathering or digging).
+  occ       String?
+  hp        Float?
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([stateId, id])
+  @@index([stateId, sector])
 }

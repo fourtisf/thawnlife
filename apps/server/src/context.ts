@@ -4,6 +4,7 @@ import type { IdentityVerifier } from './auth/providers';
 import type { TokenConfig } from './auth/tokens';
 import type { Hub } from './realtime/hub';
 import type { TimerScheduler } from './jobs/timers';
+import type { ViewCache } from './game/viewcache';
 
 /** Everything route handlers need; tests swap the clock, identity verifier and Redis-backed parts. */
 export interface AppContext {
@@ -14,4 +15,6 @@ export interface AppContext {
   verifier: IdentityVerifier;
   hub: Hub;
   timers: TimerScheduler;
+  /** World-map sector views (M4). */
+  cache: ViewCache;
 }

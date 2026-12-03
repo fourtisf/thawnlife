@@ -5,11 +5,12 @@ import { packWarm, type SyncPayload } from '@thawline/shared';
 export type { SyncPayload } from '@thawline/shared';
 import type { Db, Tx } from '../db';
 import { armyWire, heroRows, progressXp } from './army';
-import { sendMail } from './mail';
+import { sendMail, unreadMails } from './mail';
 import { fuelMaxOf, rates, vipLv, warmPct } from './model';
 import { lockCity, loadCity, saveCity } from './state';
 import { tickCity } from './tick';
 import type { CityAgg, GameEvent } from './types';
+import { ensureWorld, flushWorld, loadMarchObjects, settleMarches, tickBait, worldWire } from './worldplay';
 
 export interface CityTxResult<T> {
   out: T;
@@ -28,12 +29,44 @@ export async function withCity<T>(
   clock: () => number,
   fn: (a: CityAgg, now: number, tx: Tx) => T | Promise<T>,
 ): Promise<CityTxResult<T>> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await cityTx(db, playerId, clock, fn);
+    } catch (e) {
+      // two marches locking the same world objects in opposite order: Postgres aborts one; retry it
+      if (attempt < 2 && isRetryable(e)) continue;
+      throw e;
+    }
+  }
+}
+
+const isRetryable = (e: unknown): boolean => {
+  const err = e as { code?: string; message?: string; meta?: { code?: string } };
+  return (
+    err?.code === 'P2034' ||
+    err?.meta?.code === '40P01' ||
+    err?.meta?.code === '40001' ||
+    /deadlock detected|could not serialize/i.test(err?.message ?? '')
+  );
+};
+
+async function cityTx<T>(
+  db: Db,
+  playerId: string,
+  clock: () => number,
+  fn: (a: CityAgg, now: number, tx: Tx) => T | Promise<T>,
+): Promise<CityTxResult<T>> {
   return db.$transaction(
     async (tx) => {
+      // lock order: the player's city row first, then world objects (never the other way round)
       await lockCity(tx, playerId);
       const a = await loadCity(tx, playerId);
       const now = clock();
+      await ensureWorld(tx, a, now);
+      await loadMarchObjects(tx, a);
       tickCity(a, now);
+      settleMarches(a, now);
+      tickBait(a, now);
       const out = await fn(a, now, tx);
       progressXp(a);
       for (const e of a.events)
@@ -44,6 +77,8 @@ export async function withCity<T>(
             body: 'mail.owl.body',
             dedupeKey: 'pet:owl',
           });
+      await flushWorld(tx, a, now);
+      a.mailUnread = await unreadMails(tx, playerId, now);
       a.player.lastSeenAt = now;
       const events = a.events;
       await saveCity(tx, a);
@@ -121,6 +156,8 @@ export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []): 
     heroes: heroRows(a),
     leaderHeroId: a.army.leader,
     army: armyWire(a, now),
+    world: worldWire(a, now),
+    mail: { unread: a.mailUnread },
     signin: { day: a.meta.signinDay, last: a.meta.signinLast },
     events,
   };

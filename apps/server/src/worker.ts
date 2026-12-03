@@ -1,13 +1,16 @@
 /**
- * BullMQ worker process. M2: finishes timers at their exact end and pushes `timer.done`.
- * Later milestones add march resolution, raids, resets and mobile push here.
+ * BullMQ worker process. Ticks a city at each timer's exact end: finishes builds, research,
+ * training and healing (`timer.done`), resolves march stages on server time (arrival, battle,
+ * work, return), then queues the next jobs. Later milestones add raids, resets and mobile push.
  */
 import { Worker } from 'bullmq';
 import { loadConfig } from './config';
 import { createDb } from './db';
-import { connectionFrom, TIMER_QUEUE, type TimerJob } from './jobs/timers';
+import { connectionFrom, createTimerScheduler, TIMER_QUEUE, type TimerJob } from './jobs/timers';
 import { createHub } from './realtime/hub';
 import { withCity } from './game/service';
+import { createViewCache } from './game/viewcache';
+import { afterCommit } from './routes/helpers';
 
 const config = loadConfig();
 if (!config.REDIS_URL) {
@@ -16,7 +19,10 @@ if (!config.REDIS_URL) {
 }
 const db = createDb(config.DATABASE_URL);
 const hub = createHub(config.REDIS_URL);
+const timers = createTimerScheduler(config.REDIS_URL);
+const cache = createViewCache(config.REDIS_URL);
 
+/** Tick the city at the job's time: finishes timers and settles marches, then chains the next jobs. */
 export async function runTimerJob(job: TimerJob): Promise<void> {
   const r = await withCity(
     db,
@@ -24,7 +30,7 @@ export async function runTimerJob(job: TimerJob): Promise<void> {
     () => Date.now(),
     () => null,
   );
-  for (const e of r.events) hub.publish(job.playerId, { ...e });
+  await afterCommit({ hub, timers, cache }, r.agg, r.now, r.events);
   hub.publish(job.playerId, { type: 'city.updated', serverNow: r.now });
 }
 
@@ -37,7 +43,7 @@ console.log('[thawline-worker] started');
 
 const stop = async () => {
   await worker.close();
-  await hub.close();
+  await Promise.allSettled([hub.close(), timers.close(), cache.close()]);
   await db.$disconnect();
   process.exit(0);
 };

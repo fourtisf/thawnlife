@@ -27,7 +27,9 @@ import { heatInputsOf, initialBuildings, questView } from './model';
 import type { Acc, BlizState, CityAgg, Spots, Stats } from './types';
 import { layoutFor } from './world';
 import { revealSpots } from './spots';
-import { progressXp } from './army';
+import { cityPower, progressXp } from './army';
+import { placeCity, stateInfo } from './states';
+import { newWorldAgg, worldData } from './worldplay';
 
 const emptySpots = (): Spots => ({ t: {}, k: {}, kf: [], ice: {}, ch: {}, dp: [], pod: [0, 0] });
 const emptyStats = (): Stats => ({
@@ -108,6 +110,7 @@ export async function createCity(
     },
   });
   await tx.playerMeta.create({ data: { playerId } });
+  await placeCity(tx, playerId);
   // reveal whatever the starting heat already reaches (coal near the furnace, …)
   const a = await loadCity(tx, playerId);
   revealSpots(a, now);
@@ -144,6 +147,11 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
   const c = p.city;
   const m = p.meta;
   const warm = unpackWarm(new Uint8Array(c.warmBits));
+  let world: CityAgg['world'] = null;
+  if (c.stateId !== null && c.slot !== null) {
+    const st = await stateInfo(tx, c.stateId);
+    world = newWorldAgg(st, c.slot, worldData(c.world, st, c.slot, p.lastSeenAt.getTime()));
+  }
   const a: CityAgg = {
     playerId,
     seed: c.seed,
@@ -225,6 +233,8 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     quest: { idx: c.quest?.idx ?? 0, base: c.quest?.base ?? 0 },
     army: armyFromRows(p, m),
     ultCdUntil: p.army ? p.army.ultCdUntil.getTime() : 0,
+    world,
+    mailUnread: 0,
     heroSnap: new Map(p.heroes.map((h) => [h.heroId, heroJson(h)])),
     dirtyBuildings: new Set(),
     dirtySurvivors: new Set(),
@@ -266,6 +276,8 @@ export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
       stats: json(a.stats),
       acc: json(a.acc),
       bliz: json(a.bliz),
+      power: cityPower(a),
+      ...(a.world ? { world: json(a.world.data) } : {}),
     },
   });
   await tx.player.update({

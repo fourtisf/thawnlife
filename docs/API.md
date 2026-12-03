@@ -125,12 +125,20 @@ so a report lost in transit is re-sent unchanged.
 
 ## Mail
 
-| Method | Path             | Body     | Result                                                                                                                     |
-| ------ | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/mail/list`     | –        | `{ mails: [{ id, cat, title, body, attachments, createdAt, expiresAt, read, claimed }], unread }` (unexpired, newest 100). |
-| POST   | `/mail/read`     | `{ id }` | `{ ok, changed }`.                                                                                                         |
-| POST   | `/mail/claim`    | `{ id }` | `{ id, reward }`. Naturally idempotent (`already_claimed`).                                                                |
-| POST   | `/mail/claimAll` | –        | Claims every unclaimed attachment.                                                                                         |
+| Method | Path             | Body     | Result                                                                              |
+| ------ | ---------------- | -------- | ----------------------------------------------------------------------------------- |
+| GET    | `/mail/list`     | –        | `MailListBody`: `{ mails: MailWire[], unread }` (unexpired, newest 100). See below. |
+| POST   | `/mail/read`     | `{ id }` | `{ ok, changed }`.                                                                  |
+| POST   | `/mail/claim`    | `{ id }` | `{ id, reward }`. Naturally idempotent (`already_claimed`).                         |
+| POST   | `/mail/claimAll` | –        | Claims every unclaimed attachment.                                                  |
+
+A `MailWire` is `{ id, cat, title, body, params, scene, attachments, createdAt, expiresAt, read,
+claimed, report }`. `cat` is `system`, `report`, `alliance` or `event` (older `reward` mails show
+as `system`). `title` and `body` are i18n keys interpolated with `params`. A `params` string
+starting with `@` is itself an i18n key, translated first (for example
+`{ target: '@world.beast.wolf', lv: 3 }`). `scene` links a frontier story chapter (READ CHAPTER).
+`report` is the structured `BattleReport` of a world battle (with its `replay`).
+`SyncPayload.mail.unread` carries the unread count.
 
 ## Account
 
@@ -199,6 +207,62 @@ are derived from it.
 Army errors answer **409** with the shared `ArmyError` code. A malformed request (`bad_request`)
 answers 400.
 
+## World map (M4)
+
+Every rule lives in the shared world module (`packages/shared/src/world`). The server runs the same
+actions as local mode, on its own clock, with server seeds that are never sent to clients.
+
+**States.** A state is a world-map shard: `sectorsX × sectorsY` sectors (12 × 12 by default),
+each the size of the prototype's map (2600 × 1900), with up to 16 city slots around each sector's
+centre. Terrain, object positions and city slots are generated from the state seed
+(`sectorDefs(seed, sx, sy)`), so the client draws the map itself. Only live object state is stored
+(`WorldObject`: units left, respawn time, occupant, Titan HP; a row appears the first time a march
+needs the object). New cities fill the newest open state from the centre outwards (one of the first
+three free slots); a full state closes and the next one opens. Cities from before M4 get a slot on
+their first request.
+
+**`SyncPayload.world`** is a `WorldWire`:
+`{ stateId, seed, sectorsX, sectorsY, home, slot, slots, speed, marches, sites, story, arts, fish,
+baitMax, baitAt, cast }`. `marches` are `MarchWire` (a `March` without its seed), with absolute
+server times: `t0` sent, `ta` arrival, `tw` work done, `tb0`/`tb` return start/end, and `st`
+(`out`, `work`, `back`). `sites` are the player's five personal frontier sites.
+`cast` is an open fishing cast (species and bite time, no seed), or null.
+
+| Method | Path               | Body                                                                             | Result                                                                                                                                                                                                                       |
+| ------ | ------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/world/view`      | query `x, y, w, h` (box ≤ 9000 × 7000)                                           | `WorldViewBody`: `{ serverNow, stateId, objs: WorldObjWire[], cities: CityTile[] }` for every sector the box touches. Sector views are cached for 15 s (Redis `wv:<state>:<sx>.<sy>`) and dropped when a march changes them. |
+| POST   | `/march/send`      | `{ k: 'gather'\|'beast'\|'dig'\|'explore', tid, n?, hero? }` + `Idempotency-Key` | `{ march }`. `tid` is an object id (`"sx.sy.n3"`) or `site:<chapter>`. Gather and beast choose troops by type (`n`, highest tier first). Dig and explore send 10 scouts.                                                     |
+| POST   | `/march/recall`    | `{ id }`                                                                         | `{ march }` heading home. A gathering march keeps what it has gathered so far.                                                                                                                                               |
+| POST   | `/story/choose`    | `{ ch, choice }` (+ optional `Idempotency-Key`)                                  | `StoryChoiceResult`: `{ reward, art, effect, next }`. City effects apply at once (full furnace, survivors, Hope); perks are permanent.                                                                                       |
+| POST   | `/fishing/cast`    | – + `Idempotency-Key`                                                            | `{ id, fish, at, biteAt }`. One bait. The species is rolled now.                                                                                                                                                             |
+| POST   | `/fishing/resolve` | `{ id, ok }` + `Idempotency-Key`                                                 | `CatchResult`: `{ fish, ok, reward, art }`. A catch faster than `biteAt + minReelMs() − 300 ms` is refused (`too_fast`). Casts lapse after 90 s.                                                                             |
+| POST   | `/fishing/bait`    | – + `Idempotency-Key`                                                            | +5 bait for 30 gems.                                                                                                                                                                                                         |
+
+**Marches resolve on server time.** Every request ticks the city and settles marches in time order
+(arrival, battle, work, return). The timer worker also runs each march's next stage at its exact
+time and pushes events. A march locks the world objects it touches (after the player's own city
+row), so two players cannot take the same units or kill the same camp:
+
+- A march that finds its node taken or empty, or its camp or mound gone, turns back
+  (`march.updated` with `why`).
+- A gathering march reserves its load at the node on arrival. The node regrows 180 s after it
+  empties.
+- Beast fights happen on arrival. The report is mailed (`report.new`) and the camp respawns after
+  120 s. Spoils come home with the troops.
+- Scouts that reach a frontier site make its chapter ready (`story.found`, plus a story mail with
+  `scene`). Choosing a chapter mails the next lead.
+- The Frost Owl's Tailwind (`/pets/skill { id: 'owl' }`) brings every march on the road in at once
+  (`result.tailwind` = marches sped up).
+
+Audit rows: `march.send` (seed, target, troops, hero), `world.march` (loot and artifacts brought
+home), `story.choose`, `fishing.cast` (seed, species), `fishing.catch`, `fishing.bait`.
+
+World errors answer **409**: `march_slots_full`, `already_there`, `no_troops`,
+`not_enough_troops`, `march_cap`, `hero_busy`, `needs_alliance` (the Ice Titan needs an alliance
+rally, M5), `bad_target`, `node_depleted`, `beast_gone`, `dig_gone`, `need_scouts`, `site_locked`,
+`needs_furnace`, `march_not_found`, `already_returning`, `story_done`, `story_not_ready`,
+`no_bait`, `no_cast`, `cast_expired`, `too_fast`, `hut_required`, `view_too_big`.
+
 ## WebSocket `/ws?token=<accessToken>`
 
 Browsers cannot set headers on a WebSocket, so the access token goes in the query. A bad token
@@ -213,6 +277,8 @@ proxies. Messages (`PushMessage`):
 | `timer.done`                                               | A build, research, training or healing finished (from the timer worker). |
 | `storm.start` / `storm.end`                                | Storm edges, with level and reward.                                      |
 | `survivor.rescued`, `quest.done`, `furnace.out`, `offline` | City events from a tick.                                                 |
+| `march.updated` / `march.done`                             | A march changed stage (`why` when it turned back) / came home with loot. |
+| `report.new`, `story.found`, `mail.new`                    | A battle report was mailed, scouts found a chapter, a new mail arrived.  |
 
 Fan-out uses Redis pub/sub (`thaw:p:<playerId>`) across API instances, or an in-process hub when
 `REDIS_URL` is empty.
@@ -243,4 +309,5 @@ Codes by area:
   `tier_locked`, `train_busy`, `heal_busy`, `nothing_to_heal`, `nothing_to_collect`, `gear_max`,
   `not_enough_alloy`, `not_enough_pet_food`, `pet_locked`, `pet_owned`, `pet_not_owned`,
   `pet_max_level`, `skin_owned`, `skin_not_owned`, `skin_gift_only`; `idempotency_required` (400).
+- **World (409):** see [World map](#world-map-m4).
 - **Generic:** `bad_request`, `rate_limited`, `internal`.

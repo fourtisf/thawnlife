@@ -14,6 +14,8 @@ import {
   productionRates,
   recomputeHeat,
   ownedHeroes,
+  setDone,
+  storyPerks,
   steadyWarm,
   survivorBeds,
   vipLevel,
@@ -108,8 +110,8 @@ export function productionMul(a: CityAgg, now: number): number {
     sawsLvl: a.research.saws ?? 0,
     laws: a.laws,
     hope: a.city.hope,
-    lighthouseSet: false,
-    pumpStory: false,
+    lighthouseSet: !!a.world && setDone(a.world.data.arts, 'light'),
+    pumpStory: !!a.world && storyPerks(a.world.data).pump,
     allianceHearthLvl: 0,
   });
 }
@@ -142,6 +144,7 @@ export function questView(a: CityAgg): QuestView {
     freePylons: pylons(a).filter((b) => b.slot !== 'pylonA' && b.built).length,
     thawPct: warmPct(a),
     lawCount: a.laws.size,
+    storyExplored: a.stats.st2?.explore ?? 0,
   };
 }
 

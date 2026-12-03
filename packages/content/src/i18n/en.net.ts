@@ -81,6 +81,7 @@ export const enNet = {
   'net.error.cast_expired': 'The fish lost interest — cast again',
   'net.error.too_fast': 'The line snapped… try again',
   'net.error.view_too_big': 'Zoom in to see the map',
+  'net.error.hut_required': 'Build the Ice Fishing Hut first',
   'net.error.banned': 'This account is suspended',
   'net.error.account_gone': 'This account no longer exists',
 } as const;

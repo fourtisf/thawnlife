@@ -21,6 +21,7 @@ import {
   secondsPerFuel,
   stormDurationSec,
   stormReward,
+  storyHope,
   upgradeStep,
   type BuildingKind,
 } from '@thawline/shared';
@@ -202,7 +203,7 @@ function economyStep(a: CityAgg, dt: number, now: number): void {
         meat: C.meat,
         storm: !!a.bliz.active,
         overdrive: overActive(a, now),
-        storyHope: 0,
+        storyHope: a.world ? storyHope(a.world.data) : 0,
       }),
     );
   }

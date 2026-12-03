@@ -2,6 +2,7 @@
 import type { PacingProfile } from '@thawline/content';
 import type {
   ArmyData,
+  BattleReport,
   BlizState,
   BuildingRow,
   GameEvent,
@@ -9,7 +10,12 @@ import type {
   Spots,
   Stats,
   SurvivorRow,
+  Point,
+  WorldData,
+  WorldObj,
 } from '@thawline/shared';
+import type { MailInput } from './mail';
+import type { StateInfo } from './states';
 
 export type {
   BlizState,
@@ -45,6 +51,27 @@ export interface AuditEntry {
   reason: string;
   ref?: string;
   delta: Record<string, unknown>;
+}
+
+/** A mail written when the transaction saves (battle reports and story mails from the world). */
+export interface Outgoing {
+  mail: MailInput;
+  report?: BattleReport;
+}
+
+/** The player's place on the world map, world data and the shared objects this request locked. */
+export interface WorldAgg {
+  state: StateInfo;
+  slot: number;
+  home: Point;
+  data: WorldData;
+  /** Objects locked in this transaction, by id. */
+  objs: Map<string, WorldObj>;
+  /** Live state of each locked object as loaded (only changed objects are written back). */
+  objSnap: Map<string, string>;
+  /** Sectors whose cached views must be dropped after commit. */
+  dirtySectors: Set<string>;
+  outbox: Outgoing[];
 }
 
 export interface CityAgg {
@@ -103,6 +130,10 @@ export interface CityAgg {
   army: ArmyData;
   /** Leader ultimate cooldown end (ms). */
   ultCdUntil: number;
+  /** World map state (M4); null only for a pre-M4 city before its first transaction places it. */
+  world: WorldAgg | null;
+  /** Unread mails (set when the transaction saves). */
+  mailUnread: number;
 
   // change tracking for persistence
   dirtyBuildings: Set<string>;

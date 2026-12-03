@@ -17,8 +17,8 @@ import { useUlt } from '../game/army';
 import { applyHarvest, HarvestReport } from '../game/harvest';
 import { fuelMaxOf } from '../game/model';
 import { loadCity } from '../game/state';
-import { syncPayload, withCity } from '../game/service';
-import { cityIntent, idempotent } from './helpers';
+import { syncPayload } from '../game/service';
+import { cityIntent, idempotent, readCity } from './helpers';
 
 const Slot = z
   .string()
@@ -31,7 +31,7 @@ export async function cityRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   /** Full authoritative state after a lazy tick (also reports offline earnings once). */
   app.get('/me/sync', async (req) => {
-    const r = await withCity(ctx.db, req.playerId, ctx.clock, () => null);
+    const r = await readCity(ctx, req, () => null);
     return syncPayload(r.agg, r.now, r.events);
   });
 

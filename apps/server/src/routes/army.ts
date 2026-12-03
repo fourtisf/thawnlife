@@ -19,15 +19,18 @@ import {
   recruit,
   rngFor,
   SKIN_IDS,
+  tailwind,
   TROOP_TYPES,
   type ArmyIntent,
   type ArmyIntentType,
   type ExpeditionResultBody,
+  type PetSkillResult,
   type RecruitResultBody,
 } from '@thawline/shared';
 import type { AppContext } from '../context';
 import { badRequest } from '../errors';
 import { addStat2, armyCtx, auditSince, pushLevelUps, snapWallet, wallet } from '../game/army';
+import { settleMarches } from '../game/worldplay';
 import { cityIntent, idempotent } from './helpers';
 
 const enumOf = <T extends string>(xs: readonly T[]) => z.enum(xs as unknown as [T, ...T[]]);
@@ -120,6 +123,11 @@ export async function armyRoutes(app: FastifyInstance, ctx: AppContext): Promise
         const run = () => {
           const before = snapWallet(a);
           const out = applyArmyIntent(armyCtx(a, now), a.army, wallet(a), intent);
+          // Frost Owl's Tailwind: every march on the road arrives or returns now
+          if (intent.t === 'pets.skill' && intent.id === 'owl' && a.world) {
+            (out as PetSkillResult).tailwind = tailwind(a.world.data, now);
+            settleMarches(a, now);
+          }
           auditSince(a, before, t, refOf(intent));
           return out;
         };

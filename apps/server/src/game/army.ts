@@ -12,6 +12,7 @@ import {
   cityXp,
   countWarm,
   energyCap,
+  marchingTroops,
   regenEnergy,
   settleQueues,
   type ArmyCtx,
@@ -215,6 +216,25 @@ export function heroRows(a: CityAgg): HeroRow[] {
   }));
 }
 
+/** Chief power and its breakdown; troops away on marches count. */
+export const powerOf = (a: CityAgg) =>
+  chiefPower(
+    {
+      furnaceLvl: a.city.furnaceLvl,
+      buildingLevels: [...a.buildings.values()].reduce(
+        (n, b) => n + (b.built && b.kind !== 'furnace' ? b.lvl : 0),
+        0,
+      ),
+      survivors: a.survivors.length,
+      warmCells: countWarm(a.warm),
+      ...(a.world ? { marching: marchingTroops(a.world.data) } : {}),
+    },
+    a.army,
+  );
+
+/** Power shown on the world map. */
+export const cityPower = (a: CityAgg): number => Math.round(powerOf(a).total);
+
 export function armyWire(a: CityAgg, now: number): ArmyWire {
   const { xpBase: _x, ...rest } = a.army;
   const rot = pacing(a).bannerRotationSec;
@@ -223,17 +243,6 @@ export function armyWire(a: CityAgg, now: number): ArmyWire {
     banner: bannerHero(now, rot),
     bannerEndsAt: bannerEndsAt(now, rot),
     energyCap: energyCap(vipLv(a)),
-    power: chiefPower(
-      {
-        furnaceLvl: a.city.furnaceLvl,
-        buildingLevels: [...a.buildings.values()].reduce(
-          (n, b) => n + (b.built && b.kind !== 'furnace' ? b.lvl : 0),
-          0,
-        ),
-        survivors: a.survivors.length,
-        warmCells: countWarm(a.warm),
-      },
-      a.army,
-    ),
+    power: powerOf(a),
   };
 }

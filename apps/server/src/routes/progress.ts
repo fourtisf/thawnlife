@@ -18,8 +18,8 @@ import {
   type DailyState,
 } from '../game/progression';
 import type { CityAgg } from '../game/types';
-import { syncPayload, withCity } from '../game/service';
-import { cityIntent, idempotent } from './helpers';
+import { syncPayload } from '../game/service';
+import { cityIntent, idempotent, readCity } from './helpers';
 
 async function loadDaily(tx: Tx, a: CityAgg, now: number): Promise<DailyState> {
   const day = dayKey(now);
@@ -94,9 +94,7 @@ export async function progressRoutes(app: FastifyInstance, ctx: AppContext): Pro
   app.addHook('preHandler', app.authenticate);
 
   app.get('/tasks', async (req) => {
-    const r = await withCity(ctx.db, req.playerId, ctx.clock, async (a, now, tx) =>
-      dailyView(a, await loadDaily(tx, a, now), now),
-    );
+    const r = await readCity(ctx, req, async (a, now, tx) => dailyView(a, await loadDaily(tx, a, now), now));
     return r.out;
   });
 
@@ -127,7 +125,7 @@ export async function progressRoutes(app: FastifyInstance, ctx: AppContext): Pro
   });
 
   app.get('/signin', async (req) => {
-    const r = await withCity(ctx.db, req.playerId, ctx.clock, (a, now) => ({
+    const r = await readCity(ctx, req, (a, now) => ({
       day: a.meta.signinDay,
       canClaim: canSignin(a, now),
       rewards: GAME_DATA.economy.dailySignIn,
@@ -141,7 +139,7 @@ export async function progressRoutes(app: FastifyInstance, ctx: AppContext): Pro
   );
 
   app.get('/achievements', async (req) => {
-    const r = await withCity(ctx.db, req.playerId, ctx.clock, async (a, _now, tx) => {
+    const r = await readCity(ctx, req, async (a, _now, tx) => {
       const rows = await tx.achievement.findMany({ where: { playerId: a.playerId } });
       const tiers = new Map(rows.map((x) => [x.achId, x.tier]));
       return GAME_DATA.achievements.map((d) => ({

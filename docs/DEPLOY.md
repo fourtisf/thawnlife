@@ -174,12 +174,15 @@ PM2 runs three processes:
 
 - `thawline-api`: Fastify cluster, `API_INSTANCES` workers, sharing WebSocket fan-out and rate
   limits through Redis.
-- `thawline-worker`: one BullMQ worker. It finishes build/research timers at their end time and
-  pushes `timer.done` to connected clients.
+- `thawline-worker`: one BullMQ worker. It finishes build, research, training and healing timers
+  at their end time, resolves each world-map march stage (arrival, battle, work, return) on time,
+  and pushes the events to connected clients.
 - `thawline-admin`: the admin dashboard.
 
-The API stays correct without the worker, because every request runs the lazy tick first; only
-the push notification is lost. Logs: `sudo -u deploy pm2 logs thawline-api --lines 100`.
+The API stays correct without the worker, because every request runs the lazy tick first (marches
+included). Without the worker, pushes are lost and a finished march holds its node until its owner
+next makes a request. Redis also caches world-map sector views for 15 s (`wv:*` keys); losing
+the cache only costs database reads. Logs: `sudo -u deploy pm2 logs thawline-api --lines 100`.
 
 ### 5.5 Nginx for api and admin
 

@@ -1,0 +1,711 @@
+/**
+ * Pure view-models for the world screens (M4): the map's pickable objects, the info card, the
+ * march list and dialog, mail, battle reports, the frontier story and the codex. Derived from the
+ * shared world rules; no DOM, unit-tested headless.
+ */
+import { GAME_DATA, WORLD, en, t, type I18nKey } from '@thawline/content';
+import {
+  FISH,
+  TROOP_TYPES,
+  armyPower,
+  beastArmy,
+  beastReward,
+  busyHeroes,
+  chapterState,
+  fishOdds,
+  gatherLoad,
+  marchCap,
+  marchProgress,
+  marchRemain,
+  nodeLeft,
+  objDef,
+  objUp,
+  ownedHeroes,
+  pickTroops,
+  setDone,
+  siteId,
+  threat,
+  troopCount,
+  typeCount,
+  worldBonus,
+  type BattleReport,
+  type ChapterState,
+  type CityTile,
+  type HeroId,
+  type MailCat,
+  type MailWire,
+  type MarchKind,
+  type MarchWire,
+  type RivalDef,
+  type SiteDef,
+  type Threat,
+  type TroopType,
+  type Troops,
+  type TypeCounts,
+  type WireReward,
+  type WorldData,
+  type WorldObj,
+} from '@thawline/shared';
+import type { ArtifactId, ArtifactSetId, BeastKind, NodeKind } from '@thawline/content';
+import type { City } from '../sim/city';
+import type { WorldInfo } from '../sim/world';
+import { campLv } from '../sim/army';
+import { esc, fmtN, fmtT, ic } from './format';
+import { power } from './model';
+
+/** Translate a key that is built at run time (unknown keys fall back to the key itself). */
+export function tk(key: string, vars?: Record<string, string | number>): string {
+  return key in en ? t(key as I18nKey, vars) : key;
+}
+
+// ------------------------------------------------------------------ names
+
+export const nodeName = (n: NodeKind | string): string => tk('world.node.' + n);
+export const beastName = (b: BeastKind | string): string => tk('world.beast.' + b);
+export const beastTip = (b: BeastKind | string): string => tk(`world.beast.${b}.tip`);
+export const chapterTitle = (ch: number): string => tk(`story.c${ch}.title`);
+export const artName = (id: string): string => tk('art.' + id);
+export const setName = (s: string): string => tk('art.set.' + s);
+export const setBonus = (s: string): string => tk(`art.set.${s}.bonus`);
+export const fishName = (i: number): string => tk('fish.' + i);
+export const rarityName = (r: string): string => tk('fish.rarity.' + r);
+export const rarityColor = (r: string): string => GAME_DATA.fishing.rarityColors[r] ?? '#9fb0bf';
+
+/** Threat colours: text (card, dialog) and the ring around a beast camp. */
+export const THREAT_TEXT: Record<Threat, string> = { easy: '#9ff0c0', even: '#ffe08a', risky: '#ff9cad' };
+export const THREAT_RING: Record<Threat, string> = { easy: '#7fe0a0', even: '#ffd27a', risky: '#ff6a7e' };
+
+export const threatHtml = (th: Threat): string =>
+  `<span style="color:${THREAT_TEXT[th]}">${esc(t(`world.threat.${th}`))}</span>`;
+
+// ------------------------------------------------------------------ loot
+
+/** Item chips for any wire reward (world loot carries tokens, bait and Chief XP too). */
+export function lootHtml(r: WireReward | null | undefined): string {
+  if (!r) return '';
+  const o: string[] = [];
+  const add = (type: string, v: number | undefined) => {
+    if (v) o.push(`<span class="it">${ic(type)} ${fmtN(v)}</span>`);
+  };
+  add('wood', r.w);
+  add('coal', r.c);
+  add('meat', r.m);
+  add('alloy', r.a);
+  add('gem', r.g);
+  add('tome', r.t);
+  add('food', r.pf);
+  add('tok', r.tok);
+  add('bait', r.bait);
+  add('xp', r.xp);
+  add('acoin', r.acoin);
+  if (r.s5) o.push(`<span class="it">${ic('speed')} ${r.s5}× 5m</span>`);
+  if (r.s60) o.push(`<span class="it">${ic('speed')} ${r.s60}× 1h</span>`);
+  if (r.sh)
+    for (const [k, n] of Object.entries(r.sh))
+      if (n)
+        o.push(
+          `<span class="it">${ic('shard')} ${n} ${esc(GAME_DATA.heroes[k as HeroId]?.name ?? k)}</span>`,
+        );
+  return o.join('');
+}
+
+/** The fly-out part of a wire reward (resources the HUD pills show). */
+export const flyPart = (r: WireReward | null | undefined) =>
+  r ? { w: r.w, c: r.c, m: r.m, g: r.g, a: r.a, t: r.t } : null;
+
+// ------------------------------------------------------------------ map objects
+
+export type MapObj =
+  | { k: 'home'; id: 'home'; x: number; y: number }
+  | { k: 'node' | 'beast' | 'titan' | 'dig'; id: string; x: number; y: number; o: WorldObj }
+  | { k: 'site'; id: string; x: number; y: number; ch: number }
+  | { k: 'city'; id: string; x: number; y: number; tile: CityTile }
+  | { k: 'rival'; id: string; x: number; y: number; r: RivalDef };
+
+export interface MapSource {
+  objects(): ReadonlyMap<string, WorldObj>;
+  cities(): readonly CityTile[];
+  rivals(): readonly RivalDef[];
+}
+
+/** Everything the map draws and the player can tap (home last, so it is drawn on top). */
+export function mapObjects(info: WorldInfo, D: WorldData, src: MapSource): MapObj[] {
+  const out: MapObj[] = [];
+  for (const o of src.objects().values()) out.push({ k: o.k, id: o.id, x: o.x, y: o.y, o });
+  for (const s of D.sites) out.push({ k: 'site', id: siteId(s.ch), x: s.x, y: s.y, ch: s.ch });
+  for (const r of src.rivals()) out.push({ k: 'rival', id: r.id, x: r.x, y: r.y, r });
+  for (const tile of src.cities())
+    if (!tile.me) out.push({ k: 'city', id: 'city:' + tile.slot, x: tile.x, y: tile.y, tile });
+  out.push({ k: 'home', id: 'home', x: info.home.x, y: info.home.y });
+  return out;
+}
+
+const pickR = (k: MapObj['k']): number =>
+  k === 'titan' ? 60 : k === 'rival' || k === 'home' || k === 'city' ? 44 : 30;
+
+/** Prototype `WM.pick`: the nearest object to a tap, within its radius. */
+export function pickObj(list: readonly MapObj[], wx: number, wy: number, z: number): MapObj | null {
+  let best: MapObj | null = null;
+  let bd = (46 / Math.min(1, z)) ** 2;
+  for (const o of list) {
+    const r = pickR(o.k);
+    const dy = o.k === 'titan' ? 30 : 10;
+    const d = (wx - o.x) ** 2 + (wy - (o.y - dy)) ** 2;
+    if (d < Math.max(bd, r * r) && d < (r + 30) ** 2) {
+      bd = d;
+      best = o;
+    }
+  }
+  return best;
+}
+
+// ------------------------------------------------------------------ marches
+
+export const marchColor = (k: MarchKind): string =>
+  k === 'gather' || k === 'dig' ? '#3fb0f0' : k === 'explore' ? '#b48cff' : '#ff8a4a';
+export const marchLine = (k: MarchKind): string =>
+  k === 'gather' || k === 'dig'
+    ? 'rgba(60,170,240,.85)'
+    : k === 'explore'
+      ? 'rgba(190,140,255,.9)'
+      : 'rgba(255,120,60,.9)';
+export const marchGlyph = (k: MarchKind): string =>
+  k === 'gather' || k === 'dig' ? '⛏' : k === 'explore' ? '✦' : '⚔';
+const marchCls = (k: MarchKind): string => (k === 'dig' ? 'gather' : k === 'explore' ? 'rally' : k);
+
+/** Name of a march target (prototype `marchLbl` object part). */
+export function targetName(info: WorldInfo, objs: ReadonlyMap<string, WorldObj>, tid: string): string {
+  const site = /^site:(\d)$/.exec(tid);
+  if (site) return chapterTitle(Number(site[1]));
+  const o = objs.get(tid) ?? (info.sectorsX > 1 ? objDef(info.seed, tid) : null);
+  if (!o) return '';
+  if (o.k === 'node') return `${nodeName(o.t ?? '')} ${t('world.lv', { lv: o.lv })}`;
+  if (o.k === 'beast') return `${beastName(o.t ?? '')} ${t('world.lv', { lv: o.lv })}`;
+  if (o.k === 'dig') return t('world.dig.name');
+  return t('world.titan.name');
+}
+
+export interface MarchRow {
+  id: string;
+  k: MarchKind;
+  cls: string;
+  glyph: string;
+  label: string;
+  pct: number;
+  remain: string;
+  recall: boolean;
+}
+
+export function marchLabel(m: MarchWire, name: string): string {
+  const key =
+    m.st === 'out'
+      ? 'march.st.out'
+      : m.st === 'back'
+        ? 'march.st.back'
+        : m.k === 'dig'
+          ? 'march.st.dig'
+          : 'march.st.work';
+  return t(key, { t: name });
+}
+
+export function marchRows(
+  info: WorldInfo,
+  D: Pick<WorldData, 'marches'>,
+  objs: ReadonlyMap<string, WorldObj>,
+  now: number,
+): MarchRow[] {
+  return D.marches.map((m) => ({
+    id: m.id,
+    k: m.k,
+    cls: marchCls(m.k),
+    glyph: marchGlyph(m.k),
+    label: marchLabel(m, targetName(info, objs, m.tid)),
+    pct: Math.round(marchProgress(m as never, now) * 100),
+    remain: fmtT(marchRemain(m as never, now) / 1000),
+    recall: m.st !== 'back',
+  }));
+}
+
+/** Seconds of travel from home (prototype `dist / marchSpd()`). */
+export const travelSec = (info: WorldInfo, x: number, y: number): number =>
+  Math.hypot(x - info.home.x, y - info.home.y) / Math.max(1, info.speed);
+
+// ------------------------------------------------------------------ info card
+
+export type CardIcon =
+  | { kind: 'chief' }
+  | { kind: 'ic'; ic: string }
+  | { kind: 'beast'; t: string }
+  | { kind: 'scene'; ch: number }
+  | { kind: 'city'; tag: string; col: string };
+
+export interface CardAction {
+  a: 'troops' | 'town' | 'gather' | 'attack' | 'explore' | 'read' | 'dig' | 'ally';
+  label: string;
+  cls: 'ember' | 'ghost' | 'ice';
+  disabled?: boolean;
+}
+
+export interface CardView {
+  icon: CardIcon;
+  kicker: string;
+  title: string;
+  info: string;
+  /** Plain-text tip (💡 is added by the screen). */
+  tip?: string;
+  /** Loot preview. */
+  loot?: WireReward | null;
+  hp?: { pct: number; text: string };
+  pill?: { text: string; cls: 'good' | 'bad' };
+  actions: CardAction[];
+}
+
+export interface CardInput {
+  c: City;
+  info: WorldInfo;
+  D: WorldData;
+  now: number;
+}
+
+const resName = (n: string): string => tk('world.res.' + n);
+
+/** The info card for a tapped object (prototype `WM.card`, `siteCard`, `digCard`). */
+export function cardView(x: CardInput, o: MapObj): CardView {
+  const { c, info, D, now } = x;
+  const away = t('world.away', { t: fmtT(travelSec(info, o.x, o.y)) });
+  const mine = (tid: string) => D.marches.some((m) => m.tid === tid);
+  switch (o.k) {
+    case 'home':
+      return {
+        icon: { kind: 'chief' },
+        kicker: t('world.home.kicker', { n: info.stateId }),
+        title: c.chiefName.trim() || t('army.profile.defaultName'),
+        info: t('world.home.info', {
+          power: fmtN(power(c)),
+          troops: fmtN(troopCount(c.army.troops)),
+        }),
+        actions: [
+          { a: 'troops', label: t('world.home.troops'), cls: 'ghost' },
+          { a: 'town', label: t('world.home.enter'), cls: 'ember' },
+        ],
+      };
+    case 'node': {
+      const w = o.o;
+      const left = nodeLeft(w, now);
+      const here = mine(w.id);
+      return {
+        icon: { kind: 'ic', ic: w.t === 'meat' ? 'meat' : (w.t ?? 'wood') },
+        kicker: t('world.node.kicker', { lv: w.lv }),
+        title: nodeName(w.t ?? ''),
+        info:
+          (left > 0
+            ? t('world.node.left', { n: fmtN(left), res: resName(w.t ?? '') })
+            : t('world.node.depleted')) +
+          ' · ' +
+          away,
+        ...(here
+          ? { pill: { text: t('world.node.here'), cls: 'good' as const } }
+          : w.occ
+            ? { pill: { text: t('world.node.busy'), cls: 'bad' as const } }
+            : {}),
+        actions:
+          here || w.occ
+            ? []
+            : [{ a: 'gather', label: t('world.node.gather'), cls: 'ember', disabled: left <= 0 }],
+      };
+    }
+    case 'beast': {
+      const w = o.o;
+      const up = objUp(w, now);
+      const bt = (w.t ?? 'wolf') as BeastKind;
+      const ep = armyPower(beastArmy(bt, w.lv));
+      const th = threat(armyPower(c.army.troops), ep);
+      return {
+        icon: { kind: 'beast', t: bt },
+        kicker: t('world.beast.kicker', { lv: w.lv }),
+        title: beastName(bt),
+        info:
+          (up
+            ? t('world.beast.info', { power: fmtN(ep), threat: t(`world.threat.${th}`) })
+            : t('world.beast.cleared')) +
+          ' · ' +
+          away,
+        tip: beastTip(bt),
+        loot: beastReward(w.lv),
+        actions: [{ a: 'attack', label: t('world.beast.attack'), cls: 'ember', disabled: !up || mine(w.id) }],
+      };
+    }
+    case 'titan': {
+      const w = o.o;
+      const max = Math.max(1, titanMax(w));
+      const hp = w.hp ?? max;
+      return {
+        icon: { kind: 'beast', t: 'titan' },
+        kicker: t('world.titan.kicker', { lv: w.lv }),
+        title: t('world.titan.name'),
+        info: t('world.titan.desc'),
+        hp: { pct: (hp / max) * 100, text: t('world.titan.hp', { hp: fmtN(hp), max: fmtN(max) }) },
+        actions: [{ a: 'ally', label: t('world.titan.joinFirst'), cls: 'ghost' }],
+      };
+    }
+    case 'site': {
+      const st = chapterState(D, o.ch, c.furnace.lvl);
+      const lvl = GAME_DATA.story[o.ch]?.furnaceLvl ?? 0;
+      const onWay = mine(o.id);
+      const infoTxt =
+        st === 'done'
+          ? t('world.site.done')
+          : st === 'ready'
+            ? t('world.site.ready')
+            : st === 'locked'
+              ? t('world.site.locked')
+              : st === 'heat'
+                ? t('world.site.heat', { lvl })
+                : t('world.site.open', { t: fmtT(travelSec(info, o.x, o.y)), n: WORLD.march.scouts });
+      const actions: CardAction[] =
+        st === 'done' || st === 'ready'
+          ? [{ a: 'read', label: t('world.site.read'), cls: 'ember' }]
+          : st === 'open' && !onWay
+            ? [{ a: 'explore', label: t('world.site.explore'), cls: 'ember' }]
+            : [];
+      return {
+        icon: { kind: 'scene', ch: o.ch },
+        kicker: t('world.site.kicker', { n: o.ch + 1 }),
+        title: chapterTitle(o.ch),
+        info: infoTxt,
+        ...(st === 'open' && onWay ? { pill: { text: t('world.site.onWay'), cls: 'good' as const } } : {}),
+        actions,
+      };
+    }
+    case 'dig': {
+      const w = o.o;
+      const up = objUp(w, now) && !w.occ;
+      const onWay = mine(w.id);
+      return {
+        icon: { kind: 'ic', ic: 'gem' },
+        kicker: t('world.dig.kicker'),
+        title: t('world.dig.name'),
+        info: up
+          ? t('world.dig.info', { t: fmtT(travelSec(info, o.x, o.y)), n: WORLD.march.scouts })
+          : t('world.dig.gone'),
+        tip: t('world.dig.tip'),
+        ...(onWay ? { pill: { text: t('world.dig.onWay'), cls: 'good' as const } } : {}),
+        actions: up && !onWay ? [{ a: 'dig', label: t('world.dig.dig'), cls: 'ember' }] : [],
+      };
+    }
+    case 'city': {
+      const tl = o.tile;
+      return {
+        icon: { kind: 'city', tag: tl.name.slice(0, 3).toUpperCase(), col: '#8fd3ff' },
+        kicker: t('world.city.kicker', { fl: tl.furnaceLvl }),
+        title: tl.name,
+        info: t('world.city.info', { power: fmtN(tl.power), lv: tl.chiefLv }) + ' · ' + away,
+        tip: t('world.city.later'),
+        actions: [],
+      };
+    }
+    case 'rival': {
+      const r = o.r;
+      return {
+        icon: { kind: 'city', tag: r.tag, col: r.col },
+        kicker: t('world.rival.kicker', { fl: r.fl }),
+        title: `[${r.tag}] ${r.name}`,
+        info: away,
+        tip: t('world.city.later'),
+        actions: [],
+      };
+    }
+  }
+}
+
+const titanMax = (w: WorldObj): number =>
+  Math.round(WORLD.titan.hp.base * Math.pow(WORLD.titan.hp.growth, w.lv - 1));
+
+// ------------------------------------------------------------------ march dialog
+
+/** Proportional scale-down when the sliders exceed the march cap (prototype `refresh`). */
+export function capCounts(n: TypeCounts, cap: number): TypeCounts {
+  const tot = n.shield + n.lance + n.bow;
+  if (tot <= cap) return { ...n };
+  const sc = cap / tot;
+  return {
+    shield: Math.floor(n.shield * sc),
+    lance: Math.floor(n.lance * sc),
+    bow: Math.floor(n.bow * sc),
+  };
+}
+
+export interface MarchDialogView {
+  kind: string;
+  title: string;
+  travel: string;
+  /** "Carry load" (gather) or "Enemy power" (beast). */
+  sideLabel: string;
+  side: string;
+  power: number;
+  threat: Threat | null;
+  count: string;
+  cap: number;
+  rows: { k: TroopType; name: string; n: number; max: number }[];
+  heroes: { id: HeroId; name: string; on: boolean; busy: boolean }[];
+  tip: string | null;
+}
+
+export interface MarchDialogInput {
+  c: City;
+  info: WorldInfo;
+  k: 'gather' | 'beast';
+  o: WorldObj;
+  n: TypeCounts;
+  hero: HeroId | null;
+  now: number;
+}
+
+export const dialogCap = (c: City): number => marchCap(campLv(c), c.army.chiefLv);
+
+/** Free heroes first choice: the last one picked, the leader, then the first free (prototype). */
+export function defaultHero(c: City, last: string | null): HeroId | null {
+  const busy = busyHeroes(c.world);
+  const free = ownedHeroes(c.army).filter((h) => !busy.has(h));
+  if (last && free.includes(last as HeroId)) return last as HeroId;
+  if (c.hero && free.includes(c.hero as HeroId)) return c.hero as HeroId;
+  return free[0] ?? null;
+}
+
+/** Power of the march as picked, with the hero's and sets' bonuses (prototype dialog `mPow`). */
+export function marchPower(c: City, tr: Troops, hero: HeroId | null): number {
+  const b = worldBonus({ ironLv: 0 }, c.army, c.world, hero);
+  return Math.round((armyPower(tr) * (b.atk + b.hp)) / 2);
+}
+
+export function marchDialog(x: MarchDialogInput): MarchDialogView {
+  const { c, info, k, o, now } = x;
+  const A = c.army;
+  const cap = dialogCap(c);
+  const n = capCounts(x.n, cap);
+  const tr = pickTroops(A.troops, n);
+  const power = marchPower(c, tr, x.hero);
+  const ep = k === 'beast' ? armyPower(beastArmy(o.t as BeastKind, o.lv)) : null;
+  const busy = busyHeroes(c.world);
+  const left = nodeLeft(o, now);
+  return {
+    kind: t(k === 'gather' ? 'march.kind.gather' : 'march.kind.beast'),
+    title: targetName(info, new Map([[o.id, o]]), o.id),
+    travel: fmtT(travelSec(info, o.x, o.y)),
+    sideLabel: t(k === 'gather' ? 'march.load' : 'march.enemy'),
+    side:
+      k === 'gather'
+        ? `${fmtN(Math.min(gatherLoad(o.t as NodeKind, tr), left))} ${resName(o.t ?? '')}`
+        : fmtN(ep ?? 0),
+    power,
+    threat: ep !== null ? threat(power, ep) : null,
+    count: t('march.count', { n: fmtN(n.shield + n.lance + n.bow), max: fmtN(cap) }),
+    cap,
+    rows: TROOP_TYPES.map((tt) => ({
+      k: tt,
+      name: GAME_DATA.troops.types[tt].name,
+      n: n[tt],
+      max: typeCount(A.troops, tt),
+    })),
+    heroes: ownedHeroes(A).map((id) => ({
+      id,
+      name: GAME_DATA.heroes[id].name.split(' ')[0] ?? id,
+      on: x.hero === id,
+      busy: busy.has(id),
+    })),
+    tip: k === 'beast' ? beastTip(o.t ?? '') : null,
+  };
+}
+
+// ------------------------------------------------------------------ mail
+
+/** A params value starting with '@' is an i18n key; other values interpolate as they are. */
+export function resolveParams(p: Record<string, string | number> | null): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  if (!p) return out;
+  for (const [k, v] of Object.entries(p)) out[k] = typeof v === 'string' && v.startsWith('@') ? '' : v;
+  for (const [k, v] of Object.entries(p))
+    if (typeof v === 'string' && v.startsWith('@')) out[k] = tk(v.slice(1), out);
+  return out;
+}
+
+export const mailTitle = (m: Pick<MailWire, 'title' | 'params'>): string =>
+  tk(m.title, resolveParams(m.params));
+export const mailBody = (m: Pick<MailWire, 'body' | 'params'>): string =>
+  m.body ? tk(m.body, resolveParams(m.params)) : '';
+
+export type MailTab = 'all' | 'report' | 'system' | 'alliance';
+export const MAIL_TABS: readonly MailTab[] = ['all', 'report', 'system', 'alliance'];
+
+/** Which tab a category shows under (reward and event mails go to SYSTEM). */
+export const mailTabOf = (cat: MailCat | string): Exclude<MailTab, 'all'> =>
+  cat === 'report' ? 'report' : cat === 'alliance' ? 'alliance' : 'system';
+
+export const mailIcon = (cat: MailCat | string): string =>
+  cat === 'report' ? '⚔' : cat === 'alliance' ? '⚑' : cat === 'event' ? '★' : '✦';
+
+export const mailCatName = (cat: MailCat | string): string =>
+  tk('mail.cat.' + (cat === 'reward' ? 'system' : cat));
+
+export const filterMail = (mails: readonly MailWire[], tab: MailTab): MailWire[] =>
+  tab === 'all' ? [...mails] : mails.filter((m) => mailTabOf(m.cat) === tab);
+
+// ------------------------------------------------------------------ battle report
+
+export interface ReportRow {
+  k: TroopType;
+  name: string;
+  total: number;
+  lost: number;
+  wounded: number;
+}
+
+export interface ReportView {
+  win: boolean;
+  head: string;
+  sub: string;
+  mine: { power: string; rows: ReportRow[] };
+  enemy: { power: string; rows: ReportRow[] };
+  spoils: WireReward | null;
+  lose: string | null;
+}
+
+const reportRows = (tr: Troops, lost: Troops | null, wounded: Troops | null): ReportRow[] =>
+  TROOP_TYPES.filter((k) => typeCount(tr, k) > 0).map((k) => ({
+    k,
+    name: GAME_DATA.troops.types[k].name,
+    total: typeCount(tr, k),
+    lost: lost ? typeCount(lost, k) : 0,
+    wounded: wounded ? typeCount(wounded, k) : 0,
+  }));
+
+export function reportView(r: BattleReport): ReportView {
+  const target = t('report.target', { name: beastName(r.target.t), lv: r.target.lv });
+  const hero = r.hero ? GAME_DATA.heroes[r.hero]?.name : null;
+  return {
+    win: r.win,
+    head: t(r.win ? 'report.victory' : 'report.defeat'),
+    sub: hero ? t('report.ledBy', { target, hero }) : target,
+    mine: {
+      power: t('report.power', { n: fmtN(r.minePow) }),
+      rows: reportRows(r.mine, r.lostMine, r.wounded),
+    },
+    enemy: {
+      power: t('report.power', { n: fmtN(r.enemyPow) }),
+      rows: reportRows(r.enemy, r.lostEnemy, null),
+    },
+    spoils: r.reward,
+    lose: r.win ? null : t('report.loseBeast'),
+  };
+}
+
+// ------------------------------------------------------------------ story & codex
+
+export interface StoryRow {
+  ch: number;
+  title: string;
+  status: string;
+  st: ChapterState;
+  btn: { label: string; cls: 'ember' | 'ghost'; act: 'read' | 'map' } | null;
+}
+
+export const choiceTitle = (ch: number, k: number): string => tk(`story.c${ch}.k${k}.t`);
+export const choiceDesc = (ch: number, k: number): string => tk(`story.c${ch}.k${k}.d`);
+export const chapterText = (ch: number): string[] =>
+  [0, 1, 2, 3]
+    .map((i) => `story.c${ch}.p${i}`)
+    .filter((k) => k in en)
+    .map((k) => tk(k));
+
+export function storyRows(D: Pick<WorldData, 'story'>, furnaceLvl: number): StoryRow[] {
+  return GAME_DATA.story.map((c, ch) => {
+    const st = chapterState(D, ch, furnaceLvl);
+    const k = D.story.choice[ch];
+    const status =
+      st === 'done'
+        ? t('story.st.done', { t: k != null ? choiceTitle(ch, k) : '' })
+        : st === 'ready'
+          ? t('story.st.ready')
+          : st === 'open'
+            ? t('story.st.open')
+            : st === 'heat'
+              ? t('story.st.heat', { lvl: c.furnaceLvl })
+              : t('story.st.locked');
+    return {
+      ch,
+      title: t('story.row', { n: ch + 1, title: chapterTitle(ch) }),
+      status,
+      st,
+      btn:
+        st === 'done' || st === 'ready'
+          ? {
+              label: t(st === 'ready' ? 'story.read' : 'story.reread'),
+              cls: st === 'ready' ? 'ember' : 'ghost',
+              act: 'read',
+            }
+          : st === 'open'
+            ? { label: t('story.worldMap'), cls: 'ghost', act: 'map' }
+            : null,
+    };
+  });
+}
+
+/** Site label under the map marker (prototype `drawSite` label). */
+export function siteLabel(
+  D: Pick<WorldData, 'story'>,
+  s: SiteDef,
+  furnaceLvl: number,
+): { st: ChapterState; sub: string } {
+  const st = chapterState(D, s.ch, furnaceLvl);
+  const sub =
+    st === 'heat'
+      ? t('world.site.heat', { lvl: GAME_DATA.story[s.ch]?.furnaceLvl ?? 0 })
+      : st === 'locked'
+        ? t('world.site.lockedShort')
+        : st === 'done'
+          ? t('world.site.done')
+          : t('world.site.chapter', { n: s.ch + 1 });
+  return { st, sub };
+}
+
+export interface CodexSet {
+  id: ArtifactSetId;
+  name: string;
+  bonus: string;
+  col: string;
+  done: boolean;
+  items: { id: ArtifactId; name: string; own: boolean }[];
+}
+
+export function codexSets(arts: readonly ArtifactId[]): CodexSet[] {
+  return (Object.keys(WORLD.artifacts.sets) as ArtifactSetId[]).map((s) => ({
+    id: s,
+    name: setName(s),
+    bonus: setBonus(s),
+    col: GAME_DATA.artifacts[s].col,
+    done: setDone(arts, s),
+    items: WORLD.artifacts.sets[s].map((id) => ({ id, name: artName(id), own: arts.includes(id) })),
+  }));
+}
+
+export function codexFish(
+  fish: readonly number[],
+): { name: string; rarity: string; col: string; n: number }[] {
+  return FISH.map((f, i) => ({
+    name: (fish[i] ?? 0) > 0 ? fishName(i) : t('codex.unknown'),
+    rarity: rarityName(f.r),
+    col: rarityColor(f.r),
+    n: fish[i] ?? 0,
+  }));
+}
+
+/** "Odds: Frost Minnow 52% · …" shown before casting. */
+export function oddsText(hutLv: number): string {
+  const p = fishOdds(hutLv);
+  return t('fish.odds', {
+    list: FISH.map((_, i) => {
+      const pct = (p[i] ?? 0) * 100;
+      return `${fishName(i)} ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
+    }).join(' · '),
+  });
+}

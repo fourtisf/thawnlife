@@ -2893,7 +2893,8 @@ canvas.ici {
   position: fixed;
   inset: 0;
   z-index: 4;
-  background: #0b1a28;
+  /* the Pixi canvas underneath draws the map; #wmC is the input surface */
+  background: transparent;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -3039,6 +3040,10 @@ canvas.ici {
   gap: 9px;
   align-items: center;
   border-radius: 14px;
+}
+.mcard .grow {
+  flex: 1;
+  min-width: 0;
 }
 .mcard b {
   font:
@@ -3402,6 +3407,10 @@ input[type='range']::-moz-range-thumb {
 .mrow canvas {
   width: 30px;
   height: 30px;
+}
+.mrow .grow {
+  flex: 1;
+  min-width: 0;
 }
 .mr-h {
   display: flex;

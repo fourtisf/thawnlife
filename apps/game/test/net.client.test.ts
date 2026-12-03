@@ -19,6 +19,7 @@ import { deviceId, memoryStore } from '../src/net/storage';
 import { City } from '../src/sim/city';
 import { nullPresenter, type Presenter } from '../src/sim/presenter';
 import { payloadOf } from './support/payload';
+import type { MailWire, MarchWire, WorldObjWire } from '@thawline/shared';
 
 // ------------------------------------------------------------------ fake server
 
@@ -173,8 +174,16 @@ describe('ApiClient', () => {
 // ------------------------------------------------------------------ session
 
 /** Scripted server: answers with `payloadOf(city)` after applying simple economy rules. */
+type Route = (c: Call, state: () => SyncPayload) => { status?: number; body: unknown } | null;
+
 function harness(
-  opts: { reject?: Record<string, string>; down?: Set<string>; onCall?: (c: Call) => void } = {},
+  opts: {
+    reject?: Record<string, string>;
+    down?: Set<string>;
+    onCall?: (c: Call) => void;
+    /** Extra server routes (world, mail, fishing). */
+    route?: Route;
+  } = {},
 ) {
   const calls: Call[] = [];
   const toasts: string[] = [];
@@ -200,6 +209,8 @@ function harness(
       if (c.path === '/me/sync') return { body: state() };
       const rej = opts.reject?.[c.path];
       if (rej) return { status: 409, body: { error: rej } };
+      const routed = opts.route?.(c, state);
+      if (routed) return routed;
       if (c.path === '/city/harvest') {
         const b = c.body as { seq: number; delivered: { w: number; c: number } };
         const dup = b.seq <= seq;
@@ -443,5 +454,213 @@ describe('ServerSession army', () => {
       ['/build/speedup', { slot: 'train', kind: 'gem' }],
       ['/city/skill', { id: 'ult' }],
     ]);
+  });
+});
+
+// ------------------------------------------------------------------ world map, mail, fishing
+
+const wireObj = (id: string, x: number, y: number, busy = false): WorldObjWire => ({
+  id,
+  k: 'node',
+  t: 'wood',
+  lv: 2,
+  x,
+  y,
+  left: 900,
+  readyAt: null,
+  busy,
+  hp: null,
+});
+
+const wireMail = (id: string, over: Partial<MailWire> = {}): MailWire => ({
+  id,
+  cat: 'system',
+  title: 'mail.welcome.title',
+  body: 'mail.welcome.body',
+  params: null,
+  scene: null,
+  attachments: null,
+  createdAt: 1,
+  expiresAt: 9e15,
+  read: false,
+  claimed: false,
+  report: null,
+  ...over,
+});
+
+describe('ServerSession world', () => {
+  it('sends a march with an Idempotency-Key, waits for the server and adopts its march list', async () => {
+    let march: MarchWire | null = null;
+    const h = harness({
+      route: (c, state) => {
+        if (c.path !== '/march/send') return null;
+        const b = c.body as { k: 'gather'; tid: string };
+        march = {
+          id: 'k1',
+          k: b.k,
+          tid: b.tid,
+          x: 10,
+          y: 10,
+          hx: 0,
+          hy: 0,
+          tr: { shield: [5, 0, 0, 0, 0], lance: [0, 0, 0, 0, 0], bow: [0, 0, 0, 0, 0] } as never,
+          hero: null,
+          t0: h.T.now,
+          ta: h.T.now + 9000,
+          tw: null,
+          tb0: null,
+          tb: null,
+          st: 'out',
+          want: 0,
+          res: null,
+          art: null,
+          rep: null,
+          note: null,
+        };
+        h.serverCity.world.marches.push({ ...march, seed: 1 });
+        return { body: { result: { march }, state: state() } };
+      },
+    });
+    const { city } = await h.session.open(h.presenter);
+    const port = h.session.worldPort(city);
+    expect(port.online).toBe(true);
+    expect(h.session.worldPort(city)).toBe(port);
+    const m = await port.send({ k: 'gather', tid: 'n7', n: { shield: 5, lance: 0, bow: 0 }, hero: null });
+    expect(m?.id).toBe('k1');
+    const sent = h.calls.find((c) => c.path === '/march/send')!;
+    expect(sent.body).toEqual({ k: 'gather', tid: 'n7', n: { shield: 5, lance: 0, bow: 0 }, hero: null });
+    expect(sent.headers['idempotency-key']).toMatch(/^march:/);
+    // no optimistic apply: the march list is the server's
+    expect(city.world.marches.map((x) => x.id)).toEqual(['k1']);
+    // explore sends no troops
+    await port.send({ k: 'explore', tid: 'site:0' });
+    expect(h.calls.at(-1)!.body).toEqual({ k: 'explore', tid: 'site:0', hero: null });
+  });
+
+  it('a refused march (titan) shows the reason and resolves to null', async () => {
+    const h = harness({ reject: { '/march/send': 'needs_alliance' } });
+    const { city } = await h.session.open(h.presenter);
+    const m = await h.session
+      .worldPort(city)
+      .send({ k: 'beast', tid: 'titan', n: { shield: 1, lance: 0, bow: 0 } });
+    expect(m).toBeNull();
+    expect(h.toasts.join(' ')).toMatch(/alliance/i);
+  });
+
+  it('loads the objects around the camera and replaces what is inside the box', async () => {
+    let objs = [wireObj('n1', 100, 100), wireObj('n2', 5000, 5000)];
+    const h = harness({
+      route: (c) =>
+        c.path.startsWith('/world/view')
+          ? { body: { serverNow: h.T.now, stateId: 7, objs, cities: [] } }
+          : null,
+    });
+    const { city } = await h.session.open(h.presenter);
+    const port = h.session.worldPort(city);
+    await port.refresh({ x: 0, y: 0, w: 99_999, h: 99_999 });
+    const view = h.calls.find((c) => c.path.startsWith('/world/view'))!;
+    expect(view.method).toBe('GET');
+    // the box is capped at the server's limit
+    expect(view.path).toMatch(/w=9000&h=7000$/);
+    expect([...port.objects().keys()].sort()).toEqual(['n1', 'n2']);
+    objs = [wireObj('n3', 200, 200, true)];
+    await port.refresh({ x: 0, y: 0, w: 1000, h: 1000 });
+    // n1 (inside the box, not sent again) is gone; n2 (outside) is kept
+    expect([...port.objects().keys()].sort()).toEqual(['n2', 'n3']);
+    expect(port.objects().get('n3')!.occ).toBe('busy');
+    expect(port.version).toBe(2);
+  });
+
+  it('mail: list, read, claim with a stable key; claim all sums the claimed attachments', async () => {
+    const mails = [
+      wireMail('m1', { attachments: { g: 5 } }),
+      wireMail('m2', { attachments: { w: 100 }, cat: 'reward' as MailWire['cat'] }),
+      wireMail('m3', { read: true }),
+    ];
+    const h = harness({
+      route: (c, state) => {
+        if (c.path === '/mail/list') return { body: { mails, unread: 2 } };
+        if (c.path === '/mail/read') return { body: { ok: true, changed: true } };
+        if (c.path === '/mail/claim')
+          return { body: { result: { id: 'm1', reward: { g: 5 } }, state: state() } };
+        if (c.path === '/mail/claimAll') return { body: { result: { claimed: ['m2'] }, state: state() } };
+        return null;
+      },
+    });
+    const { city } = await h.session.open(h.presenter);
+    const port = h.session.worldPort(city);
+    const box = await port.mail();
+    expect(box!.mails.length).toBe(3);
+    expect(city.mailUnread).toBe(2);
+    await port.readMail('m3'); // already read: nothing sent
+    expect(h.calls.some((c) => c.path === '/mail/read')).toBe(false);
+    expect(await port.claimMail('m1')).toEqual({ g: 5 });
+    expect(h.calls.find((c) => c.path === '/mail/claim')!.headers['idempotency-key']).toBe('mail:m1');
+    const all = await port.claimAllMail();
+    expect(all).toEqual({ ids: ['m2'], reward: { w: 100 } });
+    expect(h.calls.find((c) => c.path === '/mail/claimAll')!.headers['idempotency-key']).toMatch(/^mailAll:/);
+  });
+
+  it('story choice and fishing go to the server with keys and return its rolls', async () => {
+    const h = harness({
+      route: (c, state) => {
+        if (c.path === '/fishing/cast')
+          return {
+            body: { result: { id: 'f9', fish: 3, at: h.T.now, biteAt: h.T.now + 3000 }, state: state() },
+          };
+        if (c.path === '/fishing/resolve')
+          return {
+            body: {
+              result: { id: 'f9', fish: 3, ok: true, reward: { g: 4 }, art: null, levelUps: [] },
+              state: state(),
+            },
+          };
+        if (c.path === '/fishing/bait') return { body: { result: { bait: 13 }, state: state() } };
+        if (c.path === '/story/choose')
+          return {
+            body: {
+              result: {
+                ch: 0,
+                choice: 1,
+                reward: { c: 600 },
+                art: null,
+                effect: {},
+                next: null,
+                levelUps: [],
+              },
+              state: state(),
+            },
+          };
+        return null;
+      },
+    });
+    const { city } = await h.session.open(h.presenter);
+    const port = h.session.worldPort(city);
+    const cast = await port.cast();
+    expect(cast).toEqual({ id: 'f9', fish: 3, at: h.T.now, biteAt: h.T.now + 3000 });
+    const r = await port.resolve('f9', true);
+    expect(r?.ok).toBe(true);
+    expect(await port.buyBait()).toBe(true);
+    expect((await port.choose(0, 1))?.choice).toBe(1);
+    const keyed = h.calls.filter((c) => /^\/(fishing|story)\//.test(c.path));
+    expect(keyed.map((c) => [c.path, c.headers['idempotency-key']?.split(':')[0]])).toEqual([
+      ['/fishing/cast', 'cast'],
+      ['/fishing/resolve', 'catch'],
+      ['/fishing/bait', 'bait'],
+      ['/story/choose', 'story'],
+    ]);
+    expect(keyed[1]!.body).toEqual({ id: 'f9', ok: true });
+  });
+
+  it('pushed world events reach the push hook before the sync they trigger', async () => {
+    const h = harness();
+    await h.session.open(h.presenter);
+    const pushed: string[] = [];
+    h.session.hooks = { push: (e) => void pushed.push(e.type) };
+    h.session.onPush({ type: 'story.found', ch: 1 });
+    expect(pushed).toEqual(['story.found']);
+    h.timers.shift()!();
+    await h.session.idle();
+    expect(h.calls.at(-1)!.path).toBe('/me/sync');
   });
 });

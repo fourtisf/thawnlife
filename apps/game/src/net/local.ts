@@ -6,7 +6,9 @@ import type { PacingProfile } from '@thawline/content';
 import { City } from '../sim/city';
 import type { Presenter } from '../sim/presenter';
 import { restore, snapshot, type CityRepository, type OfflineReport } from '../sim/save';
+import { ensureLocalWorld } from '../sim/world';
 import { LocalArmyPort, type ArmyPort } from './army-port';
+import { LocalWorldPort, type WorldPort } from './world-port';
 import type { CityBoot } from './session';
 
 /** Where the city comes from and goes to (local snapshot or the game server). */
@@ -20,6 +22,8 @@ export interface CitySource {
   reset(): void;
   /** Where the army screens send their actions. */
   armyPort(city: City): ArmyPort;
+  /** Where the world map, mail and fishing send theirs. */
+  worldPort(city: City): WorldPort;
 }
 
 export class LocalSource implements CitySource {
@@ -43,6 +47,7 @@ export class LocalSource implements CitySource {
       }
     }
     city ??= this.fresh(fx);
+    ensureLocalWorld(city);
     return Promise.resolve({ city, offline, hadSave: !!saved, allowNewGame: true });
   }
 
@@ -63,5 +68,9 @@ export class LocalSource implements CitySource {
 
   armyPort(city: City): ArmyPort {
     return new LocalArmyPort(city, () => this.save(city));
+  }
+
+  worldPort(city: City): WorldPort {
+    return new LocalWorldPort(city, () => this.save(city));
   }
 }

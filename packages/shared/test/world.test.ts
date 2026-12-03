@@ -732,6 +732,9 @@ describe('ice fishing', () => {
     expect(c.biteAt - c.at).toBeLessThanOrEqual(3800);
     r.ctx.now = c.biteAt + 200;
     expect(code(() => resolveCast(r.ctx, r.A, r.W, r.D, 'c1', true))).toBe('too_fast');
+    // the cast stays open after an impossible reel; a lost fish closes it at any time
+    expect(r.D.cast).toEqual(c);
+    expect(resolveCast(r.ctx, r.A, r.W, r.D, 'c1', false)).toMatchObject({ ok: false, reward: null });
     expect(r.D.cast).toBeNull();
     const c2 = castLine(r.ctx, r.W, r.D, 'c2', 778);
     r.ctx.now = c2.biteAt + minReelMs() + 50;

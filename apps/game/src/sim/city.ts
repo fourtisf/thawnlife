@@ -42,11 +42,14 @@ import {
   vipLevel,
   type ArmyData,
   type CityLayout,
+  type GameEvent,
+  type WorldData,
   type HeatField,
   type HeroId,
   type HeatSource,
 } from '@thawline/shared';
 import type { Presenter } from './presenter';
+import { defaultWorldInfo, freshWorld, type LocalWorld, type WorldInfo } from './world';
 import type {
   Blizzard,
   Bolt,
@@ -195,7 +198,23 @@ export class City {
 
   bliz: Blizzard;
 
-  // world
+  // world map (M4)
+  /** Marches, story, artifacts, fish caught and frontier sites (shared `WorldData`). */
+  world: WorldData = freshWorld(Date.now());
+  /** State, home and march numbers (online from the server; local play from the prototype map). */
+  worldInfo: WorldInfo;
+  /** Local play only: live map objects, the mailbox and an id counter. */
+  lw: LocalWorld | null = null;
+  /** Seconds until the next local march settle (sim/world `updWorld`). */
+  worldT = 0;
+  /** Festival tokens and fishing bait. */
+  tokens = 0;
+  bait = 8;
+  /** World counters (beasts, fish, gathered, marches, dig, explore). */
+  st2: Record<string, number> = {};
+  mailUnread = 0;
+
+  // city map
   trees: Tree[];
   coals: Coal[];
   ices: Ice[];
@@ -258,6 +277,8 @@ export class City {
   onAction?: (a: CityAction) => void;
   /** Server mode: random loot (chests, kill gems) is rolled by the server, not locally. */
   serverAuth = false;
+  /** Local play: settled marches, reports and story finds (the same events the server pushes). */
+  onWorldEvents?: (events: GameEvent[]) => void;
 
   /** Non-gameplay randomness (sprite jitter, spawn spread); the server never relies on it. */
   rand: () => number = Math.random;
@@ -270,6 +291,7 @@ export class City {
     profile: PacingProfile = 'production',
   ) {
     this.pacing = pacingFor(profile);
+    this.worldInfo = defaultWorldInfo(seed);
     this.layout = generateCity(seed);
     const L = this.layout;
     this.trees = L.trees.map((t, i) => ({
@@ -613,7 +635,10 @@ export function questMetric(c: City, i: number): number {
     case 'gearForged':
       return Object.values(c.army.gear).some((v) => v > 0) ? 1 : 0;
     case 'stat2':
-      return m.key === 'trained' ? c.army.counts.trained : 0;
+      return m.key === 'trained' ? c.army.counts.trained : (c.st2[m.key] ?? 0);
+    case 'storyExplored':
+      // found counts too (read or not), as on the server
+      return c.world.story.done.length + c.world.story.pending.length;
     case 'freePylons':
       return c.pylons().filter((b) => b.id !== 'pylonA').length;
     case 'thawPct':

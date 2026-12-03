@@ -95,9 +95,9 @@ export class Input {
     };
   }
 
-  /** Write the current move vector into the simulation. */
+  /** Write the current move vector into the simulation (none while a sheet or the map is open). */
   update(): void {
-    const v = this.hud.paused ? { ix: 0, iy: 0 } : moveVector(this.keys, this.joy);
+    const v = this.hud.paused || this.hud.mapOpen ? { ix: 0, iy: 0 } : moveVector(this.keys, this.joy);
     this.city.input.ix = v.ix;
     this.city.input.iy = v.iy;
   }
@@ -123,8 +123,15 @@ export class Input {
       e.preventDefault();
     }
     const hud = this.hud;
-    if (e.code === 'Escape' && hud.modal.isOpen) hud.closeModal();
+    if (e.code === 'Escape') {
+      if (hud.modal.isOpen) hud.closeModal();
+      else if (hud.mapOpen) hud.closeMap();
+      return;
+    }
     if (hud.paused || !hud.isStarted) return;
+    // on the world map only the screen hotkeys work (no skills, no building context)
+    const onMap = hud.mapOpen;
+    if (onMap && (e.code === 'Space' || e.code === 'KeyE' || e.code.startsWith('Digit'))) return;
     switch (e.code) {
       case 'Space':
       case 'Digit1':
@@ -165,13 +172,13 @@ export class Input {
         hud.feature('city.feature.pass');
         break;
       case 'KeyM':
-        hud.feature('city.feature.world');
+        hud.toggleMap();
         break;
       case 'KeyT':
         hud.openCamp();
         break;
       case 'KeyJ':
-        hud.feature('city.feature.mail');
+        hud.openMail();
         break;
       case 'KeyK':
         hud.feature('city.feature.rank');
@@ -185,7 +192,7 @@ export class Input {
   }
 
   private down(e: PointerEvent): void {
-    if (this.hud.paused) return;
+    if (this.hud.paused || this.hud.mapOpen) return;
     const j = this.joy;
     j.active = true;
     j.id = e.pointerId;

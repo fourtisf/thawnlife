@@ -20,6 +20,7 @@ import {
 } from '@thawline/shared';
 import type { City } from '../sim/city';
 import { hopeInputs } from '../sim/systems';
+import { awayTroops, worldPerks } from '../sim/world';
 import type { Building } from '../sim/types';
 import { canSkipQuest } from '../sim/quests-extra';
 import { fmtT } from './format';
@@ -62,7 +63,13 @@ export function powerBreakdown(c: City): PowerBreakdown {
   let bl = 0;
   for (const b of Object.values(c.B)) if (b.built && b.kind !== 'furnace') bl += b.lvl;
   return chiefPower(
-    { furnaceLvl: c.furnace.lvl, buildingLevels: bl, survivors: c.workers.length, warmCells: c.warmN },
+    {
+      furnaceLvl: c.furnace.lvl,
+      buildingLevels: bl,
+      survivors: c.workers.length,
+      warmCells: c.warmN,
+      marching: awayTroops(c),
+    },
     c.army,
   );
 }
@@ -94,8 +101,8 @@ export const cityProdMul = (c: City): number =>
     sawsLvl: c.res.saws,
     laws: c.laws,
     hope: c.hope,
-    lighthouseSet: false,
-    pumpStory: false,
+    lighthouseSet: worldPerks(c).lighthouseSet,
+    pumpStory: worldPerks(c).pumpStory,
     allianceHearthLvl: 0,
   });
 

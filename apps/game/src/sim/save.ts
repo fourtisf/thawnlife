@@ -16,10 +16,12 @@ import {
   grantHero,
   type ArmyData,
   type HeroId,
+  type WorldData,
 } from '@thawline/shared';
 import { City } from './city';
 import { createPylon } from './actions';
 import { applyResearch, equipHero, spawnWorker } from './systems';
+import { worldPerks, type LocalWorld } from './world';
 import type { BuildTimer, Item, ResearchQueue } from './types';
 import type { Presenter } from './presenter';
 import type { PacingProfile } from '@thawline/content';
@@ -60,6 +62,12 @@ export interface CitySave {
   army?: ArmyData;
   /** Chief name from the profile (M3). */
   chiefName?: string;
+  /** World map (M4): marches, story, artifacts, fish, sites; local objects and mailbox. Absent in older saves. */
+  world?: WorldData;
+  lw?: LocalWorld;
+  tokens?: number;
+  bait?: number;
+  st2?: Record<string, number>;
   day: number;
   bliz: { t: number; level: number };
   furnaceHp: number;
@@ -147,6 +155,11 @@ export function snapshot(c: City): CitySave {
     hero: c.hero,
     army: JSON.parse(JSON.stringify(c.army)) as ArmyData,
     chiefName: c.chiefName,
+    world: JSON.parse(JSON.stringify(c.world)) as WorldData,
+    lw: c.lw ? (JSON.parse(JSON.stringify(c.lw)) as LocalWorld) : undefined,
+    tokens: c.tokens,
+    bait: c.bait,
+    st2: { ...c.st2 },
     day: c.day,
     bliz: { t: c.bliz.state === 'calm' ? c.bliz.t : 60, level: c.bliz.level },
     furnaceHp: c.furnace.hp ?? 0,
@@ -201,6 +214,7 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
   c.chiefName = o.chiefName ?? '';
   c.army = restoreArmy(o, c.now());
   if (c.hero) equipHero(c, c.hero);
+  restoreWorld(c, o);
   c.bliz.t = Math.max(60, o.bliz.t);
   c.bliz.level = o.bliz.level;
   for (const id in o.B) {
@@ -277,8 +291,8 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
     sawsLvl: c.res.saws,
     laws: c.laws,
     hope: c.hope,
-    lighthouseSet: false,
-    pumpStory: false,
+    lighthouseSet: worldPerks(c).lighthouseSet,
+    pumpStory: worldPerks(c).pumpStory,
     allianceHearthLvl: 0,
   });
   const r = productionRates(
@@ -313,6 +327,19 @@ function restoreArmy(o: CitySave, now: number): ArmyData {
   for (const id of o.heroes ?? []) grantHero(base, id as HeroId);
   if (o.hero && base.heroes[o.hero as HeroId]?.stars) base.leader = o.hero as HeroId;
   return base;
+}
+
+/** The saved world merged over a fresh one (saves from before M4 start with an empty world). */
+function restoreWorld(c: City, o: CitySave): void {
+  if (o.world) {
+    const w = JSON.parse(JSON.stringify(o.world)) as WorldData;
+    c.world = { ...c.world, ...w, story: { ...c.world.story, ...w.story } };
+  }
+  c.lw = o.lw ? (JSON.parse(JSON.stringify(o.lw)) as LocalWorld) : null;
+  c.tokens = o.tokens ?? 0;
+  c.bait = o.bait ?? c.bait;
+  c.st2 = { ...(o.st2 ?? {}) };
+  c.mailUnread = c.lw ? c.lw.mail.filter((m) => !m.read).length : 0;
 }
 
 /** Storage adapter; M2 swaps this for the server sync client. */

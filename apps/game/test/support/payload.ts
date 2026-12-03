@@ -7,6 +7,7 @@ import {
   packWarm,
   type ArmyWire,
   type SyncPayload,
+  type WorldWire,
 } from '@thawline/shared';
 import { powerBreakdown } from '../../src/hud/model';
 import type { City } from '../../src/sim/city';
@@ -23,9 +24,9 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
       sp60: c.sp60,
       alloy: c.alloy,
       petFood: c.petFood,
-      tokens: 0,
+      tokens: c.tokens,
       allianceCoins: 0,
-      bait: 0,
+      bait: c.bait,
     },
     perks: { builder2: false, starter: false, passPrem: false, monthlyUntil: null },
     city: {
@@ -49,7 +50,7 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
     },
     warm: b64(packWarm(c.warm)),
     spots: { t: {}, k: {}, kf: [], ice: {}, ch: {}, dp: [], pod: [0, 0] },
-    stats: { ...c.st },
+    stats: { ...c.st, st2: { ...c.st2 } },
     bliz: { nextAt: now + 600_000, level: c.bliz.level, active: null },
     buildings: Object.values(c.B).map((b) => ({
       slot: b.id,
@@ -73,6 +74,8 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
       .map(([heroId, h]) => ({ heroId, lvl: h!.lvl, stars: h!.stars, shards: h!.shards })),
     leaderHeroId: c.army.leader,
     army: armyOf(c, now),
+    world: worldOf(c),
+    mail: { unread: c.mailUnread },
     signin: { day: 0, last: '' },
     events: [],
   };
@@ -88,5 +91,29 @@ export function armyOf(c: City, now = c.now()): ArmyWire {
     bannerEndsAt: bannerEndsAt(now, rot),
     energyCap: energyCap(c.vipLv()),
     power: powerBreakdown(c),
+  };
+}
+
+/** The wire world for a client city (marches and the cast without their seeds). */
+export function worldOf(c: City): WorldWire {
+  const D = JSON.parse(JSON.stringify(c.world)) as City['world'];
+  const i = c.worldInfo;
+  return {
+    stateId: i.stateId,
+    seed: i.seed,
+    sectorsX: i.sectorsX,
+    sectorsY: i.sectorsY,
+    home: { ...i.home },
+    slot: i.slot,
+    slots: i.slots,
+    speed: i.speed,
+    marches: D.marches.map(({ seed: _s, ...m }) => m),
+    sites: D.sites,
+    story: D.story,
+    arts: D.arts,
+    fish: D.fish,
+    baitMax: i.baitMax,
+    baitAt: D.baitAt,
+    cast: D.cast ? (({ seed: _s, ...x }) => x)(D.cast) : null,
   };
 }

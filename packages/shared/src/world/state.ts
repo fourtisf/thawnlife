@@ -803,10 +803,14 @@ export function resolveCast(
 ): CatchResult {
   const c = D.cast;
   if (!c || c.id !== id) return fail('no_cast');
+  if (ctx.now > c.at + WORLD.fishing.castTtlSec * 1000) {
+    D.cast = null;
+    return fail('cast_expired');
+  }
+  // a reel that ends impossibly early is refused and the cast stays open
+  if (ok && ctx.now < c.biteAt + minReelMs() - REEL_SLACK_MS) fail('too_fast');
   D.cast = null;
-  if (ctx.now > c.at + WORLD.fishing.castTtlSec * 1000) fail('cast_expired');
   if (!ok) return { id, fish: c.fish, ok: false, reward: null, art: null, levelUps: [] };
-  if (ctx.now < c.biteAt + minReelMs() - REEL_SLACK_MS) fail('too_fast');
   const reward = fishReward(c.fish);
   const levelUps = giveWorldReward(A, W, reward);
   D.fish[c.fish] = (D.fish[c.fish] ?? 0) + 1;

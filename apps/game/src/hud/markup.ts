@@ -87,7 +87,7 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
   <div id="banner"><h1 id="bnT"></h1><p id="bnS"></p></div>
 </div>
 <div id="wmap" class="hide">
-  <canvas id="wmC"></canvas>
+  <div id="wmC"></div>
   <div class="wm-top">
     <button class="wm-back" id="wmBack"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${tx('hud.wm.back')}</button>
     <div class="glass wm-title"><b>${tx('hud.wm.title')}</b><small>${tx('hud.wm.sub', { state: 219 })}</small></div>

@@ -80,6 +80,7 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext): Promise
         },
       });
       const claimed: string[] = [];
+      const reward: Record<string, number> = {};
       for (const m of rows) {
         if (!m.attachments) continue;
         const done = await tx.mail.updateMany({
@@ -89,9 +90,11 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext): Promise
         if (done.count === 1) {
           grant(a, m.attachments as Reward, 'mail', m.id);
           claimed.push(m.id);
+          for (const [k, v] of Object.entries(m.attachments as Record<string, unknown>))
+            if (typeof v === 'number') reward[k] = (reward[k] ?? 0) + v;
         }
       }
-      return { claimed };
+      return { claimed, reward };
     }),
   );
 }

@@ -5,6 +5,9 @@ import type { FlyLayer } from '../fly';
 import type { Modal } from '../modal';
 import type { SfxName } from '../../core/audio';
 import type { ArmyPort } from '../../net/army-port';
+import type { WorldPort } from '../../net/world-port';
+import type { SpriteDef } from '../../render/ctx';
+import type { Replay } from '@thawline/shared';
 import type { ProfileTab } from './profile';
 
 export interface ScreenHost {
@@ -13,6 +16,10 @@ export interface ScreenHost {
   readonly fly: FlyLayer;
   /** Army actions (local rules or the server). */
   readonly army: ArmyPort;
+  /** World map, mail and fishing actions (local rules or the server). */
+  readonly world: WorldPort;
+  /** The world map is on screen. */
+  readonly mapOpen: boolean;
   toast(html: string, kind?: ToastKind): void;
   banner(title: string, sub: string, kind?: BannerKind): void;
   save(): void;
@@ -27,6 +34,15 @@ export interface ScreenHost {
   openCamp(): void;
   openBattle(): void;
   openProfile(tab?: ProfileTab): void;
+  openMap(): void;
+  openMail(id?: string | null): void;
+  /** A frontier chapter's scene (read, and choose once found). */
+  openScene(ch: number): void;
+  openFishing(): void;
+  /** Battle replay; `after` runs on CONTINUE (default: close). */
+  playReplay(rep: Replay, after?: () => void): void;
+  /** A HUD icon sprite (replay troop icons). */
+  icon(id: string): SpriteDef | undefined;
   /** Paint icon/portrait canvases inside an element updated after `modal.open`. */
   fillIcons(el: ParentNode): void;
   /** Feature that ships in a later milestone. */

@@ -297,10 +297,8 @@ export interface SyncPayload {
   heroes: HeroRow[];
   leaderHeroId: string | null;
   army: ArmyWire;
-  /** World map (M4). */
-  world?: WorldWire;
-  /** Unread mails. */
-  mail?: { unread: number };
+  world: WorldWire;
+  mail: { unread: number };
   signin: { day: number; last: string };
   events: GameEvent[];
 }

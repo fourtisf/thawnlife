@@ -34,6 +34,7 @@ import {
   type HeroId,
 } from '@thawline/shared';
 import { leaderMul, updArmy } from './army';
+import { updWorld, worldPerks } from './world';
 import { questAvailable, type City } from './city';
 import type { Chest, Coal, Den, Enemy, EnemyKind, Item, Tree, Worker } from './types';
 
@@ -67,6 +68,7 @@ export function updateCity(c: City, dt: number): void {
   updQuests(c, dt);
   updBuilds(c);
   updArmy(c, dt);
+  updWorld(c, dt);
   updHope(c, dt);
   for (const id in c.B) {
     const b = c.B[id]!;
@@ -81,6 +83,7 @@ export function updatePaused(c: City, dt: number): void {
   updThaw(c, dt);
   updBuilds(c);
   updArmy(c, dt);
+  updWorld(c, dt);
 }
 
 // ====================================================================== player
@@ -322,6 +325,12 @@ export function impactGather(c: City, type: 'tree' | 'coal', o: Tree | Coal, who
     c.shake = Math.min(1, c.shake + 0.06);
   }
   c.log?.gathered(type, o.i, me);
+  // Count the Chief's chop/mine at the strike, when it is reported to the server (the prototype
+  // counted when the log landed in the pack; a sync landing mid-flight then counted it twice).
+  if (me) {
+    if (isT) c.st.wood++;
+    else c.st.mined++;
+  }
   if (isT) {
     const t = o as Tree;
     t.logs--;
@@ -354,8 +363,6 @@ export function impactGather(c: City, type: 'tree' | 'coal', o: Tree | Coal, who
       done: () => {
         c.pendingIn--;
         c.carry.push(it);
-        if (isT) c.st.wood++;
-        else c.st.mined++;
       },
     });
   } else who!.carry.push(isT ? 'wood' : 'coal');
@@ -896,8 +903,8 @@ function updEconomy(c: City, dt: number): void {
     sawsLvl: c.res.saws,
     laws: c.laws,
     hope: c.hope,
-    lighthouseSet: false,
-    pumpStory: false,
+    lighthouseSet: worldPerks(c).lighthouseSet,
+    pumpStory: worldPerks(c).pumpStory,
     allianceHearthLvl: 0,
   });
   const B = c.B;
@@ -1358,7 +1365,7 @@ export function hopeInputs(c: City) {
     meat: c.meat,
     storm: c.bliz.state === 'storm',
     overdrive: c.overdrive > 0,
-    storyHope: 0,
+    storyHope: worldPerks(c).storyHope,
   };
 }
 

@@ -1,6 +1,6 @@
 /**
- * Chief profile (prototype openProfile): CHIEF (name, level, XP, power breakdown), GEAR, PETS and
- * SKINS. Story, codex and achievements arrive with their systems in later milestones.
+ * Chief profile (prototype openProfile): CHIEF (name, level, XP, power breakdown), GEAR, PETS,
+ * SKINS, the frontier STORY and the CODEX (artifacts and fish). Achievements arrive later.
  */
 import { ARMY, GAME_DATA, t } from '@thawline/content';
 import {
@@ -22,14 +22,17 @@ import { powerParts } from '../army-model';
 import { esc, fmtN, fmtT, ic, icI, itemsHtml } from '../format';
 import { powerBreakdown } from '../model';
 import type { ScreenHost } from './host';
+import { codexTab, storyTab, wireStoryTab } from './story';
 
-export type ProfileTab = 'me' | 'gear' | 'pets' | 'skins';
-const TABS: readonly ProfileTab[] = ['me', 'gear', 'pets', 'skins'];
+export type ProfileTab = 'me' | 'gear' | 'pets' | 'skins' | 'story' | 'codex';
+const TABS: readonly ProfileTab[] = ['me', 'gear', 'pets', 'skins', 'story', 'codex'];
 const TAB_KEY = {
   me: 'army.profile.tabChief',
   gear: 'army.profile.tabGear',
   pets: 'army.profile.tabPets',
   skins: 'army.profile.tabSkins',
+  story: 'profile.tab.story',
+  codex: 'profile.tab.codex',
 } as const;
 const PART_KEY = {
   buildings: 'army.power.buildings',
@@ -140,14 +143,27 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
   ui.tab = tab ?? ui.tab;
   const cur = ui.tab;
   const body =
-    cur === 'me' ? meTab(h) : cur === 'gear' ? gearTab(h) : cur === 'pets' ? petsTab(h) : skinsTab(h);
+    cur === 'me'
+      ? meTab(h)
+      : cur === 'gear'
+        ? gearTab(h)
+        : cur === 'pets'
+          ? petsTab(h)
+          : cur === 'story'
+            ? storyTab(h)
+            : cur === 'codex'
+              ? codexTab(h)
+              : skinsTab(h);
+  const tabLabel = (k: ProfileTab): string =>
+    k === 'story' && c.world.story.pending.length ? t('profile.tab.storyNew') : t(TAB_KEY[k]);
   const tabs = TABS.map(
-    (k) => `<button class="tab ${cur === k ? 'on' : ''}" data-pt="${k}">${esc(t(TAB_KEY[k]))}</button>`,
+    (k) => `<button class="tab ${cur === k ? 'on' : ''}" data-pt="${k}">${esc(tabLabel(k))}</button>`,
   ).join('');
   const html = `<div class="m-kicker">${esc(t('army.profile.kicker'))}</div><h2>${esc(chiefTitle(c.chiefName))}</h2><div class="tabs">${tabs}</div>${body}`;
   h.modal.open(html, null, cur === 'pets' ? petCooldownTick(h) : null);
   const reopen = () => h.modal.reopen(() => openProfile(h, cur));
   for (const b of h.modal.all('[data-pt]')) b.onclick = () => openProfile(h, b.dataset.pt as ProfileTab);
+  if (cur === 'story') wireStoryTab(h);
   const sv = h.modal.$('pfSave');
   if (sv)
     sv.onclick = () => {
@@ -191,6 +207,7 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
       h.sfx('ult');
       if (r.reward) h.toast(t('army.toast.forage', { r: itemsHtml(r.reward) }), 'good');
       else if (r.warcry) h.toast(t('army.toast.warcry'), 'ember');
+      else if (r.tailwind) h.toast(t('world.tailwind', { n: r.tailwind }), 'good');
       else h.toast(t('army.toast.tailwind'), 'good');
       reopen();
     };

@@ -130,7 +130,7 @@ so a report lost in transit is re-sent unchanged.
 | GET    | `/mail/list`     | –        | `MailListBody`: `{ mails: MailWire[], unread }` (unexpired, newest 100). See below. |
 | POST   | `/mail/read`     | `{ id }` | `{ ok, changed }`.                                                                  |
 | POST   | `/mail/claim`    | `{ id }` | `{ id, reward }`. Naturally idempotent (`already_claimed`).                         |
-| POST   | `/mail/claimAll` | –        | Claims every unclaimed attachment.                                                  |
+| POST   | `/mail/claimAll` | –        | `{ claimed, reward }`: every unclaimed attachment, and their total.                 |
 
 A `MailWire` is `{ id, cat, title, body, params, scene, attachments, createdAt, expiresAt, read,
 claimed, report }`. `cat` is `system`, `report`, `alliance` or `event` (older `reward` mails show

@@ -19,8 +19,10 @@ import {
   expeditionBattle,
   mulberry32,
   recruit,
+  tailwind,
   type ArmyIntent,
   type ExpeditionResult,
+  type PetSkillResult,
   type RecruitResult,
   type Rng,
 } from '@thawline/shared';
@@ -55,6 +57,15 @@ export const validChiefName = (name: string): boolean => /^[\p{L}\p{N} _.-]{2,16
 export function armyErrorText(code: string): string {
   const key = 'net.error.' + code;
   return tr(key in en ? (key as I18nKey) : 'net.error.generic');
+}
+
+/**
+ * Frost Owl's Tailwind brings every march on the road home now (M4). The shared pet rule leaves the
+ * count at 0; the world part runs here (the server does the same on its side).
+ */
+function owlTailwind(c: City, i: ArmyIntent, r: unknown): void {
+  if (i.t !== 'pets.skill' || i.id !== 'owl' || !r) return;
+  (r as PetSkillResult).tailwind = tailwind(c.world, c.now());
 }
 
 function refused(c: City, e: unknown): null {
@@ -93,6 +104,7 @@ export class LocalArmyPort implements ArmyPort {
   act<R = unknown>(i: ArmyIntent): R | null {
     try {
       const r = applyArmyIntent(armyCtx(this.c), this.c.army, cityWallet(this.c), i) as R;
+      owlTailwind(this.c, i, r);
       this.c.invalidateHeat();
       this.persist();
       return r;
@@ -148,6 +160,7 @@ export class ServerArmyPort implements ArmyPort {
     } catch (e) {
       return refused(this.c, e);
     }
+    owlTailwind(this.c, i, r);
     this.c.invalidateHeat();
     const key = ARMY_IDEMPOTENT.has(i.t) ? newIdempotencyKey(i.t) : undefined;
     this.s.intent(armyIntentPath(i.t), armyIntentBody(i), key);

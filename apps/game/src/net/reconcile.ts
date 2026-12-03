@@ -19,11 +19,14 @@ import {
   type ArmyWire,
   type HeroId,
   type SyncPayload,
+  type WorldData,
+  type WorldWire,
 } from '@thawline/shared';
 import { createPylon } from '../sim/actions';
 import type { City } from '../sim/city';
 import { applyResearch, equipHero, spawnWorker, startStorm } from '../sim/systems';
 import type { Item, ResearchQueue } from '../sim/types';
+import type { WorldInfo } from '../sim/world';
 import type { PendingEffects } from './harvest';
 
 export const NO_PENDING: PendingEffects = {
@@ -62,6 +65,8 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
   c.starter = s.perks.starter;
   c.passPrem = s.perks.passPrem;
   c.monthly = s.perks.monthlyUntil !== null && s.perks.monthlyUntil > now;
+  c.tokens = s.inventory.tokens;
+  c.bait = s.inventory.bait;
 
   // ---------------------------------------------------------------- buildings (before resources:
   // unpaid plot deposits are subtracted from the stock below)
@@ -165,6 +170,12 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
   else if (!lead && c.hero) c.hero = null;
   c.armyT = 0;
 
+  // ---------------------------------------------------------------- world map and mail
+  c.world = worldFromWire(s.world);
+  c.worldInfo = worldInfoOf(s.world);
+  c.st2 = { ...(s.stats.st2 ?? {}) };
+  c.mailUnread = s.mail.unread;
+
   // ---------------------------------------------------------------- survivors
   syncSurvivors(c, s, now, deep);
 
@@ -184,6 +195,32 @@ export function fromWire(w: ArmyWire): ArmyData {
   const { banner: _b, bannerEndsAt: _e, energyCap: _c, power: _p, ...rest } = w;
   return { ...(JSON.parse(JSON.stringify(rest)) as Omit<ArmyData, 'xpBase'>), xpBase: null };
 }
+
+/** The wire world as shared `WorldData` (marches and the cast carry no seed on the client). */
+export function worldFromWire(w: WorldWire): WorldData {
+  const j = JSON.parse(JSON.stringify(w)) as WorldWire;
+  return {
+    marches: j.marches.map((m) => ({ ...m, seed: 0 })),
+    story: j.story,
+    arts: j.arts,
+    fish: j.fish,
+    baitAt: j.baitAt,
+    cast: j.cast ? { ...j.cast, seed: 0 } : null,
+    sites: j.sites,
+  };
+}
+
+export const worldInfoOf = (w: WorldWire): WorldInfo => ({
+  stateId: w.stateId,
+  seed: w.seed,
+  sectorsX: w.sectorsX,
+  sectorsY: w.sectorsY,
+  home: { x: w.home.x, y: w.home.y },
+  slot: w.slot,
+  slots: w.slots,
+  speed: w.speed,
+  baitMax: w.baitMax,
+});
 
 function holdPodHero(c: City): void {
   const id = CITY.pod.hero as HeroId;

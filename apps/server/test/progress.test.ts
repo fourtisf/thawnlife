@@ -131,6 +131,7 @@ describe('mail', () => {
     const g = await h.guest();
     const r = await g.post('/mail/claimAll');
     expect(r.body.result.claimed).toHaveLength(1);
+    expect(r.body.result.reward).toEqual({ g: 50, w: 100, c: 50 }); // the welcome mail
     h.clock.t += 31 * DAY;
     expect((await g.get('/mail/list')).body.mails).toHaveLength(0);
   });

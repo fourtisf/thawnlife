@@ -11,6 +11,7 @@ import { Hud } from './hud/controller';
 import { hudMarkup } from './hud/markup';
 import { buildSpriteAtlas } from './render/painters';
 import { WorldView } from './render/world/view';
+import { MapView } from './render/map/view';
 import type { City } from './sim/city';
 import type { FxSink, Presenter } from './sim/presenter';
 import type { OfflineReport } from './sim/save';
@@ -18,6 +19,7 @@ import type { CitySource } from './net/local';
 import type { CityBoot } from './net/session';
 import type { ChiefLevelUp, GameEvent } from '@thawline/shared';
 import type { ArmyPort } from './net/army-port';
+import { EventDedup, isWorldEvent, type WorldPort } from './net/world-port';
 import { announceHealed, announceLevelUps, announceTrained } from './sim/army';
 import { spawnWolf, updateCity, updatePaused } from './sim/systems';
 import * as actions from './sim/actions';
@@ -32,6 +34,9 @@ export interface GameOptions {
 
 const SAVE_EVERY_SEC = 10;
 const MAX_DT = 0.05;
+/** Renderer clear colours: the city's snow and the world map's night sea. */
+const CITY_BG = 0xb9cddd;
+const MAP_BG = 0x0b1a28;
 
 /** Forwards sim presentation calls to whichever views exist (they are created after the city). */
 class Relay implements Presenter {
@@ -93,7 +98,10 @@ export class Game {
   readonly hud: Hud;
   readonly input: Input;
   readonly army: ArmyPort;
+  readonly worldPort: WorldPort;
+  readonly mapView: MapView;
   started = false;
+  private readonly dedup = new EventDedup();
   private readonly relay: Relay;
   private readonly offline: OfflineReport | null;
   private readonly hadSave: boolean;
@@ -119,6 +127,9 @@ export class Game {
     this.world.started = false;
     relay.world = this.world;
     this.army = opts.source.armyPort(city);
+    this.mapView = new MapView(app, atlas.ICON);
+    this.worldPort = opts.source.worldPort(city);
+    city.onWorldEvents = (e) => this.onServerEvents(e);
 
     opts.root.insertAdjacentHTML('beforeend', hudMarkup({ version: opts.version }));
     this.hud = new Hud(opts.root, {
@@ -132,6 +143,12 @@ export class Game {
       version: opts.version,
       army: this.army,
       setSkin: (id) => this.world.setSkin(id),
+      world: this.worldPort,
+      mapView: this.mapView,
+      onMapToggle: (open) => {
+        this.world.visible = !open;
+        this.app.renderer.background.color = open ? MAP_BG : CITY_BG;
+      },
     });
     relay.hud = this.hud;
     city.onStormEnd = (r, kills) => this.hud.showStormResult(r, kills);
@@ -161,13 +178,16 @@ export class Game {
   }
 
   /**
-   * Server events that need a screen or a toast: offline earnings after a long background, and
-   * army progress (online, the local settle stays quiet and the server announces it).
+   * Server events that need a screen or a toast: offline earnings after a long background, army
+   * progress (online, the local settle stays quiet and the server announces it) and world events
+   * (marches, reports, chapters, mail; also from the local settle). World events can arrive twice
+   * (an answer's state and the socket), so they are de-duplicated.
    */
   onServerEvents(events: GameEvent[]): void {
     const c = this.city;
     const ups: ChiefLevelUp[] = [];
-    for (const e of events) {
+    const fresh = this.dedup.fresh(events);
+    for (const e of fresh) {
       if (e.type === 'offline' && this.started && e.secs >= 60)
         this.hud.showWelcome({ secs: e.secs, eff: e.eff, w: e.w, c: e.c, m: e.m, builds: e.builds });
       else if (e.type === 'army.trained') announceTrained(c, e.k, e.t, e.n);
@@ -175,6 +195,13 @@ export class Game {
       else if (e.type === 'chief.level') ups.push({ lv: e.lv, reward: e.reward, owl: e.owl });
     }
     announceLevelUps(c, ups);
+    const world = fresh.filter(isWorldEvent);
+    if (world.length) this.hud.onWorldEvents(world);
+  }
+
+  /** A game event pushed over the socket: world events are announced at once (the sync follows). */
+  onPush(e: GameEvent): void {
+    if (isWorldEvent(e)) this.onServerEvents([e]);
   }
 
   /** Start screen → play (prototype btnBegin; the HUD already started audio and faded the screen). */
@@ -266,7 +293,9 @@ export class Game {
       night,
     });
     if (window.innerWidth > 1 && window.innerHeight > 1) {
-      this.world.render(paused ? null : this.hud.guideTarget(), paused);
+      // the world map replaces the city on screen (the city keeps simulating underneath)
+      if (this.hud.mapOpen) this.hud.worldMap.frame(dt, this.hud.paused);
+      else this.world.render(paused ? null : this.hud.guideTarget(), paused);
       this.app.renderer.render(this.app.stage);
     }
     if (this.started) this.hud.update(dt);
@@ -276,6 +305,15 @@ export class Game {
 
   /** Debug handle (prototype `window.THAW`), for QA and Playwright. */
   debugHandle() {
-    return { game: this, city: this.city, world: this.world, hud: this.hud, actions, systems };
+    return {
+      game: this,
+      city: this.city,
+      world: this.world,
+      hud: this.hud,
+      map: this.hud.worldMap,
+      worldPort: this.worldPort,
+      actions,
+      systems,
+    };
   }
 }

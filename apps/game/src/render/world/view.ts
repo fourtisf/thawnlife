@@ -533,6 +533,15 @@ export class WorldView {
     this.frame.skin = skinPalette(id);
   }
 
+  /** Hidden while the world map is on screen. */
+  get visible(): boolean {
+    return this.root.visible;
+  }
+
+  set visible(v: boolean) {
+    this.root.visible = v;
+  }
+
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;

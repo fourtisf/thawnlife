@@ -68,20 +68,27 @@ test('online: gathering reaches the server and a reload restores the city', asyn
       timeout: 30_000,
     })
     .toBe(0);
-  const local = await thaw(page)(async () => {
-    const T = (window as unknown as { THAW: Thaw }).THAW;
-    T.session.flush();
-    await T.session.idle();
-    return { wood: Math.floor(T.city.wood), chopped: T.city.st.wood };
-  });
+  // the Chief may keep chopping a nearby tree: compare both sides in one step until they agree
+  const both = () =>
+    thaw(page)(async () => {
+      const T = (window as unknown as { THAW: Thaw }).THAW;
+      T.session.flush();
+      await T.session.idle();
+      const local = { wood: Math.floor(T.city.wood), chopped: T.city.st.wood };
+      const s = await T.session.api.get<{ city: { wood: number }; stats: { wood: number } }>('/me/peek');
+      return { local, server: { wood: Math.floor(s.city.wood), chopped: s.stats.wood } };
+    });
+  await expect
+    .poll(
+      async () => {
+        const b = await both();
+        return b.server.chopped === b.local.chopped && Math.abs(b.server.wood - b.local.wood) <= 2;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  const { local } = await both();
   expect(local.chopped).toBeGreaterThan(0);
-  const server = await thaw(page)(async () => {
-    const T = (window as unknown as { THAW: Thaw }).THAW;
-    const s = await T.session.api.get<{ city: { wood: number }; stats: { wood: number } }>('/me/peek');
-    return { wood: Math.floor(s.city.wood), chopped: s.stats.wood };
-  });
-  expect(server.chopped).toBe(local.chopped);
-  expect(Math.abs(server.wood - local.wood)).toBeLessThanOrEqual(2);
 
   await page.reload();
   await page.waitForFunction(
@@ -91,7 +98,8 @@ test('online: gathering reaches the server and a reload restores the city', asyn
     const c = (window as unknown as { THAW: Thaw }).THAW.city;
     return { seed: c.seed, chopped: c.st.wood };
   });
-  expect(after).toEqual({ seed: boot.seed, chopped: local.chopped });
+  expect(after.seed).toBe(boot.seed);
+  expect(after.chopped).toBeGreaterThanOrEqual(local.chopped);
   expect(errors).toEqual([]);
 });
 

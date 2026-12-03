@@ -24,6 +24,7 @@ import type { OfflineReport } from '../sim/save';
 import type { CityAction } from '../sim/types';
 import { ApiError, newIdempotencyKey, type ApiClient } from './api';
 import { ServerArmyPort, type ArmyPort } from './army-port';
+import { ServerWorldPort, type WorldPort } from './world-port';
 import { HarvestLog } from './harvest';
 import { applyServerState } from './reconcile';
 
@@ -56,7 +57,10 @@ export interface CityBoot {
 export type NetStatus = 'online' | 'offline';
 
 export interface SessionHooks {
+  /** Events in an answer's state (tick events of intents and syncs). */
   events?(events: GameEvent[]): void;
+  /** A game event pushed over the socket (before the sync it triggers). */
+  push?(event: GameEvent): void;
   status?(s: NetStatus): void;
 }
 
@@ -361,6 +365,14 @@ export class ServerSession {
     return new ServerArmyPort(this, city);
   }
 
+  private world: ServerWorldPort | null = null;
+
+  /** The world port for this session's city (call after `open`). */
+  worldPort(city: City): WorldPort {
+    this.world ??= new ServerWorldPort(this, city);
+    return this.world;
+  }
+
   // ------------------------------------------------------------------ push
 
   private connectWs(): void {
@@ -425,6 +437,7 @@ export class ServerSession {
         if (!this.queued && m.serverNow > this.seenServerNow) this.debouncedSync();
         return;
       default:
+        this.hooks.push?.(m);
         this.debouncedSync();
     }
   }

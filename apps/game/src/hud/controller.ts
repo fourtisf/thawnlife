@@ -2,12 +2,13 @@
  * DOM HUD controller (prototype updHUD, renderTrow, toast, banner, fly icons, start screen and
  * button wiring). Reads the simulation every frame; player actions go through `sim/actions`.
  *
- * M1 covers the city and M3 heroes, War Camp, Battle and the Chief profile. Buttons for systems
- * that ship later (world map, alliance, mail, events, pass, shop, daily gift, first top-up, VIP)
- * keep the prototype layout and open a "coming in a later update" sheet.
+ * M1 covers the city, M3 heroes, War Camp, Battle and the Chief profile, M4 the world map, mail,
+ * the frontier story and ice fishing. Buttons for systems that ship later (alliance, events,
+ * pass, shop, daily gift, first top-up, VIP) keep the prototype layout and open a "coming in a
+ * later update" sheet.
  */
 import { GAME_DATA, t } from '@thawline/content';
-import { clamp, lerp } from '@thawline/shared';
+import { clamp, lerp, type GameEvent, type Replay } from '@thawline/shared';
 import { Snd } from '../core/audio';
 import {
   chiefPortrait,
@@ -23,6 +24,9 @@ import { skipQuest } from '../sim/quests-extra';
 import type { OfflineReport } from '../sim/save';
 import type { Building, Reward } from '../sim/types';
 import type { ArmyPort } from '../net/army-port';
+import type { WorldPort } from '../net/world-port';
+import type { SpriteDef } from '../render/ctx';
+import type { MapView } from '../render/map/view';
 import { batDotOn, heroDotOn } from './army-model';
 import { FlyLayer } from './fly';
 import { esc, fmtN, fmtT, rewardHtml } from './format';
@@ -43,8 +47,14 @@ import { openBattle } from './screens/battle';
 import { openCamp } from './screens/camp';
 import { openHeroes } from './screens/heroes';
 import type { ScreenHost } from './screens/host';
+import { openFishing } from './screens/fishing';
+import { openMail } from './screens/mail';
 import { openProfile, type ProfileTab } from './screens/profile';
+import { playReplay } from './screens/replay';
+import { announceArtifact, openScene } from './screens/story';
 import { showComingSoon, showStormResult, showWelcome, type StormReward } from './screens/results';
+import { WorldMap } from './world-map';
+import { chapterTitle, lootHtml, tk } from './world-model';
 
 export interface HudDeps {
   city: City;
@@ -61,13 +71,17 @@ export interface HudDeps {
   army: ArmyPort;
   /** The Chief's outfit changed: repaint the Chief in the city. */
   setSkin?(id: string): void;
+  /** World map, mail and fishing actions (local rules or the server). */
+  world: WorldPort;
+  /** The Pixi world map renderer. */
+  mapView: MapView;
+  /** The world map took over the screen (true) or gave it back to the city (false). */
+  onMapToggle?(open: boolean): void;
 }
 
 /** Later-milestone features reachable from the HUD, keyed by the i18n feature name. */
 type Feature =
-  | 'city.feature.world'
   | 'city.feature.alliance'
-  | 'city.feature.mail'
   | 'city.feature.events'
   | 'city.feature.pass'
   | 'city.feature.shop'
@@ -81,12 +95,17 @@ const HUD_TICK = 0.08;
 const MINI_TICK = 0.25;
 const TROW_TICK = 0.5;
 const NARROW = 760;
+/** Delays before a report replay / chapter scene opens on its own (lets the toast land first). */
+const AUTO_REPLAY_MS = 150;
+const AUTO_SCENE_MS = 200;
 
 export class Hud implements ScreenHost {
   readonly city: City;
   readonly modal: Modal;
   readonly fly: FlyLayer;
   readonly army: ArmyPort;
+  readonly world: WorldPort;
+  readonly worldMap: WorldMap;
   private readonly root: HTMLElement;
   private readonly deps: HudDeps;
   private readonly els = new Map<string, HTMLElement>();
@@ -107,8 +126,17 @@ export class Hud implements ScreenHost {
     this.deps = deps;
     this.city = deps.city;
     this.army = deps.army;
+    this.world = deps.world;
     this.modal = new Modal(root, deps.atlas);
     this.fly = new FlyLayer(root, deps.atlas);
+    this.worldMap = new WorldMap({
+      host: this,
+      root,
+      surface: root.querySelector<HTMLElement>('#wmC') ?? root,
+      view: deps.mapView,
+      port: deps.world,
+      onToggle: (open) => deps.onMapToggle?.(open),
+    });
     const c = this.city;
     this.disp = { w: c.wood, c: c.coal, g: c.gems, m: c.meat };
     fillIcons(root, deps.atlas);
@@ -127,6 +155,11 @@ export class Hud implements ScreenHost {
 
   get isStarted(): boolean {
     return this.started;
+  }
+
+  /** The world map is on screen (the city is hidden; movement and skills are off). */
+  get mapOpen(): boolean {
+    return this.worldMap.open;
   }
 
   toast(html: string, kind: ToastKind = ''): void {
@@ -268,6 +301,72 @@ export class Hud implements ScreenHost {
   comingSoon(feature: string): void {
     if (this.started) showComingSoon(this, feature);
   }
+  openMap(): void {
+    if (!this.started) return;
+    this.closeModal();
+    if (!this.worldMap.open) this.worldMap.show();
+  }
+  closeMap(): void {
+    this.worldMap.hide();
+  }
+  /** M key / WORLD button. */
+  toggleMap(): void {
+    if (!this.started) return;
+    if (this.worldMap.open) this.worldMap.hide();
+    else this.openMap();
+  }
+  openMail(id?: string | null): void {
+    if (this.started) openMail(this, id);
+  }
+  openScene(ch: number): void {
+    if (this.started) openScene(this, ch);
+  }
+  openFishing(): void {
+    if (this.started) openFishing(this);
+  }
+  playReplay(rep: Replay, after?: () => void): void {
+    playReplay(this, rep, after);
+  }
+  icon(id: string): SpriteDef | undefined {
+    return (this.deps.atlas.ICON as Record<string, SpriteDef | undefined>)[id];
+  }
+
+  /**
+   * World events (marches, reports, chapters, mail) from the local settle or the server, already
+   * de-duplicated by the game: toasts, the report replay and the chapter scene (prototype
+   * `wmEvents`).
+   */
+  onWorldEvents(events: readonly GameEvent[]): void {
+    if (!this.started) return;
+    for (const e of events) {
+      if (e.type === 'march.updated') {
+        if (e.st === 'back' && e.why && e.why !== 'recalled') {
+          const key = 'march.why.' + e.why;
+          const msg = tk(key);
+          this.toast(esc(msg === key ? t('march.why.gone') : msg), 'bad');
+        }
+      } else if (e.type === 'march.done') {
+        const loot = e.res ? lootHtml(e.res) : '';
+        this.toast(loot ? t('march.back', { loot }) : esc(t('march.backEmpty')), 'good');
+        announceArtifact(this, e.art);
+      } else if (e.type === 'report.new') {
+        if (this.worldMap.open && !this.modal.isOpen) {
+          const rep = e.replay;
+          setTimeout(() => {
+            if (!this.modal.isOpen) this.playReplay(rep);
+          }, AUTO_REPLAY_MS);
+        } else this.toast(esc(t(e.win ? 'march.victory' : 'march.defeat')), e.win ? 'good' : 'bad');
+      } else if (e.type === 'story.found') {
+        if (this.worldMap.open && !this.modal.isOpen) {
+          const ch = e.ch;
+          setTimeout(() => {
+            if (!this.modal.isOpen) this.openScene(ch);
+          }, AUTO_SCENE_MS);
+        } else this.toast(esc(t('march.found', { ch: chapterTitle(e.ch) })), 'ember');
+      }
+    }
+    this.worldMap.onEvents(events);
+  }
 
   /** E key / context button: open the building the Chief stands next to. */
   openContext(): void {
@@ -278,9 +377,9 @@ export class Hud implements ScreenHost {
     if (this.modal.isOpen) this.modal.close();
   }
 
-  /** Skills from buttons or hotkeys (ignored while paused or before start). */
+  /** Skills from buttons or hotkeys (ignored while paused, on the map or before start). */
   skill(k: SkillId): void {
-    if (!this.started || this.paused) return;
+    if (!this.started || this.paused || this.mapOpen) return;
     useSkill(this.city, k);
   }
 
@@ -447,6 +546,14 @@ export class Hud implements ScreenHost {
 
     // notification dots: daily gift, pass and events arrive in later milestones
     for (const id of ['giftDot', 'passDot', 'evDot']) this.$(id)?.classList.add('hide');
+    this.$('mailDot')?.classList.toggle('hide', c.mailUnread <= 0);
+    const marching = c.world.marches.length;
+    const wb = this.$('wbadge');
+    if (wb) {
+      wb.classList.toggle('hide', marching <= 0);
+      const s = String(marching);
+      if (wb.textContent !== s) wb.textContent = s;
+    }
     const A = c.army;
     this.$('heroDot')?.classList.toggle('hide', !heroDotOn(A, c.tomes, c.gems));
     this.$('batDot')?.classList.toggle('hide', !batDotOn(A, c.now(), c.pacing.afkMaxHours));
@@ -526,9 +633,9 @@ export class Hud implements ScreenHost {
     on('btnBattle', () => this.openBattle());
     on('btnAlly', () => this.feature('city.feature.alliance'));
     on('btnVip', () => this.feature('city.feature.vip'));
-    on('btnWorld', () => this.feature('city.feature.world'));
+    on('btnWorld', () => this.toggleMap());
     on('btnTroops', () => this.openCamp());
-    on('btnMail', () => this.feature('city.feature.mail'));
+    on('btnMail', () => this.openMail());
     on('btnFirst', () => this.feature('city.feature.firstTopUp'));
     this.root.querySelector<HTMLElement>('.chief')?.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('#btnVip')) return;

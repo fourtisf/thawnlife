@@ -181,7 +181,7 @@ export function openBuilding(h: ScreenHost, id: string): void {
   const tr = h.modal.$('bTrain');
   if (tr) tr.onclick = () => h.openCamp();
   const fi = h.modal.$('bFish');
-  if (fi) fi.onclick = () => h.comingSoon(t('city.feature.fishing'));
+  if (fi) fi.onclick = () => h.openFishing();
 }
 
 // ------------------------------------------------------------------ build menu

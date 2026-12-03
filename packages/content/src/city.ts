@@ -386,6 +386,11 @@ export const CITY = {
     slamDmg: 18,
     startQuest: 11,
     damagePerHit: 820,
+    /** Each hit scores damagePerHit × d × (1 ± hitJitter). */
+    hitJitter: 0.1,
+    /** Reward for tier t (prototype `endColossus`): gems, tomes, 5-min speed-ups, banner shards. */
+    reward: { gBase: 20, gPer: 25, tBase: 20, tPer: 30, s5Per: 1, shardsFrom: 3, shardsPer: 5 },
+    passXp: 100,
   },
   chests: {
     small: {

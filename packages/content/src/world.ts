@@ -99,7 +99,6 @@ export const WORLD = {
     /** Troops sent to explore a frontier site or dig a mound. */
     scouts: 10,
     digSec: 8,
-    rallySec: 15,
   },
   gather: {
     /** Units per second: rate × (1 + perLvl × lvl) × (1 + fox) × Miner's Legacy. */

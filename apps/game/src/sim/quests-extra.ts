@@ -9,7 +9,7 @@ import { advanceQuest } from './systems';
 
 /** Whether the current quest can be skipped (its system is not in this build). */
 export function canSkipQuest(c: City): boolean {
-  return !!GAME_DATA.quests[c.quest] && !c.qDone && !questAvailable(c.quest);
+  return !!GAME_DATA.quests[c.quest] && !c.qDone && !questAvailable(c.quest, !c.serverAuth);
 }
 
 /** Skip the current quest without reward. Returns false if it is playable or already done. */

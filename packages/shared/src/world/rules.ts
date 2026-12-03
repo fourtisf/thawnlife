@@ -30,7 +30,10 @@ export const NODE_KINDS = Object.keys(GAME_DATA.world.nodes) as NodeKind[];
 export const BEAST_KINDS = Object.keys(GAME_DATA.world.beasts) as BeastKind[];
 
 /** Reward keys of world loot: wood, coal, meat, alloy, gems, Chief XP, pet food, festival tokens. */
-export type WorldReward = Partial<Record<'w' | 'c' | 'm' | 'a' | 'g' | 'xp' | 'pf' | 'tok', number>>;
+/** World loot. `t` tomes and `acoin` alliance coins come from Titan rallies (M5). */
+export type WorldReward = Partial<
+  Record<'w' | 'c' | 'm' | 'a' | 'g' | 'xp' | 'pf' | 'tok' | 't' | 'acoin', number>
+>;
 
 export type TypeCounts = Record<TroopType, number>;
 

@@ -9,3 +9,4 @@ export * from './city/survivors';
 export * from './protocol';
 export * from './army/index';
 export * from './world/index';
+export * from './alliance/index';

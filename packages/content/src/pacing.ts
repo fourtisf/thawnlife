@@ -28,6 +28,10 @@ export interface Pacing {
   troopTrainSecondsEach: [number, number, number, number];
   /** Titan rallies allowed per day; `null` = unlimited (prototype instant re-level). */
   titanRalliesPerDay: number | null;
+  /** Titan rally gather window, seconds (prototype 15 s; real members need time to join). */
+  rallyGatherSec: number;
+  /** Frost Colossus: idle time between fights, seconds (prototype 420 s). */
+  colossusIntervalSec: number;
   /** Bait regeneration, seconds per bait. */
   baitRegenSec: number;
   /** AFK camp cap, hours (VIP may extend). */
@@ -52,6 +56,8 @@ export const DEMO_PACING: Pacing = {
   buildTimeMultByLevel: Array.from({ length: 16 }, () => 1),
   troopTrainSecondsEach: [1.2, 1.8, 2.7, 4],
   titanRalliesPerDay: null,
+  rallyGatherSec: 15,
+  colossusIntervalSec: 420,
   baitRegenSec: 120,
   afkMaxHours: 8,
   energyRegenSec: 90,
@@ -75,6 +81,8 @@ export const PRODUCTION_PACING: Pacing = {
   buildTimeMultByLevel: [1, 1, 1, 1, 1, 1, 3, 3.5, 4, 5, 6, 7, 8, 9, 9.5, 10],
   troopTrainSecondsEach: [6, 12, 24, 40],
   titanRalliesPerDay: 3,
+  rallyGatherSec: 60,
+  colossusIntervalSec: 4 * 3600,
   baitRegenSec: 10 * 60,
   afkMaxHours: 12,
   energyRegenSec: 90,

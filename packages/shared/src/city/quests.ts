@@ -93,18 +93,24 @@ export function questComplete(v: QuestView, i: number, base: number): boolean {
 /**
  * Quest metrics whose systems ship in a later milestone. Such quests can be skipped (no reward) so
  * the chain keeps moving; remove entries as the systems land. M3 brought heroes, expedition, gear
- * and troop training; M4 the world map (beasts), fishing and the frontier story.
+ * and troop training; M4 the world map (beasts), fishing and the frontier story; M5 alliances (the
+ * Frost Colossus quest goes live with its city fight).
  */
 export const QUEST_LATER_METRICS: ReadonlySet<QuestMetric['m']> = new Set<QuestMetric['m']>([
-  'inAlliance',
   'colossusBestK',
 ]);
+
+/** Metrics that need the game server (alliances): skippable in local play only. */
+export const QUEST_ONLINE_METRICS: ReadonlySet<QuestMetric['m']> = new Set<QuestMetric['m']>(['inAlliance']);
 
 /** `stat2` counters that exist (every one the quest chain uses, since M4). */
 const STAT2_LIVE: ReadonlySet<string> = new Set(['trained', 'beasts', 'fish']);
 
-/** True when the quest's system is not in the game yet, so the quest may be skipped. */
-export function questLater(m: QuestMetric): boolean {
+/**
+ * True when the quest's system is not in the game (yet, or in local play without a server), so the
+ * quest may be skipped.
+ */
+export function questLater(m: QuestMetric, offline = false): boolean {
   if (m.m === 'stat2') return !STAT2_LIVE.has(m.key);
-  return QUEST_LATER_METRICS.has(m.m);
+  return QUEST_LATER_METRICS.has(m.m) || (offline && QUEST_ONLINE_METRICS.has(m.m));
 }

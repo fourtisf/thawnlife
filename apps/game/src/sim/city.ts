@@ -652,10 +652,13 @@ export function questMetric(c: City, i: number): number {
   }
 }
 
-/** False for quests whose system is not in the game yet (shared `questLater`, as the server). */
-export const questAvailable = (i: number): boolean => {
+/**
+ * False for quests whose system is not in the game yet (shared `questLater`, as the server), or
+ * needs the server (alliances) while playing locally.
+ */
+export const questAvailable = (i: number, offline = false): boolean => {
   const b = QUEST_BINDINGS[i];
-  return !!b && !questLater(b.metric);
+  return !!b && !questLater(b.metric, offline);
 };
 
 export const GRID = { C, GW };

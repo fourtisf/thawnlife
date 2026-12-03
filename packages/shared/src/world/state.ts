@@ -78,8 +78,9 @@ const fail = (code: string): never => {
 
 // ------------------------------------------------------------------ types
 
-export type MarchKind = 'gather' | 'beast' | 'dig' | 'explore';
-export type MarchStage = 'out' | 'work' | 'back';
+export type MarchKind = 'gather' | 'beast' | 'dig' | 'explore' | 'rally';
+/** `rally`: waiting for the Titan rally to set off (M5). */
+export type MarchStage = 'rally' | 'out' | 'work' | 'back';
 
 export interface March {
   id: string;
@@ -111,6 +112,10 @@ export interface March {
   rep: string | null;
   /** Why the march turned back on arrival without working. */
   note: string | null;
+  /** Titan rally (M5): the rally id, when the gather ends, and the trip home (ms). */
+  rid?: string;
+  tg?: number;
+  rt?: number;
 }
 
 /** A shared world object with its live state. */
@@ -174,8 +179,38 @@ export const newWorld = (now: number, sites: SiteDef[]): WorldData => ({
   sites,
 });
 
-/** The army wallet plus festival tokens and bait. */
-export type WorldWallet = Wallet & { tokens: number; bait: number };
+/** The army wallet plus festival tokens and bait (and alliance coins from rallies). */
+export type WorldWallet = Wallet & { tokens: number; bait: number; allianceCoins?: number };
+
+/** A Titan rally's outcome, the same for every member (computed once, see `rallyBattle`). */
+export interface RallyResult {
+  at: number;
+  win: boolean;
+  dmg: number;
+  tier: number;
+  kill: boolean;
+  /** Share of every member's troops lost. */
+  lossA: number;
+  titanLv: number;
+  /** Titan HP left after the hit (before a kill's level-up) and its max. */
+  hpLeft: number;
+  maxHp: number;
+  enemy: Troops;
+  lostEnemy: Troops;
+  /** Combined rally power and the titan's. */
+  totalPow: number;
+  enemyPow: number;
+  members: number;
+  /** Every member's reward (arrives with the troops). */
+  reward: WorldReward;
+}
+
+/** What a member's city knows of its rally when it settles. */
+export interface RallyView {
+  id: string;
+  status: 'gather' | 'march' | 'done' | 'cancelled';
+  result: RallyResult | null;
+}
 
 export interface WorldCtx {
   now: number;
@@ -190,16 +225,18 @@ export interface WorldCtx {
   /** Alliance tech levels (M5): Swift Roads, Iron Discipline. */
   roadsLv: number;
   ironLv: number;
+  /** Titan rallies this city's rally marches belong to (M5); missing = cancelled. */
+  rally?: (rid: string) => RallyView | null;
 }
 
-export type WorldStat = 'marches' | 'beasts' | 'gathered' | 'dig' | 'explore' | 'fish';
+export type WorldStat = 'marches' | 'beasts' | 'gathered' | 'dig' | 'explore' | 'fish' | 'rallies';
 
 export interface BattleReport {
   id: string;
-  kind: 'beast';
+  kind: 'beast' | 'rally';
   at: number;
   win: boolean;
-  target: { t: BeastKind; lv: number; x: number; y: number };
+  target: { t: BeastKind | 'titan'; lv: number; x: number; y: number };
   hero: HeroId | null;
   mine: Troops;
   lostMine: Troops;
@@ -211,6 +248,16 @@ export interface BattleReport {
   /** Loot carried home (arrives with the troops). */
   reward: WorldReward | null;
   replay: Replay;
+  /** Titan rally: damage, tier, kill, members and the titan's HP after the hit. */
+  rally?: {
+    dmg: number;
+    tier: number;
+    kill: boolean;
+    members: number;
+    hpLeft: number;
+    maxHp: number;
+    totalPow: number;
+  };
 }
 
 export interface ArtifactGrant {
@@ -317,7 +364,8 @@ export const busyHeroes = (D: WorldData): Set<HeroId> =>
 /** Grant world loot: tokens here, the rest through the army wallet. */
 export function giveWorldReward(A: ArmyData, W: WorldWallet, r: WorldReward): ChiefLevelUp[] {
   if (r.tok) W.tokens += r.tok;
-  const { tok: _t, ...rest } = r;
+  if (r.acoin && W.allianceCoins !== undefined) W.allianceCoins += r.acoin;
+  const { tok: _t, acoin: _ac, ...rest } = r;
   return giveReward(A, W, rest);
 }
 
@@ -410,6 +458,30 @@ export interface SendReq {
 
 export const siteId = (ch: number): string => `site:${ch}`;
 
+/** Validate a troop pick and lead hero (march dialog) and take those troops. Does not remove them. */
+function pickMarch(
+  ctx: WorldCtx,
+  A: ArmyData,
+  D: WorldData,
+  n: TypeCounts | undefined,
+  reqHero: HeroId | null | undefined,
+): { tr: Troops; hero: HeroId | null } {
+  if (!n) return fail('no_troops');
+  for (const k of TROOP_TYPES)
+    if (!Number.isFinite(n[k]) || n[k] < 0 || n[k] > typeCount(A.troops, k)) fail('not_enough_troops');
+  const tr = pickTroops(A.troops, n);
+  const total = troopCount(tr);
+  if (total <= 0) fail('no_troops');
+  if (total > marchCap(ctx.campLv, A.chiefLv)) fail('march_cap');
+  let hero: HeroId | null = null;
+  if (reqHero) {
+    if (!ownsHero(A, reqHero)) fail('hero_not_owned');
+    if (busyHeroes(D).has(reqHero)) fail('hero_busy');
+    hero = reqHero;
+  }
+  return { tr, hero };
+}
+
 export const siteOf = (D: WorldData, tid: string): SiteDef | null => {
   const m = /^site:(\d)$/.exec(tid);
   return m ? (D.sites.find((s) => s.ch === Number(m[1])) ?? null) : null;
@@ -458,18 +530,7 @@ export function sendMarch(
       if (o.k !== 'beast') fail('bad_target');
       if (!objUp(o, now)) fail('beast_gone');
     }
-    const n = req.n ?? fail('no_troops');
-    for (const k of TROOP_TYPES)
-      if (!Number.isFinite(n[k]) || n[k] < 0 || n[k] > typeCount(A.troops, k)) fail('not_enough_troops');
-    tr = pickTroops(A.troops, n);
-    const total = troopCount(tr);
-    if (total <= 0) fail('no_troops');
-    if (total > marchCap(ctx.campLv, A.chiefLv)) fail('march_cap');
-    if (req.hero) {
-      if (!ownsHero(A, req.hero)) fail('hero_not_owned');
-      if (busyHeroes(D).has(req.hero)) fail('hero_busy');
-      hero = req.hero;
-    }
+    ({ tr, hero } = pickMarch(ctx, A, D, req.n, req.hero));
     tx = o.x;
     ty = o.y;
   }
@@ -502,16 +563,103 @@ export function sendMarch(
   return m;
 }
 
+// ------------------------------------------------------------------ Titan rally (M5)
+
+/** Travel time from this city to a point at its own march speed (ms). */
+export const travelFromHome = (ctx: WorldCtx, A: ArmyData, D: WorldData, x: number, y: number): number =>
+  Math.round(travelMs(Math.hypot(x - ctx.home.x, y - ctx.home.y), speedOf(ctx, A, D)));
+
+export interface RallyJoinReq {
+  rid: string;
+  /** The titan's object id and position. */
+  tid: string;
+  x: number;
+  y: number;
+  /** When the gather ends and when the rally reaches the titan (ms). */
+  tg: number;
+  ta: number;
+  n?: TypeCounts;
+  hero?: HeroId | null;
+}
+
+/**
+ * Put troops into a Titan rally (prototype `sendMarch('rally')`). The march waits until the gather
+ * ends, reaches the titan with the rally at `ta`, and comes home at this city's own speed.
+ */
+export function joinRallyMarch(
+  ctx: WorldCtx,
+  A: ArmyData,
+  D: WorldData,
+  req: RallyJoinReq,
+  id: string,
+  seed: number,
+): March {
+  if (D.marches.length >= slotsOf(ctx)) fail('march_slots_full');
+  if (D.marches.some((m) => m.rid === req.rid)) fail('already_in_rally');
+  if (D.marches.some((m) => m.k === 'rally' && m.tid === req.tid)) fail('already_there');
+  if (ctx.now >= req.tg) fail('rally_closed');
+  const { tr, hero } = pickMarch(ctx, A, D, req.n, req.hero);
+  addTroops(A.troops, tr, -1);
+  const m: March = {
+    id,
+    k: 'rally',
+    tid: req.tid,
+    x: req.x,
+    y: req.y,
+    hx: ctx.home.x,
+    hy: ctx.home.y,
+    tr,
+    hero,
+    t0: ctx.now,
+    ta: req.ta,
+    tw: null,
+    tb0: null,
+    tb: null,
+    st: 'rally',
+    want: 0,
+    res: null,
+    art: null,
+    seed: seed >>> 0,
+    rep: null,
+    note: null,
+    rid: req.rid,
+    tg: req.tg,
+    rt: travelFromHome(ctx, A, D, req.x, req.y),
+  };
+  D.marches.push(m);
+  return m;
+}
+
 const startBack = (m: March, t: number) => {
   m.st = 'back';
   m.tb0 = t;
-  m.tb = t + (m.ta - m.t0);
+  m.tb = t + (m.rt ?? m.ta - m.t0);
 };
+
+/** Troops of a march that never left (rally cancelled or left while gathering) go straight home. */
+function dissolve(A: ArmyData, D: WorldData, m: March, out: WorldOutcome | null) {
+  addTroops(A.troops, m.tr);
+  D.marches = D.marches.filter((x) => x !== m);
+  if (out) {
+    out.changed.delete(m.id);
+    out.returned.push({ march: m, res: null, art: null });
+  }
+}
+
+/** Leave a rally while it gathers (prototype: recall during a rally cancels it). */
+export function leaveRallyMarch(A: ArmyData, D: WorldData, id: string): March {
+  const m = D.marches.find((x) => x.id === id) ?? fail('march_not_found');
+  if (m.st !== 'rally') fail('rally_marching');
+  dissolve(A, D, m, null);
+  return m;
+}
 
 /** Recall a march (prototype `recall`): a gathering march keeps what it has so far. */
 export function recallMarch(ctx: WorldCtx, D: WorldData, id: string, objs: Map<string, WorldObj>): March {
   const m = D.marches.find((x) => x.id === id) ?? fail('march_not_found');
   if (m.st === 'back') fail('already_returning');
+  // rallies: leave with leaveRallyMarch while gathering; once on the road they go to the end
+  if (m.k === 'rally') fail(m.st === 'rally' ? 'rally_use_leave' : 'rally_marching');
   const now = ctx.now;
   if (m.st === 'work') {
     const o = objs.get(m.tid);
@@ -541,7 +689,8 @@ export function recallMarch(ctx: WorldCtx, D: WorldData, id: string, objs: Map<s
 export function tailwind(D: WorldData, now: number): number {
   let n = 0;
   for (const m of D.marches) {
-    if (m.st === 'out' && m.ta > now) {
+    // a rally reaches the titan together, so only its trip home speeds up
+    if (m.st === 'out' && m.ta > now && m.k !== 'rally') {
       m.ta = now;
       n++;
     } else if (m.st === 'back' && (m.tb ?? 0) > now) {
@@ -554,10 +703,17 @@ export function tailwind(D: WorldData, now: number): number {
 
 /** When the march next changes stage. */
 export const nextAt = (m: March): number =>
-  m.st === 'out' ? m.ta : m.st === 'work' ? (m.tw ?? m.ta) : (m.tb ?? m.ta);
+  m.st === 'rally'
+    ? (m.tg ?? m.ta)
+    : m.st === 'out'
+      ? m.ta
+      : m.st === 'work'
+        ? (m.tw ?? m.ta)
+        : (m.tb ?? m.ta);
 
 /** Object ids the march's next stage needs (for loading and locking). */
-export const marchNeeds = (m: March): string | null => (m.k === 'explore' || m.st === 'back' ? null : m.tid);
+export const marchNeeds = (m: March): string | null =>
+  m.k === 'explore' || m.k === 'rally' || m.st === 'back' ? null : m.tid;
 
 function arrive(
   ctx: WorldCtx,
@@ -653,6 +809,45 @@ function arrive(
   startBack(m, t);
 }
 
+/** A rally march reaches the titan: its share of the rally's losses, report and reward. */
+function arriveRally(ctx: WorldCtx, A: ArmyData, m: March, r: RallyResult, out: WorldOutcome) {
+  const t = m.ta;
+  const mine = cloneTroops(m.tr);
+  const lostMine = cutTroops(m.tr, r.lossA);
+  const wounded = addWounded(A, ctx.infirmaryLv, lostMine, 1);
+  m.res = { ...r.reward };
+  const rep: BattleReport = {
+    id: `${m.id}:r`,
+    kind: 'rally',
+    at: t,
+    win: r.win,
+    target: { t: 'titan', lv: r.titanLv, x: m.x, y: m.y },
+    hero: m.hero,
+    mine,
+    lostMine,
+    wounded,
+    enemy: r.enemy,
+    lostEnemy: r.lostEnemy,
+    minePow: troopPow(mine),
+    enemyPow: r.enemyPow,
+    reward: m.res,
+    replay: replayOf('rally', mine, lostMine, r.enemy, r.lostEnemy, r.win, m.hero),
+    rally: {
+      dmg: r.dmg,
+      tier: r.tier,
+      kill: r.kill,
+      members: r.members,
+      hpLeft: r.hpLeft,
+      maxHp: r.maxHp,
+      totalPow: r.totalPow,
+    },
+  };
+  m.rep = rep.id;
+  out.reports.push(rep);
+  stat(out, 'rallies');
+  startBack(m, t);
+}
+
 function workDone(m: March, objs: Map<string, WorldObj>, out: WorldOutcome) {
   const t = m.tw ?? m.ta;
   const o = objs.get(m.tid);
@@ -702,10 +897,39 @@ export function settleWorld(
   objs: Map<string, WorldObj>,
 ): WorldOutcome {
   const out = outcome();
+  // rally marches wait here until their rally is resolved (the server resolves it first)
+  const blocked = new Set<string>();
   for (let guard = 0; guard < 1000; guard++) {
     let m: March | null = null;
-    for (const x of D.marches) if (nextAt(x) <= ctx.now && (!m || nextAt(x) < nextAt(m))) m = x;
+    for (const x of D.marches)
+      if (!blocked.has(x.id) && nextAt(x) <= ctx.now && (!m || nextAt(x) < nextAt(m))) m = x;
     if (!m) break;
+    if (m.k === 'rally' && m.st !== 'back') {
+      // without a rally source (client between syncs) the server decides
+      if (!ctx.rally) {
+        blocked.add(m.id);
+        continue;
+      }
+      const v = ctx.rally(m.rid ?? '');
+      const cancelled = !v || v.status === 'cancelled';
+      if (m.st === 'rally') {
+        if (cancelled) dissolve(A, D, m, out);
+        else {
+          m.st = 'out';
+          out.changed.add(m.id);
+        }
+      } else if (cancelled) {
+        m.note = 'rally_cancelled';
+        startBack(m, m.ta);
+        out.turned.push({ id: m.id, k: m.k, why: 'rally_cancelled' });
+        out.changed.add(m.id);
+      } else if (!v.result) blocked.add(m.id);
+      else {
+        arriveRally(ctx, A, m, v.result, out);
+        out.changed.add(m.id);
+      }
+      continue;
+    }
     if (m.st === 'out') {
       arrive(ctx, A, D, m, objs, out);
       out.changed.add(m.id);
@@ -726,6 +950,7 @@ export function marchingTroops(D: WorldData): Troops {
 
 /** Progress 0…1 of the march's current stage (prototype `marchProg`). */
 export function marchProgress(m: March, now: number): number {
+  if (m.st === 'rally') return clamp((now - m.t0) / Math.max(1, (m.tg ?? m.ta) - m.t0), 0, 1);
   if (m.st === 'out') return clamp((now - m.t0) / Math.max(1, m.ta - m.t0), 0, 1);
   if (m.st === 'work') return clamp((now - m.ta) / Math.max(1, (m.tw ?? m.ta) - m.ta), 0, 1);
   return clamp((now - (m.tb0 ?? now)) / Math.max(1, (m.tb ?? now) - (m.tb0 ?? now)), 0, 1);
@@ -733,6 +958,9 @@ export function marchProgress(m: March, now: number): number {
 
 /** Position 0 (home) … 1 (target) along the route (prototype `marchPos`). */
 export function marchPos(m: March, now: number): number {
+  if (m.st === 'rally') return 0;
+  if (m.st === 'out' && m.k === 'rally')
+    return clamp((now - (m.tg ?? m.t0)) / Math.max(1, m.ta - (m.tg ?? m.t0)), 0, 1);
   if (m.st === 'out') return marchProgress(m, now);
   if (m.st === 'work') return 1;
   return 1 - marchProgress(m, now);

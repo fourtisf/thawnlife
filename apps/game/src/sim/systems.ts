@@ -1373,7 +1373,7 @@ export function hopeInputs(c: City) {
 function updQuests(c: City, dt: number): void {
   const q = GAME_DATA.quests[c.quest];
   if (!q) return;
-  if (!c.qDone && questAvailable(c.quest) && c.questValue() >= q.target) {
+  if (!c.qDone && questAvailable(c.quest, !c.serverAuth) && c.questValue() >= q.target) {
     c.qDone = true;
     c.qDoneT = 1;
     c.grant(q.reward);

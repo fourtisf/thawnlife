@@ -3,7 +3,14 @@
  * The server annotates its responses with these types and the client reads them, so a change on
  * either side fails the typecheck of the other.
  */
-import type { ArtifactId, QuestMetric } from '@thawline/content';
+import type {
+  AllianceRank,
+  AllianceShopId,
+  AllianceTechId,
+  ArtifactId,
+  QuestMetric,
+} from '@thawline/content';
+import type { ColossusFinish, TechLevels } from './alliance/rules';
 import type { Rates } from './city/economy';
 import type { HeroId, Replay, TroopType } from './army/rules';
 import type { ArmyData, ExpeditionResult, PowerBreakdown, RecruitResult } from './army/state';
@@ -299,6 +306,8 @@ export interface SyncPayload {
   army: ArmyWire;
   world: WorldWire;
   mail: { unread: number };
+  /** Alliance membership, donations, gifts, helps, rallies today and the Frost Colossus (M5). */
+  alliance?: AllianceSync;
   signin: { day: number; last: string };
   events: GameEvent[];
 }
@@ -344,3 +353,240 @@ export interface ApiErrorBody {
   error: string;
   message?: string;
 }
+
+// ------------------------------------------------------------------ alliance (M5)
+
+/** A row of `GET /alliance/list`. */
+export interface AllianceSummary {
+  id: string;
+  tag: string;
+  name: string;
+  desc: string;
+  lang: string;
+  /** 1 + the sum of tech levels. */
+  lvl: number;
+  members: number;
+  max: number;
+  /** Sum of the members' power. */
+  power: number;
+}
+
+export interface AllianceTechWire {
+  id: AllianceTechId;
+  lv: number;
+  prog: number;
+  /** Progress for the next level; 0 at max. */
+  need: number;
+}
+
+export interface AllianceWire extends AllianceSummary {
+  leaderId: string;
+  techs: AllianceTechWire[];
+}
+
+export interface AllianceMemberWire {
+  id: string;
+  name: string;
+  rank: AllianceRank;
+  power: number;
+  furnaceLvl: number;
+  /** Best Frost Colossus damage (the alliance's damage board). */
+  colBest: number;
+  joinedAt: number;
+  lastSeen: number;
+}
+
+/** A chat line. System lines have no `from` and carry an i18n `key` with `params` instead of `text`. */
+export interface ChatWire {
+  id: string;
+  at: number;
+  from: { id: string; name: string; rank: AllianceRank } | null;
+  text: string | null;
+  key: string | null;
+  params: Record<string, string | number> | null;
+}
+
+/** An open help request (a member's build or research). */
+export interface HelpWire {
+  id: string;
+  playerId: string;
+  name: string;
+  /** `b` building (ref = building id), `r` research (ref = research id). */
+  kind: 'b' | 'r';
+  ref: string;
+  lvl: number;
+  helps: number;
+  max: number;
+  /** I already helped this one. */
+  helped: boolean;
+}
+
+export interface RallyMemberWire {
+  id: string;
+  name: string;
+  power: number;
+}
+
+export interface RallyWire {
+  id: string;
+  leaderId: string;
+  leaderName: string;
+  /** The titan's object id, position and level at the start. */
+  tid: string;
+  x: number;
+  y: number;
+  titanLv: number;
+  startAt: number;
+  gatherEndsAt: number;
+  arriveAt: number;
+  status: 'gather' | 'march' | 'done' | 'cancelled';
+  members: RallyMemberWire[];
+  /** Damage, tier and kill once resolved. */
+  result: { dmg: number; tier: number; kill: boolean; hpLeft: number; maxHp: number } | null;
+}
+
+/** `SyncPayload.alliance`. */
+export interface AllianceSync {
+  id: string | null;
+  tag: string | null;
+  name: string | null;
+  rank: AllianceRank | null;
+  /** Alliance tech levels (production, troop attack, march speed, help cuts); zeros outside one. */
+  tech: TechLevels;
+  /** Donations left, when the next one came back, and the stock's shape. */
+  don: number;
+  donAt: number;
+  donMax: number;
+  donRegenSec: number;
+  /** Unclaimed gifts. */
+  gifts: number;
+  /** Members' requests I can still help, and when HELP ALL is ready again (ms). */
+  helpable: number;
+  helpReadyAt: number;
+  /** My open help requests. */
+  myHelps: number;
+  /** Rallies started or joined today and the daily limit (null = unlimited). */
+  rallies: { today: number; limit: number | null };
+  /** Joining gives gems once. */
+  joinedOnce: boolean;
+  /** Frost Colossus: the fight number, start of the next or current fight, best damage, and the damage cap. */
+  colossus: { n: number; at: number | null; best: number; cap: number };
+}
+
+/** `GET /alliance/list?q=`. */
+export interface AllianceListBody {
+  alliances: AllianceSummary[];
+}
+
+/** `GET /alliance/me`: everything the ALLIANCE screen shows. */
+export interface AllianceMeBody {
+  alliance: AllianceWire | null;
+  members: AllianceMemberWire[];
+  helps: HelpWire[];
+  rallies: RallyWire[];
+}
+
+export interface AllianceCreateBody {
+  tag: string;
+  name: string;
+  desc?: string;
+  lang?: string;
+}
+export interface AllianceJoinBody {
+  id: string;
+}
+export interface AllianceMemberBody {
+  playerId: string;
+}
+export interface AllianceRankBody {
+  playerId: string;
+  rank: AllianceRank;
+}
+export interface AllianceResultBody {
+  alliance: AllianceWire | null;
+  /** Gems granted (first join). */
+  gems?: number;
+  /** Leaving as the last member disbands the alliance. */
+  disbanded?: boolean;
+}
+
+/** `GET /alliance/chat?before=<id>`: newest last. */
+export interface ChatPageBody {
+  messages: ChatWire[];
+  more: boolean;
+}
+export interface ChatSendBody {
+  text: string;
+}
+export interface ChatSendResultBody {
+  message: ChatWire;
+}
+
+/** `POST /alliance/help` (HELP ALL) result. */
+export interface HelpAllResultBody {
+  helped: number;
+  gems: number;
+  coins: number;
+}
+/** `POST /alliance/gifts/claim` result. */
+export interface GiftClaimResultBody {
+  n: number;
+  reward: WireReward;
+}
+export interface DonateBody {
+  tech: AllianceTechId;
+}
+export interface DonateResultBody {
+  tech: AllianceTechId;
+  wood: number;
+  coins: number;
+  levelUp: number | null;
+  techs: AllianceTechWire[];
+}
+export interface AllianceShopBody {
+  id: AllianceShopId;
+}
+export interface AllianceShopResultBody {
+  id: AllianceShopId;
+  reward: WireReward | null;
+  shieldUntil: number | null;
+}
+
+export interface RallyStartBody {
+  /** The titan's object id. */
+  tid: string;
+  n: TypeCounts;
+  hero?: HeroId | null;
+}
+export interface RallyJoinBody {
+  id: string;
+  n: TypeCounts;
+  hero?: HeroId | null;
+}
+export interface RallyResultBody {
+  rally: RallyWire;
+  march: MarchWire;
+}
+
+export interface ColossusFinishBody {
+  n: number;
+  dmg: number;
+}
+export type ColossusFinishResultBody = ColossusFinish;
+
+/**
+ * WebSocket events (server → client) added in M5:
+ * - `alliance.chat` `{ message: ChatWire }`
+ * - `alliance.help` `{ from: string; n: number }`: members helped my timers (resync to see the cut)
+ * - `alliance.updated` `{ reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' }`
+ * - `alliance.gift` `{ n: number }`
+ * - `rally.updated` `{ rally: RallyWire }`
+ *
+ * Client → server over the socket: `{ "type": "chat", "text": "…" }` (same rules as `POST /alliance/chat`).
+ */
+export type AllianceEvent =
+  | { type: 'alliance.chat'; message: ChatWire }
+  | { type: 'alliance.help'; from: string; n: number }
+  | { type: 'alliance.updated'; reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' }
+  | { type: 'alliance.gift'; n: number }
+  | { type: 'rally.updated'; rally: RallyWire };

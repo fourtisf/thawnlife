@@ -2,6 +2,7 @@ import { enArmy } from './en.army';
 import { enCity } from './en.city';
 import { enHud } from './en.hud';
 import { enNet } from './en.net';
+import { enWorld } from './en.world';
 
 /** English UI strings. Keys are dot-separated; values may contain {placeholders}. */
 export const en = {
@@ -14,6 +15,7 @@ export const en = {
   ...enCity,
   ...enNet,
   ...enArmy,
+  ...enWorld,
 } as const;
 
 export type I18nKey = keyof typeof en;

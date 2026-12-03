@@ -695,7 +695,7 @@ describe('quests unlocked by M3', () => {
     expect(questLater({ m: 'expeditionCleared' })).toBe(false);
     expect(questLater({ m: 'gearForged' })).toBe(false);
     expect(questLater({ m: 'stat2', key: 'trained' })).toBe(false);
-    expect(questLater({ m: 'stat2', key: 'beasts' })).toBe(true);
+    expect(questLater({ m: 'stat2', key: 'beasts' })).toBe(false);
     expect(questLater({ m: 'inAlliance' })).toBe(true);
   });
 });

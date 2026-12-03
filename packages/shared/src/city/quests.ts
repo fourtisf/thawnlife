@@ -93,17 +93,15 @@ export function questComplete(v: QuestView, i: number, base: number): boolean {
 /**
  * Quest metrics whose systems ship in a later milestone. Such quests can be skipped (no reward) so
  * the chain keeps moving; remove entries as the systems land. M3 brought heroes, expedition, gear
- * and troop training.
+ * and troop training; M4 the world map (beasts), fishing and the frontier story.
  */
 export const QUEST_LATER_METRICS: ReadonlySet<QuestMetric['m']> = new Set<QuestMetric['m']>([
   'inAlliance',
   'colossusBestK',
-  'storyExplored',
-  'stat2',
 ]);
 
-/** `stat2` counters that already exist (the rest arrive with the world map in M4). */
-const STAT2_LIVE: ReadonlySet<string> = new Set(['trained']);
+/** `stat2` counters that exist (every one the quest chain uses, since M4). */
+const STAT2_LIVE: ReadonlySet<string> = new Set(['trained', 'beasts', 'fish']);
 
 /** True when the quest's system is not in the game yet, so the quest may be skipped. */
 export function questLater(m: QuestMetric): boolean {

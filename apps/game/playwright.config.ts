@@ -17,7 +17,7 @@ export default defineConfig({
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     // CI renders WebGL in software at a few frames per second (phone layouts slowest).
-  timeout: process.env.CI ? 120_000 : 60_000,
+    timeout: process.env.CI ? 120_000 : 60_000,
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

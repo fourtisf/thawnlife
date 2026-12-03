@@ -1,0 +1,35 @@
+:root {
+  --bg0: #06101b;
+  --bg1: #0b1a2a;
+  --panel: rgba(16, 36, 56, 0.86);
+  --panel2: rgba(7, 16, 28, 0.82);
+  --line: rgba(143, 211, 255, 0.28);
+  --ice: #8fd3ff;
+  --ember: #ff7a3a;
+  --text: #e8f3ff;
+  --muted: #8fa9c2;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top, var(--bg1), var(--bg0));
+  color: var(--text);
+  font-family: Inter, system-ui, sans-serif;
+}
+.panel {
+  background: linear-gradient(180deg, var(--panel), var(--panel2));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+}
+h1,
+h2 {
+  font-family: Cinzel, Georgia, serif;
+  letter-spacing: 0.06em;
+}
+a {
+  color: var(--ice);
+}

@@ -1,0 +1,37 @@
+{
+  "name": "@thawline/game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "THAWLINE client: Vite + TypeScript + PixiJS v8, wrapped with Capacitor 6 for iOS/Android.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test e2e",
+    "test": "vitest run",
+    "e2e": "playwright test --trace off",
+    "cap:sync": "vite build && cap sync",
+    "cap:android": "vite build && cap sync android && cap open android",
+    "cap:ios": "vite build && cap sync ios && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/app": "^6.0.3",
+    "@capacitor/core": "^6.2.1",
+    "@capacitor/haptics": "^6.0.3",
+    "@thawline/content": "workspace:*",
+    "@thawline/shared": "workspace:*",
+    "pixi.js": "^8.13.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/ios": "^6.2.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.19.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.0",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,10 @@
+docs/Thawline.html
+docs/GAME_DATA.json
+pnpm-lock.yaml
+**/generated/**
+**/dist/**
+**/.next/**
+apps/game/android/
+apps/game/ios/
+apps/game/src/styles/fonts.css
+coverage/

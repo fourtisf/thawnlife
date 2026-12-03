@@ -1,0 +1,80 @@
+/**
+ * Pacing profiles. HANDOFF §7: the prototype ran on accelerated demo timers; production
+ * uses slower live-ops-tunable values. Every timer the game uses must be read from the
+ * active profile, never hard-coded.
+ */
+export interface Pacing {
+  /** Hero banner rotation, seconds. */
+  bannerRotationSec: number;
+  /** Cooldown between signing laws, seconds. The first law is instant. */
+  lawCooldownSec: number;
+  /** Whether the first law can be signed immediately. */
+  firstLawInstant: boolean;
+  /** NPC raid interval range, seconds. `null` disables NPC raids. */
+  npcRaidIntervalSec: [number, number] | null;
+  /** New-player raid protection, seconds. */
+  newbieProtectionSec: number;
+  /** Blizzard cycle range (time between storms), seconds. */
+  blizzardIntervalSec: [number, number];
+  /** Blizzard duration, seconds. */
+  blizzardDurationSec: number;
+  /** Storm warning lead time, seconds. */
+  blizzardWarnSec: number;
+  /** Building time multiplier per level (index = target level). 1 = prototype formula. */
+  buildTimeMultByLevel: number[];
+  /** Troop training seconds per troop, by tier index (overrides the prototype's demo values). */
+  troopTrainSecondsEach: [number, number, number, number];
+  /** Titan rallies allowed per day; `null` = unlimited (prototype instant re-level). */
+  titanRalliesPerDay: number | null;
+  /** Bait regeneration, seconds per bait. */
+  baitRegenSec: number;
+  /** AFK camp cap, hours (VIP may extend). */
+  afkMaxHours: number;
+  /** Tree regrow time on the city map, seconds. */
+  treeRegrowSec: number;
+}
+
+/** Prototype v0.7 demo speeds, kept for side-by-side parity checks and local playtests. */
+export const DEMO_PACING: Pacing = {
+  bannerRotationSec: 15 * 60,
+  lawCooldownSec: 3 * 60,
+  firstLawInstant: true,
+  npcRaidIntervalSec: [7 * 60, 12 * 60],
+  newbieProtectionSec: 0,
+  blizzardIntervalSec: [180, 240],
+  blizzardDurationSec: 32,
+  blizzardWarnSec: 20,
+  buildTimeMultByLevel: Array.from({ length: 16 }, () => 1),
+  troopTrainSecondsEach: [1.2, 1.8, 2.7, 4],
+  titanRalliesPerDay: null,
+  baitRegenSec: 120,
+  afkMaxHours: 8,
+  treeRegrowSec: 28,
+};
+
+/**
+ * Production starting point (HANDOFF §7). Building times: keep the prototype curve for
+ * L1–5, then ramp ×3 → ×10 by L15 so late levels reach hours/days.
+ */
+export const PRODUCTION_PACING: Pacing = {
+  bannerRotationSec: 7 * 24 * 3600,
+  lawCooldownSec: 12 * 3600,
+  firstLawInstant: true,
+  npcRaidIntervalSec: null,
+  newbieProtectionSec: 3 * 24 * 3600,
+  blizzardIntervalSec: [20 * 60, 40 * 60],
+  blizzardDurationSec: 60,
+  blizzardWarnSec: 60,
+  buildTimeMultByLevel: [1, 1, 1, 1, 1, 1, 3, 3.5, 4, 5, 6, 7, 8, 9, 9.5, 10],
+  troopTrainSecondsEach: [6, 12, 24, 40],
+  titanRalliesPerDay: 3,
+  baitRegenSec: 10 * 60,
+  afkMaxHours: 12,
+  treeRegrowSec: 28,
+};
+
+export type PacingProfile = 'demo' | 'production';
+
+export function pacingFor(profile: PacingProfile): Pacing {
+  return profile === 'demo' ? DEMO_PACING : PRODUCTION_PACING;
+}

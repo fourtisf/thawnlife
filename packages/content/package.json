@@ -1,0 +1,36 @@
+{
+  "name": "@thawline/content",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed game config generated from docs/GAME_DATA.json, pacing profiles, story text and i18n.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "gen": "tsx scripts/generate.ts",
+    "gen:check": "tsx scripts/generate.ts --check",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src scripts test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsup": "^8.5.1",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

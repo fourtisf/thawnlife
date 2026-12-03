@@ -1,0 +1,384 @@
+/**
+ * Loading and saving the city aggregate. Mutating requests run inside one transaction that locks
+ * the city row (`SELECT … FOR UPDATE`), ticks it to `now`, applies the intent and writes it back.
+ */
+import { CITY, pacingFor, type PacingProfile } from '@thawline/content';
+import {
+  countWarm,
+  createHeatField,
+  heatSignature,
+  heatSources,
+  initialWarm,
+  packWarm,
+  questBase,
+  recomputeHeat,
+  unpackWarm,
+} from '@thawline/shared';
+import type { Prisma } from '@prisma/client';
+import type { Tx } from '../db';
+import { notFound } from '../errors';
+import { heatInputsOf, initialBuildings, questView } from './model';
+import type { Acc, BlizState, CityAgg, Spots, Stats } from './types';
+import { layoutFor } from './world';
+import { revealSpots } from './spots';
+
+const emptySpots = (): Spots => ({ t: {}, k: {}, kf: [], ice: {}, ch: {}, dp: [], pod: [0, 0] });
+const emptyStats = (): Stats => ({
+  wood: 0,
+  mined: 0,
+  fed: 0,
+  rescued: 0,
+  storms: 0,
+  kills: 0,
+  chests: 0,
+  research: 0,
+  deep: 0,
+});
+const emptyAcc = (): Acc => ({ w: 0, c: 0, m: 0, burn: 0, eat: 0, hope: 0, feed: 0 });
+const ms = (d: Date | null | undefined): number | null => (d ? d.getTime() : null);
+const date = (n: number | null): Date | null => (n === null ? null : new Date(n));
+const json = (v: unknown) => v as Prisma.InputJsonValue;
+
+/** Create a new player city (fresh map from `seed`) and its meta rows. */
+export async function createCity(
+  tx: Tx,
+  playerId: string,
+  seed: number,
+  profile: PacingProfile,
+  now: number,
+): Promise<void> {
+  const L = layoutFor(seed);
+  const f = createHeatField();
+  const S = CITY.start;
+  // a bare aggregate is enough for the starting heat (furnace Lv.1, no pylons)
+  const fake = {
+    city: { furnaceLvl: 1, fuel: S.fuel },
+    bliz: { active: null },
+    research: {},
+    buildings: new Map(),
+  } as unknown as CityAgg;
+  const src = heatSources(heatInputsOf(fake, now));
+  recomputeHeat(f, L.noise, src);
+  const warm = initialWarm(f, L.hard);
+  const bliz: BlizState = {
+    nextAt: now + pacingFor(profile).blizzardFirstSec * 1000,
+    level: 1,
+    active: null,
+  };
+  await tx.city.create({
+    data: {
+      playerId,
+      seed,
+      profile,
+      fuel: S.fuel,
+      hope: S.hope,
+      wood: S.wood,
+      coal: S.coal,
+      meat: S.meat,
+      furnaceHp: S.furnaceHp,
+      bait: S.bait,
+      warmBits: Buffer.from(packWarm(warm)),
+      warmSig: heatSignature(src),
+      spots: json(emptySpots()),
+      stats: json(emptyStats()),
+      acc: json(emptyAcc()),
+      bliz: json(bliz),
+      lastTickAt: new Date(now),
+      lastHarvestAt: new Date(now),
+      lawCdUntil: new Date(now),
+      buildings: {
+        create: initialBuildings().map((b) => ({
+          slot: b.slot,
+          kind: b.kind,
+          x: b.x,
+          y: b.y,
+          lvl: b.lvl,
+          built: b.built,
+        })),
+      },
+      quest: { create: { idx: 0, base: 0 } },
+    },
+  });
+  await tx.playerMeta.create({ data: { playerId } });
+  // reveal whatever the starting heat already reaches (coal near the furnace, …)
+  const a = await loadCity(tx, playerId);
+  revealSpots(a, now);
+  a.quest.base = questBase(questView(a), 0);
+  await saveCity(tx, a);
+  if (S.gems) await tx.player.update({ where: { id: playerId }, data: { gems: S.gems } });
+}
+
+export async function lockCity(tx: Tx, playerId: string): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM "City" WHERE "playerId" = ${playerId}::uuid FOR UPDATE`;
+}
+
+export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
+  const p = await tx.player.findUnique({
+    where: { id: playerId },
+    include: {
+      meta: true,
+      heroes: true,
+      city: {
+        include: {
+          buildings: true,
+          survivors: true,
+          laws: true,
+          researchLevels: true,
+          researchQueue: true,
+          quest: true,
+        },
+      },
+    },
+  });
+  if (!p || !p.city || !p.meta) throw notFound('city_not_found');
+  const c = p.city;
+  const m = p.meta;
+  const warm = unpackWarm(new Uint8Array(c.warmBits));
+  const a: CityAgg = {
+    playerId,
+    seed: c.seed,
+    profile: c.profile === 'demo' ? 'demo' : 'production',
+    player: {
+      gems: p.gems,
+      vipPts: p.vipPts,
+      name: p.name,
+      lastSeenAt: p.lastSeenAt.getTime(),
+      createdAt: p.createdAt.getTime(),
+    },
+    meta: {
+      tomes: m.tomes,
+      sp5: m.sp5,
+      sp60: m.sp60,
+      builder2: m.builder2,
+      monthlyUntil: ms(m.monthlyUntil),
+      starter: m.starter,
+      passPrem: m.passPrem,
+      signinDay: m.signinDay,
+      signinLast: m.signinLast,
+      chiefXp: m.chiefXp,
+      chiefLv: m.chiefLv,
+      pity: m.pity,
+      leaderHeroId: m.leaderHeroId,
+    },
+    city: {
+      furnaceLvl: c.furnaceLvl,
+      furnaceHp: c.furnaceHp,
+      fuel: c.fuel,
+      hope: c.hope,
+      wood: c.wood,
+      coal: c.coal,
+      meat: c.meat,
+      alloy: c.alloy,
+      petFood: c.petFood,
+      tokens: c.tokens,
+      allianceCoins: c.allianceCoins,
+      bait: c.bait,
+      packWood: c.packWood,
+      packCoal: c.packCoal,
+      harvestSeq: c.harvestSeq,
+      lastHarvestAt: c.lastHarvestAt.getTime(),
+      lawCdUntil: c.lawCdUntil.getTime(),
+      lastTickAt: c.lastTickAt.getTime(),
+    },
+    warm,
+    warmSig: c.warmSig,
+    spots: { ...emptySpots(), ...(c.spots as unknown as Spots) },
+    stats: { ...emptyStats(), ...(c.stats as unknown as Stats) },
+    acc: { ...emptyAcc(), ...(c.acc as unknown as Acc) },
+    bliz: c.bliz as unknown as BlizState,
+    buildings: new Map(
+      c.buildings.map((b) => [
+        b.slot,
+        {
+          slot: b.slot,
+          kind: b.kind,
+          x: b.x,
+          y: b.y,
+          lvl: b.lvl,
+          built: b.built,
+          buildEndsAt: ms(b.buildEndsAt),
+          buildToLvl: b.buildToLvl,
+          buildTotalMs: b.buildTotalMs,
+          buildFirst: b.buildFirst,
+        },
+      ]),
+    ),
+    survivors: c.survivors
+      .sort((x, y) => x.idx - y.idx)
+      .map((s) => ({ idx: s.idx, name: s.name, trait: s.trait, job: s.job, sickUntil: ms(s.sickUntil) })),
+    laws: new Set(c.laws.map((l) => l.lawId)),
+    research: Object.fromEntries(c.researchLevels.map((r) => [r.techId, r.lvl])),
+    resQ: c.researchQueue
+      ? {
+          techId: c.researchQueue.techId,
+          toLvl: c.researchQueue.toLvl,
+          endsAt: c.researchQueue.endsAt.getTime(),
+          totalMs: c.researchQueue.totalMs,
+        }
+      : null,
+    quest: { idx: c.quest?.idx ?? 0, base: c.quest?.base ?? 0 },
+    heroes: new Map(
+      p.heroes.map((h) => [h.heroId, { heroId: h.heroId, lvl: h.lvl, stars: h.stars, shards: h.shards }]),
+    ),
+    dirtyBuildings: new Set(),
+    dirtySurvivors: new Set(),
+    newLaws: new Set(),
+    dirtyResearch: new Set(),
+    resQChanged: false,
+    dirtyHeroes: new Set(),
+    audits: [],
+    events: [],
+  };
+  return a;
+}
+
+export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
+  const C = a.city;
+  await tx.city.update({
+    where: { playerId: a.playerId },
+    data: {
+      furnaceLvl: C.furnaceLvl,
+      furnaceHp: C.furnaceHp,
+      fuel: C.fuel,
+      hope: C.hope,
+      wood: C.wood,
+      coal: C.coal,
+      meat: C.meat,
+      alloy: C.alloy,
+      petFood: C.petFood,
+      tokens: C.tokens,
+      allianceCoins: C.allianceCoins,
+      bait: C.bait,
+      packWood: C.packWood,
+      packCoal: C.packCoal,
+      harvestSeq: C.harvestSeq,
+      lastHarvestAt: new Date(C.lastHarvestAt),
+      lawCdUntil: new Date(C.lawCdUntil),
+      lastTickAt: new Date(C.lastTickAt),
+      warmBits: Buffer.from(packWarm(a.warm)),
+      warmSig: a.warmSig,
+      spots: json(a.spots),
+      stats: json(a.stats),
+      acc: json(a.acc),
+      bliz: json(a.bliz),
+    },
+  });
+  await tx.player.update({
+    where: { id: a.playerId },
+    data: {
+      gems: a.player.gems,
+      vipPts: a.player.vipPts,
+      name: a.player.name,
+      lastSeenAt: new Date(a.player.lastSeenAt),
+    },
+  });
+  const M = a.meta;
+  await tx.playerMeta.update({
+    where: { playerId: a.playerId },
+    data: {
+      tomes: M.tomes,
+      sp5: M.sp5,
+      sp60: M.sp60,
+      builder2: M.builder2,
+      monthlyUntil: date(M.monthlyUntil),
+      starter: M.starter,
+      passPrem: M.passPrem,
+      signinDay: M.signinDay,
+      signinLast: M.signinLast,
+      chiefXp: M.chiefXp,
+      chiefLv: M.chiefLv,
+      pity: M.pity,
+      leaderHeroId: M.leaderHeroId,
+    },
+  });
+  await tx.questProgress.upsert({
+    where: { cityId: a.playerId },
+    create: { cityId: a.playerId, idx: a.quest.idx, base: a.quest.base },
+    update: { idx: a.quest.idx, base: a.quest.base },
+  });
+  for (const slot of a.dirtyBuildings) {
+    const b = a.buildings.get(slot)!;
+    const data = {
+      kind: b.kind,
+      x: b.x,
+      y: b.y,
+      lvl: b.lvl,
+      built: b.built,
+      buildEndsAt: date(b.buildEndsAt),
+      buildToLvl: b.buildToLvl,
+      buildTotalMs: b.buildTotalMs,
+      buildFirst: b.buildFirst,
+    };
+    await tx.building.upsert({
+      where: { cityId_slot: { cityId: a.playerId, slot } },
+      create: { cityId: a.playerId, slot, ...data },
+      update: data,
+    });
+  }
+  for (const idx of a.dirtySurvivors) {
+    const s = a.survivors[idx]!;
+    const data = { name: s.name, trait: s.trait, job: s.job, sickUntil: date(s.sickUntil) };
+    await tx.survivor.upsert({
+      where: { cityId_idx: { cityId: a.playerId, idx } },
+      create: { cityId: a.playerId, idx, ...data },
+      update: data,
+    });
+  }
+  if (a.newLaws.size)
+    await tx.law.createMany({
+      data: [...a.newLaws].map((lawId) => ({ cityId: a.playerId, lawId })),
+      skipDuplicates: true,
+    });
+  for (const techId of a.dirtyResearch)
+    await tx.researchLevel.upsert({
+      where: { cityId_techId: { cityId: a.playerId, techId } },
+      create: { cityId: a.playerId, techId, lvl: a.research[techId]! },
+      update: { lvl: a.research[techId]! },
+    });
+  if (a.resQChanged) {
+    if (a.resQ)
+      await tx.researchQueue.upsert({
+        where: { cityId: a.playerId },
+        create: {
+          cityId: a.playerId,
+          techId: a.resQ.techId,
+          toLvl: a.resQ.toLvl,
+          endsAt: new Date(a.resQ.endsAt),
+          totalMs: a.resQ.totalMs,
+        },
+        update: {
+          techId: a.resQ.techId,
+          toLvl: a.resQ.toLvl,
+          endsAt: new Date(a.resQ.endsAt),
+          totalMs: a.resQ.totalMs,
+        },
+      });
+    else await tx.researchQueue.deleteMany({ where: { cityId: a.playerId } });
+  }
+  for (const heroId of a.dirtyHeroes) {
+    const h = a.heroes.get(heroId)!;
+    await tx.hero.upsert({
+      where: { playerId_heroId: { playerId: a.playerId, heroId } },
+      create: { playerId: a.playerId, heroId, lvl: h.lvl, stars: h.stars, shards: h.shards },
+      update: { lvl: h.lvl, stars: h.stars, shards: h.shards },
+    });
+  }
+  if (a.audits.length)
+    await tx.auditLog.createMany({
+      data: a.audits.map((e) => ({
+        playerId: a.playerId,
+        reason: e.reason,
+        ref: e.ref ?? null,
+        delta: json(e.delta),
+      })),
+    });
+  a.dirtyBuildings.clear();
+  a.dirtySurvivors.clear();
+  a.newLaws.clear();
+  a.dirtyResearch.clear();
+  a.resQChanged = false;
+  a.dirtyHeroes.clear();
+  a.audits = [];
+}
+
+export { countWarm };

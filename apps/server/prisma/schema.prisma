@@ -1,0 +1,260 @@
+// THAWLINE server data model. The server is authoritative for everything stored here; clients send
+// intents and render optimistically. Monetary/currency changes always write an AuditLog row.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Player {
+  id         String    @id @default(uuid()) @db.Uuid
+  deviceId   String?   @unique
+  appleSub   String?   @unique
+  googleSub  String?   @unique
+  name       String    @default("")
+  stateId    Int       @default(1)
+  vipPts     Int       @default(0)
+  gems       Int       @default(0)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  banned     Boolean   @default(false)
+  deletedAt  DateTime?
+
+  city          City?
+  meta          PlayerMeta?
+  refreshTokens RefreshToken[]
+  heroes        Hero[]
+  mails         Mail[]
+  dailyTasks    DailyTasks[]
+  achievements  Achievement[]
+  audits        AuditLog[]
+  idempotency   IdempotencyRecord[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  playerId  String    @db.Uuid
+  tokenHash String    @unique
+  family    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  player    Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId])
+}
+
+/// One city per player. Scalars are the authoritative resource counters; `spots` holds the sparse
+/// state of the procedurally generated map (trees, coal, ice, chests, deep ice, pod) keyed by index
+/// into `generateCity(seed)`.
+model City {
+  playerId      String   @id @db.Uuid
+  seed          Int
+  profile       String   @default("production")
+  x             Int      @default(0)
+  y             Int      @default(0)
+  furnaceLvl    Int      @default(1)
+  furnaceHp     Float    @default(400)
+  fuel          Float
+  hope          Float
+  wood          Float
+  coal          Float
+  meat          Float
+  alloy         Int      @default(0)
+  petFood       Int      @default(0)
+  tokens        Int      @default(0)
+  allianceCoins Int      @default(0)
+  bait          Int      @default(8)
+  warmBits      Bytes
+  warmSig       String   @default("")
+  spots         Json
+  stats         Json
+  acc           Json
+  bliz          Json
+  packWood      Int      @default(0)
+  packCoal      Int      @default(0)
+  harvestSeq    Int      @default(0)
+  lastHarvestAt DateTime @default(now())
+  lawCdUntil    DateTime @default(now())
+  lastTickAt    DateTime @default(now())
+  shieldUntil   DateTime @default(now())
+  player        Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  buildings      Building[]
+  survivors      Survivor[]
+  laws           Law[]
+  researchLevels ResearchLevel[]
+  researchQueue  ResearchQueue?
+  quest          QuestProgress?
+}
+
+model Building {
+  id          String    @id @default(uuid()) @db.Uuid
+  cityId      String    @db.Uuid
+  /// Stable slot id: 'furnace', plot ids ('sawmill', 'shelter', …) or 'pylonN'.
+  slot        String
+  kind        String
+  x           Int
+  y           Int
+  lvl         Int       @default(0)
+  built       Boolean   @default(false)
+  buildEndsAt DateTime?
+  buildToLvl  Int?
+  buildTotalMs Int?
+  buildFirst  Boolean   @default(false)
+  city        City      @relation(fields: [cityId], references: [playerId], onDelete: Cascade)
+
+  @@unique([cityId, slot])
+}
+
+model Survivor {
+  id        String    @id @default(uuid()) @db.Uuid
+  cityId    String    @db.Uuid
+  idx       Int
+  name      String
+  trait     String
+  job       String    @default("wood")
+  sickUntil DateTime?
+  city      City      @relation(fields: [cityId], references: [playerId], onDelete: Cascade)
+
+  @@unique([cityId, idx])
+}
+
+model Law {
+  cityId   String   @db.Uuid
+  lawId    String
+  signedAt DateTime @default(now())
+  city     City     @relation(fields: [cityId], references: [playerId], onDelete: Cascade)
+
+  @@id([cityId, lawId])
+}
+
+model ResearchLevel {
+  cityId String @db.Uuid
+  techId String
+  lvl    Int
+  city   City   @relation(fields: [cityId], references: [playerId], onDelete: Cascade)
+
+  @@id([cityId, techId])
+}
+
+model ResearchQueue {
+  cityId  String   @id @db.Uuid
+  techId  String
+  toLvl   Int
+  endsAt  DateTime
+  totalMs Int
+  city    City     @relation(fields: [cityId], references: [playerId], onDelete: Cascade)
+}
+
+model QuestProgress {
+  cityId String @id @db.Uuid
+  idx    Int    @default(0)
+  base   Int    @default(0)
+  city   City   @relation(fields: [cityId], references: [playerId], onDelete: Cascade)
+}
+
+/// Inventory and account-level progression that is not tied to the city map.
+model PlayerMeta {
+  playerId     String   @id @db.Uuid
+  leaderHeroId String?
+  team         Json     @default("[]")
+  pity         Int      @default(0)
+  tomes        Int      @default(0)
+  sp5          Int      @default(0)
+  sp60         Int      @default(0)
+  builder2     Boolean  @default(false)
+  monthlyUntil DateTime?
+  starter      Boolean  @default(false)
+  passPrem     Boolean  @default(false)
+  signinDay    Int      @default(0)
+  signinLast   String   @default("")
+  chiefXp      Int      @default(0)
+  chiefLv      Int      @default(1)
+  player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+}
+
+model Hero {
+  id       String @id @default(uuid()) @db.Uuid
+  playerId String @db.Uuid
+  heroId   String
+  lvl      Int    @default(1)
+  stars    Int    @default(1)
+  shards   Int    @default(0)
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, heroId])
+}
+
+model Mail {
+  id          String    @id @default(uuid()) @db.Uuid
+  playerId    String    @db.Uuid
+  cat         String    @default("system")
+  title       String
+  body        String
+  attachments Json?
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+  claimedAt   DateTime?
+  expiresAt   DateTime
+  /// De-duplicates system mails (e.g. 'welcome', 'broadcast:<id>').
+  dedupeKey   String?
+  player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, dedupeKey])
+  @@index([playerId, createdAt])
+}
+
+model DailyTasks {
+  playerId   String @db.Uuid
+  day        String
+  base       Json
+  done       Json   @default("{}")
+  points     Int    @default(0)
+  chests     Json   @default("[]")
+  week       String
+  weekPoints Int    @default(0)
+  weekChests Json   @default("[]")
+  player     Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, day])
+}
+
+model Achievement {
+  playerId String @db.Uuid
+  achId    String
+  tier     Int
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, achId])
+}
+
+/// Every change to a currency or premium item. `delta` is a reward-shaped object.
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  playerId  String   @db.Uuid
+  reason    String
+  ref       String?
+  delta     Json
+  createdAt DateTime @default(now())
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, createdAt])
+}
+
+/// Stored responses for idempotent claim/purchase endpoints (key = client-supplied Idempotency-Key).
+model IdempotencyRecord {
+  playerId  String   @db.Uuid
+  key       String
+  route     String
+  status    Int
+  response  Json
+  createdAt DateTime @default(now())
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, key])
+}

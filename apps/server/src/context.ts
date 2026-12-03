@@ -1,0 +1,17 @@
+import type { Config } from './config';
+import type { Db } from './db';
+import type { IdentityVerifier } from './auth/providers';
+import type { TokenConfig } from './auth/tokens';
+import type { Hub } from './realtime/hub';
+import type { TimerScheduler } from './jobs/timers';
+
+/** Everything route handlers need; tests swap the clock, identity verifier and Redis-backed parts. */
+export interface AppContext {
+  config: Config;
+  db: Db;
+  clock: () => number;
+  tokens: TokenConfig;
+  verifier: IdentityVerifier;
+  hub: Hub;
+  timers: TimerScheduler;
+}

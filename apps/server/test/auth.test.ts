@@ -1,0 +1,151 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { idToken, makeApp, type Harness } from './support/harness';
+
+/** Identities are unique per run: the test database is not wiped between runs. */
+const RUN = randomUUID().slice(0, 8);
+let h: Harness;
+beforeAll(async () => {
+  h = await makeApp();
+});
+afterAll(async () => h.close());
+
+describe('health', () => {
+  it('GET /health', async () => {
+    const r = await h.call('GET', '/health');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, game: 'THAWLINE' });
+  });
+});
+
+describe('POST /auth/guest', () => {
+  it('creates a guest with a city, and the same device logs back into it', async () => {
+    const a = await h.call('POST', '/auth/guest', undefined, { deviceId: `device-abc-123-${RUN}` });
+    expect(a.status).toBe(200);
+    expect(a.body.isNew).toBe(true);
+    expect(a.body.accessToken).toBeTruthy();
+    const b = await h.call('POST', '/auth/guest', undefined, { deviceId: `device-abc-123-${RUN}` });
+    expect(b.body.playerId).toBe(a.body.playerId);
+    expect(b.body.isNew).toBe(false);
+  });
+
+  it('rejects malformed device ids', async () => {
+    const r = await h.call('POST', '/auth/guest', undefined, { deviceId: 'x' });
+    expect(r.status).toBe(400);
+  });
+
+  it('requires a token for game routes', async () => {
+    expect((await h.call('GET', '/me/sync')).status).toBe(401);
+    expect((await h.call('GET', '/me/sync', 'not-a-jwt')).status).toBe(401);
+  });
+});
+
+describe('POST /auth/refresh + /auth/logout', () => {
+  it('rotates refresh tokens and revokes the family on reuse', async () => {
+    const g = await h.guest();
+    const r1 = await h.call('POST', '/auth/refresh', undefined, { refreshToken: g.refreshToken });
+    expect(r1.status).toBe(200);
+    expect(r1.body.playerId).toBe(g.playerId);
+    // reusing the old token is theft: rejected and the new one dies too
+    const reuse = await h.call('POST', '/auth/refresh', undefined, { refreshToken: g.refreshToken });
+    expect(reuse.status).toBe(401);
+    expect(reuse.body.error).toBe('refresh_reused');
+    const r2 = await h.call('POST', '/auth/refresh', undefined, { refreshToken: r1.body.refreshToken });
+    expect(r2.status).toBe(401);
+  });
+
+  it('logout revokes refresh tokens', async () => {
+    const g = await h.guest();
+    expect((await g.post('/auth/logout')).status).toBe(200);
+    expect((await h.call('POST', '/auth/refresh', undefined, { refreshToken: g.refreshToken })).status).toBe(
+      401,
+    );
+  });
+});
+
+describe('Sign in with Apple / Google', () => {
+  it('verifies the identity token and creates an account', async () => {
+    const r = await h.call('POST', '/auth/apple', undefined, {
+      idToken: await idToken('apple', `apple-user-1-${RUN}`),
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.isNew).toBe(true);
+    const again = await h.call('POST', '/auth/apple', undefined, {
+      idToken: await idToken('apple', `apple-user-1-${RUN}`),
+    });
+    expect(again.body.playerId).toBe(r.body.playerId);
+  });
+
+  it('rejects tokens for another audience or issuer', async () => {
+    const bad1 = await h.call('POST', '/auth/google', undefined, {
+      idToken: await idToken('google', 'g1', { aud: 'someone-else' }),
+    });
+    expect(bad1.status).toBe(401);
+    const bad2 = await h.call('POST', '/auth/google', undefined, {
+      idToken: await idToken('google', 'g1', { iss: 'https://evil.example' }),
+    });
+    expect(bad2.status).toBe(401);
+  });
+
+  it('M2 pass: reinstall + login restores the city', async () => {
+    // play as a guest, link Google, then "reinstall" (new device id) and sign in again
+    const g = await h.guest();
+    const s0 = await g.get('/me/sync');
+    await g.post('/account/name', { name: 'Frostbite' });
+    const link = await g.post('/auth/link', {
+      provider: 'google',
+      idToken: await idToken('google', `google-user-7-${RUN}`),
+    });
+    expect(link.status).toBe(200);
+    const back = await h.call('POST', '/auth/google', undefined, {
+      idToken: await idToken('google', `google-user-7-${RUN}`),
+      deviceId: `brand-new-device-0001-${RUN}`,
+    });
+    expect(back.status).toBe(200);
+    expect(back.body.playerId).toBe(g.playerId);
+    const s1 = await h.call('GET', '/me/sync', back.body.accessToken);
+    expect(s1.body.city.seed).toBe(s0.body.city.seed);
+    expect(s1.body.player.name).toBe('Frostbite');
+  });
+
+  it('links a provider to the guest on the same device', async () => {
+    const g = await h.guest(`device-link-me-01-${RUN}`);
+    const r = await h.call('POST', '/auth/apple', undefined, {
+      idToken: await idToken('apple', `apple-linker-${RUN}`),
+      deviceId: `device-link-me-01-${RUN}`,
+    });
+    expect(r.body.playerId).toBe(g.playerId);
+  });
+
+  it('refuses to link an identity used by another account', async () => {
+    await h.call('POST', '/auth/apple', undefined, { idToken: await idToken('apple', `apple-taken-${RUN}`) });
+    const g = await h.guest();
+    const r = await g.post('/auth/link', {
+      provider: 'apple',
+      idToken: await idToken('apple', `apple-taken-${RUN}`),
+    });
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe('identity_in_use');
+  });
+});
+
+describe('account', () => {
+  it('renames with validation', async () => {
+    const g = await h.guest();
+    expect((await g.post('/account/name', { name: 'A' })).status).toBe(400);
+    const r = await g.post('/account/name', { name: 'Ash Warden' });
+    expect(r.status).toBe(200);
+    expect(r.body.state.player.name).toBe('Ash Warden');
+  });
+
+  it('deletes the account and everything it owns', async () => {
+    const g = await h.guest();
+    expect((await g.post('/account/delete', {})).status).toBe(400);
+    expect((await g.post('/account/delete', { confirm: 'DELETE' })).status).toBe(200);
+    expect(await h.db.player.findUnique({ where: { id: g.playerId } })).toBeNull();
+    expect(await h.db.city.findUnique({ where: { playerId: g.playerId } })).toBeNull();
+    expect((await h.call('POST', '/auth/refresh', undefined, { refreshToken: g.refreshToken })).status).toBe(
+      401,
+    );
+  });
+});

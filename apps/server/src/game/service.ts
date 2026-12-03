@@ -1,0 +1,113 @@
+/** Transaction helper and the sync payload sent to clients. */
+import { GAME_DATA, QUEST_BINDINGS } from '@thawline/content';
+import { packWarm } from '@thawline/shared';
+import type { Db, Tx } from '../db';
+import { fuelMaxOf, rates, vipLv, warmPct } from './model';
+import { lockCity, loadCity, saveCity } from './state';
+import { tickCity } from './tick';
+import type { CityAgg, GameEvent } from './types';
+
+export interface CityTxResult<T> {
+  out: T;
+  agg: CityAgg;
+  now: number;
+  events: GameEvent[];
+}
+
+/**
+ * Lock → load → lazy tick → apply `fn` → save, in one transaction. A thrown `GameError` rolls the
+ * whole thing back (including the tick, which is deterministic and simply re-runs next time).
+ */
+export async function withCity<T>(
+  db: Db,
+  playerId: string,
+  clock: () => number,
+  fn: (a: CityAgg, now: number, tx: Tx) => T | Promise<T>,
+): Promise<CityTxResult<T>> {
+  return db.$transaction(
+    async (tx) => {
+      await lockCity(tx, playerId);
+      const a = await loadCity(tx, playerId);
+      const now = clock();
+      tickCity(a, now);
+      const out = await fn(a, now, tx);
+      a.player.lastSeenAt = now;
+      const events = a.events;
+      await saveCity(tx, a);
+      return { out, agg: a, now, events };
+    },
+    { timeout: 20_000, maxWait: 10_000 },
+  );
+}
+
+const fl = (n: number) => Math.floor(n);
+
+/** The full authoritative city state (GET /me/sync and every intent response). */
+export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []) {
+  const C = a.city;
+  const r = rates(a, now);
+  return {
+    serverNow: now,
+    player: {
+      id: a.playerId,
+      name: a.player.name,
+      gems: a.player.gems,
+      vipPts: a.player.vipPts,
+      vip: vipLv(a),
+    },
+    inventory: {
+      tomes: a.meta.tomes,
+      sp5: a.meta.sp5,
+      sp60: a.meta.sp60,
+      alloy: C.alloy,
+      petFood: C.petFood,
+      tokens: C.tokens,
+      allianceCoins: C.allianceCoins,
+      bait: C.bait,
+    },
+    perks: {
+      builder2: a.meta.builder2,
+      starter: a.meta.starter,
+      passPrem: a.meta.passPrem,
+      monthlyUntil: a.meta.monthlyUntil,
+    },
+    city: {
+      seed: a.seed,
+      profile: a.profile,
+      furnaceLvl: C.furnaceLvl,
+      furnaceHp: C.furnaceHp,
+      fuel: C.fuel,
+      fuelMax: fuelMaxOf(a),
+      hope: C.hope,
+      wood: fl(C.wood),
+      coal: fl(C.coal),
+      meat: fl(C.meat),
+      rates: r,
+      packWood: C.packWood,
+      packCoal: C.packCoal,
+      harvestSeq: C.harvestSeq,
+      lawCdUntil: C.lawCdUntil,
+      thawPct: warmPct(a),
+    },
+    warm: Buffer.from(packWarm(a.warm)).toString('base64'),
+    spots: a.spots,
+    stats: a.stats,
+    bliz: a.bliz,
+    buildings: [...a.buildings.values()],
+    survivors: a.survivors,
+    laws: [...a.laws],
+    research: a.research,
+    resQ: a.resQ,
+    quest: {
+      idx: a.quest.idx,
+      base: a.quest.base,
+      total: GAME_DATA.quests.length,
+      metric: QUEST_BINDINGS[a.quest.idx]?.metric ?? null,
+    },
+    heroes: [...a.heroes.values()],
+    leaderHeroId: a.meta.leaderHeroId,
+    signin: { day: a.meta.signinDay, last: a.meta.signinLast },
+    events,
+  };
+}
+export type SyncPayload = ReturnType<typeof syncPayload>;

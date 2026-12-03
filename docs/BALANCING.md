@@ -258,13 +258,38 @@ Numbers live in `packages/content/src/pvp.ts` (`PVP`) and the pacing profiles
   - Arena (cross-state): #1 300, #2–3 200, #4–10 100, #11–100 30.
   - Alliances: ranked by summed member power, no reward yet.
 
+## Shop and live ops (M7)
+
+Numbers live in `packages/content/src/shop.ts` (`PRODUCTS`, `SHOP`, `PASS`), `live.ts` (`HALL`,
+`FESTIVAL`, `WHEEL`, `PUSH`, `ANALYTICS`), GAME_DATA `economy` and the pacing profiles
+(`offerShowSec`, `offerCooldownSec`).
+
+- **Prices.** Reference prices in IDR from GAME_DATA `shopPacksIDR` and the offers; each store sets
+  local prices from its own tiers. VIP points: 1 per IDR 100 of the reference price (Welcome Pack
+  150, Chest of Gems 790). VIP levels at 100 / 300 / 700 / 1500 / 3000 / 6000.
+- **Duplicates.** Something owned bought again becomes gems at 980 / IDR 79,000 (Welcome Pack →
+  186 gems).
+- **Monthly Card.** 300 gems at once and production ×1.5 for 30 days; a second card adds 30 days.
+- **First top-up.** 500 gems, 80 alloy, 2 one-hour speed-ups, 20 pet food, the Ember Lord outfit
+  (+5% troop attack) and the Ember Hound.
+- **Offers.** On screen 90 s / 30 min (demo / production); the same offer again after 240 s / 24 h.
+- **Frost Pass.** 20 tiers × 100 XP over 28 days. XP: build 5, research 30, kill 2, rescue 10,
+  storm 120, Colossus 100, quest 60, expedition win 25, arena win 15, 1 per 10 troops trained.
+  Rewards from GAME_DATA `passFree` / `passPremium`.
+- **Hall of Chiefs.** Themes and scoring as the prototype (`HOC`); milestones 150 / 400 / 900 /
+  1800 / 3000 with the GAME_DATA rewards.
+- **Frost Festival.** GAME_DATA `festivalShop`; weekly limits reset on Monday.
+- **Lucky Wheel.** GAME_DATA weights (jackpot 500 gems at 1%); free once a day, then 50 gems, at most
+  30 paid spins a day (the prototype had no limit).
+- **Push.** At most 6 a day outside raids, one per category per 15 minutes, quiet 22:00–08:00.
+
 ## Known gaps to tune in soft launch
 
 - The prototype was balanced for roughly the first hours (HANDOFF §9). Furnace 10–15, tier 4
   troops and gear 40 need a pass with real retention data.
 - Energy regeneration and expedition rewards have no production values in HANDOFF §7; they keep
   the prototype's numbers.
-- Watch these funnel points once analytics land (M7):
+- Watch these funnel points in the analytics (M7):
   - time to War Camp;
   - first recruit;
   - expedition stage by day 1, 3 and 7;
@@ -274,4 +299,6 @@ Numbers live in `packages/content/src/pvp.ts` (`PVP`) and the pacing profiles
 - World march and gather speeds have no production values in HANDOFF §7; they keep the
   prototype's numbers.
 - PvP: raid frequency, plunder share and the 2 h arena ticket refill need live data; the season
-  rewards are placeholders until the economy pass (M7).
+  rewards are placeholders until the economy pass.
+- Shop: conversion by offer, first-purchase day, the share of Pass buyers who finish the premium
+  track in 28 days, and gems from the wheel against gems spent on it.

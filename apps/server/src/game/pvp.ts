@@ -342,7 +342,16 @@ export async function sendRaid(
   });
   a.raids.set(rid, { id: rid, status: 'march', result: null });
   giveUpProtection(a, now);
-  a.fanout.push({ to: [t.id], msg: { type: 'raid.incoming', raid: incomingOf(row as RaidRow) } });
+  const raid = incomingOf(row as RaidRow);
+  a.fanout.push({
+    to: [t.id],
+    msg: { type: 'raid.incoming', raid },
+    push: {
+      cat: 'raid',
+      key: 'push.raid',
+      params: { who: raid.from.tag ? `[${raid.from.tag}] ${raid.from.name}` : raid.from.name },
+    },
+  });
   a.pokes.push({ playerId: t.id, ref: 'raid:' + rid, at: m.ta });
   a.audits.push({
     reason: 'raid.send',

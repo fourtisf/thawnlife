@@ -17,6 +17,7 @@ import {
   type HeroId,
 } from '@thawline/shared';
 import type { AppContext } from '../context';
+import { addStat2 } from '../game/army';
 import type { Db } from '../db';
 import { badRequest, notFound } from '../errors';
 import {
@@ -238,6 +239,7 @@ export async function allianceRoutes(app: FastifyInstance, ctx: AppContext): Pro
           'colossus.finish',
           String(r.n),
         );
+        addStat2(a, 'colossus', 1);
         a.audits.push({
           reason: 'colossus.damage',
           ref: String(r.n),

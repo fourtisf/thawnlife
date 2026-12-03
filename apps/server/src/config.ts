@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
 const csv = z
@@ -22,6 +23,12 @@ const duration = z
     return n * ({ '': 1, s: 1, m: 60, h: 3600, d: 86400 } as const)[m[2] as '' | 's' | 'm' | 'h' | 'd'];
   });
 
+const flag = (d: '0' | '1') =>
+  z
+    .enum(['0', '1', 'true', 'false'])
+    .default(d)
+    .transform((v) => v === '1' || v === 'true');
+
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(4000),
@@ -43,6 +50,33 @@ const Env = z.object({
   /** Login/refresh attempts per IP per minute (sign-in routes). */
   AUTH_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(20),
   RATE_LIMIT_PER_MIN: z.coerce.number().default(240),
+
+  // ---- in-app purchases (M7)
+  /** iOS bundle id the App Store transactions must carry. */
+  APPLE_BUNDLE_ID: z.string().default(''),
+  /** SHA-256 of Apple Root CA - G3 (see docs/DEPLOY.md to check it). */
+  APPLE_ROOT_CA_SHA256: z
+    .string()
+    .default('63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179'),
+  /** Accept store sandbox purchases (TestFlight, App Review, Play license testers); not counted as revenue. */
+  IAP_ALLOW_SANDBOX: flag('1'),
+  /** `test:<id>` receipts for local play and CI. Refused in production. */
+  IAP_TEST_MODE: flag('0'),
+  GOOGLE_PACKAGE_NAME: z.string().default(''),
+  /** Path of a service-account key with the Play Developer API (or the JSON itself). */
+  GOOGLE_SERVICE_ACCOUNT: z.string().default(''),
+  /** Shared secret on the Play real-time developer notification push URL (`?token=`). */
+  GOOGLE_RTDN_TOKEN: z.string().default(''),
+
+  // ---- push (M7)
+  FCM_PROJECT_ID: z.string().default(''),
+  /** Path of a service-account key allowed to send with Firebase Cloud Messaging (or the JSON). */
+  FCM_SERVICE_ACCOUNT: z.string().default(''),
+
+  // ---- admin (M7)
+  /** Admin dashboard logins: `name:sha256(password)` pairs, comma-separated. */
+  ADMIN_USERS: csv,
+  ADMIN_JWT_SECRET: z.string().min(16).default('dev-only-admin-secret-change-me'),
 });
 
 export type Config = z.infer<typeof Env>;
@@ -54,5 +88,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     (c.JWT_SECRET.startsWith('dev-only') || c.JWT_REFRESH_SECRET.startsWith('dev-only'))
   )
     throw new Error('JWT secrets must be set in production');
+  if (c.NODE_ENV === 'production' && c.IAP_TEST_MODE)
+    throw new Error('IAP_TEST_MODE is not allowed in production');
+  if (c.NODE_ENV === 'production' && c.ADMIN_USERS.length && c.ADMIN_JWT_SECRET.startsWith('dev-only'))
+    throw new Error('ADMIN_JWT_SECRET must be set in production');
   return c;
+}
+
+/** A secret given as a file path or as the JSON itself. */
+export function readSecret(v: string): string {
+  if (!v || v.trimStart().startsWith('{')) return v;
+  return readFileSync(v, 'utf8');
 }

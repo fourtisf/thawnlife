@@ -32,6 +32,7 @@ import {
 } from '@thawline/shared';
 import type { Tx } from '../db';
 import { GameError } from '../errors';
+import { addStat2 } from './army';
 import { pacing } from './model';
 import { grant } from './rewards';
 import type { CityAgg } from './types';
@@ -233,8 +234,10 @@ export async function arenaFight(tx: Tx, a: CityAgg, now: number, i: number): Pr
   const oppPow = def ? def.pow : opp.pow;
   const res = arenaBattle(rng, t.pow, oppPow, opp.bot);
   r.points = arenaPoints(r.points, res.delta);
-  if (res.win) r.wins++;
-  else r.losses++;
+  if (res.win) {
+    r.wins++;
+    addStat2(a, 'arenaWins', 1);
+  } else r.losses++;
   if (def) {
     seasonReset(def, r.season);
     def.points = arenaPoints(def.points, res.defDelta);

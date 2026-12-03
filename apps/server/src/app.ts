@@ -3,7 +3,7 @@ import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import { GAME_DATA } from '@thawline/content';
-import { AllianceError, ArmyError } from '@thawline/shared';
+import { AllianceError, ArmyError, LiveError } from '@thawline/shared';
 import { Redis } from 'ioredis';
 import { ZodError } from 'zod';
 import { createIdentityVerifier } from './auth/providers';
@@ -24,6 +24,9 @@ import { cityRoutes } from './routes/city';
 import { mailRoutes } from './routes/mail';
 import { progressRoutes } from './routes/progress';
 import { pvpRoutes } from './routes/pvp';
+import { liveRoutes } from './routes/live';
+import { shopRoutes } from './routes/shop';
+import { iapFromConfig, pushFromConfig } from './services';
 import { wsRoutes } from './routes/ws';
 import { worldRoutes } from './routes/world';
 
@@ -58,7 +61,10 @@ export async function buildApp(
     timers: overrides.timers ?? createTimerScheduler(config.REDIS_URL),
     cache: overrides.cache ?? createViewCache(config.REDIS_URL, overrides.clock ?? Date.now),
     ranks: overrides.ranks ?? createRankStore(config.REDIS_URL, overrides.clock ?? Date.now),
+    iap: overrides.iap ?? iapFromConfig(config, overrides.clock),
+    push: null as unknown as AppContext['push'],
   };
+  ctx.push = overrides.push ?? pushFromConfig(config, ctx.db, ctx.clock);
 
   await app.register(cors, {
     origin: config.CORS_ORIGINS.length ? config.CORS_ORIGINS : true,
@@ -83,24 +89,30 @@ export async function buildApp(
   await app.register(websocket);
   await app.register(authPlugin, { tokens: ctx.tokens });
 
-  app.setErrorHandler((err: FastifyError | GameError | ArmyError | AllianceError | ZodError, _req, reply) => {
-    if (err instanceof GameError)
-      return reply.status(err.status).send({ error: err.code, message: err.message });
-    // shared army rules reject with the same stable codes
-    if (err instanceof ArmyError)
-      return reply
-        .status(err.code === 'bad_request' ? 400 : 409)
-        .send({ error: err.code, message: err.code });
-    if (err instanceof AllianceError) return reply.status(409).send({ error: err.code, message: err.code });
-    if (err instanceof ZodError)
-      return reply.status(400).send({ error: 'bad_request', issues: err.issues.slice(0, 5) });
-    const status = (err as FastifyError).statusCode ?? 500;
-    if (status >= 500) app.log.error(err);
-    return reply.status(status).send({
-      error: status === 429 ? 'rate_limited' : status >= 500 ? 'internal' : 'bad_request',
-      message: err.message,
-    });
-  });
+  app.setErrorHandler(
+    (err: FastifyError | GameError | ArmyError | AllianceError | LiveError | ZodError, _req, reply) => {
+      if (err instanceof GameError)
+        return reply.status(err.status).send({ error: err.code, message: err.message });
+      // shared army rules reject with the same stable codes
+      if (err instanceof ArmyError)
+        return reply
+          .status(err.code === 'bad_request' ? 400 : 409)
+          .send({ error: err.code, message: err.code });
+      if (err instanceof AllianceError) return reply.status(409).send({ error: err.code, message: err.code });
+      if (err instanceof LiveError)
+        return reply
+          .status(err.code === 'bad_request' ? 400 : 409)
+          .send({ error: err.code, message: err.code });
+      if (err instanceof ZodError)
+        return reply.status(400).send({ error: 'bad_request', issues: err.issues.slice(0, 5) });
+      const status = (err as FastifyError).statusCode ?? 500;
+      if (status >= 500) app.log.error(err);
+      return reply.status(status).send({
+        error: status === 429 ? 'rate_limited' : status >= 500 ? 'internal' : 'bad_request',
+        message: err.message,
+      });
+    },
+  );
 
   app.get('/health', async () => ({ ok: true, game: GAME_DATA.meta.name, time: ctx.clock() }));
   await app.register(async (i) => authRoutes(i, ctx));
@@ -111,6 +123,8 @@ export async function buildApp(
   await app.register(async (i) => worldRoutes(i, ctx));
   await app.register(async (i) => allianceRoutes(i, ctx));
   await app.register(async (i) => pvpRoutes(i, ctx));
+  await app.register(async (i) => shopRoutes(i, ctx));
+  await app.register(async (i) => liveRoutes(i, ctx));
   await app.register(async (i) => accountRoutes(i, ctx));
   await app.register(async (i) => wsRoutes(i, ctx));
 

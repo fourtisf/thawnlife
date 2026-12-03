@@ -188,6 +188,7 @@ export async function startRally(
     a,
     to.filter((x) => x !== a.playerId),
     { type: 'rally.updated', rally: wire },
+    { cat: 'alliance', key: 'push.alliance', params: { name: a.player.name } },
   );
   return { rally: wire, march: marchWire(m) };
 }

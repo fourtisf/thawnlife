@@ -1,5 +1,6 @@
 /** In-memory aggregate of one player's city, loaded inside a transaction and saved back. */
 import type { PacingProfile } from '@thawline/content';
+import type { LiveData } from '@thawline/shared';
 import type {
   ArmyData,
   BattleReport,
@@ -18,6 +19,7 @@ import type {
   WorldObj,
 } from '@thawline/shared';
 import type { RealtimeMessage } from '../realtime/hub';
+import type { PushNote } from '../push/push';
 import type { MailInput } from './mail';
 import type { AllyAgg, AllyCounts, SocialData } from './social';
 import type { StateInfo } from './states';
@@ -122,6 +124,8 @@ export interface CityAgg {
     passPrem: boolean;
     signinDay: number;
     signinLast: string;
+    /** 0 never paid, 1 first top-up gift waiting, 2 claimed (M7). */
+    firstTopUp: 0 | 1 | 2;
   };
   city: {
     furnaceLvl: number;
@@ -187,10 +191,14 @@ export interface CityAgg {
   defend: RaidRow[];
   /** Raids still on their way to this city (set after they are resolved; for the sync). */
   incoming: IncomingRaid[];
+  /** Live-ops progress (M7): rolled over to the current day, week and Pass season by `cityTx`. */
+  live: LiveData;
+  /** Today's Hall of Chiefs points when the city saved (the day's board after commit). */
+  hallScore: number | null;
   /** Chief power written with the city (the power leaderboard after commit). */
   savedPower: number | null;
   /** Sent after commit: messages for other players and timer jobs for their cities. */
-  fanout: { to: string[]; msg: RealtimeMessage }[];
+  fanout: { to: string[]; msg: RealtimeMessage; push?: PushNote }[];
   pokes: { playerId: string; ref: string; at: number }[];
 
   // change tracking for persistence

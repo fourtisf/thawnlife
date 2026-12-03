@@ -8,6 +8,8 @@ import { loadConfig } from '../../src/config';
 import { createDb } from '../../src/db';
 import type { TimerScheduler } from '../../src/jobs/timers';
 import { createHub } from '../../src/realtime/hub';
+import type { IapVerifier } from '../../src/iap/verify';
+import { createPush, memorySender } from '../../src/push/push';
 import { TEST_DB } from './global-setup';
 
 export const T0 = Date.UTC(2026, 11, 1, 10, 0, 0);
@@ -56,10 +58,16 @@ export async function idToken(
 const sharedDb = createDb(TEST_DB);
 
 export async function makeApp(
-  opts: { profile?: 'production' | 'demo'; env?: Record<string, string>; timers?: TimerScheduler } = {},
+  opts: {
+    profile?: 'production' | 'demo';
+    env?: Record<string, string>;
+    timers?: TimerScheduler;
+    iap?: IapVerifier;
+  } = {},
 ) {
   const k = await keysPromise;
   const clock = { t: T0 };
+  const pushes = memorySender();
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: TEST_DB,
@@ -76,7 +84,9 @@ export async function makeApp(
     db: sharedDb,
     clock: () => clock.t,
     hub: createHub(''),
+    push: createPush(sharedDb, pushes, () => clock.t),
     ...(opts.timers ? { timers: opts.timers } : {}),
+    ...(opts.iap ? { iap: opts.iap } : {}),
     verifier: createIdentityVerifier({
       appleClientIds: [APPLE_AUD],
       googleClientIds: [GOOGLE_AUD],
@@ -138,7 +148,7 @@ export async function makeApp(
     }
   };
 
-  return { app, clock, call, guest, client, advance, db: sharedDb, close: () => app.close() };
+  return { app, clock, call, guest, client, advance, pushes, db: sharedDb, close: () => app.close() };
 }
 
 export type Harness = Awaited<ReturnType<typeof makeApp>>;

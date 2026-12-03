@@ -46,6 +46,7 @@ import {
 } from '@thawline/shared';
 import type { Db, Tx } from '../db';
 import type { RealtimeMessage } from '../realtime/hub';
+import type { PushNote } from '../push/push';
 import { addStat2 } from './army';
 import { PLOT_DEFS } from './model';
 import { grant, spendGems, type Reward } from './rewards';
@@ -63,8 +64,8 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 export const needAlly = (a: CityAgg): AllyAgg => a.ally ?? fail('not_in_alliance');
 
 /** Queue a WebSocket message for other players (sent after commit). */
-export function tell(a: CityAgg, to: string[], msg: RealtimeMessage): void {
-  if (to.length) a.fanout.push({ to, msg });
+export function tell(a: CityAgg, to: string[], msg: RealtimeMessage, push?: PushNote): void {
+  if (to.length) a.fanout.push({ to, msg, ...(push ? { push } : {}) });
 }
 
 export async function memberIds(tx: Tx, allianceId: string): Promise<string[]> {

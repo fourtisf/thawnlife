@@ -5,15 +5,16 @@ import type { Tx } from '../db';
 import { withCity, syncPayload } from '../game/service';
 import type { CityAgg, GameEvent } from '../game/types';
 import { viewKey } from '../game/viewcache';
-import { powerKey } from '../game/ranks';
+import { HALL_TTL_SEC, hallKey, powerKey } from '../game/ranks';
 import { nextAt } from '@thawline/shared';
+import { pacing } from '../game/model';
 
 /**
  * After the transaction commits: push tick/intent events over WebSocket, queue timer jobs (builds,
  * research, training, healing and every march's next stage) and drop stale world-map views.
  */
 export async function afterCommit(
-  ctx: Pick<AppContext, 'hub' | 'timers' | 'cache' | 'ranks'>,
+  ctx: Pick<AppContext, 'hub' | 'timers' | 'cache' | 'ranks' | 'push'>,
   a: CityAgg,
   now: number,
   events: GameEvent[],
@@ -24,16 +25,27 @@ export async function afterCommit(
   await rankPower(ctx, a);
 }
 
-/** The Chief power board follows every saved city (M6). */
+/** The Chief power board (M6) and today's Hall of Chiefs board (M7) follow every saved city. */
 export async function rankPower(ctx: Pick<AppContext, 'ranks'>, a: CityAgg): Promise<void> {
-  if (a.savedPower === null || !a.world) return;
-  await ctx.ranks.set(powerKey(a.world.state.id), a.playerId, a.savedPower);
+  if (!a.world) return;
+  if (a.savedPower !== null) await ctx.ranks.set(powerKey(a.world.state.id), a.playerId, a.savedPower);
+  if (a.hallScore)
+    await ctx.ranks.set(hallKey(a.world.state.id, a.live.day), a.playerId, a.hallScore, HALL_TTL_SEC);
 }
 
-/** Messages for other players (alliance chat, helps, rallies) and timer jobs that tick their cities. */
-export async function sendOut(ctx: Pick<AppContext, 'hub' | 'timers'>, a: CityAgg): Promise<void> {
-  for (const f of a.fanout) for (const id of f.to) ctx.hub.publish(id, f.msg);
+/**
+ * Messages for other players (alliance chat, helps, rallies, raids), their pushes, and timer jobs
+ * that tick their cities.
+ */
+export async function sendOut(ctx: Pick<AppContext, 'hub' | 'timers' | 'push'>, a: CityAgg): Promise<void> {
+  const notes: Promise<number>[] = [];
+  for (const f of a.fanout)
+    for (const id of f.to) {
+      ctx.hub.publish(id, f.msg);
+      if (f.push) notes.push(ctx.push.notify(id, f.push.cat, f.push.key, f.push.params));
+    }
   a.fanout = [];
+  await Promise.allSettled(notes);
   const pokes = a.pokes;
   a.pokes = [];
   await Promise.allSettled(pokes.map((p) => ctx.timers.schedule(p)));
@@ -66,6 +78,10 @@ export async function scheduleTimers(
     jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 't:train', at: trainQ.endAt }));
   if (healQ && healQ.endAt > now)
     jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 'h:heal', at: healQ.endAt }));
+  // the storm warning (M7 push: only when the furnace is low, checked when the job runs)
+  const warnAt = a.bliz.nextAt - pacing(a).blizzardWarnSec * 1000;
+  if (!a.bliz.active && warnAt > now)
+    jobs.push(ctx.timers.schedule({ playerId: a.playerId, ref: 's:storm', at: warnAt }));
   await Promise.allSettled(jobs);
 }
 

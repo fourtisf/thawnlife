@@ -15,6 +15,7 @@ import { GAME_DATA } from '@thawline/content';
 import { C, D2, DRILL_COAL_INDEX, H, HX, HY, W, cellCX, cellCY, clamp, lerp } from '@thawline/shared';
 import type { City } from '../../sim/city';
 import { freeMs, remainMs } from '../../sim/actions';
+import { colossusLeft } from '../../sim/colossus';
 import type { FxSink } from '../../sim/presenter';
 import type { Building, Coal, Enemy, Worker } from '../../sim/types';
 import { TAU } from '../ctx';
@@ -29,6 +30,8 @@ import {
   drawChest,
   drawChief,
   drawCoal,
+  drawColWarn,
+  drawColossus,
   drawCorpse,
   drawEnemyW,
   drawFeedZone,
@@ -50,6 +53,7 @@ import { GroundLayer } from './ground';
 import { impactParticles, treeLandParticles } from './impact';
 import {
   buildTag,
+  colossusHud,
   deepLabel,
   defaultWorldText,
   drawFloats,
@@ -75,10 +79,12 @@ import {
   type BuildingView,
   type ChiefView,
   type CoalView,
+  type ColossusView,
   type FrameInfo,
   type PlotView,
   type WorkerView,
 } from './views';
+import { fmtN } from '../../hud/format';
 
 export interface WorldViewOptions {
   app: Application;
@@ -395,6 +401,8 @@ export class WorldView {
     zoneCaption(gp, this.groundText, drawFeedZone(gp, z, act, F), this.t('dropResources'));
     for (const b of c.plots)
       if (!b.built && !b.build && b.cost && c.plotUnlocked(b)) drawPlot(gp, b as PlotView, c.plotLand(b), F);
+    const col = this.colView();
+    if (col && vis(col.x, col.y, 260)) drawColWarn(gp, col);
     gp.end();
     this.groundText.end();
 
@@ -451,6 +459,8 @@ export class WorldView {
       else if (b.built && b.kind !== 'furnace') lvTag(le, b);
     }
     for (const d of c.deeps) if (!d.done && vis(d.x, d.y, 100)) deepLabel(le, d);
+    if (col && vis(col.x, col.y - 300, 120))
+      colossusHud(le, { x: col.x, y: col.y, left: colossusLeft(c), dmg: fmtN(c.col.dmg) });
     drawZaps(g, fx.zaps, Math.random);
     for (const w of c.workers)
       if (w.needs && vis(w.x, w.y, 40) && Math.sin(c.time * 3 + w.ph) > 0.3) needsShelter(le, w);
@@ -512,6 +522,7 @@ export class WorldView {
       enemies: c.enemies,
       pylons: c.pylons(),
       player: c.P,
+      colossus: c.col.actor,
       view: {
         x: this.cam.x - this.vw / 2 / Z,
         y: this.cam.y - this.vh / 2 / Z,
@@ -762,6 +773,8 @@ export class WorldView {
     for (const w of c.workers) if (vis(w.x, w.y, 50)) this.dl(w.y, 9, this.workerViews.get(w));
     for (const e of c.enemies) if (vis(e.x, e.y, 60)) this.dl(e.y, 10, e);
     if (c.P.down <= 0) this.dl(c.P.y, 11, this.chief);
+    const col = this.colView();
+    if (col && vis(col.x, col.y - 120, 260)) this.dl(col.y, 12, col);
     this.order.sort((a, b) => a.y - b.y);
     const A = this.atlas;
     for (const it of this.order) {
@@ -809,9 +822,27 @@ export class WorldView {
         case 11:
           drawChief(g, o, F);
           break;
+        case 12:
+          drawColossus(g, o);
+          break;
       }
     }
   }
+
+  /** The live Frost Colossus as the painters see it (null when no fight is on). */
+  private colView(): ColossusView | null {
+    const c = this.city;
+    const a = c.col.actor;
+    if (!a) return null;
+    const v = this.colV;
+    v.x = a.x;
+    v.y = a.y;
+    v.ph = a.ph;
+    v.hit = a.hit;
+    v.warnT = c.col.warnT;
+    return v;
+  }
+  private readonly colV: ColossusView = { x: 0, y: 0, ph: 0, hit: 0, warnT: 0 };
 
   /** Cells thawed / refrozen this step: melt glow + steam, frost motes, hiss (prototype updThaw). */
   private thawVisuals(thawed: readonly number[], frozen: readonly number[]): void {
@@ -897,6 +928,8 @@ export class WorldView {
       const b = B[id];
       if (b?.built) this.light(b.x, b.y - 40, 100, 0.55, id === 'lab' ? L_ICE : L_HOUSE, 0.1);
     }
+    const col = c.col.actor;
+    if (col) this.light(col.x, col.y - 130, 280, 0.65, L_ICE, 0.3);
     if (c.flash > 0) this.light(HX, HY - 80, 700 * c.flash + 200, c.flash, L_FLASH, 0.35 * c.flash);
   }
 
@@ -938,7 +971,11 @@ export class WorldView {
     const vw = this.vw;
     const vh = this.vh;
     const a = 0.6 + 0.4 * Math.sin(c.time * 8);
-    for (const e of c.enemies) {
+    const col = c.col.actor;
+    const list: readonly { x: number; y: number; dead: boolean; raid?: boolean; kind: string }[] = col
+      ? [...c.enemies, { x: col.x, y: col.y - 120, dead: false, raid: true, kind: 'wraith' }]
+      : c.enemies;
+    for (const e of list) {
       if (e.dead || !(e.raid || D2(e.x, e.y, c.P.x, c.P.y) < 520 * 520)) continue;
       const p = this.worldToScreen(e.x, e.y);
       if (p.x > 0 && p.y > 0 && p.x < vw && p.y < vh) continue;

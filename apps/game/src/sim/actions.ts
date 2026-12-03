@@ -27,6 +27,7 @@ import {
 } from '@thawline/shared';
 import { leaderMul } from './army';
 import type { City } from './city';
+import { isColossus, targets } from './colossus';
 import { applyResearch, hitEnemy, startFirst, updBuilds } from './systems';
 import type { BuildTimer, Building, Item, ResearchQueue } from './types';
 
@@ -257,14 +258,14 @@ export function useSkill(c: City, k: SkillId): boolean {
     c.fx.sfx('ui');
     return false;
   }
-  const alive = c.enemies.filter((e) => !e.dead);
+  const alive = targets(c).filter((e) => !e.dead);
   if (k === 'flare') {
     const F = CITY.skills.flare;
     c.cds.flare = c.cdMax.flare;
     c.fx.fx.ring({ x: P.x, y: P.y - 12, r0: 10, r1: F.radius, dur: 0.45, c: '255,170,90', w: 14 });
     c.fx.fx.embers(P.x, P.y - 30, 40, 300);
     for (const e of alive)
-      if (D2(P.x, P.y, e.x, e.y) < F.radius ** 2) {
+      if (D2(P.x, P.y, e.x, e.y) < (isColossus(e) ? F.radius + 80 : F.radius) ** 2) {
         hitEnemy(c, e, F.dmg + c.res.torch, P.x, P.y);
         e.stun = Math.max(e.stun, F.stun);
       }
@@ -311,7 +312,7 @@ export function useSkill(c: City, k: SkillId): boolean {
     } else if (id === 'kaia') {
       for (const e of alive)
         if (D2(P.x, P.y, e.x, e.y) < 600 * 600) {
-          c.fx.fx.zap(e.x, e.y - 14);
+          c.fx.fx.zap(e.x, e.y - (isColossus(e) ? 140 : 14));
           hitEnemy(c, e, 6 * m, e.x, e.y - 100);
         }
       c.flash = 0.3;

@@ -15,6 +15,7 @@ import {
   newArmy,
   grantHero,
   type ArmyData,
+  type ColossusState,
   type HeroId,
   type WorldData,
 } from '@thawline/shared';
@@ -68,6 +69,8 @@ export interface CitySave {
   tokens?: number;
   bait?: number;
   st2?: Record<string, number>;
+  /** Frost Colossus schedule and best damage (M5, local play). */
+  colossus?: ColossusState;
   day: number;
   bliz: { t: number; level: number };
   furnaceHp: number;
@@ -160,6 +163,7 @@ export function snapshot(c: City): CitySave {
     tokens: c.tokens,
     bait: c.bait,
     st2: { ...c.st2 },
+    colossus: { ...c.colossus },
     day: c.day,
     bliz: { t: c.bliz.state === 'calm' ? c.bliz.t : 60, level: c.bliz.level },
     furnaceHp: c.furnace.hp ?? 0,
@@ -293,7 +297,7 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
     hope: c.hope,
     lighthouseSet: worldPerks(c).lighthouseSet,
     pumpStory: worldPerks(c).pumpStory,
-    allianceHearthLvl: 0,
+    allianceHearthLvl: c.allyTech().hearth,
   });
   const r = productionRates(
     {
@@ -339,6 +343,7 @@ function restoreWorld(c: City, o: CitySave): void {
   c.tokens = o.tokens ?? 0;
   c.bait = o.bait ?? c.bait;
   c.st2 = { ...(o.st2 ?? {}) };
+  if (o.colossus) c.colossus = { ...o.colossus };
   c.mailUnread = c.lw ? c.lw.mail.filter((m) => !m.read).length : 0;
 }
 

@@ -56,7 +56,11 @@ const rrRows = (rows: ReportRow[], losses: boolean): string =>
 export function reportHtml(m: MailWire): string {
   if (!m.report) return '';
   const v = reportView(m.report);
-  return `<div class="rep"><div class="rep-h ${v.win ? 'win' : 'lose'}">${esc(v.head)}</div><p class="sub center">${esc(v.sub)}</p>
+  const kill = v.kill
+    ? `<div class="rep-kill"><b>${esc(v.kill.title)}</b><span>${esc(v.kill.sub)}</span></div>`
+    : '';
+  const tier = v.tier ? `<p class="center"><span class="pill2 good">${esc(v.tier)}</span></p>` : '';
+  return `<div class="rep"><div class="rep-h ${v.win ? 'win' : 'lose'}">${esc(v.head)}</div><p class="sub center">${esc(v.sub)}</p>${tier}${kill}
     <div class="rep-g"><div class="rep-c"><b>${esc(t('report.mine'))}</b><small>${esc(v.mine.power)}</small>${rrRows(v.mine.rows, true)}</div><div class="rep-c"><b>${esc(t('report.enemy'))}</b><small>${esc(v.enemy.power)}</small>${rrRows(v.enemy.rows, false)}</div></div>
     ${v.spoils ? `<div class="sec">${esc(t('report.spoils'))}</div><div class="items">${lootHtml(v.spoils)}</div>` : `<p class="sub center">${esc(v.lose ?? '')}</p>`}</div>`;
 }

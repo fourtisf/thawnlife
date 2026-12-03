@@ -7,6 +7,7 @@ import { City } from '../sim/city';
 import type { Presenter } from '../sim/presenter';
 import { restore, snapshot, type CityRepository, type OfflineReport } from '../sim/save';
 import { ensureLocalWorld } from '../sim/world';
+import { LocalAlliancePort, type AlliancePort } from './alliance-port';
 import { LocalArmyPort, type ArmyPort } from './army-port';
 import { LocalWorldPort, type WorldPort } from './world-port';
 import type { CityBoot } from './session';
@@ -24,6 +25,8 @@ export interface CitySource {
   armyPort(city: City): ArmyPort;
   /** Where the world map, mail and fishing send theirs. */
   worldPort(city: City): WorldPort;
+  /** Where the ALLIANCE screen, rallies and the Frost Colossus send theirs (M5). */
+  alliancePort(city: City): AlliancePort;
 }
 
 export class LocalSource implements CitySource {
@@ -72,5 +75,9 @@ export class LocalSource implements CitySource {
 
   worldPort(city: City): WorldPort {
     return new LocalWorldPort(city, () => this.save(city));
+  }
+
+  alliancePort(city: City): AlliancePort {
+    return new LocalAlliancePort(city, () => this.save(city));
   }
 }

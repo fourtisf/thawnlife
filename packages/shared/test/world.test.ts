@@ -330,6 +330,7 @@ describe('world formulas match the prototype', () => {
     expect(questLater({ m: 'stat2', key: 'fish' })).toBe(false);
     expect(questLater({ m: 'storyExplored' })).toBe(false);
     expect(questLater({ m: 'inAlliance' })).toBe(false);
+    expect(questLater({ m: 'colossusBestK' })).toBe(false);
   });
 });
 

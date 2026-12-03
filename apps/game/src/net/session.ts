@@ -22,6 +22,7 @@ import { City } from '../sim/city';
 import type { Presenter } from '../sim/presenter';
 import type { OfflineReport } from '../sim/save';
 import type { CityAction } from '../sim/types';
+import { ServerAlliancePort, isAllianceEvent, type AllianceEvent, type AlliancePort } from './alliance-port';
 import { ApiError, newIdempotencyKey, type ApiClient } from './api';
 import { ServerArmyPort, type ArmyPort } from './army-port';
 import { ServerWorldPort, type WorldPort } from './world-port';
@@ -61,10 +62,19 @@ export interface SessionHooks {
   events?(events: GameEvent[]): void;
   /** A game event pushed over the socket (before the sync it triggers). */
   push?(event: GameEvent): void;
+  /** An alliance event pushed over the socket (M5: chat, helps, gifts, rallies). */
+  alliance?(event: AllianceEvent): void;
   status?(s: NetStatus): void;
 }
 
 const ONLINE_GAP_MS = 60_000;
+
+/** An intent answer carries the authoritative state next to its result. */
+function isIntent<R>(res: unknown): res is IntentResponse<R> {
+  if (!res || typeof res !== 'object') return false;
+  const o = res as { state?: { serverNow?: unknown }; result?: unknown };
+  return 'result' in o && !!o.state && typeof o.state.serverNow === 'number';
+}
 
 export class ServerSession {
   readonly log: HarvestLog;
@@ -74,6 +84,7 @@ export class ServerSession {
   private queued = 0;
   private needResync: 'none' | 'soft' | 'full' = 'none';
   private ws: WebSocketLike | null = null;
+  private wsOpen = false;
   private wsBackoff = 1000;
   private status: NetStatus = 'online';
   private hiddenAt = 0;
@@ -348,10 +359,16 @@ export class ServerSession {
     return new Promise<R>((resolve, reject) => {
       this.enqueue(async () => {
         try {
-          const res = await this.api.post<IntentResponse<R>>(path, body, { idempotencyKey });
+          const res = await this.api.post<IntentResponse<R> | R>(path, body, { idempotencyKey });
           this.setStatus('online');
-          this.adopt(res.state);
-          resolve(res.result);
+          if (isIntent<R>(res)) {
+            this.adopt(res.state);
+            resolve(res.result);
+          } else {
+            // a plain result (no state): read the city once the queue is idle
+            if (this.needResync === 'none') this.needResync = 'soft';
+            resolve(res);
+          }
         } catch (e) {
           reject(e instanceof Error ? e : new Error(String(e)));
           throw e;
@@ -373,6 +390,25 @@ export class ServerSession {
     return this.world;
   }
 
+  private alliance: ServerAlliancePort | null = null;
+
+  /** The alliance port for this session's city (call after `open`). */
+  alliancePort(city: City): AlliancePort {
+    this.alliance ??= new ServerAlliancePort(this, city);
+    return this.alliance;
+  }
+
+  /** Send a JSON frame over the socket; false when it is not open (callers fall back to HTTP). */
+  sendSocket(msg: object): boolean {
+    if (!this.ws || !this.wsOpen) return false;
+    try {
+      this.ws.send(JSON.stringify(msg));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // ------------------------------------------------------------------ push
 
   private connectWs(): void {
@@ -392,6 +428,7 @@ export class ServerSession {
     let ping: unknown = null;
     ws.onopen = () => {
       this.wsBackoff = 1000;
+      if (this.ws === ws) this.wsOpen = true;
       ping = this.si(() => {
         try {
           ws.send('ping');
@@ -402,7 +439,7 @@ export class ServerSession {
     };
     ws.onmessage = (ev) => {
       try {
-        this.onPush(JSON.parse(String(ev.data)) as PushMessage);
+        this.onPush(JSON.parse(String(ev.data)) as PushMessage | AllianceEvent);
       } catch {
         /* ignore malformed frames */
       }
@@ -410,7 +447,10 @@ export class ServerSession {
     ws.onerror = () => undefined;
     ws.onclose = (ev) => {
       if (ping !== null) clearInterval(ping as ReturnType<typeof setInterval>);
-      if (this.ws === ws) this.ws = null;
+      if (this.ws === ws) {
+        this.ws = null;
+        this.wsOpen = false;
+      }
       if (this.closed) return;
       if (ev.code === 4401)
         void this.api.login().then(
@@ -427,7 +467,20 @@ export class ServerSession {
     this.st(() => this.connectWs(), d);
   }
 
-  onPush(m: PushMessage): void {
+  onPush(m: PushMessage | AllianceEvent): void {
+    if (isAllianceEvent(m)) {
+      this.hooks.alliance?.(m);
+      // chat changes nothing in the city; helps, gifts, rallies and membership do
+      if (m.type !== 'alliance.chat') this.debouncedSync();
+      return;
+    }
+    // a refused socket message (chat rate, not in an alliance)
+    const err = m as { type: string; code?: unknown };
+    if (err.type === 'error') {
+      const key = 'net.error.' + String(err.code ?? 'generic');
+      this.toast(key in en ? (key as I18nKey) : 'net.error.generic');
+      return;
+    }
     switch (m.type) {
       case 'hello':
       case 'pong':

@@ -36,6 +36,7 @@ async function boot(): Promise<void> {
     session.hooks = {
       events: (e) => game.onServerEvents(e),
       push: (e) => game.onPush(e),
+      alliance: (e) => game.onAlliance(e),
       status: (s) =>
         game.hud.toast(t(s === 'online' ? 'net.back' : 'net.offline'), s === 'online' ? 'good' : 'bad'),
     };

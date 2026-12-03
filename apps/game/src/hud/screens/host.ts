@@ -4,6 +4,7 @@ import type { City } from '../../sim/city';
 import type { FlyLayer } from '../fly';
 import type { Modal } from '../modal';
 import type { SfxName } from '../../core/audio';
+import type { AlliancePort } from '../../net/alliance-port';
 import type { ArmyPort } from '../../net/army-port';
 import type { WorldPort } from '../../net/world-port';
 import type { SpriteDef } from '../../render/ctx';
@@ -18,6 +19,8 @@ export interface ScreenHost {
   readonly army: ArmyPort;
   /** World map, mail and fishing actions (local rules or the server). */
   readonly world: WorldPort;
+  /** Alliance, rallies and the Frost Colossus finish (M5; local play has no alliances). */
+  readonly alliance: AlliancePort;
   /** The world map is on screen. */
   readonly mapOpen: boolean;
   toast(html: string, kind?: ToastKind): void;
@@ -39,6 +42,10 @@ export interface ScreenHost {
   /** A frontier chapter's scene (read, and choose once found). */
   openScene(ch: number): void;
   openFishing(): void;
+  /** The ALLIANCE screen (button, L key). */
+  openAlliance(): void;
+  /** The Events calendar (Frost Colossus, Blizzard). */
+  openEvents(): void;
   /** Battle replay; `after` runs on CONTINUE (default: close). */
   playReplay(rep: Replay, after?: () => void): void;
   /** A HUD icon sprite (replay troop icons). */

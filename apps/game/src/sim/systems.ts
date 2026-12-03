@@ -34,9 +34,10 @@ import {
   type HeroId,
 } from '@thawline/shared';
 import { leaderMul, updArmy } from './army';
+import { isColossus, scoreColossus, targets, updColossus } from './colossus';
 import { updWorld, worldPerks } from './world';
 import { questAvailable, type City } from './city';
-import type { Chest, Coal, Den, Enemy, EnemyKind, Item, Tree, Worker } from './types';
+import type { Chest, Coal, Den, EnemyKind, Item, Target, Tree, Worker } from './types';
 
 const rand = (c: City, a: number, b: number) => a + c.rand() * (b - a);
 const irand = (c: City, a: number, b: number) => Math.floor(a + c.rand() * (b - a + 1));
@@ -65,6 +66,7 @@ export function updateCity(c: City, dt: number): void {
   updBolts(c, dt);
   updEnemies(c, dt);
   updStorm(c, dt);
+  updColossus(c, dt, true, hurtPlayer);
   updQuests(c, dt);
   updBuilds(c);
   updArmy(c, dt);
@@ -84,6 +86,7 @@ export function updatePaused(c: City, dt: number): void {
   updBuilds(c);
   updArmy(c, dt);
   updWorld(c, dt);
+  updColossus(c, dt, false, hurtPlayer);
 }
 
 // ====================================================================== player
@@ -418,12 +421,13 @@ function updFire(c: City, dt: number): void {
   const P = c.P;
   P.fireCD -= dt;
   if (P.down > 0 || P.fireCD > 0) return;
-  let best: Enemy | null = null;
-  let bd = 160 * 160;
-  for (const e of c.enemies) {
+  let best: Target | null = null;
+  let bd = Infinity;
+  for (const e of targets(c)) {
     if (e.dead) continue;
+    const r = isColossus(e) ? 220 : 160;
     const d = D2(P.x, P.y, e.x, e.y);
-    if (d < bd) {
+    if (d < r * r && d < bd) {
       bd = d;
       best = e;
     }
@@ -455,12 +459,13 @@ function updHeroPower(c: City, dt: number): void {
   if (P.fireCD > 0) return;
   const hd = c.hero ? GAME_DATA.heroes[c.hero as keyof typeof GAME_DATA.heroes] : null;
   const T = CITY.torch;
-  let best: Enemy | null = null;
-  let bd = T.range * T.range;
-  for (const e of c.enemies) {
+  let best: Target | null = null;
+  let bd = Infinity;
+  for (const e of targets(c)) {
     if (e.dead) continue;
+    const r = T.range + (isColossus(e) ? T.colossusBonusRange : 0);
     const dd = D2(P.x, P.y, e.x, e.y);
-    if (dd < bd) {
+    if (dd < r * r && dd < bd) {
       bd = dd;
       best = e;
     }
@@ -498,9 +503,9 @@ function updTowers(c: City, dt: number): void {
     b.cd -= dt;
     if (b.cd > 0) continue;
     const rng = TW.rangeBase + TW.rangePerLvl * b.lvl;
-    let best: Enemy | null = null;
+    let best: Target | null = null;
     let bd = rng * rng;
-    for (const e of c.enemies) {
+    for (const e of targets(c)) {
       if (e.dead) continue;
       const d = D2(b.x, b.y, e.x, e.y);
       if (d < bd) {
@@ -532,12 +537,13 @@ function updBolts(c: City, dt: number): void {
       c.bolts.splice(i, 1);
       continue;
     }
-    const ty = t.y - 14;
+    const col = isColossus(t);
+    const ty = t.y - (col ? 120 : 14);
     const dx = t.x - o.x;
     const dy = ty - o.y;
     const d = Math.hypot(dx, dy) || 1;
-    if (d < 14) {
-      hitEnemy(c, t, o.dmg, o.x, o.y);
+    if (d < (col ? 40 : 14)) {
+      hitEnemy(c, t, o.dmg, o.x, o.y, o.who);
       c.bolts.splice(i, 1);
       continue;
     }
@@ -558,8 +564,12 @@ function updBolts(c: City, dt: number): void {
   }
 }
 
-export function hitEnemy(c: City, e: Enemy, d: number, sx: number, sy: number): void {
+export function hitEnemy(c: City, e: Target, d: number, sx: number, sy: number, who?: 'ally'): void {
   if (e.dead) return;
+  if (isColossus(e)) {
+    scoreColossus(c, d, who);
+    return;
+  }
   e.hp -= d;
   e.hit = 1;
   const dx = e.x - sx;
@@ -905,7 +915,7 @@ function updEconomy(c: City, dt: number): void {
     hope: c.hope,
     lighthouseSet: worldPerks(c).lighthouseSet,
     pumpStory: worldPerks(c).pumpStory,
-    allianceHearthLvl: 0,
+    allianceHearthLvl: c.allyTech().hearth,
   });
   const B = c.B;
   const r = productionRates(

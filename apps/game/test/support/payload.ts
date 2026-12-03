@@ -4,7 +4,9 @@ import {
   bannerEndsAt,
   bannerHero,
   energyCap,
+  noTech,
   packWarm,
+  type AllianceSync,
   type ArmyWire,
   type SyncPayload,
   type WorldWire,
@@ -13,6 +15,33 @@ import { powerBreakdown } from '../../src/hud/model';
 import type { City } from '../../src/sim/city';
 
 const b64 = (u: Uint8Array): string => Buffer.from(u).toString('base64');
+
+/** The city's alliance block (outside an alliance: nulls, as the server sends). */
+function allianceOf(c: City): AllianceSync {
+  const base: AllianceSync = c.ally ?? {
+    id: null,
+    tag: null,
+    name: null,
+    rank: null,
+    tech: noTech(),
+    don: 10,
+    donAt: 0,
+    donMax: 10,
+    donRegenSec: 360,
+    gifts: 0,
+    helpable: 0,
+    helpReadyAt: 0,
+    myHelps: 0,
+    rallies: { today: 0, limit: 3 },
+    joinedOnce: false,
+    colossus: { n: 0, at: null, best: 0, cap: 0 },
+  };
+  return {
+    ...base,
+    tech: { ...base.tech },
+    colossus: { n: c.colossus.n, at: c.colossus.at, best: c.colossus.best, cap: c.colCap },
+  };
+}
 
 export function payloadOf(c: City, now = c.now()): SyncPayload {
   return {
@@ -76,6 +105,7 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
     army: armyOf(c, now),
     world: worldOf(c),
     mail: { unread: c.mailUnread },
+    alliance: allianceOf(c),
     signin: { day: 0, last: '' },
     events: [],
   };

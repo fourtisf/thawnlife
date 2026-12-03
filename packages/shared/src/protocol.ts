@@ -307,7 +307,7 @@ export interface SyncPayload {
   world: WorldWire;
   mail: { unread: number };
   /** Alliance membership, donations, gifts, helps, rallies today and the Frost Colossus (M5). */
-  alliance?: AllianceSync;
+  alliance: AllianceSync;
   signin: { day: number; last: string };
   events: GameEvent[];
 }

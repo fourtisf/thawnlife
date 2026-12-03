@@ -5227,3 +5227,96 @@ input[type='range']::-moz-range-thumb {
 #connect .hide {
   display: none;
 }
+
+/* Alliance (M5): join list tag tile, offline note, forms, chat JOIN, rally report banner. */
+.ally-tag {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #ff8a3d, #2a6fb0);
+  color: #fff;
+  font:
+    900 13px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+}
+.ally-off {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+  pointer-events: none;
+}
+.ally-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(63, 184, 234, 0.1);
+  border: 1px solid rgba(143, 211, 255, 0.35);
+  color: #bfe6ff;
+  font:
+    600 12.5px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  text-align: center;
+}
+.ally-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.ally-form .chatin input.tag {
+  flex: none;
+  width: 92px;
+  text-transform: uppercase;
+}
+.msg .btn.sm {
+  margin-left: 8px;
+  padding: 3px 10px;
+  font-style: normal;
+}
+.mem-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.toast .btn.sm {
+  margin-left: 10px;
+  padding: 4px 12px;
+}
+.rep-kill {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  text-align: center;
+  background: linear-gradient(
+    90deg,
+    rgba(150, 210, 255, 0.06),
+    rgba(150, 210, 255, 0.22),
+    rgba(150, 210, 255, 0.06)
+  );
+  border: 1px solid rgba(190, 230, 255, 0.4);
+}
+.rep-kill b {
+  display: block;
+  font:
+    900 20px Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 0.1em;
+  color: #d8f2ff;
+}
+.rep-kill span {
+  font-size: 12px;
+  color: #a9cfe6;
+}

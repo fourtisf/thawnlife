@@ -3,12 +3,12 @@
  * button wiring). Reads the simulation every frame; player actions go through `sim/actions`.
  *
  * M1 covers the city, M3 heroes, War Camp, Battle and the Chief profile, M4 the world map, mail,
- * the frontier story and ice fishing. Buttons for systems that ship later (alliance, events,
- * pass, shop, daily gift, first top-up, VIP) keep the prototype layout and open a "coming in a
- * later update" sheet.
+ * the frontier story and ice fishing, M5 the alliance, rallies, the Frost Colossus and a small
+ * Events calendar. Buttons for systems that ship later (pass, shop, daily gift, first top-up, VIP)
+ * keep the prototype layout and open a "coming in a later update" sheet.
  */
 import { GAME_DATA, t } from '@thawline/content';
-import { clamp, lerp, type GameEvent, type Replay } from '@thawline/shared';
+import { clamp, lerp, type ColossusFinish, type GameEvent, type Replay } from '@thawline/shared';
 import { Snd } from '../core/audio';
 import {
   chiefPortrait,
@@ -19,14 +19,17 @@ import {
 } from '../render/painters';
 import { bLvlMax, remainMs, useSkill, type SkillId } from '../sim/actions';
 import type { City } from '../sim/city';
+import { COLPOS, type ColossusEnd } from '../sim/colossus';
 import type { BannerKind, ToastKind } from '../sim/presenter';
 import { skipQuest } from '../sim/quests-extra';
 import type { OfflineReport } from '../sim/save';
 import type { Building, Reward } from '../sim/types';
+import type { AllianceEvent, AlliancePort } from '../net/alliance-port';
 import type { ArmyPort } from '../net/army-port';
 import type { WorldPort } from '../net/world-port';
 import type { SpriteDef } from '../render/ctx';
 import type { MapView } from '../render/map/view';
+import { allyDotOn } from './alliance-model';
 import { batDotOn, heroDotOn } from './army-model';
 import { FlyLayer } from './fly';
 import { esc, fmtN, fmtT, rewardHtml } from './format';
@@ -43,12 +46,15 @@ import {
   type Point,
 } from './model';
 import { openBuilding, openBuildMenu, openLaws, openResearch, openSurvivors } from './screens/city';
+import { openAlliance } from './screens/alliance';
 import { openBattle } from './screens/battle';
 import { openCamp } from './screens/camp';
 import { openHeroes } from './screens/heroes';
 import type { ScreenHost } from './screens/host';
+import { openEvents, showColossusResult } from './screens/events';
 import { openFishing } from './screens/fishing';
 import { openMail } from './screens/mail';
+import { openRallyJoin } from './screens/march';
 import { openProfile, type ProfileTab } from './screens/profile';
 import { playReplay } from './screens/replay';
 import { announceArtifact, openScene } from './screens/story';
@@ -73,6 +79,8 @@ export interface HudDeps {
   setSkin?(id: string): void;
   /** World map, mail and fishing actions (local rules or the server). */
   world: WorldPort;
+  /** Alliance, rallies and the Frost Colossus finish (M5). */
+  alliance: AlliancePort;
   /** The Pixi world map renderer. */
   mapView: MapView;
   /** The world map took over the screen (true) or gave it back to the city (false). */
@@ -81,8 +89,6 @@ export interface HudDeps {
 
 /** Later-milestone features reachable from the HUD, keyed by the i18n feature name. */
 type Feature =
-  | 'city.feature.alliance'
-  | 'city.feature.events'
   | 'city.feature.pass'
   | 'city.feature.shop'
   | 'city.feature.daily'
@@ -105,6 +111,7 @@ export class Hud implements ScreenHost {
   readonly fly: FlyLayer;
   readonly army: ArmyPort;
   readonly world: WorldPort;
+  readonly alliance: AlliancePort;
   readonly worldMap: WorldMap;
   private readonly root: HTMLElement;
   private readonly deps: HudDeps;
@@ -127,6 +134,7 @@ export class Hud implements ScreenHost {
     this.city = deps.city;
     this.army = deps.army;
     this.world = deps.world;
+    this.alliance = deps.alliance;
     this.modal = new Modal(root, deps.atlas);
     this.fly = new FlyLayer(root, deps.atlas);
     this.worldMap = new WorldMap({
@@ -162,7 +170,8 @@ export class Hud implements ScreenHost {
     return this.worldMap.open;
   }
 
-  toast(html: string, kind: ToastKind = ''): void {
+  /** A toast (HTML; buttons inside stay clickable). `ms`: how long it stays (default 2.9 s). */
+  toast(html: string, kind: ToastKind = '', ms = 2900): void {
     const box = this.$('toasts');
     if (!box) return;
     const d = document.createElement('div');
@@ -174,7 +183,7 @@ export class Hud implements ScreenHost {
     setTimeout(() => {
       d.classList.add('out');
       setTimeout(() => d.remove(), 400);
-    }, 2900);
+    }, ms);
   }
 
   banner(title: string, sub: string, kind: BannerKind = ''): void {
@@ -323,6 +332,49 @@ export class Hud implements ScreenHost {
   }
   openFishing(): void {
     if (this.started) openFishing(this);
+  }
+  openAlliance(): void {
+    if (!this.started) return;
+    if (this.worldMap.open) this.worldMap.select(null);
+    openAlliance(this);
+  }
+  openEvents(): void {
+    if (this.started) openEvents(this);
+  }
+
+  /**
+   * A Frost Colossus fight ended: score it (server or local rules, which grant the reward) and show
+   * the result card once the Colossus has shattered (prototype: 600 ms).
+   */
+  colossusEnded(e: ColossusEnd): void {
+    const t0 = Date.now();
+    void this.alliance.finishColossus(e).then((r: ColossusFinish | null) => {
+      this.save();
+      setTimeout(() => showColossusResult(this, e, r), Math.max(0, 600 - (Date.now() - t0)));
+    });
+  }
+
+  /** Alliance events pushed by the server (already de-duplicated): toasts with a JOIN for rallies. */
+  onAllianceEvent(e: AllianceEvent): void {
+    if (!this.started) return;
+    const c = this.city;
+    if (e.type === 'alliance.help') {
+      const name = esc(e.from);
+      this.toast(
+        e.n > 1 ? t('ally.toast.helpedN', { name, n: e.n }) : t('ally.toast.helped', { name }),
+        'good',
+      );
+    } else if (e.type === 'alliance.gift') {
+      this.toast(esc(e.n > 1 ? t('ally.toast.gifts', { n: e.n }) : t('ally.toast.gift')), 'ember');
+    } else if (e.type === 'rally.updated') {
+      const r = e.rally;
+      const mine = c.world.marches.some((m) => m.rid === r.id);
+      if (r.status === 'gather' && r.leaderId !== this.alliance.myId && !mine && r.members.length <= 1) {
+        const join = `<button class="btn ember sm" data-trj="${esc(r.id)}">${esc(t('ally.chat.join'))}</button>`;
+        this.toast(t('ally.toast.rally', { name: esc(r.leaderName), lv: r.titanLv }) + join, 'ember', 8000);
+      } else if (r.status === 'cancelled' && mine && r.leaderId !== this.alliance.myId)
+        this.toast(esc(t('rally.cancelledToast')), 'bad');
+    }
   }
   playReplay(rep: Replay, after?: () => void): void {
     playReplay(this, rep, after);
@@ -522,8 +574,11 @@ export class Hud implements ScreenHost {
     this.toggle('php', 'low', c.P.hp < c.P.maxhp * 0.35);
 
     // skills
+    const col = c.col.actor;
     const threat =
-      storm || c.enemies.some((e) => !e.dead && (e.x - c.P.x) ** 2 + (e.y - c.P.y) ** 2 < 300 * 300);
+      storm ||
+      c.enemies.some((e) => !e.dead && (e.x - c.P.x) ** 2 + (e.y - c.P.y) ** 2 < 300 * 300) ||
+      (!!col && (col.x - c.P.x) ** 2 + (col.y - c.P.y) ** 2 < 420 * 420);
     for (const [id, key] of [
       ['skFlare', 'flare'],
       ['skOver', 'over'],
@@ -544,8 +599,11 @@ export class Hud implements ScreenHost {
       this.text('ultLbl', h ? h.ult : t('hud.skill.hero'));
     }
 
-    // notification dots: daily gift, pass and events arrive in later milestones
-    for (const id of ['giftDot', 'passDot', 'evDot']) this.$(id)?.classList.add('hide');
+    // notification dots: daily gift and pass arrive in later milestones
+    for (const id of ['giftDot', 'passDot']) this.$(id)?.classList.add('hide');
+    this.$('evDot')?.classList.toggle('hide', !col);
+    this.$('allyDot')?.classList.toggle('hide', !allyDotOn(c.ally));
+    this.alliance.tick();
     this.$('mailDot')?.classList.toggle('hide', c.mailUnread <= 0);
     const marching = c.world.marches.length;
     const wb = this.$('wbadge');
@@ -628,10 +686,10 @@ export class Hud implements ScreenHost {
     on('gemPlus', () => this.feature('city.feature.shop'));
     on('btnGift', () => this.feature('city.feature.daily'));
     on('btnHeroes', () => this.openHeroes());
-    on('btnEvents', () => this.feature('city.feature.events'));
+    on('btnEvents', () => this.openEvents());
     on('btnPass', () => this.feature('city.feature.pass'));
     on('btnBattle', () => this.openBattle());
-    on('btnAlly', () => this.feature('city.feature.alliance'));
+    on('btnAlly', () => this.openAlliance());
     on('btnVip', () => this.feature('city.feature.vip'));
     on('btnWorld', () => this.toggleMap());
     on('btnTroops', () => this.openCamp());
@@ -647,6 +705,12 @@ export class Hud implements ScreenHost {
       const a = b.dataset.act ?? '';
       if (a.startsWith('b:')) this.openBuilding(a.slice(2));
       else if (a === 'res') this.openResearch();
+      else if (a === 'col') this.locateAt(COLPOS.x, COLPOS.y - 60, 20);
+      else if (a === 'events') this.openEvents();
+    });
+    this.$('toasts')?.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-trj]');
+      if (b) void openRallyJoin(this, b.dataset.trj ?? '');
     });
   }
 

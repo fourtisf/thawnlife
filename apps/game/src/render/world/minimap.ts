@@ -9,6 +9,8 @@ export interface MinimapState {
   enemies: readonly { x: number; y: number; raid: boolean }[];
   pylons: readonly { x: number; y: number; built: boolean }[];
   player: { x: number; y: number };
+  /** The Frost Colossus while it is live (M5). */
+  colossus?: { x: number; y: number } | null;
   /** Visible world rect. */
   view: { x: number; y: number; w: number; h: number };
 }
@@ -68,6 +70,15 @@ export function drawMinimap(cv: HTMLCanvasElement, mask: HTMLCanvasElement, s: M
   mn.beginPath();
   mn.arc(HX * sx, HY * sy, 4.5, 0, TAU);
   mn.fill();
+  if (s.colossus) {
+    mn.fillStyle = '#fff';
+    mn.strokeStyle = '#2a9fd6';
+    mn.lineWidth = 2;
+    mn.beginPath();
+    mn.arc(s.colossus.x * sx, s.colossus.y * sy, 6, 0, TAU);
+    mn.fill();
+    mn.stroke();
+  }
   mn.fillStyle = '#fff';
   mn.strokeStyle = '#0b1a28';
   mn.lineWidth = 1.5;

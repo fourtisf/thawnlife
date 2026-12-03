@@ -19,11 +19,12 @@ import {
   pylonRadiusTiles,
 } from '@thawline/shared';
 import type { City } from '../sim/city';
+import { colossusIn, colossusLeft } from '../sim/colossus';
 import { hopeInputs } from '../sim/systems';
 import { awayTroops, worldPerks } from '../sim/world';
 import type { Building } from '../sim/types';
 import { canSkipQuest } from '../sim/quests-extra';
-import { fmtT } from './format';
+import { fmtN, fmtT } from './format';
 
 export interface Point {
   x: number;
@@ -103,7 +104,7 @@ export const cityProdMul = (c: City): number =>
     hope: c.hope,
     lighthouseSet: worldPerks(c).lighthouseSet,
     pumpStory: worldPerks(c).pumpStory,
-    allianceHearthLvl: 0,
+    allianceHearthLvl: c.allyTech().hearth,
   });
 
 export const cityHopeTarget = (c: City): number => hopeTarget(hopeInputs(c));
@@ -215,6 +216,8 @@ const FURNACE_TGT: Point = { x: HX, y: HY + 40 };
 /** Where the guide arrow points (prototype `guideTarget` + each quest's `tgt`). */
 export function guideTarget(c: City, locate: Locate | null): Point | null {
   if (locate && c.time < locate.until) return { x: locate.x, y: locate.y };
+  const col = c.col.actor;
+  if (col && D2(c.P.x, c.P.y, col.x, col.y) > 260 * 260) return { x: col.x, y: col.y - 60 };
   if (c.qDone) return null;
   const b = QUEST_BINDINGS[c.quest];
   if (!b || !GAME_DATA.quests[c.quest]) return null;
@@ -275,5 +278,16 @@ export function timerChips(c: City, max: number): TimerChip[] {
       time: fmtT(Math.max(0, c.resQ.endAt - now) / 1000),
     });
   }
+  // Frost Colossus (M5): live with the clock and my damage, or the last two minutes before it
+  const inS = colossusIn(c);
+  if (c.col.actor)
+    out.push({
+      key: 'col',
+      cls: 'col',
+      label: t('col.chip'),
+      time: `${fmtT(colossusLeft(c))} · ${fmtN(c.col.dmg)}`,
+    });
+  else if (inS !== null && inS > 0 && inS < 120 && c.quest >= CITY.colossus.startQuest)
+    out.push({ key: 'events', cls: '', label: t('col.chipIn'), time: fmtT(inS) });
   return out.slice(0, max);
 }

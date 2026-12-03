@@ -93,12 +93,10 @@ export function questComplete(v: QuestView, i: number, base: number): boolean {
 /**
  * Quest metrics whose systems ship in a later milestone. Such quests can be skipped (no reward) so
  * the chain keeps moving; remove entries as the systems land. M3 brought heroes, expedition, gear
- * and troop training; M4 the world map (beasts), fishing and the frontier story; M5 alliances (the
- * Frost Colossus quest goes live with its city fight).
+ * and troop training; M4 the world map (beasts), fishing and the frontier story; M5 alliances and
+ * the Frost Colossus. Every quest metric is live now; the set stays for later chains.
  */
-export const QUEST_LATER_METRICS: ReadonlySet<QuestMetric['m']> = new Set<QuestMetric['m']>([
-  'colossusBestK',
-]);
+export const QUEST_LATER_METRICS: ReadonlySet<QuestMetric['m']> = new Set<QuestMetric['m']>([]);
 
 /** Metrics that need the game server (alliances): skippable in local play only. */
 export const QUEST_ONLINE_METRICS: ReadonlySet<QuestMetric['m']> = new Set<QuestMetric['m']>(['inAlliance']);

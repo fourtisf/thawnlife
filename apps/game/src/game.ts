@@ -18,6 +18,7 @@ import type { OfflineReport } from './sim/save';
 import type { CitySource } from './net/local';
 import type { CityBoot } from './net/session';
 import type { ChiefLevelUp, GameEvent } from '@thawline/shared';
+import type { AllianceEvent, AlliancePort } from './net/alliance-port';
 import type { ArmyPort } from './net/army-port';
 import { EventDedup, isWorldEvent, type WorldPort } from './net/world-port';
 import { announceHealed, announceLevelUps, announceTrained } from './sim/army';
@@ -25,6 +26,7 @@ import { spawnWolf, updateCity, updatePaused } from './sim/systems';
 import * as actions from './sim/actions';
 import * as systems from './sim/systems';
 import { fishingQA } from './hud/screens/fishing';
+import { endColossus, forceColossus, startColossus } from './sim/colossus';
 
 export interface GameOptions {
   root: HTMLElement;
@@ -100,6 +102,7 @@ export class Game {
   readonly input: Input;
   readonly army: ArmyPort;
   readonly worldPort: WorldPort;
+  readonly alliance: AlliancePort;
   readonly mapView: MapView;
   started = false;
   private readonly dedup = new EventDedup();
@@ -130,6 +133,7 @@ export class Game {
     this.army = opts.source.armyPort(city);
     this.mapView = new MapView(app, atlas.ICON);
     this.worldPort = opts.source.worldPort(city);
+    this.alliance = opts.source.alliancePort(city);
     city.onWorldEvents = (e) => this.onServerEvents(e);
 
     opts.root.insertAdjacentHTML('beforeend', hudMarkup({ version: opts.version }));
@@ -145,6 +149,7 @@ export class Game {
       army: this.army,
       setSkin: (id) => this.world.setSkin(id),
       world: this.worldPort,
+      alliance: this.alliance,
       mapView: this.mapView,
       onMapToggle: (open) => {
         this.world.visible = !open;
@@ -153,6 +158,7 @@ export class Game {
     });
     relay.hud = this.hud;
     city.onStormEnd = (r, kills) => this.hud.showStormResult(r, kills);
+    city.onColossusEnd = (e) => this.hud.colossusEnded(e);
     this.input = new Input(app.canvas, city, this.hud);
     this.hud.showStart(this.hadSave, boot.allowNewGame);
   }
@@ -198,6 +204,11 @@ export class Game {
     announceLevelUps(c, ups);
     const world = fresh.filter(isWorldEvent);
     if (world.length) this.hud.onWorldEvents(world);
+  }
+
+  /** An alliance event pushed over the socket (M5): the store updates, fresh ones are announced. */
+  onAlliance(e: AllianceEvent): void {
+    if (this.alliance.onEvent(e)) this.hud.onAllianceEvent(e);
   }
 
   /** A game event pushed over the socket: world events are announced at once (the sync follows). */
@@ -313,9 +324,40 @@ export class Game {
       hud: this.hud,
       map: this.hud.worldMap,
       worldPort: this.worldPort,
+      alliance: this.alliance,
       actions,
       systems,
       fishing: fishingQA,
+      colossus: this.colossusQA(),
+    };
+  }
+
+  /**
+   * Frost Colossus QA (e2e): start a fight now, hit it through the real damage path, end it now.
+   * Ending moves the schedule so the fight's 60 s are over (local rules then accept the finish).
+   */
+  private colossusQA() {
+    const c = this.city;
+    return {
+      start: (): void => {
+        forceColossus(c);
+        startColossus(c);
+      },
+      hit: (d = 30): number => {
+        const a = c.col.actor;
+        if (!a) return 0;
+        const before = c.col.dmg;
+        systems.hitEnemy(c, a, d, a.x, a.y - 100);
+        return c.col.dmg - before;
+      },
+      end: (): void => {
+        if (!c.col.actor) return;
+        const dur = c.col.endAt - (c.colossus.at ?? c.now());
+        c.colossus.at = c.now() - dur;
+        c.col.endAt = c.now();
+        endColossus(c);
+      },
+      state: () => ({ ...c.colossus, live: !!c.col.actor, dmg: c.col.dmg, ally: c.col.ally }),
     };
   }
 }

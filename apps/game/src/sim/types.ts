@@ -156,15 +156,34 @@ export interface Enemy {
   moving: boolean;
 }
 
+/**
+ * The Frost Colossus (M5): stands at COLPOS for one fight, takes no HP damage and scores every hit
+ * (prototype `colossus`, an entry in `enemies` with `kind: 'colossus'`).
+ */
+export interface ColossusActor {
+  kind: 'colossus';
+  x: number;
+  y: number;
+  dead: boolean;
+  hit: number;
+  ph: number;
+  stun: number;
+}
+
+/** Anything torch bolts, watchtowers and skills can hit. */
+export type Target = Enemy | ColossusActor;
+
 export interface Bolt {
   x: number;
   y: number;
-  tgt: Enemy;
+  tgt: Target;
   dmg: number;
   /** "r,g,b". */
   col: string;
   spd: number;
   l: number;
+  /** Alliance members' bolts at the Colossus (cosmetic: they never count toward the tier). */
+  who?: 'ally';
 }
 
 export interface GatherAct {

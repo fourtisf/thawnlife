@@ -163,10 +163,10 @@ export class Input {
         hud.openBattle();
         break;
       case 'KeyL':
-        hud.feature('city.feature.alliance');
+        hud.openAlliance();
         break;
       case 'KeyV':
-        hud.feature('city.feature.events');
+        hud.openEvents();
         break;
       case 'KeyF':
         hud.feature('city.feature.pass');

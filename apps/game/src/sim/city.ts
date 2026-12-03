@@ -35,19 +35,25 @@ import {
   heatSignature,
   initialWarm,
   newArmy,
+  newColossus,
+  noTech,
   ownedHeroes,
   questLater,
   recomputeHeat,
   survivorBeds,
   vipLevel,
+  type AllianceSync,
   type ArmyData,
   type CityLayout,
+  type ColossusState,
+  type TechLevels,
   type GameEvent,
   type WorldData,
   type HeatField,
   type HeroId,
   type HeatSource,
 } from '@thawline/shared';
+import { newFight, type ColossusEnd, type ColossusFight } from './colossus';
 import type { Presenter } from './presenter';
 import { defaultWorldInfo, freshWorld, type LocalWorld, type WorldInfo } from './world';
 import type {
@@ -213,6 +219,21 @@ export class City {
   /** World counters (beasts, fish, gathered, marches, dig, explore). */
   st2: Record<string, number> = {};
   mailUnread = 0;
+
+  // alliance (M5)
+  /** The server's alliance summary (null in local play and outside an alliance before a sync). */
+  ally: AllianceSync | null = null;
+  allianceCoins = 0;
+  /** Member names (from `/alliance/me`) for the Colossus' "X attacks!" floats. */
+  allyNames: string[] = [];
+  /** Frost Colossus schedule: local play keeps it in the save, online it comes from the sync. */
+  colossus: ColossusState = newColossus();
+  /** Online: the server's damage cap for a fight (local play computes its own). */
+  colCap = 0;
+  /** The fight in progress on this device (`sim/colossus`). */
+  col: ColossusFight = newFight();
+  /** A fight ended: the game finishes it with the server or locally and shows the result. */
+  onColossusEnd?: (e: ColossusEnd) => void;
 
   // city map
   trees: Tree[];
@@ -599,6 +620,11 @@ export class City {
     e.y = clamp(e.y, 20, H - 10);
   }
 
+  /** Alliance tech levels (zeros outside an alliance). */
+  allyTech(): TechLevels {
+    return this.ally?.id ? this.ally.tech : noTech();
+  }
+
   /** Quest progress value (prototype `qVal`). */
   questValue(i = this.quest): number {
     const b = QUEST_BINDINGS[i];
@@ -645,6 +671,11 @@ export function questMetric(c: City, i: number): number {
       return Math.floor(c.pct());
     case 'lawSigned':
       return c.laws.size;
+    case 'inAlliance':
+      return c.ally?.id ? 1 : 0;
+    case 'colossusBestK':
+      // the prototype counts a live fight's damage too; online the server decides from its best
+      return Math.floor(Math.max(c.colossus.best, !c.serverAuth && c.col.actor ? c.col.dmg : 0) / 1000);
     default:
       // Systems that arrive in later milestones (alliance, colossus, world map, fishing, story)
       // report 0 here; see `questAvailable`.

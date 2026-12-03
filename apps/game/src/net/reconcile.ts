@@ -176,6 +176,16 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
   c.st2 = { ...(s.stats.st2 ?? {}) };
   c.mailUnread = s.mail.unread;
 
+  // ---------------------------------------------------------------- alliance and Frost Colossus (M5)
+  c.allianceCoins = s.inventory.allianceCoins ?? 0;
+  const al = s.alliance;
+  if (al) {
+    c.ally = { ...al, tech: { ...al.tech } };
+    if (!al.id) c.allyNames = [];
+    c.colossus = { n: al.colossus.n, at: al.colossus.at, best: al.colossus.best };
+    c.colCap = al.colossus.cap;
+  }
+
   // ---------------------------------------------------------------- survivors
   syncSurvivors(c, s, now, deep);
 

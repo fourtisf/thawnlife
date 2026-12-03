@@ -57,12 +57,13 @@ describe('format', () => {
 });
 
 describe('quest skip (later-milestone systems)', () => {
-  it('only quests measuring later systems can be skipped', () => {
+  it('only quests measuring systems this mode lacks can be skipped (alliances in local play)', () => {
     const c = city();
     expect(canSkipQuest(c)).toBe(false);
     expect(skipQuest(c)).toBe(false);
     expect(c.quest).toBe(0);
-    const later = QUEST_BINDINGS.findIndex((b) => questLater(b.metric));
+    expect(QUEST_BINDINGS.some((b) => questLater(b.metric))).toBe(false);
+    const later = QUEST_BINDINGS.findIndex((b) => questLater(b.metric, true));
     expect(later).toBeGreaterThan(0);
     c.quest = later;
     expect(canSkipQuest(c)).toBe(true);

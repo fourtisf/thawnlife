@@ -25,7 +25,9 @@ export type WorldTextKey =
   | 'deepIce'
   | 'needsHeatPower'
   | 'needsShelter'
-  | 'full';
+  | 'full'
+  | 'colossus'
+  | 'colossusDmg';
 export type WorldText = (key: WorldTextKey, vars?: Record<string, string | number>) => string;
 
 export const defaultWorldText: WorldText = (key, vars) => t(`world.${key}`, vars);
@@ -161,6 +163,20 @@ export function furnaceHud(e: LabelEnv, s: FurnaceHudState): void {
   if (s.storm || s.hp < s.maxhp - 1) hpBar(g, x, y + 16, 128, s.hp / s.maxhp, '#ff7a8a');
   if (s.fuel <= 0)
     e.tx.draw(e.t('outOfCoal'), x, y - 18, F900_11, Math.sin(e.time * 6) > 0 ? '#bfe9ff' : '#fff');
+}
+
+/** Frost Colossus clock and my damage above it (prototype `drawColHud`). */
+export function colossusHud(e: LabelEnv, c: { x: number; y: number; left: number; dmg: string }): void {
+  const { g } = e;
+  const y = c.y - 300;
+  g.fillStyle = 'rgba(6,20,36,0.86)';
+  rr(g, c.x - 96, y - 18, 192, 40, 12);
+  g.fill();
+  g.strokeStyle = 'rgba(150,220,255,.7)';
+  g.lineWidth = 1.2;
+  g.stroke();
+  e.tx.draw(e.t('colossus', { t: fmtT(c.left) }), c.x, y - 2, F900_11, '#bfe9ff');
+  e.tx.draw(e.t('colossusDmg', { n: c.dmg }), c.x, y + 14, F800_11, '#ffd6a8');
 }
 
 /** "NO COAL" over a starved pylon. */

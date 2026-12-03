@@ -25,6 +25,7 @@ import {
   setDone,
   siteId,
   threat,
+  titanArmy,
   troopCount,
   typeCount,
   worldBonus,
@@ -36,6 +37,7 @@ import {
   type MailWire,
   type MarchKind,
   type MarchWire,
+  type RallyWire,
   type RivalDef,
   type SiteDef,
   type Threat,
@@ -161,17 +163,19 @@ export function pickObj(list: readonly MapObj[], wx: number, wy: number, z: numb
 
 // ------------------------------------------------------------------ marches
 
+/** Explore and Titan rallies are purple (prototype `rally` lines and tokens). */
+const purple = (k: MarchKind): boolean => k === 'explore' || k === 'rally';
 export const marchColor = (k: MarchKind): string =>
-  k === 'gather' || k === 'dig' ? '#3fb0f0' : k === 'explore' ? '#b48cff' : '#ff8a4a';
+  k === 'gather' || k === 'dig' ? '#3fb0f0' : purple(k) ? '#b48cff' : '#ff8a4a';
 export const marchLine = (k: MarchKind): string =>
   k === 'gather' || k === 'dig'
     ? 'rgba(60,170,240,.85)'
-    : k === 'explore'
+    : purple(k)
       ? 'rgba(190,140,255,.9)'
       : 'rgba(255,120,60,.9)';
 export const marchGlyph = (k: MarchKind): string =>
-  k === 'gather' || k === 'dig' ? '⛏' : k === 'explore' ? '✦' : '⚔';
-const marchCls = (k: MarchKind): string => (k === 'dig' ? 'gather' : k === 'explore' ? 'rally' : k);
+  k === 'gather' || k === 'dig' ? '⛏' : purple(k) ? '✦' : '⚔';
+const marchCls = (k: MarchKind): string => (k === 'dig' ? 'gather' : purple(k) ? 'rally' : k);
 
 /** Name of a march target (prototype `marchLbl` object part). */
 export function targetName(info: WorldInfo, objs: ReadonlyMap<string, WorldObj>, tid: string): string {
@@ -193,10 +197,14 @@ export interface MarchRow {
   label: string;
   pct: number;
   remain: string;
+  /** RECALL (gather, beast, dig, explore on the way). */
   recall: boolean;
+  /** LEAVE: a Titan rally still gathering (`/march/recall` leaves it). */
+  leave: boolean;
 }
 
 export function marchLabel(m: MarchWire, name: string): string {
+  if (m.st === 'rally') return t('rally.st.gather', { t: name });
   const key =
     m.st === 'out'
       ? 'march.st.out'
@@ -219,10 +227,12 @@ export function marchRows(
     k: m.k,
     cls: marchCls(m.k),
     glyph: marchGlyph(m.k),
-    label: marchLabel(m, targetName(info, objs, m.tid)),
+    label: marchLabel(m, targetName(info, objs, m.tid) || (m.k === 'rally' ? t('world.titan.name') : '')),
     pct: Math.round(marchProgress(m as never, now) * 100),
     remain: fmtT(marchRemain(m as never, now) / 1000),
-    recall: m.st !== 'back',
+    // a rally leaves only while it gathers; once on the road it goes to the end
+    recall: m.k !== 'rally' && m.st !== 'back',
+    leave: m.k === 'rally' && m.st === 'rally',
   }));
 }
 
@@ -240,7 +250,7 @@ export type CardIcon =
   | { kind: 'city'; tag: string; col: string };
 
 export interface CardAction {
-  a: 'troops' | 'town' | 'gather' | 'attack' | 'explore' | 'read' | 'dig' | 'ally';
+  a: 'troops' | 'town' | 'gather' | 'attack' | 'explore' | 'read' | 'dig' | 'ally' | 'rally' | 'rallyJoin';
   label: string;
   cls: 'ember' | 'ghost' | 'ice';
   disabled?: boolean;
@@ -258,6 +268,8 @@ export interface CardView {
   hp?: { pct: number; text: string };
   pill?: { text: string; cls: 'good' | 'bad' };
   actions: CardAction[];
+  /** Titan: the gathering rally a JOIN RALLY button joins. */
+  rallyId?: string;
 }
 
 export interface CardInput {
@@ -265,7 +277,17 @@ export interface CardInput {
   info: WorldInfo;
   D: WorldData;
   now: number;
+  /** Rallies gathering in my alliance (online). */
+  rallies?: readonly RallyWire[];
 }
+
+/** The rally gathering on a titan, if any. */
+export const rallyOn = (
+  rallies: readonly RallyWire[] | undefined,
+  tid: string,
+  now: number,
+): RallyWire | null =>
+  rallies?.find((r) => r.tid === tid && r.status === 'gather' && r.gatherEndsAt > now) ?? null;
 
 const resName = (n: string): string => tk('world.res.' + n);
 
@@ -338,14 +360,41 @@ export function cardView(x: CardInput, o: MapObj): CardView {
     case 'titan': {
       const w = o.o;
       const max = Math.max(1, titanMax(w));
-      const hp = w.hp ?? max;
-      return {
-        icon: { kind: 'beast', t: 'titan' },
+      const hp = Math.min(max, w.hp ?? max);
+      const base = {
+        icon: { kind: 'beast', t: 'titan' } as const,
         kicker: t('world.titan.kicker', { lv: w.lv }),
         title: t('world.titan.name'),
-        info: t('world.titan.desc'),
         hp: { pct: (hp / max) * 100, text: t('world.titan.hp', { hp: fmtN(hp), max: fmtN(max) }) },
-        actions: [{ a: 'ally', label: t('world.titan.joinFirst'), cls: 'ghost' }],
+      };
+      if (!c.ally?.id)
+        return {
+          ...base,
+          info: t('world.titan.desc'),
+          actions: [{ a: 'ally', label: t('world.titan.joinFirst'), cls: 'ghost' }],
+        };
+      const r = rallyOn(x.rallies, w.id, now);
+      const inIt = D.marches.some((m) => m.k === 'rally' && (m.tid === w.id || (!!r && m.rid === r.id)));
+      if (inIt)
+        return {
+          ...base,
+          info: r
+            ? t('rally.gathering', { n: r.members.length, t: fmtT((r.gatherEndsAt - now) / 1000) })
+            : t('world.titan.desc'),
+          pill: { text: t('rally.mine'), cls: 'good' },
+          actions: [],
+        };
+      if (r)
+        return {
+          ...base,
+          info: t('rally.gathering', { n: r.members.length, t: fmtT((r.gatherEndsAt - now) / 1000) }),
+          actions: [{ a: 'rallyJoin', label: t('rally.join'), cls: 'ember' }],
+          rallyId: r.id,
+        };
+      return {
+        ...base,
+        info: t('world.titan.desc') + ' · ' + away,
+        actions: [{ a: 'rally', label: t('world.titan.rally'), cls: 'ember' }],
       };
     }
     case 'site': {
@@ -454,11 +503,13 @@ export interface MarchDialogView {
 export interface MarchDialogInput {
   c: City;
   info: WorldInfo;
-  k: 'gather' | 'beast';
+  k: 'gather' | 'beast' | 'rally';
   o: WorldObj;
   n: TypeCounts;
   hero: HeroId | null;
   now: number;
+  /** Rally mode: the rally to join (null: start one; it gathers for the pacing's `rallyGatherSec`). */
+  join?: RallyWire | null;
 }
 
 export const dialogCap = (c: City): number => marchCap(campLv(c), c.army.chiefLv);
@@ -474,7 +525,7 @@ export function defaultHero(c: City, last: string | null): HeroId | null {
 
 /** Power of the march as picked, with the hero's and sets' bonuses (prototype dialog `mPow`). */
 export function marchPower(c: City, tr: Troops, hero: HeroId | null): number {
-  const b = worldBonus({ ironLv: 0 }, c.army, c.world, hero);
+  const b = worldBonus({ ironLv: c.allyTech().iron }, c.army, c.world, hero);
   return Math.round((armyPower(tr) * (b.atk + b.hp)) / 2);
 }
 
@@ -485,13 +536,31 @@ export function marchDialog(x: MarchDialogInput): MarchDialogView {
   const n = capCounts(x.n, cap);
   const tr = pickTroops(A.troops, n);
   const power = marchPower(c, tr, x.hero);
-  const ep = k === 'beast' ? armyPower(beastArmy(o.t as BeastKind, o.lv)) : null;
+  const ep =
+    k === 'beast'
+      ? armyPower(beastArmy(o.t as BeastKind, o.lv))
+      : k === 'rally'
+        ? armyPower(titanArmy(o.lv))
+        : null;
   const busy = busyHeroes(c.world);
   const left = nodeLeft(o, now);
+  const trip = fmtT(travelSec(info, o.x, o.y));
+  const gather = x.join ? Math.max(0, (x.join.gatherEndsAt - now) / 1000) : c.pacing.rallyGatherSec;
   return {
-    kind: t(k === 'gather' ? 'march.kind.gather' : 'march.kind.beast'),
-    title: targetName(info, new Map([[o.id, o]]), o.id),
-    travel: fmtT(travelSec(info, o.x, o.y)),
+    kind: t(
+      k === 'gather'
+        ? 'march.kind.gather'
+        : k === 'rally'
+          ? x.join
+            ? 'rally.joinKicker'
+            : 'rally.kicker'
+          : 'march.kind.beast',
+    ),
+    title:
+      k === 'rally'
+        ? `${t('world.titan.name')} ${t('world.lv', { lv: o.lv })}`
+        : targetName(info, new Map([[o.id, o]]), o.id),
+    travel: k === 'rally' ? t('rally.extra', { t: trip, g: fmtT(gather) }) : trip,
     sideLabel: t(k === 'gather' ? 'march.load' : 'march.enemy'),
     side:
       k === 'gather'
@@ -513,9 +582,23 @@ export function marchDialog(x: MarchDialogInput): MarchDialogView {
       on: x.hero === id,
       busy: busy.has(id),
     })),
-    tip: k === 'beast' ? beastTip(o.t ?? '') : null,
+    tip: k === 'beast' ? beastTip(o.t ?? '') : k === 'rally' ? t('world.titan.desc') : null,
   };
 }
+
+/** The titan a rally targets, as a map object (the march dialog's target). */
+export const rallyTarget = (r: RallyWire): WorldObj => ({
+  id: r.tid,
+  k: 'titan',
+  t: null,
+  lv: r.titanLv,
+  x: r.x,
+  y: r.y,
+  left: null,
+  readyAt: null,
+  occ: null,
+  hp: null,
+});
 
 // ------------------------------------------------------------------ mail
 
@@ -568,6 +651,9 @@ export interface ReportView {
   enemy: { power: string; rows: ReportRow[] };
   spoils: WireReward | null;
   lose: string | null;
+  /** Titan rally: "TIER n" and the kill banner. */
+  tier?: string;
+  kill?: { title: string; sub: string } | null;
 }
 
 const reportRows = (tr: Troops, lost: Troops | null, wounded: Troops | null): ReportRow[] =>
@@ -582,6 +668,27 @@ const reportRows = (tr: Troops, lost: Troops | null, wounded: Troops | null): Re
 export function reportView(r: BattleReport): ReportView {
   const target = t('report.target', { name: beastName(r.target.t), lv: r.target.lv });
   const hero = r.hero ? GAME_DATA.heroes[r.hero]?.name : null;
+  const ra = r.kind === 'rally' ? r.rally : undefined;
+  if (ra) {
+    const title = t('report.rallyTitle', { lv: r.target.lv, dmg: fmtN(ra.dmg) });
+    return {
+      win: true,
+      head: t('report.rally'),
+      sub: t('report.rallySub', { title, n: ra.members }),
+      mine: {
+        power: t('report.power', { n: fmtN(r.minePow) }),
+        rows: reportRows(r.mine, r.lostMine, r.wounded),
+      },
+      enemy: {
+        power: t('report.power', { n: fmtN(r.enemyPow) }),
+        rows: reportRows(r.enemy, r.lostEnemy, null),
+      },
+      spoils: r.reward,
+      lose: ra.kill ? null : t('report.titanHp', { hp: fmtN(ra.hpLeft), max: fmtN(ra.maxHp) }),
+      tier: t('report.tier', { n: ra.tier }),
+      kill: ra.kill ? { title: t('report.titanDown'), sub: t('report.titanDownSub') } : null,
+    };
+  }
   return {
     win: r.win,
     head: t(r.win ? 'report.victory' : 'report.defeat'),

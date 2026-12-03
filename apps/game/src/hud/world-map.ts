@@ -14,7 +14,7 @@ import { protoMapOf } from '../sim/world';
 import type { WorldPort } from '../net/world-port';
 import { esc, fmtN } from './format';
 import { power } from './model';
-import { openMarchDialog, sendScouts } from './screens/march';
+import { openMarchDialog, openRallyDialog, openRallyJoin, sendScouts } from './screens/march';
 import type { ScreenHost } from './screens/host';
 import {
   cardView,
@@ -51,6 +51,8 @@ export class WorldMap {
   private uiT = 0;
   private time = 0;
   private cardKey = '';
+  /** The gathering rally the open titan card's JOIN RALLY joins. */
+  private rallyId: string | null = null;
   private marchKey = '';
   private camSet = false;
   private hinted = false;
@@ -218,7 +220,7 @@ export class WorldMap {
     const el = this.$('wmMarch');
     if (el) {
       const rows = marchRows(c.worldInfo, c.world, this.d.port.objects(), c.now());
-      const key = rows.map((r) => r.id + r.label + r.recall).join('|') + c.worldInfo.slots;
+      const key = rows.map((r) => r.id + r.label + r.recall + r.leave).join('|') + c.worldInfo.slots;
       const head = `<div class="mhead glass">${esc(t('march.list', { n: rows.length, max: c.worldInfo.slots }))}</div>`;
       if (key !== this.marchKey) {
         this.marchKey = key;
@@ -227,7 +229,7 @@ export class WorldMap {
           rows
             .map(
               (r) =>
-                `<div class="glass mcard" data-mid="${esc(r.id)}"><span class="mi ${r.cls}">${r.glyph}</span><div class="grow"><b>${esc(r.label)}</b><div class="tbar"><i style="width:${r.pct}%"></i></div><small>${esc(r.remain)}</small></div>${r.recall ? `<button class="btn ghost sm" data-rc="${esc(r.id)}">${esc(t('march.recall'))}</button>` : ''}</div>`,
+                `<div class="glass mcard" data-mid="${esc(r.id)}"><span class="mi ${r.cls}">${r.glyph}</span><div class="grow"><b>${esc(r.label)}</b><div class="tbar"><i style="width:${r.pct}%"></i></div><small>${esc(r.remain)}</small></div>${r.recall || r.leave ? `<button class="btn ghost sm" data-rc="${esc(r.id)}" ${r.leave ? 'data-leave="1"' : ''}>${esc(t(r.leave ? 'rally.leave' : 'march.recall'))}</button>` : ''}</div>`,
             )
             .join('');
       } else
@@ -264,7 +266,11 @@ export class WorldMap {
       return;
     }
     const c = this.h.city;
-    const v = cardView({ c, info: c.worldInfo, D: c.world, now: c.now() }, o);
+    const v = cardView(
+      { c, info: c.worldInfo, D: c.world, now: c.now(), rallies: this.h.alliance.rallies() },
+      o,
+    );
+    this.rallyId = v.rallyId ?? null;
     const html = cardHtml(v);
     if (html === this.cardKey) return;
     this.cardKey = html;
@@ -300,7 +306,12 @@ export class WorldMap {
     const h = this.h;
     if (a === 'town') return this.hide();
     if (a === 'troops') return h.openCamp();
-    if (a === 'ally') return h.comingSoon(t('city.feature.alliance'));
+    if (a === 'ally') return h.openAlliance();
+    if (a === 'rally' && o.k === 'titan') return openRallyDialog(h, { start: o.o }, () => this.select(null));
+    if (a === 'rallyJoin' && this.rallyId) {
+      void openRallyJoin(h, this.rallyId);
+      return;
+    }
     if (a === 'read' && o.k === 'site') return h.openScene(o.ch);
     if (a === 'explore' && o.k === 'site') {
       void sendScouts(h, 'explore', siteId(o.ch)).then((ok) => ok && this.select(null));
@@ -348,9 +359,14 @@ export class WorldMap {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rc]');
       if (!b) return;
       const id = b.dataset.rc ?? '';
+      const leave = !!b.dataset.leave;
+      const m = this.h.city.world.marches.find((x) => x.id === id);
+      const lead =
+        leave &&
+        this.h.alliance.rallies().some((r) => r.id === m?.rid && r.leaderId === this.h.alliance.myId);
       void this.h.world.recall(id).then((ok) => {
         if (!ok) return;
-        this.h.toast(t('march.recalled'), '');
+        this.h.toast(esc(t(leave ? (lead ? 'rally.cancelled' : 'rally.left') : 'march.recalled')), '');
         this.marchKey = '';
         this.renderUi(true);
       });

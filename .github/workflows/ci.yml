@@ -58,6 +58,7 @@ jobs:
         run: |
           pnpm --filter @thawline/server db:deploy
           PORT=4000 RATE_LIMIT_PER_MIN=10000 node apps/server/dist/main.js > server.log 2>&1 &
+          node apps/server/dist/worker.js > worker.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4000/health && break; sleep 1; done
       - name: Playwright smoke (web build, local + online)
         run: pnpm --filter @thawline/game e2e
@@ -66,7 +67,10 @@ jobs:
           E2E_API_URL: http://localhost:4000
       - name: Server log
         if: failure()
-        run: cat server.log || true
+        run: |
+          cat server.log || true
+          echo '--- worker'
+          cat worker.log || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

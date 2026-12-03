@@ -18,6 +18,7 @@ import type {
   SyncPayload,
   WireReward,
 } from '@thawline/shared';
+import { nextAt } from '@thawline/shared';
 import { City } from '../sim/city';
 import type { Presenter } from '../sim/presenter';
 import type { OfflineReport } from '../sim/save';
@@ -68,6 +69,8 @@ export interface SessionHooks {
 }
 
 const ONLINE_GAP_MS = 60_000;
+/** How long after a march stage comes due the client asks for the state itself. */
+const MARCH_GRACE_MS = 3000;
 
 /** An intent answer carries the authoritative state next to its result. */
 function isIntent<R>(res: unknown): res is IntentResponse<R> {
@@ -165,6 +168,30 @@ export class ServerSession {
 
   private tick(): void {
     if (this.log.age() >= this.flushMs) this.flush();
+    this.marchDue();
+  }
+
+  /** The stage that last asked for a sync (one request per march stage). */
+  private dueKey = '';
+
+  /**
+   * A march stage that came due is settled by the server's timer job, which pushes a sync. Should
+   * that push be late or missing (no worker, a dropped socket), ask for the state once per stage.
+   */
+  private marchDue(): void {
+    const c = this.city;
+    if (!c || this.queued || this.status === 'offline') return;
+    const now = this.api.serverNow();
+    let due: { id: string; at: number } | null = null;
+    for (const m of c.world.marches) {
+      const at = nextAt(m);
+      if (at + MARCH_GRACE_MS <= now && (!due || at < due.at)) due = { id: m.id, at };
+    }
+    if (!due || this.seenServerNow >= due.at + MARCH_GRACE_MS) return;
+    const key = due.id + ':' + due.at;
+    if (key === this.dueKey) return;
+    this.dueKey = key;
+    this.requestSync('soft');
   }
 
   onVisibility(hidden: boolean): void {

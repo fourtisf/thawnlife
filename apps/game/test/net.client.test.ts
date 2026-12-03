@@ -198,6 +198,7 @@ function harness(
     return s;
   };
   const timers: (() => void)[] = [];
+  const ticks: (() => void)[] = [];
   const api = new ApiClient({
     baseUrl: 'http://api.test',
     store: memoryStore(),
@@ -257,9 +258,9 @@ function harness(
   const session = new ServerSession(api, {
     ws: null,
     setTimeout: (fn) => void timers.push(fn),
-    setInterval: () => 0,
+    setInterval: (fn) => void ticks.push(fn),
   });
-  return { calls, toasts, presenter, serverCity, session, api, timers, T };
+  return { calls, toasts, presenter, serverCity, session, api, timers, ticks, T };
 }
 
 describe('ServerSession', () => {
@@ -535,6 +536,61 @@ describe('ServerSession world', () => {
     // explore sends no troops
     await port.send({ k: 'explore', tid: 'site:0' });
     expect(h.calls.at(-1)!.body).toEqual({ k: 'explore', tid: 'site:0', hero: null });
+  });
+
+  it('asks for the state once when a march stage is overdue (the timer push did not come)', async () => {
+    const h = harness();
+    const { city } = await h.session.open(h.presenter);
+    h.session.attach();
+    const syncs = () => h.calls.filter((c) => c.path === '/me/sync').length;
+    const m9 = {
+      id: 'k9',
+      k: 'gather' as const,
+      tid: 'n7',
+      x: 10,
+      y: 10,
+      hx: 0,
+      hy: 0,
+      tr: { shield: [5, 0, 0, 0, 0], lance: [0, 0, 0, 0, 0], bow: [0, 0, 0, 0, 0] } as never,
+      hero: null,
+      t0: h.T.now,
+      ta: h.T.now + 9000,
+      tw: null as number | null,
+      tb0: null,
+      tb: null,
+      st: 'out' as 'out' | 'work',
+      want: 0,
+      res: null,
+      art: null,
+      rep: null,
+      note: null,
+      seed: 1,
+    };
+    // the scripted server knows no marches, so every sync drops it: put it back before each tick
+    const tick = async () => {
+      if (!city.world.marches.includes(m9)) city.world.marches.push(m9);
+      h.ticks.forEach((f) => f());
+      await h.session.idle();
+    };
+    const before = syncs();
+    h.T.now += 9000 + 2000; // due, but within the grace
+    await tick();
+    expect(syncs()).toBe(before);
+    h.T.now += 1500;
+    await tick();
+    expect(syncs()).toBe(before + 1);
+    await tick(); // the same stage asks once
+    expect(syncs()).toBe(before + 1);
+    // the next stage comes due: ask again
+    m9.st = 'work';
+    m9.tw = h.T.now + 1000;
+    h.T.now += 4500;
+    await tick();
+    expect(syncs()).toBe(before + 2);
+    // a stage the newest state already showed overdue is waiting on the server (a blocked march)
+    m9.tw = h.T.now - 3500;
+    await tick();
+    expect(syncs()).toBe(before + 2);
   });
 
   it('a refused march (titan) shows the reason and resolves to null', async () => {

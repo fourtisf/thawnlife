@@ -1,19 +1,17 @@
 /** Builds a server `SyncPayload` mirroring a client city (tests mutate it to simulate the server). */
 import { CITY, GAME_DATA } from '@thawline/content';
-import { chiefPower, newArmy, packWarm, type ArmyWire, type SyncPayload } from '@thawline/shared';
+import {
+  bannerEndsAt,
+  bannerHero,
+  energyCap,
+  packWarm,
+  type ArmyWire,
+  type SyncPayload,
+} from '@thawline/shared';
+import { powerBreakdown } from '../../src/hud/model';
 import type { City } from '../../src/sim/city';
 
 const b64 = (u: Uint8Array): string => Buffer.from(u).toString('base64');
-
-/** A fresh server army (the M3 client keeps its own; tests that need it set fields on it). */
-function armyOf(now: number): ArmyWire {
-  const { xpBase: _x, ...a } = newArmy(now);
-  const power = chiefPower(
-    { furnaceLvl: 1, buildingLevels: 0, survivors: 0, warmCells: 0 },
-    { ...a, xpBase: null },
-  );
-  return { ...a, banner: 'kaia', bannerEndsAt: now + 900_000, energyCap: 10, power };
-}
 
 export function payloadOf(c: City, now = c.now()): SyncPayload {
   return {
@@ -24,7 +22,7 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
       sp5: c.sp5,
       sp60: c.sp60,
       alloy: c.alloy,
-      petFood: 0,
+      petFood: c.petFood,
       tokens: 0,
       allianceCoins: 0,
       bait: 0,
@@ -70,10 +68,25 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
     research: { ...c.res },
     resQ: null,
     quest: { idx: c.quest, base: c.qBase, total: GAME_DATA.quests.length, metric: null },
-    heroes: [],
-    leaderHeroId: null,
-    army: armyOf(now),
+    heroes: Object.entries(c.army.heroes)
+      .filter(([, h]) => h && h.stars > 0)
+      .map(([heroId, h]) => ({ heroId, lvl: h!.lvl, stars: h!.stars, shards: h!.shards })),
+    leaderHeroId: c.army.leader,
+    army: armyOf(c, now),
     signin: { day: 0, last: '' },
     events: [],
+  };
+}
+
+/** The wire army for a client city (`ArmyData` without `xpBase`, plus the derived fields). */
+export function armyOf(c: City, now = c.now()): ArmyWire {
+  const { xpBase: _x, ...rest } = JSON.parse(JSON.stringify(c.army)) as City['army'];
+  const rot = c.pacing.bannerRotationSec;
+  return {
+    ...rest,
+    banner: bannerHero(now, rot),
+    bannerEndsAt: bannerEndsAt(now, rot),
+    energyCap: energyCap(c.vipLv()),
+    power: powerBreakdown(c),
   };
 }

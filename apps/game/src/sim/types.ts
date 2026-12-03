@@ -241,6 +241,7 @@ export interface Reward {
   s5?: number;
   s60?: number;
   a?: number;
+  pf?: number;
 }
 
 /**
@@ -264,4 +265,4 @@ export type CityAction =
   | { t: 'job'; idx: number; job: Item }
   | { t: 'quest'; idx: number }
   | { t: 'questSkip'; idx: number }
-  | { t: 'skill'; id: 'over' };
+  | { t: 'skill'; id: 'over' | 'ult' };

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { CITY } from '@thawline/content';
-import type { SyncPayload } from '@thawline/shared';
+import {
+  ARMY_INTENT_TYPES,
+  applyArmyIntent,
+  armyIntentPath,
+  expeditionBattle,
+  grantHero,
+  mulberry32,
+  recruit,
+  type ArmyIntent,
+  type SyncPayload,
+} from '@thawline/shared';
+import { armyCtx, cityWallet } from '../src/sim/army';
 import { ApiClient, ApiError } from '../src/net/api';
 import { HarvestLog } from '../src/net/harvest';
 import { ServerSession, type WebSocketLike } from '../src/net/session';
@@ -162,7 +173,9 @@ describe('ApiClient', () => {
 // ------------------------------------------------------------------ session
 
 /** Scripted server: answers with `payloadOf(city)` after applying simple economy rules. */
-function harness(opts: { reject?: Record<string, string>; down?: Set<string> } = {}) {
+function harness(
+  opts: { reject?: Record<string, string>; down?: Set<string>; onCall?: (c: Call) => void } = {},
+) {
   const calls: Call[] = [];
   const toasts: string[] = [];
   const presenter: Presenter = { ...nullPresenter(), toast: (h) => void toasts.push(h) };
@@ -181,6 +194,7 @@ function harness(opts: { reject?: Record<string, string>; down?: Set<string> } =
     store: memoryStore(),
     now: () => T.now,
     fetch: fakeFetch((c) => {
+      opts.onCall?.(c);
       if (opts.down?.has(c.path)) return 'network';
       if (c.path === '/auth/guest') return { body: tokens(1) };
       if (c.path === '/me/sync') return { body: state() };
@@ -204,6 +218,27 @@ function harness(opts: { reject?: Record<string, string>; down?: Set<string> } =
       if (c.path === '/build/start') {
         serverCity.wood -= 50;
         return { body: { result: { slot: (c.body as { slot: string }).slot }, state: state() } };
+      }
+      // army: the shared rules on the server's own army (server RNG for recruits and battles)
+      const W = cityWallet(serverCity);
+      if (c.path === '/heroes/recruit') {
+        const r = recruit(
+          armyCtx(serverCity),
+          serverCity.army,
+          W,
+          (c.body as { n: 1 | 10 }).n,
+          mulberry32(5),
+        );
+        return { body: { result: r, state: state() } };
+      }
+      if (c.path === '/expedition/battle') {
+        const r = expeditionBattle(armyCtx(serverCity), serverCity.army, W, mulberry32(5));
+        return { body: { result: r, state: state() } };
+      }
+      const t = ARMY_INTENT_TYPES.find((x) => armyIntentPath(x) === c.path);
+      if (t) {
+        const r = applyArmyIntent(armyCtx(serverCity), serverCity.army, W, { t, ...c.body } as ArmyIntent);
+        return { body: { result: r, state: state() } };
       }
       return { body: { result: null, state: state() } };
     }, calls),
@@ -295,3 +330,118 @@ describe('ServerSession', () => {
 // keep the WebSocketLike type exercised (native sockets plug in through it)
 const _ws: WebSocketLike | null = null;
 void _ws;
+
+// ------------------------------------------------------------------ army
+
+describe('ServerSession army', () => {
+  it('applies army intents at once and queues them, with an Idempotency-Key where required', async () => {
+    const h = harness();
+    grantHero(h.serverCity.army, 'sera');
+    grantHero(h.serverCity.army, 'bram');
+    h.serverCity.army.afkAt = h.T.now - 2 * 3_600_000;
+    const { city } = await h.session.open(h.presenter);
+    const port = h.session.armyPort(city);
+    expect(port.online).toBe(true);
+    expect(port.act({ t: 'heroes.leader', id: 'bram' })).not.toBeNull();
+    expect(city.hero).toBe('bram');
+    const wood = city.wood;
+    expect(port.act({ t: 'afk.collect' })).not.toBeNull();
+    expect(city.wood).toBeGreaterThan(wood);
+    await h.session.idle();
+    const sent = h.calls.filter((c) => c.method === 'POST' && !c.path.startsWith('/auth'));
+    expect(sent.map((c) => c.path)).toEqual(['/heroes/leader', '/afk/collect']);
+    expect(sent[0]!.body).toEqual({ id: 'bram' });
+    expect(sent[0]!.headers['idempotency-key']).toBeUndefined();
+    expect(sent[1]!.headers['idempotency-key']).toMatch(/^afk\.collect:/);
+    expect(city.hero).toBe('bram');
+    expect(h.serverCity.army.leader).toBe('bram');
+  });
+
+  it('a stale answer does not undo a later optimistic intent still in the queue', async () => {
+    let clientLvl = -1;
+    let city: City | null = null;
+    let n = 0;
+    const h = harness({
+      onCall: (c) => {
+        if (c.path === '/heroes/levelup' && ++n === 2) clientLvl = city!.army.heroes.sera!.lvl;
+      },
+    });
+    grantHero(h.serverCity.army, 'sera');
+    h.serverCity.tomes = 100;
+    city = (await h.session.open(h.presenter)).city;
+    const port = h.session.armyPort(city);
+    port.act({ t: 'heroes.levelup', id: 'sera' });
+    port.act({ t: 'heroes.levelup', id: 'sera' });
+    expect(city.army.heroes.sera!.lvl).toBe(3);
+    await h.session.idle();
+    // when the second request left, the first answer (Lv.2) had arrived but was not applied
+    expect(clientLvl).toBe(3);
+    expect(city.army.heroes.sera!.lvl).toBe(3);
+    expect(city.tomes).toBe(h.serverCity.tomes);
+  });
+
+  it('recruits wait for the server roll and resolve with its result', async () => {
+    const h = harness();
+    h.serverCity.gems = 1000;
+    const { city } = await h.session.open(h.presenter);
+    const port = h.session.armyPort(city);
+    const p = port.recruit(10);
+    expect(city.gems).toBe(1000); // nothing is rolled or spent locally
+    const r = await p;
+    expect(r.ids).toHaveLength(10);
+    expect(city.gems).toBe(100);
+    for (const id of r.ids) expect(city.army.heroes[id]?.stars).toBeGreaterThan(0);
+    const call = h.calls.find((c) => c.path === '/heroes/recruit')!;
+    expect(call.body).toEqual({ n: 10 });
+    expect(call.headers['idempotency-key']).toMatch(/^recruit:/);
+  });
+
+  it('renames the Chief at once and sends it to the server; an invalid name is refused locally', async () => {
+    const h = harness();
+    const { city } = await h.session.open(h.presenter);
+    const port = h.session.armyPort(city);
+    expect(port.rename('X')).toBe(false);
+    expect(h.toasts).toContain('Names need 2–16 letters or numbers');
+    expect(port.rename('Ice Warden')).toBe(true);
+    expect(city.chiefName).toBe('Ice Warden');
+    await h.session.idle();
+    const call = h.calls.find((c) => c.path === '/account/name')!;
+    expect(call.body).toEqual({ name: 'Ice Warden' });
+  });
+
+  it('a refused recruit rejects, toasts the reason and resyncs', async () => {
+    const h = harness({ reject: { '/heroes/recruit': 'not_enough_gems' } });
+    const { city } = await h.session.open(h.presenter);
+    const port = h.session.armyPort(city);
+    await expect(port.recruit(1)).rejects.toThrow();
+    await h.session.idle();
+    await h.session.idle();
+    expect(h.toasts).toContain('Not enough gems');
+    expect(h.calls.at(-1)!.path).toBe('/me/sync');
+  });
+
+  it('expedition battles go to the server and return the replay seed', async () => {
+    const h = harness();
+    grantHero(h.serverCity.army, 'sera');
+    const { city } = await h.session.open(h.presenter);
+    const r = await h.session.armyPort(city).battle();
+    expect(typeof r.anim).toBe('number');
+    expect(city.army.energy).toBe(h.serverCity.army.energy);
+    expect(h.calls.find((c) => c.path === '/expedition/battle')!.headers['idempotency-key']).toMatch(
+      /^battle:/,
+    );
+  });
+
+  it('queue speed-ups and the economic ultimate go through the city actions', async () => {
+    const h = harness();
+    const { city } = await h.session.open(h.presenter);
+    city.onAction!({ t: 'speedup', slot: 'train', kind: 'gem' });
+    city.onAction!({ t: 'skill', id: 'ult' });
+    await h.session.idle();
+    const sent = h.calls.filter((c) => c.method === 'POST' && !c.path.startsWith('/auth'));
+    expect(sent.map((c) => [c.path, c.body])).toEqual([
+      ['/build/speedup', { slot: 'train', kind: 'gem' }],
+      ['/city/skill', { id: 'ult' }],
+    ]);
+  });
+});

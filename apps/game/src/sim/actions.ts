@@ -25,6 +25,7 @@ import {
   type BuildingKind,
   type Cost,
 } from '@thawline/shared';
+import { leaderMul } from './army';
 import type { City } from './city';
 import { applyResearch, hitEnemy, startFirst, updBuilds } from './systems';
 import type { BuildTimer, Building, Item, ResearchQueue } from './types';
@@ -290,8 +291,9 @@ export function useSkill(c: City, k: SkillId): boolean {
     const id = c.hero!;
     c.fx.sfx('ult');
     c.shake = Math.min(1, c.shake + 0.3);
-    // Hero levels/stars arrive in M3; until then the hero multiplier is 1.
-    const m = 1;
+    const m = leaderMul(c);
+    // ultimates with an economic effect are applied by the server too (it checks the cooldown)
+    if (id === 'oren' || id === 'dax' || id === 'lyra') c.onAction?.({ t: 'skill', id: 'ult' });
     if (id === 'bram') {
       c.fx.fx.ring({ x: P.x, y: P.y, r0: 20, r1: 240, dur: 0.6, c: '170,210,255', w: 20 });
       for (const e of alive)

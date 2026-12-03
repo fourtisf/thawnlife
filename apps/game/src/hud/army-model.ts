@@ -1,0 +1,335 @@
+/**
+ * Pure view-models for the army screens (Heroes, War Camp, Battle, Profile): what each card,
+ * bar and button shows, derived from the shared army rules. No DOM, unit-tested headless.
+ */
+import { ARMY, GAME_DATA, t } from '@thawline/content';
+import {
+  GACHA_ODDS,
+  HERO_IDS,
+  afkLoot,
+  bannerEndsAt,
+  bannerHero,
+  batchMax,
+  energyCap,
+  healCost,
+  heroLvCap,
+  heroPowerOf,
+  isBossStage,
+  levelUpTomes,
+  mulberry32,
+  ownsHero,
+  ownedHeroes,
+  recruitCost,
+  stagePow,
+  starUpShards,
+  teamOf,
+  teamPow,
+  tiersUnlocked,
+  trainCost,
+  trainSeconds,
+  winChance,
+  type ArmyData,
+  type HeroId,
+  type HeroRarity,
+  type PowerBreakdown,
+  type TroopType,
+} from '@thawline/shared';
+import type { Pacing } from '@thawline/content';
+
+// ------------------------------------------------------------------ heroes
+
+export interface HeroCardView {
+  id: HeroId;
+  name: string;
+  rar: HeroRarity;
+  owned: boolean;
+  stars: number;
+  lvl: number;
+  shards: number;
+  leader: boolean;
+}
+
+export function heroCards(A: ArmyData): HeroCardView[] {
+  return HERO_IDS.map((id) => {
+    const h = A.heroes[id];
+    const d = GAME_DATA.heroes[id];
+    return {
+      id,
+      name: d.name,
+      rar: d.rar,
+      owned: ownsHero(A, id),
+      stars: h?.stars ?? 0,
+      lvl: h?.lvl ?? 1,
+      shards: h?.shards ?? 0,
+      leader: A.leader === id,
+    };
+  });
+}
+
+export interface HeroDetailView extends HeroCardView {
+  role: string;
+  desc: string;
+  cap: number;
+  pow: number;
+  tomeCost: number;
+  atCap: boolean;
+  canLevel: boolean;
+  /** Shards for the next star; null at max stars. */
+  starNeed: number | null;
+  canStar: boolean;
+}
+
+export function heroDetail(A: ArmyData, id: HeroId, tomes: number): HeroDetailView {
+  const card = heroCards(A).find((h) => h.id === id)!;
+  const d = GAME_DATA.heroes[id];
+  const cap = heroLvCap(card.stars);
+  const tomeCost = levelUpTomes(card.lvl);
+  const atCap = card.lvl >= cap;
+  const maxStars = card.stars >= ARMY.heroes.maxStars;
+  const starNeed = maxStars ? null : starUpShards(card.stars);
+  return {
+    ...card,
+    role: d.role,
+    desc: d.desc,
+    cap,
+    pow: heroPowerOf(A, id),
+    tomeCost,
+    atCap,
+    canLevel: card.owned && !atCap && tomes >= tomeCost,
+    starNeed,
+    canStar: card.owned && starNeed !== null && card.shards >= starNeed,
+  };
+}
+
+/** The roster selection: the asked hero, else the leader, else the first hero (prototype `sera`). */
+export const pickHero = (A: ArmyData, sel?: string | null): HeroId =>
+  sel && sel in GAME_DATA.heroes ? (sel as HeroId) : (A.leader ?? HERO_IDS[0]!);
+
+export interface BannerView {
+  hero: HeroId;
+  name: string;
+  endsInSec: number;
+  pity: number;
+  pityMax: number;
+}
+
+export function bannerView(A: ArmyData, now: number, rotationSec: number): BannerView {
+  const hero = bannerHero(now, rotationSec);
+  return {
+    hero,
+    name: GAME_DATA.heroes[hero].name,
+    endsInSec: Math.max(0, (bannerEndsAt(now, rotationSec) - now) / 1000),
+    pity: A.pity,
+    pityMax: GACHA_ODDS.pity,
+  };
+}
+
+const pct = (v: number): string => `${Math.round(v * 1000) / 10}%`;
+
+/** The published odds, always visible under the recruit buttons. */
+export function oddsText(gems: number): string {
+  return t('army.heroes.odds', {
+    ssr: pct(GACHA_ODDS.SSR),
+    sr: pct(GACHA_ODDS.SR),
+    r: pct(GACHA_ODDS.R),
+    pity: GACHA_ODDS.pity,
+    banner: pct(GACHA_ODDS.bannerShareOfSSR),
+    gems,
+  });
+}
+
+export const canRecruit = (gems: number, n: 1 | 10): boolean => gems >= recruitCost(n);
+
+/** Something to do on the Heroes screen: a star up, a level up, or the free-feeling first recruit. */
+export function heroDotOn(A: ArmyData, tomes: number, gems: number): boolean {
+  if (!A.firstRecruit && canRecruit(gems, 1)) return true;
+  return ownedHeroes(A).some((id) => {
+    const v = heroDetail(A, id, tomes);
+    return v.canStar;
+  });
+}
+
+// ------------------------------------------------------------------ battle
+
+/** The three team slots (prototype `teamHtml`). */
+export function teamSlots(A: ArmyData): (HeroId | null)[] {
+  const t0 = teamOf(A);
+  return Array.from({ length: ARMY.heroes.teamSize }, (_, i) => t0[i] ?? null);
+}
+
+/** Tap a team slot: cycle it to the next owned hero not already in the team (prototype `wireSlots`). */
+export function swapSlot(A: ArmyData, i: number): HeroId[] | null {
+  const owned = ownedHeroes(A);
+  if (!owned.length) return null;
+  const team = teamOf(A).slice();
+  const cur = team[i];
+  const cand = owned.filter((h) => !team.includes(h) || h === cur);
+  if (!cand.length) return null;
+  const nx = cand[(cur ? cand.indexOf(cur) + 1 : 0) % cand.length]!;
+  if (i < team.length) team[i] = nx;
+  else team.push(nx);
+  return [...new Set(team)];
+}
+
+export interface BattleView {
+  stage: number;
+  boss: boolean;
+  energy: number;
+  cap: number;
+  team: HeroId[];
+  teamPow: number;
+  enemyPow: number;
+  chance: number;
+  canBattle: boolean;
+  regenSec: number;
+}
+
+export function battleView(A: ArmyData, vip: number, pacing: Pacing): BattleView {
+  const team = teamOf(A);
+  const tp = teamPow(A, team);
+  const ep = stagePow(A.stage);
+  return {
+    stage: A.stage,
+    boss: isBossStage(A.stage),
+    energy: A.energy,
+    cap: energyCap(vip),
+    team,
+    teamPow: tp,
+    enemyPow: ep,
+    chance: winChance(tp, ep),
+    canBattle: team.length > 0 && A.energy >= 1,
+    regenSec: pacing.energyRegenSec,
+  };
+}
+
+export type BeastKind = 'wolf' | 'wraith' | 'titan';
+
+/** The beasts on the enemy side of an expedition battle (prototype `goExp` units). */
+export const stageBeasts = (stage: number): BeastKind[] =>
+  isBossStage(stage) ? ['titan', 'wraith', 'wolf'] : ['wolf', 'wolf', stage > 3 ? 'wraith' : 'wolf'];
+
+export interface BattleHit {
+  side: 'ally' | 'enemy';
+  idx: number;
+  hp: number;
+}
+
+export const BATTLE_TICKS = 22;
+export const BATTLE_TICK_MS = 120;
+
+/**
+ * The battle animation (prototype `runBattle` ticks), replayed from the result's `anim` seed so
+ * it is the same on every device. Purely visual: the outcome was decided by the rules.
+ * Returns one hit per tick (or null when the side has no one left) and the final HP per side.
+ */
+export function battleScript(
+  anim: number,
+  win: boolean,
+  allies: number,
+  enemies: number,
+): { hits: (BattleHit | null)[]; hp: { ally: number[]; enemy: number[] } } {
+  const rng = mulberry32(anim >>> 0);
+  const rand = (a: number, b: number) => a + rng() * (b - a);
+  const hp = { ally: Array<number>(allies).fill(100), enemy: Array<number>(enemies).fill(100) };
+  const loser = win ? 'enemy' : 'ally';
+  const winner = win ? 'ally' : 'enemy';
+  const hits: (BattleHit | null)[] = [];
+  for (let tick = 1; tick <= BATTLE_TICKS; tick++) {
+    const side = tick > BATTLE_TICKS - 6 ? loser : rng() < 0.62 ? loser : winner;
+    const arr = hp[side];
+    const alive = arr.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0);
+    if (!alive.length) {
+      hits.push(null);
+      continue;
+    }
+    const idx = alive[Math.floor(rng() * alive.length)]!;
+    const dmg = side === winner ? rand(6, 14) : rand(14, 30);
+    arr[idx] = Math.max(side === winner ? 12 : 0, arr[idx]! - dmg);
+    hits.push({ side, idx, hp: arr[idx]! });
+  }
+  hp[loser].fill(0);
+  return { hits, hp };
+}
+
+export interface AfkView {
+  loot: Partial<Record<'w' | 'c' | 'm' | 't' | 'a', number>>;
+  hours: number;
+  pct: number;
+  full: boolean;
+  any: boolean;
+}
+
+export function afkView(A: ArmyData, now: number, maxHours: number): AfkView {
+  const { loot, hours } = afkLoot(A.stage, A.afkAt, now, maxHours);
+  return {
+    loot,
+    hours,
+    pct: Math.min(100, (hours / maxHours) * 100),
+    full: hours >= maxHours,
+    any: Object.keys(loot).length > 0,
+  };
+}
+
+/** Prototype: the Battle button lights up after half an hour of AFK loot. */
+export const batDotOn = (A: ArmyData, now: number, maxHours: number): boolean =>
+  afkLoot(A.stage, A.afkAt, now, maxHours).hours >= 0.5;
+
+// ------------------------------------------------------------------ war camp
+
+export interface TrainView {
+  tier: number;
+  unlocked: number;
+  max: number;
+  n: number;
+  cost: { w: number; c: number; m: number };
+  seconds: number;
+}
+
+/** The training box for a chosen tier and amount (clamped to what the camp allows). */
+export function trainView(
+  campLv: number,
+  drills: boolean,
+  pacing: Pacing,
+  tier: number | null,
+  n: number | null,
+): TrainView {
+  const unlocked = tiersUnlocked(campLv);
+  const t0 = Math.max(0, Math.min(tier ?? unlocked - 1, unlocked - 1));
+  const max = batchMax(campLv);
+  const amount = Math.max(1, Math.min(n ?? max, max));
+  return {
+    tier: t0,
+    unlocked,
+    max,
+    n: amount,
+    cost: trainCost(t0, amount),
+    seconds: trainSeconds(t0, amount, campLv, drills, pacing.troopTrainSecondsEach),
+  };
+}
+
+export const healView = (A: ArmyData) => healCost(A.wounded);
+
+export const troopName = (k: TroopType): string => GAME_DATA.troops.types[k].name;
+export const tierName = (t0: number): string => GAME_DATA.troops.tiers[t0]?.name ?? '';
+
+// ------------------------------------------------------------------ profile
+
+export type PowerPart = 'buildings' | 'troops' | 'heroes' | 'gear' | 'pets' | 'chief' | 'land';
+export const POWER_PARTS: readonly PowerPart[] = [
+  'buildings',
+  'troops',
+  'heroes',
+  'gear',
+  'pets',
+  'chief',
+  'land',
+];
+
+/** Profile power bars: each part's value and its share of the total (percent). */
+export function powerParts(b: PowerBreakdown): { key: PowerPart; v: number; pct: number }[] {
+  return POWER_PARTS.map((key) => ({
+    key,
+    v: b[key],
+    pct: Math.min(100, (b[key] / Math.max(1, b.total)) * 100),
+  }));
+}

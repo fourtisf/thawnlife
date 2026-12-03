@@ -1,0 +1,172 @@
+/**
+ * War Camp (prototype openCamp): troops overview, type tabs, tier cards, amount slider with live
+ * cost and time, TRAIN, the training bar with speed-ups, and the infirmary.
+ */
+import { GAME_DATA, t } from '@thawline/content';
+import {
+  TIERS,
+  TROOP_TYPES,
+  marchCap,
+  queueRemainMs,
+  troopPow,
+  typeCount,
+  woundCap,
+  type HealQueue,
+  type TrainQueue,
+  type TroopType,
+} from '@thawline/shared';
+import { freeMs, gemCostFor } from '../../sim/actions';
+import { campLv, infirmaryLv, type QueueSlot, type QueueSpeedKind } from '../../sim/army';
+import { healView, tierName, trainView, troopName } from '../army-model';
+import { costHtml, esc, fmtN, fmtT, ic, icI } from '../format';
+import type { ScreenHost } from './host';
+
+const ui = { k: 'shield' as TroopType, tier: null as number | null, n: null as number | null };
+
+const tIcon = (k: string, sz = 48): string =>
+  `<canvas class="ti" data-ic="${esc(k)}" width="${sz}" height="${sz}"></canvas>`;
+
+function speedBtns(h: ScreenHost, q: TrainQueue | HealQueue, slot: QueueSlot): string {
+  const c = h.city;
+  const r = queueRemainMs(q, c.now());
+  const out: string[] = [];
+  if (r <= freeMs(c))
+    out.push(`<button class="btn ember" data-qsp="${slot}:free">${esc(t('city.speed.finishFree'))}</button>`);
+  else {
+    if (c.sp5 > 0)
+      out.push(
+        `<button class="btn ghost sm" data-qsp="${slot}:s5">${icI('speed')} ${esc(t('city.speed.s5', { n: c.sp5 }))}</button>`,
+      );
+    if (c.sp60 > 0)
+      out.push(
+        `<button class="btn ghost sm" data-qsp="${slot}:s60">${icI('speed')} ${esc(t('city.speed.s60', { n: c.sp60 }))}</button>`,
+      );
+    out.push(
+      `<button class="btn ice sm" data-qsp="${slot}:gem">${esc(t('city.speed.finish'))} · ${icI('gem')} ${gemCostFor(r)}</button>`,
+    );
+  }
+  return `<div class="row" style="margin-top:8px">${out.join('')}</div>`;
+}
+
+const have = (h: ScreenHost) => ({ wood: h.city.wood, coal: h.city.coal, meat: h.city.meat });
+
+export function openCamp(h: ScreenHost): void {
+  const c = h.city;
+  const A = c.army;
+  const now = c.now();
+  const L = campLv(c);
+  const tq = A.trainQ;
+  const hq = A.healQ;
+  const k = ui.k;
+  const tv = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n);
+  const T = GAME_DATA.troops.types[k];
+  const tabs = `<div class="tabs">${TROOP_TYPES.map((x) => `<button class="tab ${x === k ? 'on' : ''}" data-ct="${x}">${esc(troopName(x).toUpperCase())}</button>`).join('')}</div>`;
+  const tiers = TIERS.map((d, i) => {
+    const lock = i >= tv.unlocked;
+    return `<button class="tcard ${i === tv.tier ? 'sel' : ''} ${lock ? 'lock' : ''}" data-tt="${i}">${tIcon(k, 64)}<b>${esc(t('army.camp.tier', { n: i + 1 }))}</b><span>${esc(d.name)}</span><small>${esc(lock ? t('army.camp.needsCamp', { lvl: d.unlockCampLvl }) : t('army.camp.own', { n: fmtN(A.troops[k][i] ?? 0) }))}</small></button>`;
+  }).join('');
+  const sel = TIERS[tv.tier]!;
+  const kv = (a: string, b: string | number) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
+  const trainBox = !L
+    ? `<div class="feat"><h3>${esc(t('army.camp.buildTitle'))}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">${esc(t('army.camp.buildText'))}</div><div class="row" style="margin-top:10px"><button class="btn ghost sm" id="cLoc">${esc(t('army.camp.showMe'))}</button></div></div>`
+    : tq
+      ? `<div class="li" style="margin-top:12px">${tIcon(tq.k, 48)}<div class="grow"><h4>${esc(t('army.camp.training', { n: fmtN(tq.n), tier: tierName(tq.t), name: troopName(tq.k) }))}</h4><div class="tbar"><i id="cBar" style="width:${(1 - queueRemainMs(tq, now) / tq.totalMs) * 100}%"></i></div><p id="cTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(tq, now) / 1000) }))}</p></div></div>${speedBtns(h, tq, 'train')}`
+      : `<div class="trainbox"><div class="tb-l"><div class="m-kicker" style="color:${T.col}">${esc(T.role)} · ${esc(sel.name)}</div><p class="sub" style="margin:4px 0 8px">${esc(T.desc)}</p>
+      <div class="kv" style="margin:6px 0">${kv(t('army.camp.attack'), sel.atk)}${kv(t('army.camp.health'), sel.hp)}${kv(t('army.camp.power'), sel.power)}${kv(t('army.camp.load'), sel.load)}</div></div>
+      <div class="tb-r"><label class="rng"><span>${esc(t('army.camp.amount'))}</span><b id="cN">${tv.n}</b></label><input type="range" id="cR" min="1" max="${tv.max}" value="${tv.n}" aria-label="${esc(t('army.camp.amount'))}"><div class="costs" id="cCost">${costHtml(tv.cost, have(h))}</div>
+      <div class="row"><button class="btn ember" id="cGo">${esc(t('army.camp.train'))} · <span id="cT">${fmtT(tv.seconds)}</span></button></div></div></div>`;
+  const hc = healView(A);
+  const healBox = hq
+    ? `<div class="li">${ic('person')}<div class="grow"><h4>${esc(t('army.camp.healing', { n: fmtN(hq.n) }))}</h4><div class="tbar"><i id="hBar" style="width:${(1 - queueRemainMs(hq, now) / hq.totalMs) * 100}%"></i></div><p id="hTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(hq, now) / 1000) }))}</p></div></div>${speedBtns(h, hq, 'heal')}`
+    : `<div class="li wrapm">${ic('person')}<div class="grow"><h4>${esc(t('army.camp.wounded', { n: fmtN(hc.n), cap: fmtN(woundCap(infirmaryLv(c))) }))}</h4><p>${esc(t(hc.n ? 'army.camp.woundedHint' : 'army.camp.noWounded'))}</p></div>${hc.n ? `<div class="costs" style="margin:0">${costHtml(hc.cost, have(h))}</div><button class="btn ice sm" id="hGo">${esc(t('army.camp.heal'))} · ${fmtT(hc.seconds)}</button>` : ''}</div>`;
+  const ov = TROOP_TYPES.map(
+    (x) =>
+      `<div class="ov">${tIcon(x, 48)}<div><b>${fmtN(typeCount(A.troops, x))}</b><span>${esc(troopName(x))}</span></div></div>`,
+  ).join('');
+  const html = `<div class="m-kicker">${esc(L ? t('army.camp.kicker', { lvl: L }) : t('army.camp.kickerNone'))}</div><h2>${esc(t('army.camp.title'))}</h2><p class="sub">${esc(t('army.camp.sub'))}</p>
+    <div class="ovgrid">${ov}</div><div class="kv" style="margin-top:8px">${kv(t('army.camp.troopPower'), fmtN(troopPow(A.troops)))}${kv(t('army.camp.marchSize'), t('army.camp.troops', { n: fmtN(marchCap(L, A.chiefLv)) }))}</div>
+    ${L && !tq ? tabs + `<div class="tiers">${tiers}</div>` : ''}${trainBox}<div class="sec">${esc(t('army.camp.infirmary'))}</div>${healBox}`;
+  const reopen = () => h.modal.reopen(() => openCamp(h));
+  h.modal.open(
+    html,
+    null,
+    tq || hq
+      ? () => {
+          const A2 = c.army;
+          if ((tq && !A2.trainQ) || (hq && !A2.healQ) || (!tq && A2.trainQ) || (!hq && A2.healQ)) {
+            reopen();
+            return;
+          }
+          const n2 = c.now();
+          for (const [q, bar, time] of [
+            [A2.trainQ, 'cBar', 'cTime'],
+            [A2.healQ, 'hBar', 'hTime'],
+          ] as const) {
+            if (!q) continue;
+            const r = queueRemainMs(q, n2);
+            const e = h.modal.$(time);
+            if (e) e.textContent = t('army.camp.left', { t: fmtT(r / 1000) });
+            const b = h.modal.$(bar);
+            if (b) b.style.width = (1 - r / q.totalMs) * 100 + '%';
+          }
+        }
+      : null,
+  );
+  for (const b of h.modal.all('[data-ct]'))
+    b.onclick = () => {
+      ui.k = b.dataset.ct as TroopType;
+      reopen();
+    };
+  for (const b of h.modal.all('[data-tt]'))
+    b.onclick = () => {
+      const i = Number(b.dataset.tt);
+      if (i >= tv.unlocked) {
+        h.toast(t('army.camp.needsCampToast', { lvl: TIERS[i]!.unlockCampLvl }), 'bad');
+        return;
+      }
+      ui.tier = i;
+      reopen();
+    };
+  const R = h.modal.$('cR') as HTMLInputElement | null;
+  if (R)
+    R.oninput = () => {
+      ui.n = Number(R.value);
+      const v = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n);
+      h.modal.$('cN')!.textContent = String(v.n);
+      const cc = h.modal.$('cCost')!;
+      cc.innerHTML = costHtml(v.cost, have(h));
+      h.fillIcons(cc);
+      h.modal.$('cT')!.textContent = fmtT(v.seconds);
+    };
+  const go = h.modal.$('cGo');
+  if (go)
+    go.onclick = () => {
+      const v = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n);
+      if (h.army.act({ t: 'troops.train', k, tier: v.tier, n: v.n })) {
+        h.sfx('build');
+        reopen();
+      }
+    };
+  const hg = h.modal.$('hGo');
+  if (hg)
+    hg.onclick = () => {
+      if (h.army.act({ t: 'troops.heal' })) {
+        h.sfx('build');
+        reopen();
+      }
+    };
+  const loc = h.modal.$('cLoc');
+  if (loc)
+    loc.onclick = () => {
+      const b = c.B.camp;
+      if (b) h.locateAt(b.x, b.y - 20, 14);
+      h.modal.close();
+      h.toast(t('army.camp.arrow'), 'good');
+    };
+  for (const b of h.modal.all('[data-qsp]'))
+    b.onclick = () => {
+      const [slot, kind] = (b.dataset.qsp ?? '').split(':') as [QueueSlot, QueueSpeedKind];
+      h.army.speedup(slot, kind);
+      reopen();
+    };
+}

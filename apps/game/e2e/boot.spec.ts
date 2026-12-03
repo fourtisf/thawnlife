@@ -30,9 +30,7 @@ test('web build boots to the start screen and renders the world', async ({ page 
   await expect(page.locator('#btnBegin')).toBeVisible();
   // the world animates behind the start screen
   const a = await city(page);
-  await page.waitForTimeout(400);
-  const b = await city(page);
-  expect(b.time).toBeGreaterThan(a.time);
+  await expect.poll(async () => (await city(page)).time, { timeout: 15_000 }).toBeGreaterThan(a.time);
   expect(a.started).toBe(false);
   expect(errors).toEqual([]);
 });

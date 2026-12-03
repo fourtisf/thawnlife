@@ -9,14 +9,16 @@ import { Music, Snd, type SfxName } from './core/audio';
 import { Input } from './core/input';
 import { Hud } from './hud/controller';
 import { hudMarkup } from './hud/markup';
-import { buildSpriteAtlas, chiefPortrait } from './render/painters';
+import { buildSpriteAtlas } from './render/painters';
 import { WorldView } from './render/world/view';
 import type { City } from './sim/city';
 import type { FxSink, Presenter } from './sim/presenter';
 import type { OfflineReport } from './sim/save';
 import type { CitySource } from './net/local';
 import type { CityBoot } from './net/session';
-import type { GameEvent } from '@thawline/shared';
+import type { ChiefLevelUp, GameEvent } from '@thawline/shared';
+import type { ArmyPort } from './net/army-port';
+import { announceHealed, announceLevelUps, announceTrained } from './sim/army';
 import { spawnWolf, updateCity, updatePaused } from './sim/systems';
 import * as actions from './sim/actions';
 import * as systems from './sim/systems';
@@ -90,6 +92,7 @@ export class Game {
   readonly world: WorldView;
   readonly hud: Hud;
   readonly input: Input;
+  readonly army: ArmyPort;
   started = false;
   private readonly relay: Relay;
   private readonly offline: OfflineReport | null;
@@ -115,6 +118,7 @@ export class Game {
     this.world = new WorldView({ app, city, atlas });
     this.world.started = false;
     relay.world = this.world;
+    this.army = opts.source.armyPort(city);
 
     opts.root.insertAdjacentHTML('beforeend', hudMarkup({ version: opts.version }));
     this.hud = new Hud(opts.root, {
@@ -126,12 +130,12 @@ export class Game {
       onNewGame: () => this.newGame(),
       save: () => this.save(),
       version: opts.version,
+      army: this.army,
+      setSkin: (id) => this.world.setSkin(id),
     });
     relay.hud = this.hud;
     city.onStormEnd = (r, kills) => this.hud.showStormResult(r, kills);
     this.input = new Input(app.canvas, city, this.hud);
-    const av = document.getElementById('avC');
-    if (av instanceof HTMLCanvasElement) chiefPortrait(av);
     this.hud.showStart(this.hadSave, boot.allowNewGame);
   }
 
@@ -156,11 +160,21 @@ export class Game {
     return g;
   }
 
-  /** Server events that need a screen (offline earnings after a long background). */
+  /**
+   * Server events that need a screen or a toast: offline earnings after a long background, and
+   * army progress (online, the local settle stays quiet and the server announces it).
+   */
   onServerEvents(events: GameEvent[]): void {
-    for (const e of events)
+    const c = this.city;
+    const ups: ChiefLevelUp[] = [];
+    for (const e of events) {
       if (e.type === 'offline' && this.started && e.secs >= 60)
         this.hud.showWelcome({ secs: e.secs, eff: e.eff, w: e.w, c: e.c, m: e.m, builds: e.builds });
+      else if (e.type === 'army.trained') announceTrained(c, e.k, e.t, e.n);
+      else if (e.type === 'army.healed') announceHealed(c, e.n);
+      else if (e.type === 'chief.level') ups.push({ lv: e.lv, reward: e.reward, owl: e.owl });
+    }
+    announceLevelUps(c, ups);
   }
 
   /** Start screen → play (prototype btnBegin; the HUD already started audio and faded the screen). */

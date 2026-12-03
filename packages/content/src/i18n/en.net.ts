@@ -32,6 +32,7 @@ export const enNet = {
   'net.error.no_fuel': 'No coal for the furnace',
   'net.error.not_free_yet': 'Not ready for a free finish yet',
   'net.error.bad_request': 'That is not allowed',
+  'net.error.bad_name': 'Names need 2–16 letters or numbers',
   'net.error.not_enough_tomes': 'Not enough hero tomes',
   'net.error.not_enough_shards': 'Not enough shards',
   'net.error.not_enough_alloy': 'Not enough alloy — hunt beast camps on the World map',

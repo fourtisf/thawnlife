@@ -150,10 +150,10 @@ export class Input {
         hud.feature('city.feature.shop');
         break;
       case 'KeyH':
-        hud.feature('city.feature.heroes');
+        hud.openHeroes();
         break;
       case 'KeyX':
-        hud.feature('city.feature.battle');
+        hud.openBattle();
         break;
       case 'KeyL':
         hud.feature('city.feature.alliance');
@@ -168,7 +168,7 @@ export class Input {
         hud.feature('city.feature.world');
         break;
       case 'KeyT':
-        hud.feature('city.feature.troops');
+        hud.openCamp();
         break;
       case 'KeyJ':
         hud.feature('city.feature.mail');
@@ -177,7 +177,7 @@ export class Input {
         hud.feature('city.feature.rank');
         break;
       case 'KeyC':
-        hud.feature('city.feature.profile');
+        hud.openProfile();
         break;
       default:
         break;

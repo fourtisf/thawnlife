@@ -1,0 +1,145 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** Debug handle (window.THAW) as far as these tests touch it. */
+interface Thaw {
+  city: {
+    gems: number;
+    wood: number;
+    coal: number;
+    meat: number;
+    tomes: number;
+    B: Record<string, { built: boolean; lvl: number }>;
+    army: {
+      heroes: Record<string, { stars: number } | undefined>;
+      troops: Record<string, number[]>;
+      trainQ: unknown;
+      energy: number;
+      skin: string;
+    };
+  };
+  game: { started: boolean };
+  systems: { grantHero(c: unknown, id: string, announce: boolean): boolean };
+}
+
+async function start(page: Page): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.goto('/?seed=424242');
+  await page.waitForFunction(
+    () => (window as unknown as { __THAW_READY__?: boolean }).__THAW_READY__ === true,
+  );
+  await page.locator('#btnBegin').click();
+  await page.waitForFunction(() => (window as unknown as { THAW: Thaw }).THAW.game.started);
+  await expect(page.locator('#start')).toBeHidden({ timeout: 15_000 });
+  return errors;
+}
+
+const sheet = (page: Page) => page.locator('#sheet');
+
+test('Heroes: odds always shown, recruit ×1 reveals a new hero', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  await page.evaluate(() => {
+    (window as unknown as { THAW: Thaw }).THAW.city.gems = 250;
+  });
+  await page.locator('#btnHeroes').click();
+  await expect(sheet(page).locator('h2')).toHaveText('Heroes');
+  await expect(sheet(page).locator('.hcard')).toHaveCount(7);
+  await expect(sheet(page).locator('#odds')).toContainText('SSR 5%');
+  await expect(sheet(page).locator('#odds')).toContainText('R 60%');
+  await expect(sheet(page).locator('#bnEnd')).toBeVisible();
+  await sheet(page).locator('#rec1').click();
+  await expect(sheet(page).locator('.reveal .rcard')).toHaveCount(1);
+  await expect(sheet(page).locator('.rcard .new')).toHaveText('NEW');
+  const gems = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.gems);
+  expect(gems).toBe(150);
+  await sheet(page).locator('#recOk').click();
+  await expect(sheet(page).locator('.hcard:not(.lock)')).toHaveCount(1);
+  await expect(sheet(page).locator('#odds')).toContainText('150 gems');
+  expect(errors).toEqual([]);
+});
+
+test('War Camp: train troops and finish them with a speed-up', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  const before = await page.evaluate(() => {
+    const c = (window as unknown as { THAW: Thaw }).THAW.city;
+    c.B.camp!.built = true;
+    c.B.camp!.lvl = 1;
+    c.wood = c.coal = c.meat = 100_000;
+    c.gems = 5000;
+    return c.army.troops.shield![0]!;
+  });
+  await page.locator('#btnTroops').click();
+  await expect(sheet(page).locator('h2')).toHaveText('Troops');
+  await expect(sheet(page).locator('.tcard')).toHaveCount(4);
+  await sheet(page).locator('#cR').fill('20');
+  await expect(sheet(page).locator('#cN')).toHaveText('20');
+  await sheet(page).locator('#cGo').click();
+  await expect(sheet(page).locator('#cTime')).toBeVisible();
+  // finish now: free when short enough, otherwise with gems
+  await sheet(page).locator('[data-qsp^="train:"]').last().click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const c = (window as unknown as { THAW: Thaw }).THAW.city;
+          return c.army.trainQ === null ? c.army.troops.shield![0]! : -1;
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe(before + 20);
+  await expect(sheet(page).locator('#cGo')).toBeVisible({ timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test('Battle: expedition battle plays out and spends energy', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  await page.evaluate(() => {
+    const t = (window as unknown as { THAW: Thaw }).THAW;
+    t.systems.grantHero(t.city, 'sera', false);
+  });
+  await page.locator('#btnBattle').click();
+  await expect(sheet(page).locator('h2')).toHaveText('Expedition');
+  await expect(sheet(page).locator('.afk')).toBeVisible();
+  await expect(sheet(page).locator('[data-slot]').first()).toContainText('Sera');
+  await sheet(page).locator('#goExp').click();
+  await expect(sheet(page).locator('.battle')).toBeVisible();
+  await expect(sheet(page).locator('#bBack')).toBeVisible({ timeout: 30_000 });
+  await expect(sheet(page).locator('#bRes h2')).toHaveText(/VICTORY|DEFEAT/);
+  const energy = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.army.energy);
+  expect(energy).toBe(9);
+  await sheet(page).locator('#bBack').click();
+  await expect(sheet(page).locator('#goExp')).toBeVisible();
+  await sheet(page).locator('[data-btab="arena"]').click();
+  await expect(sheet(page)).toContainText('Coming with PvP');
+  expect(errors).toEqual([]);
+});
+
+test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  await page.locator('.chief .av').click();
+  await expect(sheet(page).locator('.m-kicker').first()).toHaveText('Chief profile');
+  await expect(sheet(page).locator('.pbars .pb')).toHaveCount(7);
+  await sheet(page).locator('[data-pt="gear"]').click();
+  await expect(sheet(page).locator('.gslot')).toHaveCount(6);
+  await sheet(page).locator('[data-pt="pets"]').click();
+  await expect(sheet(page).locator('.petc')).toHaveCount(3);
+  await sheet(page).locator('[data-pt="skins"]').click();
+  await expect(sheet(page).locator('.skc')).toHaveCount(4);
+  await expect(sheet(page).locator('[data-fb]')).toBeDisabled();
+  await expect(sheet(page).locator('[data-fb]')).toHaveText('1ST TOP-UP GIFT');
+  await page.evaluate(() => {
+    (window as unknown as { THAW: Thaw }).THAW.city.gems = 5000;
+  });
+  await sheet(page).locator('[data-buysk="pine"]').click();
+  await expect(sheet(page).locator('.skc.on')).toContainText('Pine');
+  const skin = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.army.skin);
+  expect(skin).toBe('pine');
+  expect(errors).toEqual([]);
+});

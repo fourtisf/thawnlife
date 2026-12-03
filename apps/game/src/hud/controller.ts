@@ -2,9 +2,9 @@
  * DOM HUD controller (prototype updHUD, renderTrow, toast, banner, fly icons, start screen and
  * button wiring). Reads the simulation every frame; player actions go through `sim/actions`.
  *
- * M1 covers the city. Buttons for systems that ship later (heroes, troops, world map, battle,
- * alliance, mail, events, pass, shop, daily gift, first top-up, VIP, profile) keep the
- * prototype layout and open a "coming in a later update" sheet.
+ * M1 covers the city and M3 heroes, War Camp, Battle and the Chief profile. Buttons for systems
+ * that ship later (world map, alliance, mail, events, pass, shop, daily gift, first top-up, VIP)
+ * keep the prototype layout and open a "coming in a later update" sheet.
  */
 import { GAME_DATA, t } from '@thawline/content';
 import { clamp, lerp } from '@thawline/shared';
@@ -22,6 +22,8 @@ import type { BannerKind, ToastKind } from '../sim/presenter';
 import { skipQuest } from '../sim/quests-extra';
 import type { OfflineReport } from '../sim/save';
 import type { Building, Reward } from '../sim/types';
+import type { ArmyPort } from '../net/army-port';
+import { batDotOn, heroDotOn } from './army-model';
 import { FlyLayer } from './fly';
 import { esc, fmtN, fmtT, rewardHtml } from './format';
 import { Modal } from './modal';
@@ -37,7 +39,11 @@ import {
   type Point,
 } from './model';
 import { openBuilding, openBuildMenu, openLaws, openResearch, openSurvivors } from './screens/city';
+import { openBattle } from './screens/battle';
+import { openCamp } from './screens/camp';
+import { openHeroes } from './screens/heroes';
 import type { ScreenHost } from './screens/host';
+import { openProfile, type ProfileTab } from './screens/profile';
 import { showComingSoon, showStormResult, showWelcome, type StormReward } from './screens/results';
 
 export interface HudDeps {
@@ -51,14 +57,15 @@ export interface HudDeps {
   /** Persist now (after purchases/modals). */
   save(): void;
   version: string;
+  /** Army actions (local rules or the server). */
+  army: ArmyPort;
+  /** The Chief's outfit changed: repaint the Chief in the city. */
+  setSkin?(id: string): void;
 }
 
 /** Later-milestone features reachable from the HUD, keyed by the i18n feature name. */
 type Feature =
-  | 'city.feature.heroes'
-  | 'city.feature.troops'
   | 'city.feature.world'
-  | 'city.feature.battle'
   | 'city.feature.alliance'
   | 'city.feature.mail'
   | 'city.feature.events'
@@ -67,7 +74,6 @@ type Feature =
   | 'city.feature.daily'
   | 'city.feature.firstTopUp'
   | 'city.feature.vip'
-  | 'city.feature.profile'
   | 'city.feature.rank'
   | 'city.feature.fishing';
 
@@ -80,6 +86,7 @@ export class Hud implements ScreenHost {
   readonly city: City;
   readonly modal: Modal;
   readonly fly: FlyLayer;
+  readonly army: ArmyPort;
   private readonly root: HTMLElement;
   private readonly deps: HudDeps;
   private readonly els = new Map<string, HTMLElement>();
@@ -91,6 +98,7 @@ export class Hud implements ScreenHost {
   private miniT = 0;
   private trowT = 0;
   private shownHero: string | null = null;
+  private shownSkin = '';
   private trowKey = '';
   private qRewKey = '';
 
@@ -98,13 +106,13 @@ export class Hud implements ScreenHost {
     this.root = root;
     this.deps = deps;
     this.city = deps.city;
+    this.army = deps.army;
     this.modal = new Modal(root, deps.atlas);
     this.fly = new FlyLayer(root, deps.atlas);
     const c = this.city;
     this.disp = { w: c.wood, c: c.coal, g: c.gems, m: c.meat };
     fillIcons(root, deps.atlas);
-    const av = this.$('avC');
-    if (av instanceof HTMLCanvasElement) chiefPortrait(av);
+    this.paintSkin();
     this.addQuestSkip();
     this.wire();
     this.hookCity();
@@ -241,6 +249,21 @@ export class Hud implements ScreenHost {
   }
   openLaws(): void {
     if (this.started) openLaws(this);
+  }
+  openHeroes(sel?: string | null): void {
+    if (this.started) openHeroes(this, sel);
+  }
+  openCamp(): void {
+    if (this.started) openCamp(this);
+  }
+  openBattle(): void {
+    if (this.started) openBattle(this);
+  }
+  openProfile(tab?: ProfileTab): void {
+    if (this.started) openProfile(this, tab);
+  }
+  fillIcons(el: ParentNode): void {
+    fillIcons(el, this.deps.atlas);
   }
   comingSoon(feature: string): void {
     if (this.started) showComingSoon(this, feature);
@@ -424,6 +447,10 @@ export class Hud implements ScreenHost {
 
     // notification dots: daily gift, pass and events arrive in later milestones
     for (const id of ['giftDot', 'passDot', 'evDot']) this.$(id)?.classList.add('hide');
+    const A = c.army;
+    this.$('heroDot')?.classList.toggle('hide', !heroDotOn(A, c.tomes, c.gems));
+    this.$('batDot')?.classList.toggle('hide', !batDotOn(A, c.now(), c.pacing.afkMaxHours));
+    if (A.skin !== this.shownSkin) this.paintSkin();
     for (const [b, dot] of [
       ['btnGift', 'giftDot'],
       ['btnPass', 'passDot'],
@@ -493,19 +520,19 @@ export class Hud implements ScreenHost {
     on('btnShop', () => this.feature('city.feature.shop'));
     on('gemPlus', () => this.feature('city.feature.shop'));
     on('btnGift', () => this.feature('city.feature.daily'));
-    on('btnHeroes', () => this.feature('city.feature.heroes'));
+    on('btnHeroes', () => this.openHeroes());
     on('btnEvents', () => this.feature('city.feature.events'));
     on('btnPass', () => this.feature('city.feature.pass'));
-    on('btnBattle', () => this.feature('city.feature.battle'));
+    on('btnBattle', () => this.openBattle());
     on('btnAlly', () => this.feature('city.feature.alliance'));
     on('btnVip', () => this.feature('city.feature.vip'));
     on('btnWorld', () => this.feature('city.feature.world'));
-    on('btnTroops', () => this.feature('city.feature.troops'));
+    on('btnTroops', () => this.openCamp());
     on('btnMail', () => this.feature('city.feature.mail'));
     on('btnFirst', () => this.feature('city.feature.firstTopUp'));
     this.root.querySelector<HTMLElement>('.chief')?.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('#btnVip')) return;
-      this.feature('city.feature.profile');
+      this.openProfile();
     });
     this.$('trow')?.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -514,6 +541,15 @@ export class Hud implements ScreenHost {
       if (a.startsWith('b:')) this.openBuilding(a.slice(2));
       else if (a === 'res') this.openResearch();
     });
+  }
+
+  /** The Chief's outfit: HUD avatar and the Chief in the city. */
+  private paintSkin(): void {
+    const skin = this.city.army.skin;
+    this.shownSkin = skin;
+    const av = this.$('avC');
+    if (av instanceof HTMLCanvasElement) chiefPortrait(av, skin);
+    this.deps.setSkin?.(skin);
   }
 
   private addQuestSkip(): void {

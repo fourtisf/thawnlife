@@ -10,6 +10,7 @@ interface Thaw {
   city: {
     seed: number;
     wood: number;
+    carry: unknown[];
     st: { wood: number };
     serverAuth: boolean;
     P: { x: number; y: number };
@@ -27,6 +28,7 @@ test.skip(!API, 'E2E_API_URL not set');
 
 test('online: gathering reaches the server and a reload restores the city', async ({ page, isMobile }) => {
   test.skip(isMobile, 'one profile is enough for the server round trip');
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`/?api=${encodeURIComponent(API!)}`);
@@ -52,14 +54,20 @@ test('online: gathering reaches the server and a reload restores the city', asyn
     c.P.x = t.x - 30;
     c.P.y = t.y + 4;
   });
-  await page.waitForTimeout(6000);
+  // CI renders with software WebGL at a low frame rate: poll for game progress, never sleep
+  const chopped = () => thaw(page)(() => (window as unknown as { THAW: Thaw }).THAW.city.st.wood);
+  await expect.poll(chopped, { timeout: 30_000 }).toBeGreaterThan(0);
   await thaw(page)(() => {
     const c = (window as unknown as { THAW: Thaw }).THAW.city;
     const z = c.feedZone();
     c.P.x = z.x;
     c.P.y = z.y;
   });
-  await page.waitForTimeout(4000);
+  await expect
+    .poll(() => thaw(page)(() => (window as unknown as { THAW: Thaw }).THAW.city.carry.length), {
+      timeout: 30_000,
+    })
+    .toBe(0);
   const local = await thaw(page)(async () => {
     const T = (window as unknown as { THAW: Thaw }).THAW;
     T.session.flush();
@@ -84,5 +92,59 @@ test('online: gathering reaches the server and a reload restores the city', asyn
     return { seed: c.seed, chopped: c.st.wood };
   });
   expect(after).toEqual({ seed: boot.seed, chopped: local.chopped });
+  expect(errors).toEqual([]);
+});
+
+test('online: the army comes from the server and the Heroes screen shows the odds', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'one profile is enough for the server round trip');
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`/?api=${encodeURIComponent(API!)}`);
+  await page.waitForFunction(
+    () => (window as unknown as { __THAW_READY__?: boolean }).__THAW_READY__ === true,
+  );
+  const army = await thaw(page)(() => {
+    const c = (
+      window as unknown as { THAW: { city: { army: { troops: { shield: number[] }; energy: number } } } }
+    ).THAW.city;
+    return { shield: c.army.troops.shield[0] ?? 0, energy: c.army.energy };
+  });
+  expect(army.shield).toBeGreaterThan(0);
+  expect(army.energy).toBeGreaterThan(0);
+  await page.locator('#btnBegin').click();
+  await page.locator('#btnHeroes').click();
+  await expect(page.locator('#sheet #odds')).toContainText('SSR 5%');
+  await expect(page.locator('#sheet .hcard')).toHaveCount(7);
+  expect(errors).toEqual([]);
+});
+
+test('online: an army intent applies at once and the server agrees', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'one profile is enough for the server round trip');
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`/?api=${encodeURIComponent(API!)}`);
+  await page.waitForFunction(
+    () => (window as unknown as { __THAW_READY__?: boolean }).__THAW_READY__ === true,
+  );
+  await page.locator('#btnBegin').click();
+  type Port = { act(i: { t: string; id: string }): unknown };
+  type T = Thaw & { game: { army: Port }; city: Thaw['city'] & { coal: number } };
+  const r = await thaw(page)(async () => {
+    const t = (window as unknown as { THAW: T }).THAW;
+    const before = Math.floor(t.city.wood);
+    const ok = t.game.army.act({ t: 'pets.skill', id: 'fox' }) !== null;
+    const optimistic = Math.floor(t.city.wood);
+    await t.session.idle();
+    const s = await t.session.api.get<{ city: { wood: number } }>('/me/peek');
+    return { ok, before, optimistic, client: Math.floor(t.city.wood), server: Math.floor(s.city.wood) };
+  });
+  expect(r.ok).toBe(true);
+  expect(r.optimistic).toBeGreaterThan(r.before);
+  expect(Math.abs(r.server - r.client)).toBeLessThanOrEqual(2);
   expect(errors).toEqual([]);
 });

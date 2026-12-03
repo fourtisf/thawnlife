@@ -70,3 +70,27 @@ export function costHtml(c: CostLike, have: Have): string {
 
 export const canAffordHave = (c: CostLike, have: Have): boolean =>
   have.wood >= (c.w ?? 0) && have.coal >= (c.c ?? 0) && have.meat >= (c.m ?? 0);
+
+/** Item chips for loot (prototype `rwHtml`): resources, tomes, alloy, pet food and hero shards. */
+export function itemsHtml(
+  r: Partial<Record<'w' | 'c' | 'm' | 'g' | 't' | 'a' | 'pf' | 'xp', number>> & {
+    sh?: Partial<Record<string, number>>;
+  },
+  shardName: (id: string) => string = (id) => id,
+): string {
+  const o: string[] = [];
+  const add = (type: string, v: number | undefined) => {
+    if (v) o.push(`<span class="it">${ic(type)} ${fmtN(v)}</span>`);
+  };
+  add('wood', r.w);
+  add('coal', r.c);
+  add('meat', r.m);
+  add('alloy', r.a);
+  add('gem', r.g);
+  add('food', r.pf);
+  if (r.sh)
+    for (const [k, n] of Object.entries(r.sh))
+      if (n) o.push(`<span class="it">${ic('shard')} ${n} ${esc(shardName(k))}</span>`);
+  add('tome', r.t);
+  return o.join('');
+}

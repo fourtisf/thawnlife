@@ -5,6 +5,8 @@
 import { CITY, GAME_DATA, QUEST_BINDINGS, t, type I18nKey } from '@thawline/content';
 import {
   C,
+  chiefPower,
+  type PowerBreakdown,
   D2,
   HX,
   HY,
@@ -55,23 +57,18 @@ export function temperature(c: City): number {
       : -21;
 }
 
-const RARITY = GAME_DATA.heroRules.rarityPowerMult as Record<string, number>;
-/** Hero power at its current level/stars. Levels and stars arrive in M3: level 1, 1 star. */
-export const heroPower = (id: string): number => {
-  const h = (GAME_DATA.heroes as Record<string, { rar: string }>)[id];
-  return h ? Math.round(100 * (RARITY[h.rar] ?? 1)) : 0;
-};
-
-/** Chief power (prototype `power`). Troops, gear, pets and Chief levels are 0 / level 1 in M1. */
-export function power(c: City): number {
-  let p = c.furnace.lvl * 1200;
-  for (const b of Object.values(c.B)) if (b.built && b.kind !== 'furnace') p += 450 * b.lvl;
-  p += c.workers.length * 150;
-  for (const id of c.heroes) p += heroPower(id) * 4;
-  p += Math.floor(c.warmN * 1.5);
-  const chiefLv = 1;
-  return p + chiefLv * 200;
+/** Chief power and its breakdown (shared `chiefPower`, the prototype's `power` and profile bars). */
+export function powerBreakdown(c: City): PowerBreakdown {
+  let bl = 0;
+  for (const b of Object.values(c.B)) if (b.built && b.kind !== 'furnace') bl += b.lvl;
+  return chiefPower(
+    { furnaceLvl: c.furnace.lvl, buildingLevels: bl, survivors: c.workers.length, warmCells: c.warmN },
+    c.army,
+  );
 }
+
+/** Chief power (prototype `power`). */
+export const power = (c: City): number => powerBreakdown(c).total;
 
 /** Building whose context button shows when the Chief stands near it (prototype ctxB). */
 export function contextBuilding(c: City): Building | null {

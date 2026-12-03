@@ -23,6 +23,7 @@ import type { Presenter } from '../sim/presenter';
 import type { OfflineReport } from '../sim/save';
 import type { CityAction } from '../sim/types';
 import { ApiError, newIdempotencyKey, type ApiClient } from './api';
+import { ServerArmyPort, type ArmyPort } from './army-port';
 import { HarvestLog } from './harvest';
 import { applyServerState } from './reconcile';
 
@@ -331,6 +332,33 @@ export class ServerSession {
       this.setStatus('online');
       this.adopt(res.state);
     });
+  }
+
+  /**
+   * Queue an intent whose result the caller needs (recruits and battles roll on the server).
+   * Resolves with the result once its state is applied; rejects (after the usual error toast and
+   * resync) when the server refuses it.
+   */
+  request<R>(path: string, body: unknown, idempotencyKey?: string): Promise<R> {
+    this.flush();
+    return new Promise<R>((resolve, reject) => {
+      this.enqueue(async () => {
+        try {
+          const res = await this.api.post<IntentResponse<R>>(path, body, { idempotencyKey });
+          this.setStatus('online');
+          this.adopt(res.state);
+          resolve(res.result);
+        } catch (e) {
+          reject(e instanceof Error ? e : new Error(String(e)));
+          throw e;
+        }
+      });
+    });
+  }
+
+  /** The army port for this session's city (call after `open`). */
+  armyPort(city: City): ArmyPort {
+    return new ServerArmyPort(this, city);
   }
 
   // ------------------------------------------------------------------ push

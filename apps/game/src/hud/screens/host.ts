@@ -4,11 +4,15 @@ import type { City } from '../../sim/city';
 import type { FlyLayer } from '../fly';
 import type { Modal } from '../modal';
 import type { SfxName } from '../../core/audio';
+import type { ArmyPort } from '../../net/army-port';
+import type { ProfileTab } from './profile';
 
 export interface ScreenHost {
   readonly city: City;
   readonly modal: Modal;
   readonly fly: FlyLayer;
+  /** Army actions (local rules or the server). */
+  readonly army: ArmyPort;
   toast(html: string, kind?: ToastKind): void;
   banner(title: string, sub: string, kind?: BannerKind): void;
   save(): void;
@@ -19,6 +23,12 @@ export interface ScreenHost {
   openResearch(): void;
   openSurvivors(): void;
   openLaws(): void;
+  openHeroes(sel?: string | null): void;
+  openCamp(): void;
+  openBattle(): void;
+  openProfile(tab?: ProfileTab): void;
+  /** Paint icon/portrait canvases inside an element updated after `modal.open`. */
+  fillIcons(el: ParentNode): void;
   /** Feature that ships in a later milestone. */
   comingSoon(feature: string): void;
   sfx(name: SfxName): void;

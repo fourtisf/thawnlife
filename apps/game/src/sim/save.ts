@@ -12,6 +12,10 @@ import {
   productionRates,
   prodMul,
   offlineWindow,
+  newArmy,
+  grantHero,
+  type ArmyData,
+  type HeroId,
 } from '@thawline/shared';
 import { City } from './city';
 import { createPylon } from './actions';
@@ -37,6 +41,8 @@ export interface CitySave {
     sp5: number;
     sp60: number;
     alloy: number;
+    /** added in M3; absent in older saves */
+    petFood?: number;
   };
   research: City['res'];
   resQ: ResearchQueue | null;
@@ -47,8 +53,13 @@ export interface CitySave {
   laws: string[];
   lawCD: number;
   roles: Item[];
+  /** owned hero ids and the leader (kept for older readers; the army is the source since M3) */
   heroes: string[];
   hero: string | null;
+  /** heroes, troops, expedition, gear, pets and skins (M3); older saves migrate from `heroes` */
+  army?: ArmyData;
+  /** Chief name from the profile (M3). */
+  chiefName?: string;
   day: number;
   bliz: { t: number; level: number };
   furnaceHp: number;
@@ -121,6 +132,7 @@ export function snapshot(c: City): CitySave {
       sp5: c.sp5,
       sp60: c.sp60,
       alloy: c.alloy,
+      petFood: c.petFood,
     },
     research: { ...c.res },
     resQ: c.resQ,
@@ -133,6 +145,8 @@ export function snapshot(c: City): CitySave {
     roles: [...c.roles],
     heroes: [...c.heroes],
     hero: c.hero,
+    army: JSON.parse(JSON.stringify(c.army)) as ArmyData,
+    chiefName: c.chiefName,
     day: c.day,
     bliz: { t: c.bliz.state === 'calm' ? c.bliz.t : 60, level: c.bliz.level },
     furnaceHp: c.furnace.hp ?? 0,
@@ -183,8 +197,10 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
   c.res = { ...c.res, ...o.research };
   c.st = { ...c.st, ...o.st };
   c.laws = new Set(o.laws);
-  c.heroes = new Set(o.heroes);
-  if (o.hero && c.heroes.has(o.hero)) equipHero(c, o.hero);
+  c.petFood = o.res.petFood ?? 0;
+  c.chiefName = o.chiefName ?? '';
+  c.army = restoreArmy(o, c.now());
+  if (c.hero) equipHero(c, c.hero);
   c.bliz.t = Math.max(60, o.bliz.t);
   c.bliz.level = o.bliz.level;
   for (const id in o.B) {
@@ -288,6 +304,15 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
         }
       : null;
   return { city: c, offline };
+}
+
+/** The saved army merged over a fresh one (new fields get defaults), or one built from M1 heroes. */
+function restoreArmy(o: CitySave, now: number): ArmyData {
+  const base = newArmy(now);
+  if (o.army) return { ...base, ...(JSON.parse(JSON.stringify(o.army)) as ArmyData) };
+  for (const id of o.heroes ?? []) grantHero(base, id as HeroId);
+  if (o.hero && base.heroes[o.hero as HeroId]?.stars) base.leader = o.hero as HeroId;
+  return base;
 }
 
 /** Storage adapter; M2 swaps this for the server sync client. */

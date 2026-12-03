@@ -1,0 +1,238 @@
+/**
+ * Chief profile (prototype openProfile): CHIEF (name, level, XP, power breakdown), GEAR, PETS and
+ * SKINS. Story, codex and achievements arrive with their systems in later milestones.
+ */
+import { ARMY, GAME_DATA, t } from '@thawline/content';
+import {
+  GEAR_SLOTS,
+  PET_IDS,
+  SKIN_IDS,
+  gearCost,
+  gearQuality,
+  petFeedCost,
+  skinPrice,
+  xpNeed,
+  type GearSlotId,
+  type PetId,
+  type PetSkillResult,
+  type SkinId,
+} from '@thawline/shared';
+import { gearIcon } from '../../render/painters';
+import { powerParts } from '../army-model';
+import { esc, fmtN, fmtT, ic, icI, itemsHtml } from '../format';
+import { powerBreakdown } from '../model';
+import type { ScreenHost } from './host';
+
+export type ProfileTab = 'me' | 'gear' | 'pets' | 'skins';
+const TABS: readonly ProfileTab[] = ['me', 'gear', 'pets', 'skins'];
+const TAB_KEY = {
+  me: 'army.profile.tabChief',
+  gear: 'army.profile.tabGear',
+  pets: 'army.profile.tabPets',
+  skins: 'army.profile.tabSkins',
+} as const;
+const PART_KEY = {
+  buildings: 'army.power.buildings',
+  troops: 'army.power.troops',
+  heroes: 'army.power.heroes',
+  gear: 'army.power.gear',
+  pets: 'army.power.pets',
+  chief: 'army.power.chief',
+  land: 'army.power.land',
+} as const;
+const STAT_KEY = {
+  hp: 'army.gear.statHp',
+  atk: 'army.gear.statAtk',
+  def: 'army.gear.statDef',
+  spd: 'army.gear.statSpd',
+} as const;
+
+const ui = { tab: 'me' as ProfileTab, gear: 'hood' as GearSlotId };
+
+export const chiefTitle = (name: string): string => name.trim() || t('army.profile.defaultName');
+
+function meTab(h: ScreenHost): string {
+  const c = h.city;
+  const A = c.army;
+  const need = xpNeed(A.chiefLv);
+  const pw = powerBreakdown(c);
+  const rename = `<div class="pname"><input id="pfName" maxlength="16" placeholder="${esc(t('army.profile.defaultName'))}" value="${esc(c.chiefName)}" aria-label="${esc(t('army.profile.name'))}"><button class="btn ghost sm" id="pfSave">${esc(t('army.profile.rename'))}</button></div>`;
+  const kv = (a: string, b: string) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
+  return `<div class="prof"><canvas id="pfAv" data-chief="${esc(A.skin)}" width="200" height="200"></canvas><div class="grow"><div class="m-kicker">${esc(t('army.profile.level', { lvl: A.chiefLv }))}</div>${rename}
+      <div class="tbar"><i style="width:${Math.min(100, (A.chiefXp / need) * 100)}%"></i></div><p class="wc-sm">${esc(t('army.profile.xp', { xp: fmtN(A.chiefXp), need: fmtN(need) }))}</p></div></div>
+      <div class="kv">${kv(t('army.profile.totalPower'), fmtN(pw.total))}${kv(t('army.profile.alloy'), fmtN(c.alloy))}${kv(t('army.profile.petFood'), fmtN(c.petFood))}${kv(t('army.profile.heroes'), String(Object.values(A.heroes).filter((x) => x && x.stars > 0).length))}</div>
+      <div class="sec">${esc(t('army.profile.breakdown'))}</div><div class="pbars">${powerParts(pw)
+        .map(
+          (p) =>
+            `<div class="pb"><span>${esc(t(PART_KEY[p.key]))}</span><div class="tbar"><i style="width:${p.pct}%"></i></div><b>${fmtN(p.v)}</b></div>`,
+        )
+        .join('')}</div>`;
+}
+
+function gearTab(h: ScreenHost): string {
+  const c = h.city;
+  const A = c.army;
+  const Q = GAME_DATA.chief.gearQuality;
+  const sel = ui.gear;
+  const lv = A.gear[sel];
+  const q = Q[gearQuality(lv)]!;
+  const cost = gearCost(lv);
+  const G = GAME_DATA.chief.gear[sel]!;
+  const mult = G.stat === 'spd' ? ARMY.gear.spdMult : 1;
+  const stat = (L: number) => (L * ARMY.gear.statPerLevel * mult).toFixed(1);
+  const slots = GEAR_SLOTS.map((k) => {
+    const L = A.gear[k];
+    const col = L ? Q[gearQuality(L)]!.c : '#56697a';
+    return `<button class="gslot ${k === sel ? 'sel' : ''} ${L ? '' : 'empty'}" data-gs="${k}" style="--qc:${col}">${gearIcon(k, col, 34)}<b>${esc(GAME_DATA.chief.gear[k]!.name)}</b><small>${esc(L ? t('army.gear.lvQuality', { lvl: L, q: Q[gearQuality(L)]!.n }) : t('army.gear.notForged'))}</small></button>`;
+  }).join('');
+  const label = !lv
+    ? 'army.gear.forge'
+    : lv % ARMY.gear.qualityEvery === 0
+      ? 'army.gear.ascend'
+      : 'army.gear.upgrade';
+  const costs = cost
+    ? `<div class="costs"><span class="cost ${c.alloy >= cost.a ? '' : 'no'}">${ic('alloy')} ${fmtN(cost.a)}</span><span class="cost ${c.coal >= cost.c ? '' : 'no'}">${ic('coal')} ${fmtN(cost.c)}</span>${cost.g ? `<span class="cost ${c.gems >= cost.g ? '' : 'no'}">${ic('gem')} ${cost.g}</span>` : ''}</div><button class="btn ember sm" id="gUp">${esc(t(label))}</button>`
+    : `<p class="wc-sm">${esc(t('army.gear.max'))}</p>`;
+  const next = cost ? ` → +${stat(lv + 1)}%` : '';
+  return `<p class="sub">${esc(t('army.gear.sub'))}</p><div class="gear-grid">${slots}</div>
+      <div class="gdet" style="--qc:${q.c}">${gearIcon(sel, lv ? q.c : '#9ab3c7', 46)}<div class="grow"><h4>${esc(G.name)}${lv ? ' · ' + esc(t('city.lv', { lvl: lv })) : ''}</h4><p>${esc(t(STAT_KEY[G.stat]))} <b>+${stat(lv)}%</b>${next} · ${esc(t('army.gear.power', { n: lv * ARMY.gear.powPerLevel }))}</p>${costs}</div></div>`;
+}
+
+function petsTab(h: ScreenHost): string {
+  const c = h.city;
+  const A = c.army;
+  const now = c.now();
+  const cards = PET_IDS.map((id) => {
+    const P = GAME_DATA.pets[id];
+    const st = A.pets[id];
+    const L = st?.lv ?? 0;
+    const cd = st ? Math.max(0, st.readyAt - now) : 0;
+    const fc = petFeedCost(L);
+    const price = ARMY.pets.adoptGems[id];
+    const actions = st
+      ? `<div class="row"><button class="btn ghost sm" data-feed="${id}" ${L >= ARMY.pets.maxLevel || c.petFood < fc ? 'disabled' : ''}>${esc(t('army.pets.feed'))} · ${fc} ${icI('food')}</button><button class="btn ice sm" data-psk="${id}" ${cd > 0 ? 'disabled' : ''}>${esc(cd > 0 ? fmtT(cd / 1000) : t('army.pets.useSkill'))}</button></div>`
+      : `<p class="wc-sm">${esc(P.unlock)}</p>${price ? `<button class="btn ember sm" data-padopt="${id}">${esc(t('army.pets.adopt'))} · ${icI('gem')} ${price}</button>` : ''}`;
+    return `<div class="petc ${st ? '' : 'lock'}"><canvas data-pet="${id}" width="160" height="160"></canvas><b>${esc(P.name)}${st ? ' · ' + esc(t('city.lv', { lvl: L })) : ''}</b><small>${esc(P.passive)} +${(Math.max(1, L) * P.per).toFixed(1)}%</small><div class="psk"><b>${esc(P.skill)}</b> — ${esc(P.sd)}</div>${actions}</div>`;
+  }).join('');
+  return `<p class="sub">${esc(t('army.pets.sub', { n: fmtN(c.petFood) }))}</p><div class="pet-grid">${cards}</div>`;
+}
+
+function skinsTab(h: ScreenHost): string {
+  const A = h.city.army;
+  const cards = SKIN_IDS.map((id) => {
+    const k = GAME_DATA.skins[id];
+    const own = A.skins.includes(id);
+    const on = A.skin === id;
+    const btn = on
+      ? `<span class="pill2 good">${esc(t('army.skins.wearing'))}</span>`
+      : own
+        ? `<button class="btn ice sm" data-wear="${id}">${esc(t('army.skins.wear'))}</button>`
+        : ARMY.skins.giftOnly.includes(id)
+          ? `<button class="btn ember sm" data-fb="1" disabled>${esc(t('army.skins.firstTopUp'))}</button>`
+          : `<button class="btn ember sm" data-buysk="${id}">${icI('gem')} ${skinPrice(id)}</button>`;
+    return `<div class="skc ${on ? 'on' : ''}"><canvas data-skin="${id}" width="160" height="160"></canvas><b>${esc(k.name)}</b><small>${esc(k.bonus)}</small>${btn}</div>`;
+  }).join('');
+  return `<p class="sub">${esc(t('army.skins.sub'))}</p><div class="skin-grid">${cards}</div>`;
+}
+
+export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
+  const c = h.city;
+  ui.tab = tab ?? ui.tab;
+  const cur = ui.tab;
+  const body =
+    cur === 'me' ? meTab(h) : cur === 'gear' ? gearTab(h) : cur === 'pets' ? petsTab(h) : skinsTab(h);
+  const tabs = TABS.map(
+    (k) => `<button class="tab ${cur === k ? 'on' : ''}" data-pt="${k}">${esc(t(TAB_KEY[k]))}</button>`,
+  ).join('');
+  const html = `<div class="m-kicker">${esc(t('army.profile.kicker'))}</div><h2>${esc(chiefTitle(c.chiefName))}</h2><div class="tabs">${tabs}</div>${body}`;
+  h.modal.open(html, null, cur === 'pets' ? petCooldownTick(h) : null);
+  const reopen = () => h.modal.reopen(() => openProfile(h, cur));
+  for (const b of h.modal.all('[data-pt]')) b.onclick = () => openProfile(h, b.dataset.pt as ProfileTab);
+  const sv = h.modal.$('pfSave');
+  if (sv)
+    sv.onclick = () => {
+      const inp = h.modal.$('pfName') as HTMLInputElement | null;
+      if (!h.army.rename((inp?.value ?? '').trim().slice(0, 16))) return;
+      h.toast(t('army.toast.nameSaved'), 'good');
+      reopen();
+    };
+  for (const b of h.modal.all('[data-gs]'))
+    b.onclick = () => {
+      ui.gear = b.dataset.gs as GearSlotId;
+      reopen();
+    };
+  const gu = h.modal.$('gUp');
+  if (gu)
+    gu.onclick = () => {
+      const k = ui.gear;
+      const r = h.army.act<{ lvl: number }>({ t: 'gear.upgrade', slot: k });
+      if (!r) return;
+      const ascended = r.lvl > 1 && r.lvl % ARMY.gear.qualityEvery === 1;
+      h.sfx(ascended ? 'win' : 'done');
+      if (ascended)
+        h.banner(
+          GAME_DATA.chief.gear[k]!.name.toUpperCase(),
+          t('army.banner.ascended', { q: GAME_DATA.chief.gearQuality[gearQuality(r.lvl)]!.n }),
+          '',
+        );
+      reopen();
+    };
+  for (const b of h.modal.all('[data-feed]'))
+    b.onclick = () => {
+      if (h.army.act({ t: 'pets.feed', id: b.dataset.feed as PetId })) {
+        h.sfx('done');
+        reopen();
+      }
+    };
+  for (const b of h.modal.all('[data-psk]'))
+    b.onclick = () => {
+      const r = h.army.act<PetSkillResult>({ t: 'pets.skill', id: b.dataset.psk as PetId });
+      if (!r) return;
+      h.sfx('ult');
+      if (r.reward) h.toast(t('army.toast.forage', { r: itemsHtml(r.reward) }), 'good');
+      else if (r.warcry) h.toast(t('army.toast.warcry'), 'ember');
+      else h.toast(t('army.toast.tailwind'), 'good');
+      reopen();
+    };
+  for (const b of h.modal.all('[data-padopt]'))
+    b.onclick = () => {
+      const id = b.dataset.padopt as PetId;
+      if (!h.army.act({ t: 'pets.adopt', id })) return;
+      h.banner(GAME_DATA.pets[id].name.toUpperCase(), t('army.banner.petSub'), '');
+      h.sfx('win');
+      reopen();
+    };
+  for (const b of h.modal.all('[data-wear]'))
+    b.onclick = () => {
+      if (h.army.act({ t: 'skins.wear', id: b.dataset.wear as SkinId })) {
+        h.sfx('done');
+        reopen();
+      }
+    };
+  for (const b of h.modal.all('[data-buysk]'))
+    b.onclick = () => {
+      const id = b.dataset.buysk as SkinId;
+      if (!h.army.act({ t: 'skins.buy', id })) return;
+      h.banner(GAME_DATA.skins[id].name.toUpperCase(), t('army.banner.skinSub'), '');
+      h.sfx('win');
+      reopen();
+    };
+}
+
+/** Re-render the pets tab when a skill comes off cooldown. */
+function petCooldownTick(h: ScreenHost): () => void {
+  const ready = () => PET_IDS.filter((id) => (h.city.army.pets[id]?.readyAt ?? 0) <= h.city.now()).join(',');
+  let last = ready();
+  return () => {
+    const now = ready();
+    if (now !== last) {
+      last = now;
+      h.modal.reopen(() => openProfile(h, 'pets'));
+      return;
+    }
+    for (const b of h.modal.all('[data-psk][disabled]')) {
+      const st = h.city.army.pets[b.dataset.psk as PetId];
+      if (st) b.textContent = fmtT(Math.max(0, st.readyAt - h.city.now()) / 1000);
+    }
+  };
+}

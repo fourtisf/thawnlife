@@ -9,7 +9,17 @@
  *   and gathering stay authoritative for feel until the next full resync).
  */
 import { CITY } from '@thawline/content';
-import { HX, HY, coalCapacity, countWarm, unpackWarm, type SyncPayload } from '@thawline/shared';
+import {
+  HX,
+  HY,
+  coalCapacity,
+  countWarm,
+  unpackWarm,
+  type ArmyData,
+  type ArmyWire,
+  type HeroId,
+  type SyncPayload,
+} from '@thawline/shared';
 import { createPylon } from '../sim/actions';
 import type { City } from '../sim/city';
 import { applyResearch, equipHero, spawnWorker, startStorm } from '../sim/systems';
@@ -144,13 +154,16 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
   }
   syncSpots(c, s, now, deep);
 
-  // ---------------------------------------------------------------- heroes
-  c.heroes = new Set(s.heroes.map((h) => h.heroId));
+  // ---------------------------------------------------------------- heroes and army
+  c.petFood = s.inventory.petFood;
+  c.chiefName = s.player.name;
+  c.army = fromWire(s.army);
   // the pod hero joins when the client's pod-cracking animation ends (it announces the hero)
-  if (s.spots.pod[1] && c.pod.found && !c.pod.opened) c.heroes.delete(CITY.pod.hero);
-  const lead = s.leaderHeroId && c.heroes.has(s.leaderHeroId) ? s.leaderHeroId : null;
+  if (s.spots.pod[1] && c.pod.found && !c.pod.opened) holdPodHero(c);
+  const lead = c.army.leader;
   if (lead && c.hero !== lead) equipHero(c, lead);
   else if (!lead && c.hero) c.hero = null;
+  c.armyT = 0;
 
   // ---------------------------------------------------------------- survivors
   syncSurvivors(c, s, now, deep);
@@ -164,6 +177,22 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
   if (deep)
     for (const b of Object.values(c.B))
       if (b.built && b.id !== 'furnace' && b.kind !== 'tower') b.frozen = !c.isWarm(b.x, b.y - 6);
+}
+
+/** The wire army without its derived fields; `xpBase` is server bookkeeping (local XP is off). */
+export function fromWire(w: ArmyWire): ArmyData {
+  const { banner: _b, bannerEndsAt: _e, energyCap: _c, power: _p, ...rest } = w;
+  return { ...(JSON.parse(JSON.stringify(rest)) as Omit<ArmyData, 'xpBase'>), xpBase: null };
+}
+
+function holdPodHero(c: City): void {
+  const id = CITY.pod.hero as HeroId;
+  const A = c.army;
+  const h = A.heroes[id];
+  if (!h || h.stars <= 0) return;
+  h.stars = 0;
+  A.team = A.team.filter((x) => x !== id);
+  if (A.leader === id) A.leader = null;
 }
 
 function toResQ(q: NonNullable<SyncPayload['resQ']>): ResearchQueue {

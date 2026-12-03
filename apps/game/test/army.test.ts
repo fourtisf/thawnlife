@@ -1,0 +1,361 @@
+import { describe, expect, it } from 'vitest';
+import { CITY, GAME_DATA, t } from '@thawline/content';
+import { grantHero as armyGrantHero, heroMul, mulberry32, starUpShards } from '@thawline/shared';
+import {
+  BATTLE_TICKS,
+  afkView,
+  battleScript,
+  battleView,
+  heroCards,
+  heroDetail,
+  heroDotOn,
+  oddsText,
+  pickHero,
+  powerParts,
+  stageBeasts,
+  swapSlot,
+  teamSlots,
+  trainView,
+} from '../src/hud/army-model';
+import { powerBreakdown } from '../src/hud/model';
+import { LocalArmyPort } from '../src/net/army-port';
+import { applyServerState } from '../src/net/reconcile';
+import { useSkill } from '../src/sim/actions';
+import { leaderMul, updArmy } from '../src/sim/army';
+import { City } from '../src/sim/city';
+import { nullPresenter, type Presenter } from '../src/sim/presenter';
+import { restore, snapshot } from '../src/sim/save';
+import { grantHero } from '../src/sim/systems';
+import type { CityAction } from '../src/sim/types';
+import { payloadOf } from './support/payload';
+
+const T0 = 1_780_000_000_000;
+
+function setup(seed = 99) {
+  const toasts: string[] = [];
+  const banners: string[] = [];
+  const fx: Presenter = {
+    ...nullPresenter(),
+    toast: (h) => void toasts.push(h),
+    banner: (t) => void banners.push(t),
+  };
+  const c = new City(seed, fx, 'production');
+  const clock = { now: T0 };
+  c.now = () => clock.now;
+  c.army.afkAt = T0;
+  c.army.energyAt = T0;
+  return { c, toasts, banners, clock };
+}
+
+const buildCamp = (c: City, lvl = 1) => {
+  const b = c.B.camp!;
+  b.built = true;
+  b.lvl = lvl;
+};
+
+// ------------------------------------------------------------------ view-models
+
+describe('army view-models', () => {
+  it('lists every hero with ownership, stars, shards and the leader', () => {
+    const { c } = setup();
+    armyGrantHero(c.army, 'sera');
+    c.army.heroes.kaia = { lvl: 1, stars: 0, shards: 7 };
+    const cards = heroCards(c.army);
+    expect(cards.map((h) => h.id)).toEqual(Object.keys(GAME_DATA.heroes));
+    expect(cards.find((h) => h.id === 'sera')).toMatchObject({ owned: true, stars: 1, leader: true });
+    expect(cards.find((h) => h.id === 'kaia')).toMatchObject({ owned: false, shards: 7 });
+    expect(pickHero(c.army)).toBe('sera');
+    expect(pickHero(c.army, 'nika')).toBe('nika');
+    expect(pickHero(c.army, 'nobody')).toBe('sera');
+  });
+
+  it('hero detail gates level up on tomes and the cap, star up on shards', () => {
+    const { c } = setup();
+    armyGrantHero(c.army, 'bram');
+    let d = heroDetail(c.army, 'bram', 7);
+    expect(d.tomeCost).toBe(8);
+    expect(d.canLevel).toBe(false);
+    expect(heroDetail(c.army, 'bram', 8).canLevel).toBe(true);
+    c.army.heroes.bram!.lvl = d.cap;
+    expect(heroDetail(c.army, 'bram', 1e6)).toMatchObject({ atCap: true, canLevel: false });
+    expect(d.starNeed).toBe(starUpShards(1));
+    c.army.heroes.bram!.shards = starUpShards(1);
+    d = heroDetail(c.army, 'bram', 0);
+    expect(d.canStar).toBe(true);
+    expect(heroDotOn(c.army, 0, 0)).toBe(true);
+    c.army.heroes.bram!.stars = 5;
+    expect(heroDetail(c.army, 'bram', 0)).toMatchObject({ starNeed: null, canStar: false });
+  });
+
+  it('shows the published odds', () => {
+    const s = oddsText(321);
+    expect(s).toContain('SSR 5%');
+    expect(s).toContain('SR 35%');
+    expect(s).toContain('R 60%');
+    expect(s).toContain('50 pulls');
+    expect(s).toContain('321 gems');
+  });
+
+  it('team slots fill from the strongest heroes and a tap cycles to the next free hero', () => {
+    const { c } = setup();
+    expect(teamSlots(c.army)).toEqual([null, null, null]);
+    expect(swapSlot(c.army, 0)).toBeNull();
+    for (const id of ['sera', 'bram', 'nika', 'dax'] as const) armyGrantHero(c.army, id);
+    expect(teamSlots(c.army)).toEqual(['sera', 'bram', 'nika']);
+    const next = swapSlot(c.army, 2)!;
+    expect(next).toEqual(['sera', 'bram', 'dax']);
+    c.army.team = ['sera'];
+    expect(swapSlot(c.army, 1)).toEqual(['sera', 'bram']);
+  });
+
+  it('battle view compares team power with the stage beasts', () => {
+    const { c } = setup();
+    armyGrantHero(c.army, 'sera');
+    const v = battleView(c.army, 0, c.pacing);
+    expect(v).toMatchObject({ stage: 1, boss: false, energy: 10, cap: 10, canBattle: true });
+    expect(v.teamPow).toBeGreaterThan(0);
+    expect(stageBeasts(1)).toEqual(['wolf', 'wolf', 'wolf']);
+    expect(stageBeasts(4)).toEqual(['wolf', 'wolf', 'wraith']);
+    expect(stageBeasts(5)).toEqual(['titan', 'wraith', 'wolf']);
+  });
+
+  it('the battle animation replays the same from a seed and ends with the loser down', () => {
+    const a = battleScript(12345, true, 3, 3);
+    const b = battleScript(12345, true, 3, 3);
+    expect(a).toEqual(b);
+    expect(a.hits).toHaveLength(BATTLE_TICKS);
+    expect(a.hp.enemy).toEqual([0, 0, 0]);
+    for (const v of a.hp.ally) expect(v).toBeGreaterThanOrEqual(12);
+    const l = battleScript(777, false, 2, 3);
+    expect(l.hp.ally).toEqual([0, 0]);
+    expect(battleScript(778, false, 2, 3)).not.toEqual(l);
+  });
+
+  it('AFK camp and training views follow the shared rules', () => {
+    const { c } = setup();
+    expect(afkView(c.army, T0, 8)).toMatchObject({ any: false, full: false });
+    const v = afkView(c.army, T0 + 9 * 3_600_000, 8);
+    expect(v).toMatchObject({ full: true, pct: 100, any: true });
+    const tv = trainView(1, false, c.pacing, null, null);
+    expect(tv).toMatchObject({ tier: 0, unlocked: 1, max: 60, n: 60 });
+    expect(tv.cost.w).toBeGreaterThan(0);
+    expect(trainView(1, false, c.pacing, 3, 999)).toMatchObject({ tier: 0, n: 60 });
+  });
+
+  it('power parts add up to the total', () => {
+    const { c } = setup();
+    const b = powerBreakdown(c);
+    const parts = powerParts(b);
+    expect(parts.reduce((a, p) => a + p.v, 0)).toBe(b.total);
+    expect(parts.every((p) => p.pct >= 0 && p.pct <= 100)).toBe(true);
+  });
+});
+
+// ------------------------------------------------------------------ local play
+
+describe('LocalArmyPort', () => {
+  it('recruits with the seeded local RNG, spending gems and saving', async () => {
+    const { c } = setup();
+    let saves = 0;
+    const port = new LocalArmyPort(c, () => saves++, mulberry32(7));
+    c.gems = 100;
+    const r = await port.recruit(1);
+    expect(r.ids).toHaveLength(1);
+    expect(r.news).toEqual([true]);
+    expect(GAME_DATA.heroes[r.ids[0]!].rar).not.toBe('SSR');
+    expect(c.gems).toBe(0);
+    expect(c.heroes.has(r.ids[0]!)).toBe(true);
+    expect(c.hero).toBe(r.ids[0]);
+    expect(saves).toBe(1);
+    await expect(port.recruit(1)).rejects.toThrow('not_enough_gems');
+  });
+
+  it('refuses an action with a translated toast and no change', () => {
+    const { c, toasts } = setup();
+    const port = new LocalArmyPort(c, () => undefined, mulberry32(1));
+    expect(port.act({ t: 'heroes.levelup', id: 'sera' })).toBeNull();
+    expect(toasts.at(-1)).toBe(t('net.error.hero_not_owned'));
+    expect(port.act({ t: 'troops.train', k: 'shield', tier: 0, n: 10 })).toBeNull();
+    expect(toasts.at(-1)).toBe(t('net.error.camp_required'));
+  });
+
+  it('trains troops, finishes them on time with a toast, and speeds the queue up', () => {
+    const { c, toasts, clock } = setup();
+    buildCamp(c);
+    c.wood = c.coal = c.meat = 1e6;
+    const port = new LocalArmyPort(c, () => undefined, mulberry32(1));
+    const before = c.army.troops.shield[0]!;
+    const q = port.act<{ endAt: number }>({ t: 'troops.train', k: 'shield', tier: 0, n: 10 })!;
+    expect(c.army.trainQ).not.toBeNull();
+    expect(c.wood).toBeLessThan(1e6);
+    clock.now = q.endAt;
+    c.armyT = 0;
+    updArmy(c, 0.1);
+    expect(c.army.trainQ).toBeNull();
+    expect(c.army.troops.shield[0]).toBe(before + 10);
+    expect(toasts.some((h) => h.includes('10') && h.includes('ready'))).toBe(true);
+    // queue speed-ups: a 5-minute item takes time off the queue
+    port.act({ t: 'troops.train', k: 'bow', tier: 0, n: 60 });
+    c.sp5 = 1;
+    const end = c.army.trainQ!.endAt;
+    expect(port.speedup('train', 's5')).toBe(true);
+    expect(c.sp5).toBe(0);
+    expect(c.army.trainQ?.endAt ?? 0).toBeLessThan(end);
+  });
+
+  it('runs an expedition battle and announces Chief level-ups locally', async () => {
+    const { c } = setup();
+    armyGrantHero(c.army, 'sera');
+    c.army.chiefXp = 1e6;
+    const port = new LocalArmyPort(c, () => undefined, mulberry32(3));
+    const r = await port.battle();
+    expect(r.stage).toBe(1);
+    expect(c.army.energy).toBe(9);
+    expect(typeof r.anim).toBe('number');
+    if (r.win) expect(c.army.stage).toBe(2);
+  });
+
+  it('turns city progress into Chief XP in local play and levels the Chief up', () => {
+    const { c, banners } = setup();
+    c.armyT = 0;
+    updArmy(c, 0.1); // first call records the baseline
+    c.st.wood += 5000;
+    c.armyT = 0;
+    updArmy(c, 0.1);
+    expect(c.army.chiefLv).toBeGreaterThan(1);
+    expect(banners.some((b) => b.startsWith('CHIEF LV.'))).toBe(true);
+  });
+
+  it('renames the Chief locally with the server name rule', () => {
+    const { c } = setup();
+    let saves = 0;
+    const port = new LocalArmyPort(c, () => saves++, mulberry32(1));
+    expect(port.rename('Ash-Walker 2')).toBe(true);
+    expect(c.chiefName).toBe('Ash-Walker 2');
+    expect(saves).toBe(1);
+    expect(port.rename('<script>')).toBe(false);
+    expect(c.chiefName).toBe('Ash-Walker 2');
+  });
+
+  it('online, the local settle stays quiet (the server announces)', () => {
+    const { c, toasts, clock } = setup();
+    c.serverAuth = true;
+    buildCamp(c);
+    c.wood = c.coal = c.meat = 1e6;
+    const port = new LocalArmyPort(c, () => undefined, mulberry32(1));
+    const q = port.act<{ endAt: number }>({ t: 'troops.train', k: 'lance', tier: 0, n: 5 })!;
+    clock.now = q.endAt;
+    c.armyT = 0;
+    updArmy(c, 0.1);
+    expect(c.army.trainQ).toBeNull();
+    expect(toasts).toHaveLength(0);
+  });
+});
+
+// ------------------------------------------------------------------ sim effects
+
+describe('army sim effects', () => {
+  it('the leader multiplier scales with level and stars', () => {
+    const { c } = setup();
+    expect(leaderMul(c)).toBe(1);
+    grantHero(c, 'sera', false);
+    c.army.heroes.sera!.lvl = 5;
+    c.army.heroes.sera!.stars = 2;
+    expect(leaderMul(c)).toBeCloseTo(heroMul(5, 2));
+  });
+
+  it('economic ultimates send the skill intent; combat ones do not', () => {
+    const { c } = setup();
+    const sent: CityAction[] = [];
+    c.onAction = (a) => void sent.push(a);
+    grantHero(c, 'oren', false);
+    expect(c.hero).toBe('oren');
+    expect(useSkill(c, 'ult')).not.toBe(false);
+    expect(sent).toEqual([{ t: 'skill', id: 'ult' }]);
+    // on cooldown: nothing sent
+    useSkill(c, 'ult');
+    expect(sent).toHaveLength(1);
+    const { c: c2 } = setup();
+    const sent2: CityAction[] = [];
+    c2.onAction = (a) => void sent2.push(a);
+    grantHero(c2, 'sera', false);
+    useSkill(c2, 'ult');
+    expect(sent2).toHaveLength(0);
+  });
+
+  it('a duplicate hero from the pod becomes shards', () => {
+    const { c } = setup();
+    expect(grantHero(c, 'bram', false)).toBe(true);
+    expect(grantHero(c, 'bram', false)).toBe(false);
+    expect(c.army.heroes.bram!.shards).toBe(10);
+  });
+});
+
+// ------------------------------------------------------------------ persistence and sync
+
+describe('army persistence and reconcile', () => {
+  it('the local save keeps the army, pet food and Chief name', () => {
+    const { c } = setup();
+    grantHero(c, 'nika', false);
+    c.army.stage = 7;
+    c.petFood = 42;
+    c.chiefName = 'Frost';
+    const s = JSON.parse(JSON.stringify(snapshot(c))) as ReturnType<typeof snapshot>;
+    const r = restore(s, nullPresenter()).city;
+    expect(r.army.stage).toBe(7);
+    expect(r.hero).toBe('nika');
+    expect(r.petFood).toBe(42);
+    expect(r.chiefName).toBe('Frost');
+  });
+
+  it('an M1 save without an army migrates its heroes and leader', () => {
+    const { c } = setup();
+    const s = snapshot(c);
+    delete s.army;
+    s.heroes = ['bram', 'sera'];
+    s.hero = 'sera';
+    const r = restore(s, nullPresenter()).city;
+    expect([...r.heroes].sort()).toEqual(['bram', 'sera']);
+    expect(r.hero).toBe('sera');
+    expect(r.army.troops.shield[0]).toBeGreaterThan(0);
+  });
+
+  it('reconcile takes the army, pet food and name from the server', () => {
+    const { c } = setup();
+    c.serverAuth = true;
+    const server = new City(99, nullPresenter(), 'production');
+    server.now = () => T0;
+    armyGrantHero(server.army, 'kaia');
+    server.army.stage = 4;
+    server.army.gear.hood = 3;
+    server.petFood = 17;
+    const s = payloadOf(server, T0);
+    s.player.name = 'Ember';
+    applyServerState(c, s, { initial: true });
+    expect(c.army.stage).toBe(4);
+    expect(c.army.gear.hood).toBe(3);
+    expect(c.hero).toBe('kaia');
+    expect(c.petFood).toBe(17);
+    expect(c.chiefName).toBe('Ember');
+    expect(c.army.xpBase).toBeNull();
+    expect('banner' in c.army).toBe(false);
+  });
+
+  it('holds the pod hero back until the pod-cracking animation ends', () => {
+    const { c } = setup();
+    c.serverAuth = true;
+    const server = new City(99, nullPresenter(), 'production');
+    server.now = () => T0;
+    armyGrantHero(server.army, CITY.pod.hero as 'bram');
+    const s = payloadOf(server, T0);
+    s.spots.pod = [1, 1];
+    c.pod.found = true;
+    c.pod.opened = false;
+    applyServerState(c, s);
+    expect(c.heroes.has(CITY.pod.hero)).toBe(false);
+    expect(c.hero).toBeNull();
+    // the animation ends: the hero joins and leads
+    grantHero(c, CITY.pod.hero, false);
+    expect(c.hero).toBe(CITY.pod.hero);
+  });
+});

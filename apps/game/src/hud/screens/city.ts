@@ -179,7 +179,7 @@ export function openBuilding(h: ScreenHost, id: string): void {
   const rs = h.modal.$('bRes');
   if (rs) rs.onclick = () => h.openResearch();
   const tr = h.modal.$('bTrain');
-  if (tr) tr.onclick = () => h.comingSoon(t('city.feature.troops'));
+  if (tr) tr.onclick = () => h.openCamp();
   const fi = h.modal.$('bFish');
   if (fi) fi.onclick = () => h.comingSoon(t('city.feature.fishing'));
 }

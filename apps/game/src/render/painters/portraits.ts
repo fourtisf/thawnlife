@@ -4,6 +4,7 @@
  */
 import { GAME_DATA, type HeroId } from '@thawline/content';
 import { TAU, rr, type SpriteDef } from '../ctx';
+import { petPortrait, skinPortrait } from './army';
 import { skinPalette } from './skins';
 import type { SpriteAtlas } from './sprites';
 
@@ -343,7 +344,8 @@ export function sprCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, name: strin
 }
 
 /**
- * Paint every not-yet-painted `canvas[data-ic|data-hero|data-spr|data-beast]` under `root`
+ * Paint every not-yet-painted `canvas[data-ic|data-hero|data-spr|data-beast|data-pet|data-skin|data-chief]`
+ * under `root`
  * (prototype `fillIcons`). Painted canvases are marked with `data-done` and skipped next time.
  */
 export function fillIcons(root: ParentNode, atlas: SpriteAtlas): void {
@@ -359,4 +361,7 @@ export function fillIcons(root: ParentNode, atlas: SpriteAtlas): void {
   each('hero', (c, v) => heroPortrait(c, v));
   each('spr', (c, v) => sprCanvas(c, atlas, v));
   each('beast', (c, v) => beastPortrait(c, v));
+  each('pet', (c, v) => petPortrait(c, v));
+  each('skin', (c, v) => skinPortrait(c, v));
+  each('chief', (c, v) => chiefPortrait(c, v));
 }

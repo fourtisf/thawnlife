@@ -34,11 +34,16 @@ import {
   heatSources,
   heatSignature,
   initialWarm,
+  newArmy,
+  ownedHeroes,
+  questLater,
   recomputeHeat,
   survivorBeds,
   vipLevel,
+  type ArmyData,
   type CityLayout,
   type HeatField,
+  type HeroId,
   type HeatSource,
 } from '@thawline/shared';
 import type { Presenter } from './presenter';
@@ -112,6 +117,7 @@ export class City {
   sp5 = 0;
   sp60 = 0;
   alloy = 0;
+  petFood = 0;
   burnT = 0;
   feedT = 0;
   accW = 0;
@@ -141,8 +147,22 @@ export class City {
   readonly cdMax = { flare: CITY.skills.flare.cd, over: CITY.skills.over.cd, ult: CITY.skills.ult.cd };
 
   // progression
-  heroes = new Set<string>();
-  hero: string | null = null;
+  /** Heroes, troops, expedition, Chief level, gear, pets and skins (shared `ArmyData`). */
+  army: ArmyData = newArmy(Date.now());
+  /** Seconds until the next army settle (sim/army `updArmy`). */
+  armyT = 0;
+  chiefName = '';
+  /** Owned heroes (derived from the army). */
+  get heroes(): Set<string> {
+    return new Set<string>(ownedHeroes(this.army));
+  }
+  /** The leader hero: its passive applies to the city and its ultimate to the HERO button. */
+  get hero(): string | null {
+    return this.army.leader;
+  }
+  set hero(id: string | null) {
+    this.army.leader = id as HeroId | null;
+  }
   res: ResearchLevels = {
     axes: 0,
     pack: 0,
@@ -499,6 +519,7 @@ export class City {
     if (r.s5) this.sp5 += r.s5;
     if (r.s60) this.sp60 += r.s60;
     if (r.a) this.alloy += r.a;
+    if (r.pf) this.petFood += r.pf;
   }
 
   rebuildSolids(): void {
@@ -586,7 +607,13 @@ export function questMetric(c: City, i: number): number {
     case 'heroCount':
       return c.heroes.size;
     case 'maxStar':
-      return 1;
+      return Math.max(1, ...Object.values(c.army.heroes).map((h) => (h && h.stars > 0 ? h.stars : 1)));
+    case 'expeditionCleared':
+      return c.army.stage - 1;
+    case 'gearForged':
+      return Object.values(c.army.gear).some((v) => v > 0) ? 1 : 0;
+    case 'stat2':
+      return m.key === 'trained' ? c.army.counts.trained : 0;
     case 'freePylons':
       return c.pylons().filter((b) => b.id !== 'pylonA').length;
     case 'thawPct':
@@ -594,26 +621,16 @@ export function questMetric(c: City, i: number): number {
     case 'lawSigned':
       return c.laws.size;
     default:
-      // Systems that arrive in later milestones (alliance, expedition, colossus, troops, world map,
-      // gear, fishing, story) report 0 here; see `questAvailable`.
+      // Systems that arrive in later milestones (alliance, colossus, world map, fishing, story)
+      // report 0 here; see `questAvailable`.
       return 0;
   }
 }
 
-/** Quest metrics whose systems ship in later milestones; the HUD offers to skip them in M1. */
-export const LATER_MILESTONE_METRICS = new Set([
-  'inAlliance',
-  'expeditionCleared',
-  'colossusBestK',
-  'gearForged',
-  'storyExplored',
-  'stat2',
-  'maxStar',
-  'heroCount',
-]);
+/** False for quests whose system is not in the game yet (shared `questLater`, as the server). */
 export const questAvailable = (i: number): boolean => {
   const b = QUEST_BINDINGS[i];
-  return !!b && !LATER_MILESTONE_METRICS.has(b.metric.m);
+  return !!b && !questLater(b.metric);
 };
 
 export const GRID = { C, GW };

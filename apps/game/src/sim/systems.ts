@@ -15,7 +15,10 @@ import {
   cellAt,
   clamp,
   D2,
+  addShards,
+  bannerHero,
   deepMelted,
+  grantHero as armyGrantHero,
   formula,
   gatherMul,
   hopeStep,
@@ -28,7 +31,9 @@ import {
   stormDurationSec,
   stormReward,
   thawStep,
+  type HeroId,
 } from '@thawline/shared';
+import { leaderMul, updArmy } from './army';
 import { questAvailable, type City } from './city';
 import type { Chest, Coal, Den, Enemy, EnemyKind, Item, Tree, Worker } from './types';
 
@@ -61,6 +66,7 @@ export function updateCity(c: City, dt: number): void {
   updStorm(c, dt);
   updQuests(c, dt);
   updBuilds(c);
+  updArmy(c, dt);
   updHope(c, dt);
   for (const id in c.B) {
     const b = c.B[id]!;
@@ -74,6 +80,7 @@ export function updatePaused(c: City, dt: number): void {
   updHeat(c, dt);
   updThaw(c, dt);
   updBuilds(c);
+  updArmy(c, dt);
 }
 
 // ====================================================================== player
@@ -200,7 +207,7 @@ function updGather(c: City, dt: number): void {
     P.act = null;
     return;
   }
-  const mul = gatherMul(c.res.axes, c.hero === 'bram', false);
+  const mul = gatherMul(c.res.axes, c.hero === 'bram', c.army.skin === 'pine');
   const inp = Math.abs(P.vx) + Math.abs(P.vy) > G.inputCancelSpeed;
   const a = P.act;
   if (a) {
@@ -381,6 +388,7 @@ function openChest(c: City, ch: Chest): void {
   if (ch.big) {
     const g = irand(c, CH.big.gems[0], CH.big.gems[1]);
     c.grant({ g, t: CH.big.tomes, s5: CH.big.s5 });
+    addShards(c.army, bannerHero(c.now(), c.pacing.bannerRotationSec), CH.big.bannerShards);
     txt = tr('sim.float.chestBig', { g, t: CH.big.tomes });
   } else {
     const g = irand(c, CH.small.gems[0], CH.small.gems[1]);
@@ -463,7 +471,7 @@ function updHeroPower(c: City, dt: number): void {
     x: P.x + dir * 13,
     y: P.y - 50,
     tgt: best,
-    dmg: T.baseDmg + c.res.torch + (h?.dmg ? h.dmg * T.heroDmgFrac : 0),
+    dmg: T.baseDmg + c.res.torch + (h?.dmg ? h.dmg * leaderMul(c) * T.heroDmgFrac : 0),
     col: h?.proj ? hexToRgb(h.proj) : '255,170,90',
     spd: T.boltSpeed,
     l: 1.4,
@@ -1064,11 +1072,9 @@ function updIces(c: City, dt: number): void {
 }
 
 export function grantHero(c: City, id: string, announce: boolean): boolean {
-  const isNew = !c.heroes.has(id);
-  if (isNew) {
-    c.heroes.add(id);
-    if (!c.hero) equipHero(c, id);
-  }
+  const hadLeader = !!c.hero;
+  const isNew = armyGrantHero(c.army, id as HeroId);
+  if (isNew && !hadLeader) equipHero(c, id);
   if (announce) {
     const name = GAME_DATA.heroes[id as keyof typeof GAME_DATA.heroes]?.name ?? id;
     c.fx.banner(

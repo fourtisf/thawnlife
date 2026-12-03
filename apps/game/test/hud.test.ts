@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_DATA, QUEST_BINDINGS } from '@thawline/content';
-import { HX, HY } from '@thawline/shared';
-import { City, LATER_MILESTONE_METRICS } from '../src/sim/city';
+import { HX, HY, questLater, troopPow } from '@thawline/shared';
+import { City } from '../src/sim/city';
 import { nullPresenter } from '../src/sim/presenter';
 import { canSkipQuest, skipQuest } from '../src/sim/quests-extra';
 import { costHtml, esc, fmtN, fmtT, rewardHtml } from '../src/hud/format';
@@ -11,6 +11,7 @@ import {
   dayPhaseKey,
   guideTarget,
   power,
+  powerBreakdown,
   questView,
   temperature,
   timerChips,
@@ -61,7 +62,7 @@ describe('quest skip (later-milestone systems)', () => {
     expect(canSkipQuest(c)).toBe(false);
     expect(skipQuest(c)).toBe(false);
     expect(c.quest).toBe(0);
-    const later = QUEST_BINDINGS.findIndex((b) => LATER_MILESTONE_METRICS.has(b.metric.m));
+    const later = QUEST_BINDINGS.findIndex((b) => questLater(b.metric));
     expect(later).toBeGreaterThan(0);
     c.quest = later;
     expect(canSkipQuest(c)).toBe(true);
@@ -141,12 +142,18 @@ describe('hud values', () => {
     expect(dayPhaseKey(0.5)).toBe('hud.phase.night');
     expect(dayPhaseKey(0.75)).toBe('hud.phase.dawn');
   });
-  it('power counts furnace, buildings, survivors and warm cells', () => {
+  it('power is the shared breakdown: buildings, troops, heroes, gear, pets, Chief and land', () => {
     const c = city();
     const built = Object.values(c.B)
       .filter((b) => b.built && b.kind !== 'furnace')
       .reduce((a, b) => a + 450 * b.lvl, 0);
-    expect(power(c)).toBe(1200 * c.furnace.lvl + built + Math.floor(c.warmN * 1.5) + 200);
+    const b = powerBreakdown(c);
+    expect(b.buildings).toBe(1200 * c.furnace.lvl + built);
+    expect(b.land).toBe(c.workers.length * 150 + Math.floor(c.warmN * 1.5));
+    expect(b.troops).toBe(troopPow(c.army.troops));
+    expect(b.troops).toBeGreaterThan(0);
+    expect(b.chief).toBe(200);
+    expect(power(c)).toBe(b.buildings + b.troops + b.heroes + b.gear + b.pets + b.chief + b.land);
   });
   it('context building is the furnace when standing at it', () => {
     const c = city();

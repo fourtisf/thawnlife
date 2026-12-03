@@ -263,12 +263,88 @@ rally, M5), `bad_target`, `node_depleted`, `beast_gone`, `dig_gone`, `need_scout
 `needs_furnace`, `march_not_found`, `already_returning`, `story_done`, `story_not_ready`,
 `no_bait`, `no_cast`, `cast_expired`, `too_fast`, `hut_required`, `view_too_big`.
 
+## Alliance (M5)
+
+Rules live in the shared alliance module (`packages/shared/src/alliance`); the server persists them
+(`apps/server/src/game/alliance.ts`, `rally.ts`). Alliances belong to a state, and only cities of
+that state can join. Membership: R5 leader, R4 officers, R1–R3 members, 50 members at most.
+
+**`SyncPayload.alliance`** (`AllianceSync`): membership (`id`, `tag`, `name`, `rank`), tech levels
+(`tech`, zeros outside an alliance), donations (`don`, `donAt`, `donMax`, `donRegenSec`), unclaimed
+`gifts`, requests I can help (`helpable`) and when HELP ALL is ready (`helpReadyAt`), my open
+requests (`myHelps`), rallies today (`rallies: { today, limit }`, limit null = unlimited),
+`joinedOnce`, and the Frost Colossus (`colossus: { n, at, best, cap }`).
+
+| Method | Path                    | Body                                      | Result                                                                                                                                            |
+| ------ | ----------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/alliance/list`        | query `q` (tag or name, optional)         | `{ alliances: AllianceSummary[] }`: the state's alliances, strongest first (50 at most).                                                          |
+| GET    | `/alliance/me`          | –                                         | `AllianceMeBody`: `{ alliance, members, helps, rallies }` (nulls and empty lists outside an alliance). No city lock.                              |
+| POST   | `/alliance/create`      | `{ tag, name, desc?, lang? }` + key       | `AllianceResultBody` `{ alliance, gems? }`. The first membership ever pays 50 gems once (founding or joining).                                    |
+| POST   | `/alliance/join`        | `{ id }` + key                            | `AllianceResultBody` `{ alliance, gems? }`.                                                                                                       |
+| POST   | `/alliance/leave`       | – (optional key)                          | `{ alliance: null, disbanded? }`. A leaving leader hands R5 to the strongest member; the last member out disbands it.                             |
+| POST   | `/alliance/kick`        | `{ playerId }`                            | `AllianceMeBody`. R4+ removes lower ranks.                                                                                                        |
+| POST   | `/alliance/rank`        | `{ playerId, rank }`                      | `AllianceMeBody`. Leader only; rank 5 hands over the leadership (the old leader becomes R4).                                                      |
+| GET    | `/alliance/chat`        | query `before` (message id, optional)     | `ChatPageBody` `{ messages, more }`, newest last, 50 per page. System lines have `from: null`, an i18n `key` and `params`.                        |
+| POST   | `/alliance/chat`        | `{ text }`                                | `{ message: ChatWire }` (not an intent: no city lock). The socket also takes `{ "type": "chat", "text": "…" }`. 120 characters; 5 lines per 10 s. |
+| POST   | `/alliance/help`        | – + key                                   | `HelpAllResultBody` `{ helped, gems, coins }`: one help on every member request I have not helped yet. 60 s cooldown.                             |
+| POST   | `/alliance/gifts/claim` | – + key                                   | `GiftClaimResultBody` `{ n, reward }`: opens every waiting gift (10–30 gems each, a 5-min speed-up at 50%).                                       |
+| POST   | `/alliance/donate`      | `{ tech }` + key                          | `DonateResultBody` `{ tech, wood, coins, levelUp, techs }`.                                                                                       |
+| POST   | `/alliance/shop`        | `{ id }` + key                            | `AllianceShopResultBody` `{ id, reward, shieldUntil }`. Paid in alliance coins; `sh` is a 2 h Peace Shield.                                       |
+| POST   | `/rally/start`          | `{ tid, n, hero? }` + key                 | `RallyResultBody` `{ rally, march }`. `tid` is the titan (`"sx.sy.titan"`).                                                                       |
+| POST   | `/rally/join`           | `{ id, n, hero? }` + key                  | `RallyResultBody`.                                                                                                                                |
+| POST   | `/march/recall`         | `{ id }` of a rally march still gathering | `{ march }`: the troops come home at once; the leader's recall cancels the rally for everyone. After the gather: `rally_marching`.                |
+| POST   | `/colossus/finish`      | `{ n, dmg }` + key                        | `ColossusFinish` `{ n, dmg, clamped, tier, reward, best }`.                                                                                       |
+
+"key" = `Idempotency-Key` header, required (400 `idempotency_required` without it).
+
+**Help requests.** A build or research that starts while the player is in an alliance asks for help
+(+10 alliance coins, at most 100 a day). Helpers only increment the request row; the owner's next
+transaction applies the cuts before its tick (each help: 5% of the timer's total, +2% per Mutual
+Aid level, at least 10 s), and a timer job ticks the owner right away. No transaction locks
+another player's city. A timer that finishes or is sped up closes or updates its request. HELP ALL
+pays 1 gem per request helped and 10 coins, up to 60 helps a day; helping past the cap still works.
+
+**Rallies.** The leader's troops wait for the gather (`pacing.rallyGatherSec`: 60 s in production),
+then every member's troops reach the titan together at the leader's travel time and come home at
+their own speed. The battle runs once, under the `Rally` row lock and then the titan's object lock,
+in whichever member's transaction reaches the arrival first (a request or a march job). Every
+member's city applies the stored result to its own march: its share of the losses (wounded to the
+infirmary), a report mail (`mail.report.rally.title`, `report.kind = 'rally'`) and the tier reward
+on return. A kill levels the titan up at full HP and sends every member one gift. Rallies started
+or joined count against `pacing.titanRalliesPerDay` (3 in production); leaving while gathering
+gives the rally back.
+
+**Frost Colossus.** The schedule is per city: armed once the quest chain reaches quest 11 (the first
+fight starts at most 240 s later), each fight lasts 60 s, then `pacing.colossusIntervalSec`
+follows (4 h in production). The client fights it and reports its damage. The server accepts a
+finish from 5 s before the end to 120 s after it, caps the damage at `colossus.cap` (everything the
+city could deal at its fastest), grants the tier reward once and keeps the best damage (the
+alliance board). A missed fight rolls over.
+
+**Lock order:** the player's City row → march objects → the Alliance row → help requests and rallies
+→ the titan's object. Messages for other players are sent after commit.
+
+Audit rows: `alliance.create`, `alliance.join`, `alliance.firstJoin`, `alliance.leave`,
+`alliance.kick`, `alliance.rank`, `alliance.donate`, `alliance.shop`, `alliance.shop.item`,
+`alliance.help`, `alliance.helpRequest`, `alliance.gifts` (count and seed), `rally.start` /
+`rally.join` (seed, troops, hero), `rally.leave`, `colossus.finish`, `colossus.damage` (sent,
+accepted, clamped, tier). Rally loot is audited with the march's return (`world.march`).
+
+Alliance errors answer **409**: `not_in_alliance`, `already_in_alliance`, `alliance_gone`,
+`alliance_full`, `wrong_state`, `bad_tag`, `bad_alliance_name`, `tag_taken`, `name_taken`,
+`not_allowed`, `not_member`, `bad_rank`, `chat_empty`, `chat_rate`, `help_cooldown`,
+`nothing_to_help`, `no_gifts`, `no_donations`, `not_enough_wood`, `tech_max`, `bad_tech`,
+`bad_item`, `not_enough_coins`, `rally_limit`, `rally_exists`, `rally_gone`, `rally_closed`,
+`already_in_rally`, `rally_marching`, `not_titan`, `colossus_locked`, `colossus_live`,
+`colossus_gone`, `bad_damage`.
+
 ## WebSocket `/ws?token=<accessToken>`
 
 Browsers cannot set headers on a WebSocket, so the access token goes in the query. A bad token
 closes the socket with code **4401**; the client refreshes its token and reconnects. Send the
 text frame `ping` to get `{ type: 'pong', serverNow }`; the client does this every 25 s through
-proxies. Messages (`PushMessage`):
+proxies. The socket also takes alliance chat lines, `{ "type": "chat", "text": "…" }`; a
+refused line answers `{ type: 'error', code }`. Messages (`PushMessage`):
 
 | `type`                                                     | When                                                                     |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -279,6 +355,11 @@ proxies. Messages (`PushMessage`):
 | `survivor.rescued`, `quest.done`, `furnace.out`, `offline` | City events from a tick.                                                 |
 | `march.updated` / `march.done`                             | A march changed stage (`why` when it turned back) / came home with loot. |
 | `report.new`, `story.found`, `mail.new`                    | A battle report was mailed, scouts found a chapter, a new mail arrived.  |
+| `alliance.chat`                                            | A chat line (`{ message: ChatWire }`), including my own.                 |
+| `alliance.help`                                            | Members helped my timers (`{ from, n }`); a re-sync shows the cut.       |
+| `alliance.updated`                                         | Membership, rank or tech changed (`reason`).                             |
+| `alliance.gift`                                            | Gifts arrived (`{ n }`).                                                 |
+| `rally.updated`                                            | A rally started, changed members, was cancelled or resolved.             |
 
 Fan-out uses Redis pub/sub (`thaw:p:<playerId>`) across API instances, or an in-process hub when
 `REDIS_URL` is empty.
@@ -310,4 +391,5 @@ Codes by area:
   `not_enough_alloy`, `not_enough_pet_food`, `pet_locked`, `pet_owned`, `pet_not_owned`,
   `pet_max_level`, `skin_owned`, `skin_not_owned`, `skin_gift_only`; `idempotency_required` (400).
 - **World (409):** see [World map](#world-map-m4).
+- **Alliance (409):** see [Alliance](#alliance-m5).
 - **Generic:** `bad_request`, `rate_limited`, `internal`.

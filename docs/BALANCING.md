@@ -175,7 +175,7 @@ the tests use the same numbers.
   28% chance of an artifact. Back after 600 s.
 - **Ice Titan.**
   - HP `400,000 · 1.8^(lv−1)`. Army `5000 · 1.6^(lv−1)` (shield-heavy, tier 4).
-  - Rallies arrive in M5.
+  - Rallied by alliances (M5, below).
 - **Frontier story.**
   - Five chapters at Furnace 1–5.
   - Scouts bring 10 tokens. A choice gives 120 XP and 30 tokens, plus its own effect (GAME_DATA
@@ -192,6 +192,40 @@ the tests use the same numbers.
   - Bite after 1.4–3.8 s, a 0.95 s hook window. Reel from 40%: +40%/s in the zone, −15%/s
     outside, so the fastest catch is 1.5 s after the bite.
   - Rare+ fish: an 18% artifact chance (Log, Key, Fang).
+
+## Alliance (M5)
+
+The tuning lives in `packages/content/src/alliance.ts` (`ALLIANCE`); GAME_DATA holds the tech and
+shop tables. Pacing adds `rallyGatherSec` and `colossusIntervalSec`. The shared alliance module
+reads them, so the server, local mode and the tests use the same numbers.
+
+- **Membership.** 50 members. Founding is free (`createCostGems: 0`). The first membership (founding
+  or joining) pays 50 gems once.
+- **Techs.** Shared Hearth +4% production, Iron Discipline +3% troop attack, Swift Roads +4% march
+  speed, Mutual Aid +2% help cut, per level. 5 levels each; a level needs `100 + 60·lv` progress.
+- **Donations.** `300 + 150·lv` wood for +12 progress and +15 coins. 10 held at most, one back every
+  6 min (360 s).
+- **Coins.** +10 per help request (100 a day at most), +10 per HELP ALL, +15 per donation, +30 per
+  rally.
+- **Helps.** Each help cuts `max(5% + 2%·Mutual Aid, 10 s)` of the timer's total. A request takes 5
+  helps. HELP ALL: 1 gem per request helped, 60 s cooldown; rewards stop after 60 helps a day.
+- **Gifts.** 10–30 gems each; one 5-min speed-up at 50% per claim. They expire after 3 days. A titan
+  kill sends every member one gift.
+- **Shop** (alliance coins). 5-min speed-up ×3: 60 · Bait ×5: 40 · Alloy ×40: 90 · Pet food ×8: 70 ·
+  1 h speed-up: 160 · Peace Shield 2 h: 300.
+- **Titan rally.**
+  - Gather 15 s (demo) / 60 s (production), then the rally travels at the leader's speed.
+  - Damage `round(dA × (win ? 1.6 : 1) × 40)`. Tiers above 30K, 80K and 200K damage (1–4).
+  - Reward per tier t: alloy `15t + 10`, gems `20t`, wood `600t`, coal `300t`, XP `40t`, pet food
+    `2t`, tomes `10t`, +30 coins. A kill adds 200 gems and 100 alloy and levels the titan up.
+  - 3 rallies started or joined per player per day in production (unlimited in demo).
+- **Frost Colossus.**
+  - Armed at quest 11; the first fight at most 240 s later. 60 s fights every 420 s (demo) / 4 h
+    (production).
+  - Tiers at 30K, 80K, 150K, 300K and 600K damage. Reward `20 + 25·tier` gems, `20 + 30·tier`
+    tomes, `tier` 5-min speed-ups, and `5·tier` banner-hero shards from tier 3.
+  - Damage cap: every source (torch bolts, watchtowers, Flare, the leader's ultimate) at its fastest
+    for the whole fight, the best hit roll, +25% headroom.
 
 ## Known gaps to tune in soft launch
 

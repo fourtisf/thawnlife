@@ -266,6 +266,8 @@ export class Game {
   private frame0(now: number): void {
     let dt = (now - this.last) / 1000;
     this.last = now;
+    // the HUD refreshes on real time: on a slow device the simulation step is capped, the HUD is not
+    const uiDt = Math.min(1, Math.max(0, dt));
     if (dt > MAX_DT) dt = MAX_DT;
     if (dt < 0) dt = 0;
     const c = this.city;
@@ -310,7 +312,7 @@ export class Game {
       else this.world.render(paused ? null : this.hud.guideTarget(), paused);
       this.app.renderer.render(this.app.stage);
     }
-    if (this.started) this.hud.update(dt);
+    if (this.started) this.hud.update(uiDt);
     const w = window as unknown as { __THAW_READY__?: boolean };
     if (!w.__THAW_READY__) w.__THAW_READY__ = true;
   }

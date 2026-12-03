@@ -12,7 +12,7 @@ interface MapObj {
   k: string;
   x: number;
   y: number;
-  o?: { t: string | null };
+  o?: { t: string | null; occ: string | null; left: number | null; readyAt: number | null };
 }
 interface Thaw {
   city: {
@@ -51,6 +51,28 @@ async function tapObj(page: Page, id: string): Promise<void> {
   await page.mouse.click(p!.x, p!.y);
 }
 
+/**
+ * A full, free wood node near home that was not tried yet: one of the three nearest at random, so
+ * players placed side by side by parallel tests rarely pick the same one.
+ */
+const freeWood = (page: Page, tried: string[]) =>
+  W(page)((skip) => {
+    const T = (window as unknown as { THAW: Thaw }).THAW;
+    const h = T.city.worldInfo.home;
+    const list = T.map.objects.filter(
+      (o) =>
+        o.k === 'node' &&
+        o.o?.t === 'wood' &&
+        !o.o.occ &&
+        (o.o.readyAt === null || o.o.readyAt <= Date.now()) &&
+        (o.o.left === null || o.o.left >= 900) &&
+        !skip.includes(o.id),
+    );
+    list.sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
+    const near = list.slice(0, 3);
+    return near[Math.floor(Math.random() * near.length)]?.id ?? null;
+  }, tried);
+
 /** The nearest map object to home matching a kind (and node type). */
 const nearest = (page: Page, k: string, t?: string) =>
   W(page)(
@@ -85,9 +107,12 @@ test('online: found an alliance, chat, donate, shop and rally on the Ice Titan',
   await page.locator('#btnWorld').click();
   await expect(page.locator('#wmap')).toBeVisible();
   await expect.poll(() => thaw(page, (t) => t.map.objects.length), { timeout: 30_000 }).toBeGreaterThan(10);
-  if ((await thaw(page, (t) => t.city.wood)) < 900) {
-    const node = await nearest(page, 'node', 'wood');
+  // a march that finds its node taken (another test's player) comes home empty: try another node
+  const tried: string[] = [];
+  for (let i = 0; i < 3 && (await thaw(page, (t) => t.city.wood)) < 900; i++) {
+    const node = await freeWood(page, tried);
     expect(node).not.toBeNull();
+    tried.push(node!);
     await tapObj(page, node!);
     await expect(page.locator('#wmCard [data-wa="gather"]')).toBeVisible({ timeout: 15_000 });
     await page.locator('#wmCard [data-wa="gather"]').click();
@@ -98,8 +123,13 @@ test('online: found an alliance, chat, donate, shop and rally on the Ice Titan',
     await expect
       .poll(async () => (await peek(page)).world.marches.length, { timeout: 150_000, intervals: [2000] })
       .toBe(0);
-    await expect.poll(() => thaw(page, (t) => t.city.wood), { timeout: 30_000 }).toBeGreaterThanOrEqual(900);
+    await page
+      .waitForFunction(() => (window as unknown as { THAW: Thaw }).THAW.city.wood >= 900, null, {
+        timeout: 20_000,
+      })
+      .catch(() => undefined);
   }
+  expect(await thaw(page, (t) => t.city.wood)).toBeGreaterThanOrEqual(900);
 
   // ---- found an alliance with a random tag
   await page.locator('#wmBack').click();

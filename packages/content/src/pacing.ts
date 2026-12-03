@@ -14,10 +14,12 @@ export interface Pacing {
   npcRaidIntervalSec: [number, number] | null;
   /** New-player raid protection, seconds. */
   newbieProtectionSec: number;
-  /** Blizzard cycle range (time between storms), seconds. */
+  /** Delay before the first blizzard of a new city, seconds. */
+  blizzardFirstSec: number;
+  /** Blizzard cycle range (calm time between storms), seconds. */
   blizzardIntervalSec: [number, number];
-  /** Blizzard duration, seconds. */
-  blizzardDurationSec: number;
+  /** Blizzard duration: base + perLevel × storm level, seconds. */
+  blizzardDurationSec: { base: number; perLevel: number };
   /** Storm warning lead time, seconds. */
   blizzardWarnSec: number;
   /** Building time multiplier per level (index = target level). 1 = prototype formula. */
@@ -41,8 +43,9 @@ export const DEMO_PACING: Pacing = {
   firstLawInstant: true,
   npcRaidIntervalSec: [7 * 60, 12 * 60],
   newbieProtectionSec: 0,
-  blizzardIntervalSec: [180, 240],
-  blizzardDurationSec: 32,
+  blizzardFirstSec: 210,
+  blizzardIntervalSec: [200, 200],
+  blizzardDurationSec: { base: 42, perLevel: 5 },
   blizzardWarnSec: 20,
   buildTimeMultByLevel: Array.from({ length: 16 }, () => 1),
   troopTrainSecondsEach: [1.2, 1.8, 2.7, 4],
@@ -62,8 +65,9 @@ export const PRODUCTION_PACING: Pacing = {
   firstLawInstant: true,
   npcRaidIntervalSec: null,
   newbieProtectionSec: 3 * 24 * 3600,
+  blizzardFirstSec: 10 * 60,
   blizzardIntervalSec: [20 * 60, 40 * 60],
-  blizzardDurationSec: 60,
+  blizzardDurationSec: { base: 42, perLevel: 5 },
   blizzardWarnSec: 60,
   buildTimeMultByLevel: [1, 1, 1, 1, 1, 1, 3, 3.5, 4, 5, 6, 7, 8, 9, 9.5, 10],
   troopTrainSecondsEach: [6, 12, 24, 40],

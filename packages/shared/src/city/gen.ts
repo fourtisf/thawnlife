@@ -1,0 +1,257 @@
+/**
+ * Deterministic city-map generation. A faithful port of the prototype's `genNoise()` +
+ * `initWorld()`: the same seed produces the same trees, coal, frozen survivors, chests, dens,
+ * deep-ice zones and rocks, consuming the seeded RNG in exactly the same order. The client
+ * renders this layout; the server uses it to validate harvest reports.
+ */
+import { CITY, CITY_PLOTS } from '@thawline/content';
+import { mulberry32, type Rng } from '../rng';
+import { D2, TAU, lerp } from '../math';
+import { C, GH, GW, H, HX, HY, N, W, idx } from './grid';
+
+export interface TreeSpot {
+  x: number;
+  y: number;
+  /** Scale. */
+  s: number;
+  /** Sprite variant 0/1. */
+  v: number;
+  /** Per-tree phase seed (also decides horizontal flip: seed > 4.5). */
+  seed: number;
+}
+export interface CoalSpot {
+  x: number;
+  y: number;
+  s: number;
+  rich: boolean;
+}
+export interface Spot {
+  x: number;
+  y: number;
+}
+export interface ChestSpot extends Spot {
+  big: boolean;
+}
+export interface DenSpot extends Spot {
+  /** Seconds until the den first spawns a wolf. */
+  spawnT: number;
+}
+export interface RockSpot extends Spot {
+  s: number;
+}
+export interface DeepZone extends Spot {
+  r: number;
+  /** Heat power needed to melt. */
+  need: number;
+}
+export interface PlotSpot {
+  id: string;
+  x: number;
+  y: number;
+}
+
+export interface CityLayout {
+  seed: number;
+  /** Per-cell noise in [-~0.75, ~0.75] used to roughen heat edges. */
+  noise: Float32Array;
+  /** Per-cell heat power required to thaw (0 = normal ground). */
+  hard: Uint8Array;
+  trees: TreeSpot[];
+  coals: CoalSpot[];
+  ices: Spot[];
+  chests: ChestSpot[];
+  pod: Spot;
+  dens: DenSpot[];
+  deeps: DeepZone[];
+  rocks: RockSpot[];
+  tents: Spot[];
+  plots: PlotSpot[];
+  /**
+   * The seeded RNG after generation. The prototype keeps drawing from it to paint the deep-ice
+   * decals (cosmetic only), so renderers continue from here to match the look.
+   */
+  rng: Rng;
+}
+
+/** Index of the coal rock under the Coal Drill (hidden once the drill is built). */
+export const DRILL_COAL_INDEX = 1;
+
+export function generateNoise(rng: Rng): Float32Array {
+  const srand = (a: number, b: number) => a + rng() * (b - a);
+  const gw = 14;
+  const gh = 11;
+  const g: number[] = [];
+  for (let i = 0; i < (gw + 1) * (gh + 1); i++) g.push(srand(-1, 1));
+  const sm = (t: number) => t * t * (3 - 2 * t);
+  const nz = new Float32Array(N);
+  for (let y = 0; y < GH; y++)
+    for (let x = 0; x < GW; x++) {
+      const fx = (x / GW) * gw;
+      const fy = (y / GH) * gh;
+      const ix = fx | 0;
+      const iy = fy | 0;
+      const tx = sm(fx - ix);
+      const ty = sm(fy - iy);
+      const a = g[iy * (gw + 1) + ix]!;
+      const b = g[iy * (gw + 1) + ix + 1]!;
+      const c = g[(iy + 1) * (gw + 1) + ix]!;
+      const d = g[(iy + 1) * (gw + 1) + ix + 1]!;
+      nz[idx(x, y)] = (lerp(lerp(a, b, tx), lerp(c, d, tx), ty) * 1.2 + srand(-0.25, 0.25)) * 0.5;
+    }
+  return nz;
+}
+
+export function generateCity(seed: number): CityLayout {
+  const rng = mulberry32(seed);
+  const srand = (a: number, b: number) => a + rng() * (b - a);
+  const sirand = (a: number, b: number) => Math.floor(a + rng() * (b - a + 1));
+
+  const noise = generateNoise(rng);
+  const hard = new Uint8Array(N);
+
+  const plots: PlotSpot[] = CITY_PLOTS.map((p) => ({ id: p.id, x: HX + p.dx, y: HY + p.dy }));
+  // Only purchasable plots (not the pre-built fishing hut) block world generation.
+  const costPlots = plots.filter((p) => CITY_PLOTS.find((d) => d.id === p.id)!.unlockQ !== null);
+
+  const tents: Spot[] = [
+    { x: HX - 96, y: HY - 104 },
+    { x: HX + 88, y: HY - 118 },
+  ];
+  const trees: TreeSpot[] = [];
+  const coals: CoalSpot[] = [];
+  const ices: Spot[] = [];
+  const chests: ChestSpot[] = [];
+  const dens: DenSpot[] = [];
+  const deeps: DeepZone[] = [];
+  const rocks: RockSpot[] = [];
+
+  const mkTree = (x: number, y: number) => {
+    const s = srand(0.9, 1.1);
+    const v = sirand(0, 1);
+    const tseed = srand(0, 9);
+    trees.push({ x, y, s, v, seed: tseed });
+  };
+  const mkCoal = (x: number, y: number, rich = false) => coals.push({ x, y, s: rich ? 1.3 : 1, rich });
+  const mkIce = (x: number, y: number) => ices.push({ x, y });
+  const mkChest = (x: number, y: number, big = false) => chests.push({ x, y, big });
+
+  for (const o of [
+    [150, -12],
+    [-110, 122],
+    [-152, 44],
+    [52, 152],
+  ] as const)
+    mkTree(HX + o[0], HY + o[1]);
+  mkCoal(HX - 95, HY - 55);
+  mkCoal(HX + 82, HY - 360);
+  mkIce(HX - 200, HY - 163);
+  mkIce(HX + 215, HY + 140);
+  mkIce(HX + 22, HY - 385);
+  mkChest(HX - 110, HY - 325);
+  const pod: Spot = { x: HX - 62, y: HY - 365 };
+
+  let tries = 0;
+  while (dens.length < 6 && tries < 3000) {
+    tries++;
+    const x = srand(160, W - 160);
+    const y = srand(140, H - 140);
+    if (D2(x, y, HX, HY) < 720 * 720) continue;
+    if (dens.some((d) => D2(x, y, d.x, d.y) < 520 * 520)) continue;
+    dens.push({ x, y, spawnT: srand(2, 8) });
+  }
+
+  tries = 0;
+  while (deeps.length < 4 && tries < 4000) {
+    tries++;
+    const tier = deeps.length < 2 ? 4 : 7;
+    const dist = tier === 4 ? srand(620, 720) : srand(860, 1040);
+    const a = srand(0, TAU);
+    const x = HX + Math.cos(a) * dist * 1.25;
+    const y = HY + Math.sin(a) * dist * 0.85;
+    const r = srand(130, 170);
+    if (x < r + 60 || y < r + 60 || x > W - r - 60 || y > H - r - 60) continue;
+    if (deeps.some((d) => D2(x, y, d.x, d.y) < (r + d.r + 120) ** 2)) continue;
+    if (dens.some((d) => D2(x, y, d.x, d.y) < (r + 150) ** 2)) continue;
+    if (D2(x, y, HX, HY - 300) < (r + 260) ** 2) continue;
+    deeps.push({ x, y, r, need: tier });
+  }
+
+  for (const d of deeps) {
+    const R = d.r / C;
+    for (let yy = Math.floor(d.y / C - R - 1); yy <= Math.ceil(d.y / C + R + 1); yy++)
+      for (let xx = Math.floor(d.x / C - R - 1); xx <= Math.ceil(d.x / C + R + 1); xx++) {
+        if (xx < 0 || yy < 0 || xx >= GW || yy >= GH) continue;
+        if (Math.hypot(xx + 0.5 - d.x / C, yy + 0.5 - d.y / C) + noise[idx(xx, yy)]! * 1.2 < R)
+          hard[idx(xx, yy)] = d.need;
+      }
+    mkCoal(d.x - 40, d.y + 20, true);
+    mkChest(d.x + 50, d.y - 20, true);
+    mkIce(d.x + 10, d.y - 70);
+    if (d.need >= 7) mkIce(d.x - 70, d.y - 40);
+  }
+
+  const blockers = (): [number, number, number][] => [
+    ...costPlots.map((b): [number, number, number] => [b.x, b.y - 10, 120]),
+    [HX, HY, 310],
+    ...ices.map((o): [number, number, number] => [o.x, o.y, 80]),
+    ...coals.map((o): [number, number, number] => [o.x, o.y, 80]),
+    ...chests.map((o): [number, number, number] => [o.x, o.y, 70]),
+    [pod.x, pod.y, 90],
+  ];
+  const free = (x: number, y: number, extra = 0) => {
+    for (const b of blockers()) if (D2(x, y, b[0], b[1]) < (b[2] + extra) ** 2) return false;
+    return true;
+  };
+  const farFromDens = (x: number, y: number, r: number) => !dens.some((d) => D2(x, y, d.x, d.y) < r * r);
+  const inDeep = (x: number, y: number, m = 0) => deeps.some((d) => D2(x, y, d.x, d.y) < (d.r + m) ** 2);
+
+  tries = 0;
+  while (coals.length < 17 && tries < 4000) {
+    tries++;
+    const x = srand(120, W - 120);
+    const y = srand(120, H - 100);
+    if (D2(x, y, HX, HY) < 440 * 440 || !free(x, y) || !farFromDens(x, y, 150) || inDeep(x, y, 40)) continue;
+    if (coals.some((c) => D2(x, y, c.x, c.y) < 260 * 260)) continue;
+    mkCoal(x, y);
+  }
+  tries = 0;
+  while (ices.length < 24 && tries < 4000) {
+    tries++;
+    const x = srand(100, W - 100);
+    const y = srand(120, H - 80);
+    if (D2(x, y, HX, HY) < 440 * 440 || !free(x, y) || !farFromDens(x, y, 140) || inDeep(x, y, 40)) continue;
+    if (ices.some((c) => D2(x, y, c.x, c.y) < 200 * 200)) continue;
+    mkIce(x, y);
+  }
+  tries = 0;
+  while (chests.length < 14 && tries < 4000) {
+    tries++;
+    const x = srand(100, W - 100);
+    const y = srand(120, H - 80);
+    if (D2(x, y, HX, HY) < 440 * 440 || !free(x, y) || inDeep(x, y, 40)) continue;
+    if (chests.some((c) => D2(x, y, c.x, c.y) < 300 * 300)) continue;
+    mkChest(x, y);
+  }
+  tries = 0;
+  while (trees.length < 190 && tries < 14000) {
+    tries++;
+    const x = srand(50, W - 50);
+    const y = srand(80, H - 40);
+    if (D2(x, y, HX, HY) < 300 * 300 || !free(x, y, -40) || !farFromDens(x, y, 110) || inDeep(x, y, 10))
+      continue;
+    if (trees.some((t) => D2(x, y, t.x, t.y) < 52 * 52)) continue;
+    mkTree(x, y);
+  }
+  for (let i = 0; i < 46; i++) {
+    const x = srand(60, W - 60);
+    const y = srand(60, H - 40);
+    if (D2(x, y, HX, HY) < 300 * 300 || !free(x, y, -30) || inDeep(x, y, 0)) continue;
+    rocks.push({ x, y, s: srand(0.6, 1.1) });
+  }
+
+  return { seed, noise, hard, trees, coals, ices, chests, pod, dens, deeps, rocks, tents, plots, rng };
+}
+
+/** Coal held by a rock at full stock. */
+export const coalCapacity = (c: Pick<CoalSpot, 'rich'>): number =>
+  c.rich ? CITY.gather.coalPerRichRock : CITY.gather.coalPerRock;

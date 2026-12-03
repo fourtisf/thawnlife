@@ -30,6 +30,7 @@ import { revealSpots } from './spots';
 import { cityPower, progressXp } from './army';
 import { placeCity, stateInfo } from './states';
 import { newWorldAgg, worldData } from './worldplay';
+import { loadAlly, socialData } from './social';
 
 const emptySpots = (): Spots => ({ t: {}, k: {}, kf: [], ice: {}, ch: {}, dp: [], pod: [0, 0] });
 const emptyStats = (): Stats => ({
@@ -193,6 +194,7 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
       lastHarvestAt: c.lastHarvestAt.getTime(),
       lawCdUntil: c.lawCdUntil.getTime(),
       lastTickAt: c.lastTickAt.getTime(),
+      shieldUntil: c.shieldUntil.getTime(),
     },
     warm,
     warmSig: c.warmSig,
@@ -235,6 +237,13 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     ultCdUntil: p.army ? p.army.ultCdUntil.getTime() : 0,
     world,
     mailUnread: 0,
+    ally: await loadAlly(tx, playerId),
+    social: socialData(c.social, p.lastSeenAt.getTime()),
+    allyCounts: null,
+    timersAtLoad: new Map(),
+    rallies: new Map(),
+    fanout: [],
+    pokes: [],
     heroSnap: new Map(p.heroes.map((h) => [h.heroId, heroJson(h)])),
     dirtyBuildings: new Set(),
     dirtySurvivors: new Set(),
@@ -244,7 +253,20 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     audits: [],
     events: [],
   };
+  a.timersAtLoad = runningTimers(a);
   return a;
+}
+
+/**
+ * Build and research timers running now, `b:<slot>:<toLvl>` / `r:<tech>:<toLvl>` → end (ms). Help
+ * requests follow them: a new key asks for help, a gone key closes its request.
+ */
+export function runningTimers(a: CityAgg): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const b of a.buildings.values())
+    if (b.buildEndsAt !== null) out.set(`b:${b.slot}:${b.buildToLvl}`, b.buildEndsAt);
+  if (a.resQ) out.set(`r:${a.resQ.techId}:${a.resQ.toLvl}`, a.resQ.endsAt);
+  return out;
 }
 
 export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
@@ -270,6 +292,7 @@ export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
       lastHarvestAt: new Date(C.lastHarvestAt),
       lawCdUntil: new Date(C.lawCdUntil),
       lastTickAt: new Date(C.lastTickAt),
+      shieldUntil: new Date(C.shieldUntil),
       warmBits: Buffer.from(packWarm(a.warm)),
       warmSig: a.warmSig,
       spots: json(a.spots),
@@ -278,6 +301,7 @@ export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
       bliz: json(a.bliz),
       power: cityPower(a),
       ...(a.world ? { world: json(a.world.data) } : {}),
+      social: json(a.social),
     },
   });
   await tx.player.update({

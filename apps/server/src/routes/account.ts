@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context';
-import { cityIntent } from './helpers';
+import { GameError } from '../errors';
+import { leaveAlliance } from '../game/alliance';
+import { withCity } from '../game/service';
+import { cityIntent, sendOut } from './helpers';
 
 export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   app.addHook('preHandler', app.authenticate);
@@ -29,7 +32,23 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
    */
   app.post('/account/delete', async (req) => {
     z.object({ confirm: z.literal('DELETE') }).parse(req.body);
-    await ctx.db.player.delete({ where: { id: req.playerId } });
+    // leave the alliance first (leadership hand-over, member count, rallies), then drop the rows
+    // that are keyed by player id without a foreign key
+    try {
+      const r = await withCity(ctx.db, req.playerId, ctx.clock, (a, now, tx) =>
+        a.ally ? leaveAlliance(tx, a, now) : null,
+      );
+      await sendOut(ctx, r.agg);
+    } catch (e) {
+      // a player without a city has no alliance to leave
+      if (!(e instanceof GameError && e.status === 404)) throw e;
+    }
+    await ctx.db.$transaction([
+      ctx.db.chatMessage.deleteMany({ where: { playerId: req.playerId } }),
+      ctx.db.helpRequest.deleteMany({ where: { playerId: req.playerId } }),
+      ctx.db.allianceGift.deleteMany({ where: { playerId: req.playerId } }),
+      ctx.db.player.delete({ where: { id: req.playerId } }),
+    ]);
     return { ok: true };
   });
 }

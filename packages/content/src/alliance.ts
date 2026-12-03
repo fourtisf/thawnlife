@@ -56,8 +56,8 @@ export const ALLIANCE = {
     cooldownSec: 60,
     /** Help rewards (gems and coins) stop after this many helps per day (anti alt-farming). */
     dailyRewardCap: 60,
-    /** Help-request coins per day. */
-    dailyRequestCoinCap: 20,
+    /** Alliance coins from help requests per day (10 per request). */
+    dailyRequestCoinCap: 100,
   },
   gifts: {
     /** Each gift: gems in this range; a claim also drops one 5-min speed-up with this chance. */

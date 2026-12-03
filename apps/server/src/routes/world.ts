@@ -32,6 +32,7 @@ import type { AppContext } from '../context';
 import { badRequest, GameError, notFound } from '../errors';
 import { addStat2, pushLevelUps } from '../game/army';
 import { builtLvl } from '../game/model';
+import { leaveRally } from '../game/rally';
 import { withCity } from '../game/service';
 import { slotHome, stateInfo } from '../game/states';
 import { worldView } from '../game/worldobjs';
@@ -160,8 +161,12 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promis
 
   app.post('/march/recall', async (req) => {
     const { id } = z.object({ id: z.string().min(1).max(64) }).parse(req.body ?? {});
-    return cityIntent(ctx, req, (a, now) => {
+    return cityIntent(ctx, req, async (a, now, tx) => {
       const w = worldOf(a);
+      // a rally march still gathering leaves the rally (the leader's recall cancels it)
+      const rm = w.data.marches.find((x) => x.id === id);
+      if (rm?.k === 'rally' && rm.st === 'rally')
+        return { march: marchWire(await leaveRally(tx, a, now, rm)) };
       const m = recallMarch(worldCtx(a, now), w.data, id, w.objs);
       a.events.push({ type: 'march.updated', id: m.id, k: m.k, st: m.st, why: 'recalled' });
       return { march: marchWire(m) };

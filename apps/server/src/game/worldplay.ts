@@ -55,6 +55,14 @@ export function worldWallet(a: CityAgg): WorldWallet {
     },
     enumerable: true,
   });
+  // rally rewards carry alliance coins (M5)
+  Object.defineProperty(W, 'allianceCoins', {
+    get: () => C.allianceCoins,
+    set: (v: number) => {
+      C.allianceCoins = v;
+    },
+    enumerable: true,
+  });
   return W;
 }
 
@@ -69,9 +77,9 @@ export function worldCtx(a: CityAgg, now: number): WorldCtx {
     furnaceLvl: a.city.furnaceLvl,
     hutLv: builtLvl(a, 'fishhut'),
     home: w.home,
-    // alliance tech arrives in M5
-    roadsLv: 0,
-    ironLv: 0,
+    roadsLv: a.ally?.tech.roads ?? 0,
+    ironLv: a.ally?.tech.iron ?? 0,
+    rally: (rid) => a.rallies.get(rid) ?? null,
   };
 }
 
@@ -181,12 +189,24 @@ export function settleMarches(a: CityAgg, now: number): void {
     a.events.push({ type: 'march.updated', id, k: m.k, st: m.st, ...(t ? { why: t.why } : {}) });
   }
   for (const rep of out.reports) {
+    const rally = rep.kind === 'rally';
     w.outbox.push({
       mail: {
         cat: 'report',
-        title: rep.win ? 'mail.report.win.title' : 'mail.report.lose.title',
+        title: rally
+          ? 'mail.report.rally.title'
+          : rep.win
+            ? 'mail.report.win.title'
+            : 'mail.report.lose.title',
         body: 'mail.report.body',
-        data: { params: { target: `@world.beast.${rep.target.t}`, lv: rep.target.lv }, report: rep },
+        data: {
+          params: {
+            target: rally ? '@world.titan.name' : `@world.beast.${rep.target.t}`,
+            lv: rep.target.lv,
+            ...(rep.rally ? { dmg: rep.rally.dmg, tier: rep.rally.tier } : {}),
+          },
+          report: rep,
+        },
       },
       report: rep,
     });
@@ -311,7 +331,7 @@ export function worldWire(a: CityAgg, now: number): WorldWire {
     home: w.home,
     slot: w.slot,
     slots: slotsOf({ vip: vipLv(a) }),
-    speed: speedOf({ roadsLv: 0 }, a.army, D),
+    speed: speedOf({ roadsLv: a.ally?.tech.roads ?? 0 }, a.army, D),
     marches: D.marches.map(marchWire),
     sites: D.sites,
     story: D.story,

@@ -34,6 +34,7 @@ model Player {
   achievements  Achievement[]
   audits        AuditLog[]
   idempotency   IdempotencyRecord[]
+  member        AllianceMember?
 }
 
 model RefreshToken {
@@ -89,6 +90,8 @@ model City {
   slot          Int?
   power         Int      @default(0)
   world         Json?
+  /// Alliance side of the city (M5): donations, help and rally counters, the Frost Colossus schedule.
+  social        Json?
   player        Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   buildings      Building[]
@@ -102,20 +105,20 @@ model City {
 }
 
 model Building {
-  id          String    @id @default(uuid()) @db.Uuid
-  cityId      String    @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
+  cityId       String    @db.Uuid
   /// Stable slot id: 'furnace', plot ids ('sawmill', 'shelter', …) or 'pylonN'.
-  slot        String
-  kind        String
-  x           Int
-  y           Int
-  lvl         Int       @default(0)
-  built       Boolean   @default(false)
-  buildEndsAt DateTime?
-  buildToLvl  Int?
+  slot         String
+  kind         String
+  x            Int
+  y            Int
+  lvl          Int       @default(0)
+  built        Boolean   @default(false)
+  buildEndsAt  DateTime?
+  buildToLvl   Int?
   buildTotalMs Int?
-  buildFirst  Boolean   @default(false)
-  city        City      @relation(fields: [cityId], references: [playerId], onDelete: Cascade)
+  buildFirst   Boolean   @default(false)
+  city         City      @relation(fields: [cityId], references: [playerId], onDelete: Cascade)
 
   @@unique([cityId, slot])
 }
@@ -169,22 +172,22 @@ model QuestProgress {
 
 /// Inventory and account-level progression that is not tied to the city map.
 model PlayerMeta {
-  playerId     String   @id @db.Uuid
+  playerId     String    @id @db.Uuid
   leaderHeroId String?
-  team         Json     @default("[]")
-  pity         Int      @default(0)
-  tomes        Int      @default(0)
-  sp5          Int      @default(0)
-  sp60         Int      @default(0)
-  builder2     Boolean  @default(false)
+  team         Json      @default("[]")
+  pity         Int       @default(0)
+  tomes        Int       @default(0)
+  sp5          Int       @default(0)
+  sp60         Int       @default(0)
+  builder2     Boolean   @default(false)
   monthlyUntil DateTime?
-  starter      Boolean  @default(false)
-  passPrem     Boolean  @default(false)
-  signinDay    Int      @default(0)
-  signinLast   String   @default("")
-  chiefXp      Int      @default(0)
-  chiefLv      Int      @default(1)
-  player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  starter      Boolean   @default(false)
+  passPrem     Boolean   @default(false)
+  signinDay    Int       @default(0)
+  signinLast   String    @default("")
+  chiefXp      Int       @default(0)
+  chiefLv      Int       @default(1)
+  player       Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
 }
 
 /// Troops, queues, expedition, gear, pets and skins (M3). Heroes stay in `Hero`; leader, team, pity
@@ -318,8 +321,126 @@ model WorldObject {
   /// March working here (gathering or digging).
   occ       String?
   hp        Float?
-  updatedAt DateTime @default(now()) @updatedAt
+  /// Ice Titan level (M5: a kill levels it up); null = the generated level.
+  lv        Int?
+  updatedAt DateTime  @default(now()) @updatedAt
 
   @@id([stateId, id])
   @@index([stateId, sector])
+}
+
+/// An alliance (M5). Alliances belong to a state; only players of that state can join. `members` is
+/// kept in step with the member rows under this row's lock.
+model Alliance {
+  id        String   @id @default(uuid()) @db.Uuid
+  stateId   Int
+  tag       String
+  name      String
+  /// Lower-cased name: names are unique per state regardless of case.
+  nameKey   String
+  desc      String   @default("")
+  lang      String   @default("en")
+  leaderId  String   @db.Uuid
+  members   Int      @default(0)
+  createdAt DateTime @default(now())
+
+  memberRows AllianceMember[]
+  techs      AllianceTech[]
+
+  @@unique([stateId, tag])
+  @@unique([stateId, nameKey])
+  @@index([stateId])
+}
+
+/// Membership: one alliance per player. Rank 5 leader, 4 officers, 1–3 members.
+model AllianceMember {
+  playerId   String   @id @db.Uuid
+  allianceId String   @db.Uuid
+  rank       Int      @default(1)
+  joinedAt   DateTime @default(now())
+  alliance   Alliance @relation(fields: [allianceId], references: [id], onDelete: Cascade)
+  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([allianceId])
+}
+
+model AllianceTech {
+  allianceId String   @db.Uuid
+  techId     String
+  lvl        Int      @default(0)
+  prog       Int      @default(0)
+  alliance   Alliance @relation(fields: [allianceId], references: [id], onDelete: Cascade)
+
+  @@id([allianceId, techId])
+}
+
+/// Alliance chat. System lines have no player and carry an i18n key with params.
+model ChatMessage {
+  id         BigInt   @id @default(autoincrement())
+  allianceId String   @db.Uuid
+  playerId   String?  @db.Uuid
+  text       String?
+  key        String?
+  params     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([allianceId, id])
+  @@index([playerId, createdAt])
+}
+
+/// A help request on a running timer (`kind` b = building slot, r = research). Helpers only bump
+/// `helps`; the owner's next tick applies `helps − applied` cuts to the timer.
+model HelpRequest {
+  id         String   @id @default(uuid()) @db.Uuid
+  playerId   String   @db.Uuid
+  allianceId String   @db.Uuid
+  kind       String
+  ref        String
+  lvl        Int
+  totalMs    Int
+  endsAt     DateTime
+  helps      Int      @default(0)
+  applied    Int      @default(0)
+  max        Int
+  helpers    String[] @default([])
+  createdAt  DateTime @default(now())
+
+  @@unique([playerId, kind, ref, lvl])
+  @@index([allianceId])
+}
+
+/// An alliance gift waiting to be opened (titan kills; member purchases from M7).
+model AllianceGift {
+  id        String    @id @default(uuid()) @db.Uuid
+  playerId  String    @db.Uuid
+  fromName  String
+  source    String
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  claimedAt DateTime?
+
+  @@index([playerId, claimedAt])
+}
+
+/// A Titan rally. `members` = `[{ pid, name, marchId, tr, power }]` (leader first); `bonus` is the
+/// leader's troop bonus at the start; `result` the shared `RallyResult` once resolved.
+model Rally {
+  id           String   @id @default(uuid()) @db.Uuid
+  allianceId   String   @db.Uuid
+  stateId      Int
+  leaderId     String   @db.Uuid
+  tid          String
+  x            Int
+  y            Int
+  titanLv      Int
+  startAt      DateTime @default(now())
+  gatherEndsAt DateTime
+  arriveAt     DateTime
+  status       String   @default("gather")
+  bonus        Json
+  members      Json
+  result       Json?
+
+  @@index([allianceId, status])
+  @@index([stateId, tid])
 }

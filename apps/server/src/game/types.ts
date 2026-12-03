@@ -11,10 +11,13 @@ import type {
   Stats,
   SurvivorRow,
   Point,
+  RallyView,
   WorldData,
   WorldObj,
 } from '@thawline/shared';
+import type { RealtimeMessage } from '../realtime/hub';
 import type { MailInput } from './mail';
+import type { AllyAgg, AllyCounts, SocialData } from './social';
 import type { StateInfo } from './states';
 
 export type {
@@ -109,6 +112,8 @@ export interface CityAgg {
     lastHarvestAt: number;
     lawCdUntil: number;
     lastTickAt: number;
+    /** Peace Shield until (ms); raids arrive in M6. */
+    shieldUntil: number;
   };
   warm: Uint8Array;
   warmSig: string;
@@ -134,6 +139,19 @@ export interface CityAgg {
   world: WorldAgg | null;
   /** Unread mails (set when the transaction saves). */
   mailUnread: number;
+  /** Alliance membership and tech (M5); null outside an alliance. */
+  ally: AllyAgg | null;
+  /** The city's `social` JSON: donations, help/rally counters, Colossus schedule. */
+  social: SocialData;
+  /** Gifts waiting, requests to help, my open requests (set when the transaction saves). */
+  allyCounts: AllyCounts | null;
+  /** Timers running when the city loaded (`b:<slot>:<lvl>` / `r:<tech>:<lvl>` → end): new ones ask for help. */
+  timersAtLoad: Map<string, number>;
+  /** Rallies this city's rally marches belong to (loaded before marches settle). */
+  rallies: Map<string, RallyView>;
+  /** Sent after commit: messages for other players and timer jobs for their cities. */
+  fanout: { to: string[]; msg: RealtimeMessage }[];
+  pokes: { playerId: string; ref: string; at: number }[];
 
   // change tracking for persistence
   dirtyBuildings: Set<string>;

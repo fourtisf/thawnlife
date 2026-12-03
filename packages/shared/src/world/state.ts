@@ -897,6 +897,13 @@ export function settleWorld(
   objs: Map<string, WorldObj>,
 ): WorldOutcome {
   const out = outcome();
+  // a cancelled rally (or one this city was dropped from) sends gathering troops home at once
+  if (ctx.rally)
+    for (const m of [...D.marches]) {
+      if (m.k !== 'rally' || m.st !== 'rally') continue;
+      const v = ctx.rally(m.rid ?? '');
+      if (!v || v.status === 'cancelled') dissolve(A, D, m, out);
+    }
   // rally marches wait here until their rally is resolved (the server resolves it first)
   const blocked = new Set<string>();
   for (let guard = 0; guard < 1000; guard++) {

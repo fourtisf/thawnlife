@@ -351,7 +351,8 @@ describe('Titan rally', () => {
     const ta = tg + 60_000;
     join(r, tg, ta);
     r.ctx.rally = () => ({ id: 'R1', status: 'cancelled', result: null });
-    const out = settleAt(r, tg);
+    // no need to wait for the gather to end
+    const out = settleAt(r, T0 + 1000);
     expect(out.returned).toHaveLength(1);
     expect(r.D.marches).toHaveLength(0);
     expect(r.A.troops).toEqual(starterTroops());

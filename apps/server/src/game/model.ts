@@ -112,7 +112,7 @@ export function productionMul(a: CityAgg, now: number): number {
     hope: a.city.hope,
     lighthouseSet: !!a.world && setDone(a.world.data.arts, 'light'),
     pumpStory: !!a.world && storyPerks(a.world.data).pump,
-    allianceHearthLvl: 0,
+    allianceHearthLvl: a.ally?.tech.hearth ?? 0,
   });
 }
 
@@ -145,6 +145,8 @@ export function questView(a: CityAgg): QuestView {
     thawPct: warmPct(a),
     lawCount: a.laws.size,
     storyExplored: a.stats.st2?.explore ?? 0,
+    inAlliance: !!a.ally,
+    colossusBestK: Math.floor(a.social.col.best / 1000),
   };
 }
 

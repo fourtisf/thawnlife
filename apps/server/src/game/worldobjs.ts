@@ -29,6 +29,7 @@ interface ObjRow {
   readyAt: Date | null;
   occ: string | null;
   hp: number | null;
+  lv: number | null;
 }
 
 export const sectorOfObj = (id: string): string => {
@@ -38,6 +39,8 @@ export const sectorOfObj = (id: string): string => {
 
 const objOf = (d: ObjDef, r: ObjRow | undefined): WorldObj => ({
   ...d,
+  // a titan's level rises with each kill (M5)
+  lv: r?.lv ?? d.lv,
   left: r?.left ?? null,
   readyAt: r?.readyAt ? r.readyAt.getTime() : null,
   occ: r?.occ ?? null,
@@ -45,7 +48,7 @@ const objOf = (d: ObjDef, r: ObjRow | undefined): WorldObj => ({
 });
 
 /** The live part of an object, for change detection. */
-export const objSig = (o: WorldObj): string => `${o.left}|${o.readyAt}|${o.occ}|${o.hp}`;
+export const objSig = (o: WorldObj): string => `${o.left}|${o.readyAt}|${o.occ}|${o.hp}|${o.lv}`;
 
 /**
  * Lock and load objects by id (unknown ids are skipped). Rows are created on first use. Ids are
@@ -67,7 +70,7 @@ export async function lockObjects(tx: Tx, s: StateInfo, ids: string[]): Promise<
     skipDuplicates: true,
   });
   const rows = await tx.$queryRaw<ObjRow[]>`
-    SELECT "id", "left", "readyAt", "occ", "hp" FROM "WorldObject"
+    SELECT "id", "left", "readyAt", "occ", "hp", "lv" FROM "WorldObject"
     WHERE "stateId" = ${s.id} AND "id" IN (${Prisma.join(defs.map((d) => d.id))})
     ORDER BY "id" FOR UPDATE`;
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -82,6 +85,7 @@ export async function saveObject(tx: Tx, stateId: number, o: WorldObj): Promise<
       readyAt: o.readyAt === null ? null : new Date(o.readyAt),
       occ: o.occ,
       hp: o.hp,
+      lv: o.k === 'titan' ? o.lv : null,
     },
   });
 }
@@ -115,7 +119,7 @@ async function buildSector(db: Db, s: StateInfo, sx: number, sy: number, now: nu
   const defs = sectorDefs(s.seed, sx, sy);
   const rows = await db.worldObject.findMany({
     where: { stateId: s.id, sector: key },
-    select: { id: true, left: true, readyAt: true, occ: true, hp: true },
+    select: { id: true, left: true, readyAt: true, occ: true, hp: true, lv: true },
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
   const per = WORLD.state.citiesPerSector;

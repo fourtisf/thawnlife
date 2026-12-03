@@ -262,6 +262,7 @@ export const enWorld = {
   'net.error.already_claimed': 'Already claimed',
   'mail.report.win.title': 'Victory · {target} Lv.{lv}',
   'mail.report.lose.title': 'Defeat · {target} Lv.{lv}',
+  'mail.report.rally.title': 'Rally · {target} Lv.{lv} · Tier {tier}',
   'mail.report.body': '',
   'mail.story.found.title': 'Chapter {n}: {ch}',
   'mail.story.found.body': 'Your scouts returned with a story to tell.',

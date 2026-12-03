@@ -255,7 +255,11 @@ test('Ice fishing: odds, cast, hook and reel', async ({ page }) => {
   const p0 = await prog();
   await expect.poll(prog, { timeout: 30_000 }).not.toBe(p0);
   await page.evaluate(() => {
-    const r = (window as unknown as { THAW: Thaw }).THAW.fishing.reel;
+    const T = (window as unknown as { THAW: Thaw }).THAW;
+    const r = T.fishing.reel;
+    // the game clock crawls under software WebGL: move the bite back so the landing is not
+    // refused as impossibly fast (too_fast keeps the cast open)
+    if (T.city.world.cast) T.city.world.cast.biteAt = T.city.now() - 60_000;
     if (r && r.prog > 0) r.prog = 5;
   });
   await expect(sheet(page).locator('#fsMsg')).toHaveText(/catch!|snapped/, { timeout: 60_000 });

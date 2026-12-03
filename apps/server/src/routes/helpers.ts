@@ -18,7 +18,17 @@ export async function afterCommit(
   events: GameEvent[],
 ): Promise<void> {
   for (const e of events) ctx.hub.publish(a.playerId, { ...e });
+  await sendOut(ctx, a);
   await scheduleTimers(ctx, a, now);
+}
+
+/** Messages for other players (alliance chat, helps, rallies) and timer jobs that tick their cities. */
+export async function sendOut(ctx: Pick<AppContext, 'hub' | 'timers'>, a: CityAgg): Promise<void> {
+  for (const f of a.fanout) for (const id of f.to) ctx.hub.publish(id, f.msg);
+  a.fanout = [];
+  const pokes = a.pokes;
+  a.pokes = [];
+  await Promise.allSettled(pokes.map((p) => ctx.timers.schedule(p)));
 }
 
 /** Queue timer jobs for everything still running and drop world-map views this request changed. */
@@ -61,6 +71,7 @@ export async function readCity<T>(
   fn: (a: CityAgg, now: number, tx: Tx) => T | Promise<T>,
 ) {
   const r = await withCity(ctx.db, req.playerId, ctx.clock, fn);
+  await sendOut(ctx, r.agg);
   await scheduleTimers(ctx, r.agg, r.now);
   return r;
 }

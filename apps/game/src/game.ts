@@ -24,6 +24,7 @@ import { announceHealed, announceLevelUps, announceTrained } from './sim/army';
 import { spawnWolf, updateCity, updatePaused } from './sim/systems';
 import * as actions from './sim/actions';
 import * as systems from './sim/systems';
+import { fishingQA } from './hud/screens/fishing';
 
 export interface GameOptions {
   root: HTMLElement;
@@ -314,6 +315,7 @@ export class Game {
       worldPort: this.worldPort,
       actions,
       systems,
+      fishing: fishingQA,
     };
   }
 }

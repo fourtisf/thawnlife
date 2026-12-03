@@ -97,7 +97,7 @@ test('War Camp: train troops and finish them with a speed-up', async ({ page }) 
 });
 
 test('Battle: expedition battle plays out and spends energy', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const errors = await start(page);
   await page.evaluate(() => {
     const t = (window as unknown as { THAW: Thaw }).THAW;
@@ -109,7 +109,8 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
   await expect(sheet(page).locator('[data-slot]').first()).toContainText('Sera');
   await sheet(page).locator('#goExp').click();
   await expect(sheet(page).locator('.battle')).toBeVisible();
-  await expect(sheet(page).locator('#bBack')).toBeVisible({ timeout: 30_000 });
+  // the replay runs on timers; software WebGL on CI starves them, so allow a long playback
+  await expect(sheet(page).locator('#bBack')).toBeVisible({ timeout: 120_000 });
   await expect(sheet(page).locator('#bRes h2')).toHaveText(/VICTORY|DEFEAT/);
   const energy = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.army.energy);
   expect(energy).toBe(9);

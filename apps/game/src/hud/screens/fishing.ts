@@ -57,6 +57,9 @@ export function reelStep(s: ReelState, dt: number, hold: boolean, sp: number, rn
   return inZ;
 }
 
+/** QA handle (window.THAW.fishing): the live reel, so slow CI browsers can finish it on demand. */
+export const fishingQA: { reel: ReelState | null } = { reel: null };
+
 export function openFishing(h: ScreenHost): void {
   const c = h.city;
   const baitTxt = () => `${icI('bait')} ${esc(t('fish.bait', { n: c.bait, max: c.worldInfo.baitMax }))}`;
@@ -75,6 +78,7 @@ export function openFishing(h: ScreenHost): void {
   let cast: CastView | null = null;
   let result: CatchResult | null = null;
   let reel = freshReel();
+  fishingQA.reel = reel;
   let rnd = Math.random;
   let hold = false;
   let last = performance.now();
@@ -177,6 +181,7 @@ export function openFishing(h: ScreenHost): void {
       st = 'reel';
       tm = 0;
       reel = freshReel();
+      fishingQA.reel = reel;
       msg(t('fish.reel'));
       label(t('fish.btn.reel'));
       show('fsBar', true);

@@ -38,6 +38,39 @@ describe('POST /auth/guest', () => {
     expect((await h.call('GET', '/me/sync')).status).toBe(401);
     expect((await h.call('GET', '/me/sync', 'not-a-jwt')).status).toBe(401);
   });
+
+  it('rate-limits sign-in attempts per client IP, which a client cannot forge', async () => {
+    const lim = await makeApp({ env: { AUTH_RATE_LIMIT_PER_MIN: '2' } });
+    try {
+      // Nginx appends the real client address; anything to its left came from the client
+      const login = (n: number, token?: string) =>
+        lim.call(
+          'POST',
+          '/auth/guest',
+          token,
+          { deviceId: `device-rl-${n}-${RUN}` },
+          { 'x-forwarded-for': `10.9.9.${n}, 198.51.100.7` },
+        );
+      expect((await login(1)).status).toBe(200);
+      expect((await login(2)).status).toBe(200);
+      const r = await login(3);
+      expect(r.status).toBe(429);
+      expect(r.body.error).toBe('rate_limited');
+      // a made-up bearer token does not open a fresh bucket either
+      expect((await login(4, 'forged.token.' + RUN)).status).toBe(429);
+      // another real client is unaffected
+      const other = await lim.call(
+        'POST',
+        '/auth/guest',
+        undefined,
+        { deviceId: `device-rl-5-${RUN}` },
+        { 'x-forwarded-for': '198.51.100.8' },
+      );
+      expect(other.status).toBe(200);
+    } finally {
+      await lim.close();
+    }
+  });
 });
 
 describe('POST /auth/refresh + /auth/logout', () => {

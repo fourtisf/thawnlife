@@ -128,10 +128,23 @@ sed -i 's/^appendonly no/appendonly yes/' /etc/redis/redis.conf && systemctl res
 cd /srv/thawline && sudo -u deploy cp .env.example .env && sudo -u deploy chmod 600 .env
 ```
 
-Edit `.env`: set `NODE_ENV=production`, `DATABASE_URL` (with the password above), `JWT_SECRET` and
-`JWT_REFRESH_SECRET` (`openssl rand -hex 48`), `PUBLIC_API_URL=https://api.YOURDOMAIN.com`,
-`CORS_ORIGINS=https://play.YOURDOMAIN.com,capacitor://localhost,https://localhost`,
-`ADMIN_API_TOKEN`, and the Apple/Google/RevenueCat/FCM keys once you have them.
+Edit `.env`:
+
+- `NODE_ENV=production`
+- `DATABASE_URL` (with the password above) and `REDIS_URL=redis://127.0.0.1:6379`
+- `JWT_SECRET` and `JWT_REFRESH_SECRET` (`openssl rand -hex 48` each; the API refuses to start
+  in production with the dev defaults)
+- `PUBLIC_API_URL=https://api.YOURDOMAIN.com`
+- `VITE_API_URL=https://api.YOURDOMAIN.com`. The web build reads it from this file, which puts
+  it in online mode; leave it empty for a local single-player build.
+- `CORS_ORIGINS=https://play.YOURDOMAIN.com,capacitor://localhost,https://localhost`
+- `ADMIN_API_TOKEN`
+- `APPLE_CLIENT_IDS` (iOS bundle id / Services ID) and `GOOGLE_CLIENT_IDS` (OAuth client ids)
+  for Sign in with Apple / Google, then the RevenueCat/FCM keys once you have them.
+
+Keep `TRUST_PROXY=loopback`. PM2 binds the API to `127.0.0.1`, so only Nginx reaches it, and
+Fastify takes the client IP from the address Nginx appends to `X-Forwarded-For` (rate limits
+depend on it).
 
 ### 5.3 Build and migrate
 
@@ -157,6 +170,17 @@ env PATH=$PATH:/usr/bin pm2 startup systemd -u deploy --hp /home/deploy
 sudo -u deploy pm2 status && curl -s http://127.0.0.1:4000/health
 ```
 
+PM2 runs three processes:
+
+- `thawline-api`: Fastify cluster, `API_INSTANCES` workers, sharing WebSocket fan-out and rate
+  limits through Redis.
+- `thawline-worker`: one BullMQ worker. It finishes build/research timers at their end time and
+  pushes `timer.done` to connected clients.
+- `thawline-admin`: the admin dashboard.
+
+The API stays correct without the worker, because every request runs the lazy tick first; only
+the push notification is lost. Logs: `sudo -u deploy pm2 logs thawline-api --lines 100`.
+
 ### 5.5 Nginx for api and admin
 
 ```bash
@@ -173,11 +197,14 @@ nginx -t && systemctl reload nginx && certbot --nginx -d api.YOURDOMAIN.com -d a
 
 ### 5.6 Web build on play.<domain>/app/
 
-Build the client against the production API, then publish:
+`pnpm build` already built the client with `VITE_API_URL` from `.env`. Publish it:
 
 ```bash
-cd /srv/thawline && sudo -u deploy sh -c 'VITE_API_URL=https://api.YOURDOMAIN.com VITE_WS_URL=wss://api.YOURDOMAIN.com/ws pnpm --filter @thawline/game build' && sudo -u deploy infra/scripts/publish-play.sh /var/www/thawline
+cd /srv/thawline && sudo -u deploy infra/scripts/publish-play.sh /var/www/thawline
 ```
+
+Open `https://play.YOURDOMAIN.com/app/`. It shows "Connecting to the valley…", then the start
+screen. Add `?local` to the URL to play the offline single-player build instead.
 
 ### 5.7 Nightly backups
 
@@ -214,7 +241,10 @@ cd /srv/thawline/apps/server && sudo -u deploy sh -c 'set -a; . ../../.env; set 
 cd /srv/thawline && sudo -u deploy pm2 reload infra/ecosystem.config.cjs --env production && sudo -u deploy infra/scripts/publish-play.sh /var/www/thawline
 ```
 
-`pm2 reload` restarts the API cluster one instance at a time (no downtime).
+`pm2 reload` restarts the API cluster one instance at a time (no downtime). Migrations run
+before the reload, so each one must work with both the old and the new code: add columns as
+nullable or with defaults, and drop them one release later. Never run `prisma migrate reset` or
+`migrate dev` on the VPS: they can drop data.
 
 ## 7. Mobile builds
 

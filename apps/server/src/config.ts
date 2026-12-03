@@ -26,6 +26,8 @@ const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(4000),
   HOST: z.string().default('0.0.0.0'),
+  /** Proxy hops trusted for X-Forwarded-For: an address/CIDR list, or `loopback` (Nginx on the box). */
+  TRUST_PROXY: z.string().default('loopback'),
   LOG_LEVEL: z.string().default('info'),
   DATABASE_URL: z.string().default('postgresql://thawline:thawline@localhost:5432/thawline?schema=public'),
   /** Empty = no Redis: realtime fan-out stays in-process and timer jobs are not queued. */
@@ -38,6 +40,8 @@ const Env = z.object({
   GOOGLE_CLIENT_IDS: csv,
   CORS_ORIGINS: csv,
   PACING_PROFILE: z.enum(['production', 'demo']).default('production'),
+  /** Login/refresh attempts per IP per minute (sign-in routes). */
+  AUTH_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(20),
   RATE_LIMIT_PER_MIN: z.coerce.number().default(240),
 });
 

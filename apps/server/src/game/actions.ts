@@ -26,7 +26,17 @@ import {
   type BuildingKind,
 } from '@thawline/shared';
 import { GameError, badRequest, notFound } from '../errors';
-import { building, isWarmAt, pacing, pylons, questView, vipLv, PLOT_DEFS } from './model';
+import {
+  building,
+  isWarmAt,
+  overActive,
+  pacing,
+  pylons,
+  questView,
+  refreshWarm,
+  vipLv,
+  PLOT_DEFS,
+} from './model';
 import { grant, spend, spendGems, spendItem } from './rewards';
 import { finishTimers } from './tick';
 import type { BuildingRow, CityAgg } from './types';
@@ -222,4 +232,15 @@ export function skipQuest(a: CityAgg, idx: number): void {
 function advanceQuest(a: CityAgg): void {
   a.quest.idx++;
   a.quest.base = questBase(questView(a), a.quest.idx);
+}
+
+/** Overdrive skill: 15 s of triple burn and a wider heat radius, then a cooldown. */
+export function useOverdrive(a: CityAgg, now: number): number {
+  const O = CITY.skills.over;
+  if ((a.acc.overCd ?? 0) > now) throw new GameError('cooldown');
+  if (a.city.fuel <= 0 && a.city.coal <= 0) throw new GameError('no_fuel');
+  a.acc.over = now + O.duration * 1000;
+  a.acc.overCd = now + O.cd * 1000;
+  if (overActive(a, now)) refreshWarm(a, now);
+  return a.acc.over;
 }

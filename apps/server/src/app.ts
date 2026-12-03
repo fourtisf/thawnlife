@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import { GAME_DATA } from '@thawline/content';
+import { Redis } from 'ioredis';
 import { ZodError } from 'zod';
 import { createIdentityVerifier } from './auth/providers';
 import type { Config } from './config';
@@ -27,7 +28,8 @@ export async function buildApp(
 ): Promise<FastifyInstance & { ctx: AppContext }> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: config.LOG_LEVEL },
-    trustProxy: true,
+    // only the local reverse proxy (Nginx) may set X-Forwarded-For; a client cannot spoof its IP
+    trustProxy: config.TRUST_PROXY,
     bodyLimit: 256 * 1024,
   });
   const ctx: AppContext = {
@@ -53,9 +55,20 @@ export async function buildApp(
     origin: config.CORS_ORIGINS.length ? config.CORS_ORIGINS : true,
     credentials: false,
   });
+  // Shared counters across PM2 instances when Redis is configured.
+  const limiterRedis = config.REDIS_URL
+    ? new Redis(config.REDIS_URL, {
+        connectTimeout: 1000,
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
+      })
+    : null;
   await app.register(rateLimit, {
     max: config.RATE_LIMIT_PER_MIN,
     timeWindow: '1 minute',
+    ...(limiterRedis ? { redis: limiterRedis, skipOnError: true } : {}),
+    // Per player on game routes (players behind one carrier NAT share an IP). A made-up token only
+    // reaches routes that answer 401; sign-in routes override this with the client IP.
     keyGenerator: (req) => req.headers.authorization?.slice(-24) ?? req.ip,
   });
   await app.register(websocket);
@@ -83,7 +96,7 @@ export async function buildApp(
   await app.register(async (i) => wsRoutes(i, ctx));
 
   app.addHook('onClose', async () => {
-    await Promise.allSettled([ctx.hub.close(), ctx.timers.close()]);
+    await Promise.allSettled([ctx.hub.close(), ctx.timers.close(), limiterRedis?.quit()]);
     if (!overrides.db) await ctx.db.$disconnect();
   });
   const out = app as unknown as FastifyInstance & { ctx: AppContext };

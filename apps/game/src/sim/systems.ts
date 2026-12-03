@@ -30,7 +30,7 @@ import {
   thawStep,
 } from '@thawline/shared';
 import { questAvailable, type City } from './city';
-import type { Coal, Den, Enemy, EnemyKind, Item, Tree, Worker } from './types';
+import type { Chest, Coal, Den, Enemy, EnemyKind, Item, Tree, Worker } from './types';
 
 const rand = (c: City, a: number, b: number) => a + c.rand() * (b - a);
 const irand = (c: City, a: number, b: number) => Math.floor(a + c.rand() * (b - a + 1));
@@ -281,8 +281,10 @@ function updGather(c: City, dt: number): void {
         plot.pc += st;
         c.fx.fx.fly('coal', P.x, P.y - 60, plot.x + rand(c, -14, 14), plot.y - 30, { h: 50, dur: 0.35 });
         c.fx.sfx('coin');
-      } else if (nw <= 0 && nc <= 0) startFirst(c, plot);
-      else if (c.hintT <= 0) {
+      } else if (nw <= 0 && nc <= 0) {
+        startFirst(c, plot);
+        c.onAction?.({ t: 'build', slot: plot.id });
+      } else if (c.hintT <= 0) {
         c.hintT = 2;
         c.fx.float(
           P.x,
@@ -312,6 +314,7 @@ export function impactGather(c: City, type: 'tree' | 'coal', o: Tree | Coal, who
     c.hitStop = Math.max(c.hitStop, CITY.gather.hitStopSec);
     c.shake = Math.min(1, c.shake + 0.06);
   }
+  c.log?.gathered(type, o.i, me);
   if (isT) {
     const t = o as Tree;
     t.logs--;
@@ -352,6 +355,7 @@ export function impactGather(c: City, type: 'tree' | 'coal', o: Tree | Coal, who
 }
 
 function deliver(c: City, it: Item, byPlayer: boolean): void {
+  c.log?.delivered(it);
   if (byPlayer || c.rand() < 0.35) c.fx.flyIcon(it, HX, HY - 70);
   if (it === 'coal') {
     c.coal++;
@@ -361,9 +365,17 @@ function deliver(c: City, it: Item, byPlayer: boolean): void {
   if (byPlayer) c.fx.sfx(it === 'coal' ? 'feed' : 'wood');
 }
 
-function openChest(c: City, ch: { x: number; y: number; big: boolean; opened: boolean }): void {
+function openChest(c: City, ch: Chest): void {
   ch.opened = true;
   c.st.chests++;
+  if (c.serverAuth) {
+    // loot is rolled by the server; the net layer shows it when the harvest report is answered
+    c.log?.chestOpened(ch.i);
+    c.fx.fx.sparkle(ch.x, ch.y - 20, 22, '#bfefff');
+    c.fx.sfx('chest');
+    c.rebuildSolids();
+    return;
+  }
   const CH = CITY.chests;
   let txt: string;
   if (ch.big) {
@@ -550,6 +562,7 @@ export function hitEnemy(c: City, e: Enemy, d: number, sx: number, sy: number): 
     c.fx.fx.puff(e.x, e.y - 10, e.kind === 'wraith' ? 18 : 10, e.kind === 'wraith' ? '#cfeeff' : '#eef6ff');
     c.fx.fx.shards(e.x, e.y - 10, e.kind === 'wraith' ? 10 : 4);
     c.st.kills++;
+    c.log?.killed(e.kind);
     if (e.raid) c.bliz.kills++;
     const K = CITY.kills;
     if (e.kind === 'wolf') {
@@ -557,7 +570,7 @@ export function hitEnemy(c: City, e: Enemy, d: number, sx: number, sy: number): 
       c.fx.float(e.x, e.y - 40, tr('sim.float.meat', { n: K.wolfMeat }), '#ffb39a');
       c.fx.flyIcon('meat', e.x, e.y - 20);
     }
-    if (c.rand() < (e.kind === 'wraith' ? K.wraithGemChance : K.gemChance)) {
+    if (!c.serverAuth && c.rand() < (e.kind === 'wraith' ? K.wraithGemChance : K.gemChance)) {
       const g = e.kind === 'wraith' ? K.wraithGems : K.gems;
       c.addRes(0, 0, g, 0);
       c.fx.float(e.x, e.y - 58, tr('sim.float.gems', { n: g }), '#bfefff');
@@ -1351,6 +1364,7 @@ function updQuests(c: City, dt: number): void {
     c.qDone = true;
     c.qDoneT = 1;
     c.grant(q.reward);
+    c.onAction?.({ t: 'quest', idx: c.quest });
     c.fx.sfx('quest');
     c.onQuestComplete?.(c.quest, q.reward);
   }

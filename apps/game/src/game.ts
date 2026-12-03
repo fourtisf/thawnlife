@@ -4,16 +4,19 @@
  * input → sim (or paused tick) → fx/camera/snow → audio → render → HUD.
  */
 import { Application } from 'pixi.js';
-import { t, type PacingProfile } from '@thawline/content';
+import { t } from '@thawline/content';
 import { Music, Snd, type SfxName } from './core/audio';
 import { Input } from './core/input';
 import { Hud } from './hud/controller';
 import { hudMarkup } from './hud/markup';
 import { buildSpriteAtlas, chiefPortrait } from './render/painters';
 import { WorldView } from './render/world/view';
-import { City } from './sim/city';
+import type { City } from './sim/city';
 import type { FxSink, Presenter } from './sim/presenter';
-import { restore, snapshot, type CityRepository, type OfflineReport } from './sim/save';
+import type { OfflineReport } from './sim/save';
+import type { CitySource } from './net/local';
+import type { CityBoot } from './net/session';
+import type { GameEvent } from '@thawline/shared';
 import { spawnWolf, updateCity, updatePaused } from './sim/systems';
 import * as actions from './sim/actions';
 import * as systems from './sim/systems';
@@ -21,11 +24,8 @@ import * as systems from './sim/systems';
 export interface GameOptions {
   root: HTMLElement;
   version: string;
-  /** Pacing for a brand-new city (an existing save keeps its own). */
-  profile: PacingProfile;
-  repo: CityRepository;
-  /** Fixed seed for tests/debugging; random otherwise. */
-  seed?: number;
+  /** Local snapshot or the game server. */
+  source: CitySource;
 }
 
 const SAVE_EVERY_SEC = 10;
@@ -99,26 +99,13 @@ export class Game {
   private loopErr = 0;
   private readonly opts: GameOptions;
 
-  private constructor(opts: GameOptions, app: Application) {
+  private constructor(opts: GameOptions, app: Application, relay: Relay, boot: CityBoot) {
     this.opts = opts;
     this.app = app;
-    const relay = new Relay();
     this.relay = relay;
-    const saved = opts.repo.load();
-    let city: City;
-    let offline: OfflineReport | null = null;
-    if (saved) {
-      try {
-        const r = restore(saved, relay);
-        city = r.city;
-        offline = r.offline;
-      } catch (e) {
-        console.warn('save load failed', e);
-        city = this.freshCity(relay);
-      }
-    } else city = this.freshCity(relay);
-    this.hadSave = !!saved;
-    this.offline = offline;
+    const city = boot.city;
+    this.hadSave = boot.hadSave;
+    this.offline = boot.offline;
     this.city = city;
     relay.city = city;
     // The prototype seeds every den with two wolves at boot (before a save is applied).
@@ -145,7 +132,7 @@ export class Game {
     this.input = new Input(app.canvas, city, this.hud);
     const av = document.getElementById('avC');
     if (av instanceof HTMLCanvasElement) chiefPortrait(av);
-    this.hud.showStart(this.hadSave);
+    this.hud.showStart(this.hadSave, boot.allowNewGame);
   }
 
   static async create(opts: GameOptions): Promise<Game> {
@@ -161,16 +148,19 @@ export class Game {
     app.canvas.id = 'game';
     opts.root.appendChild(app.canvas);
     app.ticker.stop();
-    const g = new Game(opts, app);
+    const relay = new Relay();
+    const boot = await opts.source.open(relay);
+    const g = new Game(opts, app, relay, boot);
     g.installLifecycle();
+    opts.source.attach?.();
     return g;
   }
 
-  private freshCity(relay: Relay): City {
-    const seed = this.opts.seed ?? (Math.random() * 2147483647) | 0;
-    const c = new City(seed, relay, this.opts.profile);
-    c.qBase = c.questValue(0);
-    return c;
+  /** Server events that need a screen (offline earnings after a long background). */
+  onServerEvents(events: GameEvent[]): void {
+    for (const e of events)
+      if (e.type === 'offline' && this.started && e.secs >= 60)
+        this.hud.showWelcome({ secs: e.secs, eff: e.eff, w: e.w, c: e.c, m: e.m, builds: e.builds });
   }
 
   /** Start screen → play (prototype btnBegin; the HUD already started audio and faded the screen). */
@@ -183,13 +173,13 @@ export class Game {
   }
 
   private newGame(): void {
-    this.opts.repo.clear();
+    this.opts.source.reset();
     location.reload();
   }
 
   save(): void {
     if (!this.started) return;
-    this.opts.repo.save(snapshot(this.city));
+    this.opts.source.save(this.city);
   }
 
   private installLifecycle(): void {

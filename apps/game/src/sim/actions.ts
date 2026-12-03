@@ -82,6 +82,7 @@ export function startUpgrade(c: City, b: Building): boolean {
   c.fx.sfx('build');
   c.fx.toast(tr('sim.toast.upgradeStarted', { name: b.name, lvl: b.lvl + 1 }), 'ember');
   c.onBuildingChanged?.(b);
+  c.onAction?.({ t: 'build', slot: b.id });
   return true;
 }
 
@@ -113,6 +114,7 @@ export function startResearch(c: City, id: ResearchId): boolean {
   const now = c.now();
   c.resQ = { id, toLvl: L, startAt: now, endAt: now + t, total: t };
   c.fx.sfx('build');
+  c.onAction?.({ t: 'research', id });
   return true;
 }
 
@@ -141,6 +143,8 @@ export function speedUp(c: City, bd: BuildTimer | ResearchQueue, kind: SpeedKind
     bd.endAt = c.now();
   } else return false;
   c.fx.sfx('coin');
+  const owner = Object.values(c.B).find((b) => b.build === bd);
+  c.onAction?.({ t: 'speedup', slot: owner ? owner.id : 'research', kind });
   updBuilds(c);
   return true;
 }
@@ -196,6 +200,7 @@ export function placePylon(c: City): boolean {
   const b = createPylon(c, 'pyl' + i, Math.round(P.x), Math.round(P.y));
   P.y += 40;
   startFirst(c, b);
+  c.onAction?.({ t: 'pylon', slot: b.id, x: b.x, y: b.y });
   return true;
 }
 
@@ -220,6 +225,7 @@ export function signLaw(c: City, id: string): boolean {
   c.fx.banner(l.n.toUpperCase(), tr('sim.banner.lawSub'), '');
   c.fx.sfx('build');
   c.invalidateHeat();
+  c.onAction?.({ t: 'law', id });
   return true;
 }
 
@@ -234,6 +240,7 @@ export function setRole(c: City, k: number, role: Item): void {
   }
   if (w.state === 'go' || w.state === 'work') w.state = 'seek';
   c.fx.sfx('ui');
+  c.onAction?.({ t: 'job', idx: w.sid ?? k, job: role });
 }
 
 // ------------------------------------------------------------------ skills
@@ -277,6 +284,7 @@ export function useSkill(c: City, k: SkillId): boolean {
     c.shake = Math.min(1, c.shake + 0.35);
     c.fx.toast(tr('sim.toast.overdrive'), 'ember');
     c.invalidateHeat();
+    c.onAction?.({ t: 'skill', id: 'over' });
   } else {
     c.cds.ult = c.cdMax.ult;
     const id = c.hero!;

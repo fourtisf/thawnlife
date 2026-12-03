@@ -16,7 +16,8 @@ module.exports = {
       instances: process.env.API_INSTANCES || 2,
       max_memory_restart: '600M',
       kill_timeout: 8000,
-      env_production: { NODE_ENV: 'production', PORT: 4000 },
+      // bound to localhost: only Nginx reaches the API (it also makes X-Forwarded-For trustworthy)
+      env_production: { NODE_ENV: 'production', PORT: 4000, HOST: '127.0.0.1' },
     },
     {
       name: 'thawline-worker',

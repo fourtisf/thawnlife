@@ -8,6 +8,8 @@ import type { CoalSpot, DenSpot, DeepZone, RockSpot, Spot, TreeSpot } from '@tha
 export type Item = 'wood' | 'coal';
 
 export interface Tree extends TreeSpot {
+  /** Index into the generated layout (the server's spot key). */
+  i: number;
   logs: number;
   stumpT: number;
   shake: number;
@@ -25,6 +27,7 @@ export interface Tree extends TreeSpot {
 }
 
 export interface Coal extends CoalSpot {
+  i: number;
   coal: number;
   regen: number;
   found: boolean;
@@ -33,12 +36,14 @@ export interface Coal extends CoalSpot {
 }
 
 export interface Ice extends Spot {
+  i: number;
   found: boolean;
   crack: number;
   done: boolean;
 }
 
 export interface Chest extends Spot {
+  i: number;
   big: boolean;
   found: boolean;
   opened: boolean;
@@ -120,6 +125,8 @@ export interface Worker {
   name: string;
   trait: string;
   needs: boolean;
+  /** Server survivor index (server mode). */
+  sid?: number;
 }
 
 export type EnemyKind = 'wolf' | 'wraith';
@@ -235,3 +242,26 @@ export interface Reward {
   s60?: number;
   a?: number;
 }
+
+/**
+ * Gameplay facts the server must hear about (M2 server mode). The local single-player build leaves
+ * `City.log` null.
+ */
+export interface SimLog {
+  gathered(kind: 'tree' | 'coal', index: number, byChief: boolean): void;
+  delivered(item: Item): void;
+  chestOpened(index: number): void;
+  killed(kind: EnemyKind): void;
+}
+
+/** Player intents the sim applied locally; server mode forwards them to the API. */
+export type CityAction =
+  | { t: 'build'; slot: string }
+  | { t: 'pylon'; slot: string; x: number; y: number }
+  | { t: 'speedup'; slot: string; kind: 'free' | 's5' | 's60' | 'gem' }
+  | { t: 'research'; id: string }
+  | { t: 'law'; id: string }
+  | { t: 'job'; idx: number; job: Item }
+  | { t: 'quest'; idx: number }
+  | { t: 'questSkip'; idx: number }
+  | { t: 'skill'; id: 'over' };

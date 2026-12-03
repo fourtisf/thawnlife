@@ -207,6 +207,37 @@ describe('POST /city/feed', () => {
   });
 });
 
+describe('POST /city/skill (overdrive)', () => {
+  it('burns triple fuel for the skill duration, widens the heat, then cools down', async () => {
+    const g = await h.guest();
+    await h.db.city.update({ where: { playerId: g.playerId }, data: { coal: 0, fuel: 25 } });
+    const s0 = (await g.get('/me/sync')).body;
+    const r = await g.post('/city/skill', { id: 'over' });
+    expect(r.status).toBe(200);
+    expect(r.body.result.until).toBe(h.clock.t + CITY.skills.over.duration * 1000);
+    expect(r.body.state.city.overUntil).toBe(r.body.result.until);
+    expect(r.body.state.city.thawPct).toBeGreaterThanOrEqual(s0.city.thawPct);
+    expect((await g.post('/city/skill', { id: 'over' })).body.error).toBe('cooldown');
+    // burn during the window follows the overdrive rate
+    const spfOver = secondsPerFuel({ overdrive: true, oren: false, alloyLvl: 0, hearthLaw: false });
+    const spf = secondsPerFuel({ overdrive: false, oren: false, alloyLvl: 0, hearthLaw: false });
+    expect(spfOver).toBeLessThan(spf);
+    await h.advance(CITY.skills.over.duration * 1000, g);
+    const s1 = (await g.get('/me/sync')).body;
+    const burned = s0.city.fuel - s1.city.fuel;
+    expect(burned).toBeGreaterThanOrEqual(Math.floor(CITY.skills.over.duration / spfOver) - 1);
+    expect(s1.city.overUntil).toBe(0);
+    await h.advance(CITY.skills.over.cd * 1000, g);
+    expect((await g.post('/city/skill', { id: 'over' })).status).toBe(200);
+  });
+
+  it('needs fuel or coal', async () => {
+    const g = await h.guest();
+    await h.db.city.update({ where: { playerId: g.playerId }, data: { coal: 0, fuel: 0 } });
+    expect((await g.post('/city/skill', { id: 'over' })).body.error).toBe('no_fuel');
+  });
+});
+
 describe('buildings', () => {
   it('upgrades with the table cost and pacing time; builders are limited', async () => {
     const g = await h.guest();

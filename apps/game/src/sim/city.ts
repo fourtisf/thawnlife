@@ -58,6 +58,8 @@ import type {
   ResearchQueue,
   Reward,
   Rock,
+  SimLog,
+  CityAction,
   Stats,
   Tree,
   Worker,
@@ -230,6 +232,12 @@ export class City {
   onQuestComplete?: (i: number, reward: Reward) => void;
   onQuestStart?: (i: number) => void;
   onBuildingChanged?: (b: Building) => void;
+  /** Server mode: gameplay facts for the harvest report (null in local play). */
+  log: SimLog | null = null;
+  /** Server mode: intents the sim applied optimistically, forwarded to the API. */
+  onAction?: (a: CityAction) => void;
+  /** Server mode: random loot (chests, kill gems) is rolled by the server, not locally. */
+  serverAuth = false;
 
   /** Non-gameplay randomness (sprite jitter, spawn spread); the server never relies on it. */
   rand: () => number = Math.random;
@@ -244,8 +252,9 @@ export class City {
     this.pacing = pacingFor(profile);
     this.layout = generateCity(seed);
     const L = this.layout;
-    this.trees = L.trees.map((t) => ({
+    this.trees = L.trees.map((t, i) => ({
       ...t,
+      i,
       logs: CITY.gather.logsPerTree,
       stumpT: 0,
       shake: 0,
@@ -260,16 +269,17 @@ export class City {
       fallDir: 1,
       landed: false,
     }));
-    this.coals = L.coals.map((c) => ({
+    this.coals = L.coals.map((c, i) => ({
       ...c,
+      i,
       coal: coalCapacity(c),
       regen: 0,
       found: false,
       shake: 0,
       claimBy: null,
     }));
-    this.ices = L.ices.map((o) => ({ ...o, found: false, crack: 0, done: false }));
-    this.chests = L.chests.map((o) => ({ ...o, found: false, opened: false }));
+    this.ices = L.ices.map((o, i) => ({ ...o, i, found: false, crack: 0, done: false }));
+    this.chests = L.chests.map((o, i) => ({ ...o, i, found: false, opened: false }));
     this.pod = { ...L.pod, found: false, opened: false, t: 0 };
     this.dens = L.dens.map((d) => ({ ...d }));
     this.deeps = L.deeps.map((d) => ({ ...d, done: false }));

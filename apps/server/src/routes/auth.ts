@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { issueTokens, revokeAll, rotateRefresh } from '../auth/tokens';
 import type { AppContext } from '../context';
@@ -13,6 +13,12 @@ const DeviceId = z
 
 export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { db } = ctx;
+  // Sign-in is limited per client IP: the Authorization header is not trusted here.
+  const authLimit = {
+    max: ctx.config.AUTH_RATE_LIMIT_PER_MIN,
+    timeWindow: '1 minute',
+    keyGenerator: (req: FastifyRequest) => 'auth:' + req.ip,
+  };
   const login = async (playerId: string, isNew: boolean) => {
     const p = await db.player.findUnique({ where: { id: playerId } });
     if (!p || p.deletedAt) throw unauthorized('account_gone');
@@ -21,7 +27,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
   };
 
   /** Guest account bound to a device id (kept in the device keychain / preferences). */
-  app.post('/auth/guest', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/auth/guest', { config: { rateLimit: authLimit } }, async (req) => {
     const { deviceId } = z.object({ deviceId: DeviceId }).parse(req.body);
     const p = await db.player.findUnique({ where: { deviceId } });
     if (p) return login(p.id, false);
@@ -31,31 +37,27 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   /** Sign in with Apple / Google. A new identity on a device that already has a guest links to it. */
   for (const provider of ['apple', 'google'] as const) {
-    app.post(
-      `/auth/${provider}`,
-      { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
-      async (req) => {
-        const body = z.object({ idToken: z.string().min(10), deviceId: DeviceId.optional() }).parse(req.body);
-        const { sub } = await ctx.verifier.verify(provider, body.idToken);
-        const field = provider === 'apple' ? 'appleSub' : 'googleSub';
-        const existing = await db.player.findUnique({ where: { [field]: sub } as { appleSub: string } });
-        if (existing) return login(existing.id, false);
-        if (body.deviceId) {
-          const guest = await db.player.findUnique({ where: { deviceId: body.deviceId } });
-          if (guest && !guest[field]) {
-            await db.player.update({ where: { id: guest.id }, data: { [field]: sub } });
-            return login(guest.id, false);
-          }
+    app.post(`/auth/${provider}`, { config: { rateLimit: authLimit } }, async (req) => {
+      const body = z.object({ idToken: z.string().min(10), deviceId: DeviceId.optional() }).parse(req.body);
+      const { sub } = await ctx.verifier.verify(provider, body.idToken);
+      const field = provider === 'apple' ? 'appleSub' : 'googleSub';
+      const existing = await db.player.findUnique({ where: { [field]: sub } as { appleSub: string } });
+      if (existing) return login(existing.id, false);
+      if (body.deviceId) {
+        const guest = await db.player.findUnique({ where: { deviceId: body.deviceId } });
+        if (guest && !guest[field]) {
+          await db.player.update({ where: { id: guest.id }, data: { [field]: sub } });
+          return login(guest.id, false);
         }
-        const id = await createPlayer(
-          db,
-          { [field]: sub, deviceId: body.deviceId },
-          ctx.config.PACING_PROFILE,
-          ctx.clock(),
-        );
-        return login(id, true);
-      },
-    );
+      }
+      const id = await createPlayer(
+        db,
+        { [field]: sub, deviceId: body.deviceId },
+        ctx.config.PACING_PROFILE,
+        ctx.clock(),
+      );
+      return login(id, true);
+    });
   }
 
   /** Attach Apple / Google to the signed-in (guest) account so a reinstall can log back in. */
@@ -71,11 +73,15 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
     return { ok: true, provider: body.provider };
   });
 
-  app.post('/auth/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
-    const { refreshToken } = z.object({ refreshToken: z.string().min(20) }).parse(req.body);
-    const r = await rotateRefresh(db, ctx.tokens, refreshToken);
-    return { playerId: r.playerId, ...r.tokens };
-  });
+  app.post(
+    '/auth/refresh',
+    { config: { rateLimit: { ...authLimit, max: Math.ceil(authLimit.max * 1.5) } } },
+    async (req) => {
+      const { refreshToken } = z.object({ refreshToken: z.string().min(20) }).parse(req.body);
+      const r = await rotateRefresh(db, ctx.tokens, refreshToken);
+      return { playerId: r.playerId, ...r.tokens };
+    },
+  );
 
   app.post('/auth/logout', { preHandler: app.authenticate }, async (req) => {
     await revokeAll(db, req.playerId);

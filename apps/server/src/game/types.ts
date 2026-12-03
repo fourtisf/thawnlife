@@ -1,29 +1,27 @@
 /** In-memory aggregate of one player's city, loaded inside a transaction and saved back. */
 import type { PacingProfile } from '@thawline/content';
+import type {
+  BlizState,
+  BuildingRow,
+  GameEvent,
+  HeroRow,
+  ResearchQ,
+  Spots,
+  Stats,
+  SurvivorRow,
+} from '@thawline/shared';
 
-export type StatKey =
-  'wood' | 'mined' | 'fed' | 'rescued' | 'storms' | 'kills' | 'chests' | 'research' | 'deep';
-export type Stats = Record<StatKey, number> & {
-  /** Systems from later milestones keep counters here (trained, beasts, fish, …). */
-  st2?: Record<string, number>;
-};
-
-/** Sparse state of the generated map, keyed by index into `generateCity(seed)` arrays. */
-export interface Spots {
-  /** tree index → [logs, stumpUntil ms] (absent = untouched: 4 logs). */
-  t: Record<string, [number, number]>;
-  /** coal index → [coal left, regenAt ms] (absent = full). */
-  k: Record<string, [number, number]>;
-  /** coal rocks discovered (revealed by heat). */
-  kf: number[];
-  /** ice index → 1 found (cracking), 2 rescued. */
-  ice: Record<string, 1 | 2>;
-  /** chest index → 1 found, 3 opened. */
-  ch: Record<string, 1 | 3>;
-  /** deep-ice zones melted. */
-  dp: number[];
-  pod: [found: 0 | 1, opened: 0 | 1];
-}
+export type {
+  BlizState,
+  BuildingRow,
+  GameEvent,
+  HeroRow,
+  ResearchQ,
+  Spots,
+  StatKey,
+  Stats,
+  SurvivorRow,
+} from '@thawline/shared';
 
 /** Fractional accumulators carried between ticks. */
 export interface Acc {
@@ -38,49 +36,9 @@ export interface Acc {
   hope: number;
   /** seconds since the last auto-feed. */
   feed: number;
-}
-
-export interface BlizState {
-  /** When the next storm starts (ms). */
-  nextAt: number;
-  level: number;
-  /** Active storm window (ms), set when `nextAt` passes while the player is online. */
-  active: { startAt: number; endAt: number; level: number; kills: number } | null;
-}
-
-export interface BuildingRow {
-  slot: string;
-  kind: string;
-  x: number;
-  y: number;
-  lvl: number;
-  built: boolean;
-  buildEndsAt: number | null;
-  buildToLvl: number | null;
-  buildTotalMs: number | null;
-  buildFirst: boolean;
-}
-
-export interface SurvivorRow {
-  idx: number;
-  name: string;
-  trait: string;
-  job: string;
-  sickUntil: number | null;
-}
-
-export interface ResearchQ {
-  techId: string;
-  toLvl: number;
-  endsAt: number;
-  totalMs: number;
-}
-
-export interface HeroRow {
-  heroId: string;
-  lvl: number;
-  stars: number;
-  shards: number;
+  /** Overdrive active until (ms) and its cooldown end (ms); absent = never used. */
+  over?: number;
+  overCd?: number;
 }
 
 export interface AuditEntry {
@@ -88,15 +46,6 @@ export interface AuditEntry {
   ref?: string;
   delta: Record<string, unknown>;
 }
-
-export type GameEvent =
-  | { type: 'timer.done'; kind: 'build' | 'research'; ref: string; lvl: number }
-  | { type: 'storm.start'; level: number; endAt: number }
-  | { type: 'storm.end'; level: number; reward: Record<string, number> }
-  | { type: 'survivor.rescued'; idx: number; name: string }
-  | { type: 'offline'; secs: number; eff: number; w: number; c: number; m: number; builds: string[] }
-  | { type: 'quest.done'; idx: number }
-  | { type: 'furnace.out' };
 
 export interface CityAgg {
   playerId: string;

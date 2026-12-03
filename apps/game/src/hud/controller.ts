@@ -168,14 +168,15 @@ export class Hud implements ScreenHost {
     p.classList.add('bump');
   }
 
-  showStart(hasSave: boolean): void {
+  /** `allowNewGame`: local play can wipe its save; an online account cannot from here. */
+  showStart(hasSave: boolean, allowNewGame = true): void {
     const st = this.$('start');
     if (!st) return;
     st.style.opacity = '1';
     st.classList.remove('hide');
     if (hasSave) {
       this.$('btnBegin')!.textContent = t('hud.start.continue');
-      this.$('btnNew')!.classList.remove('hide');
+      if (allowNewGame) this.$('btnNew')!.classList.remove('hide');
     }
   }
 

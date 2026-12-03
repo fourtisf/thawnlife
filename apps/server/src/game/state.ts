@@ -54,6 +54,7 @@ export async function createCity(
   const fake = {
     city: { furnaceLvl: 1, fuel: S.fuel },
     bliz: { active: null },
+    acc: emptyAcc(),
     research: {},
     buildings: new Map(),
   } as unknown as CityAgg;

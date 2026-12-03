@@ -31,6 +31,7 @@ jobs:
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       DATABASE_URL: postgresql://thawline:thawline@localhost:5432/thawline_test?schema=public
+      TEST_DATABASE_URL: postgresql://thawline:thawline@localhost:5432/thawline_test?schema=public
       REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci-access-secret-ci-access-secret-ci-access-secret
       JWT_REFRESH_SECRET: ci-refresh-secret-ci-refresh-secret-ci-refresh
@@ -53,10 +54,19 @@ jobs:
       - run: pnpm build
       - name: Install Playwright Chromium
         run: pnpm --filter @thawline/game exec playwright install --with-deps chromium
-      - name: Playwright smoke (web build)
+      - name: Start the API for the online e2e
+        run: |
+          pnpm --filter @thawline/server db:deploy
+          PORT=4000 RATE_LIMIT_PER_MIN=10000 node apps/server/dist/main.js > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4000/health && break; sleep 1; done
+      - name: Playwright smoke (web build, local + online)
         run: pnpm --filter @thawline/game e2e
         env:
           CI: 'true'
+          E2E_API_URL: http://localhost:4000
+      - name: Server log
+        if: failure()
+        run: cat server.log || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

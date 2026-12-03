@@ -5190,3 +5190,31 @@ input[type='range']::-moz-range-thumb {
     padding: 8px 4px;
   }
 }
+
+/* Online boot: connecting / retry overlay (navy glass, like the start screen). */
+#connect {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(60% 50% at 50% 55%, #0d2033, #050c15);
+}
+#connect .connect-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+#connect .connect-msg {
+  font-family: Cinzel, serif;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  color: var(--ice);
+}
+#connect .hide {
+  display: none;
+}

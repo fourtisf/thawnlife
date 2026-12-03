@@ -54,16 +54,20 @@ export async function idToken(
 
 const sharedDb = createDb(TEST_DB);
 
-export async function makeApp(opts: { profile?: 'production' | 'demo' } = {}) {
+export async function makeApp(opts: { profile?: 'production' | 'demo'; env?: Record<string, string> } = {}) {
   const k = await keysPromise;
   const clock = { t: T0 };
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: TEST_DB,
+    // in-process hub, timers and rate-limit store: tests stay independent of a shared Redis
+    REDIS_URL: '',
     APPLE_CLIENT_IDS: APPLE_AUD,
     GOOGLE_CLIENT_IDS: GOOGLE_AUD,
     PACING_PROFILE: opts.profile ?? 'production',
     RATE_LIMIT_PER_MIN: '100000',
+    AUTH_RATE_LIMIT_PER_MIN: '100000',
+    ...opts.env,
   });
   const app = await buildApp(config, {
     db: sharedDb,

@@ -1,0 +1,181 @@
+# THAWLINE API
+
+HTTPS JSON API served by `apps/server` (Fastify) at `https://api.<domain>`, plus a WebSocket at
+`/ws`. The server is authoritative: it owns resources, timers, survivors, storms, loot and
+purchases. Clients send **intents** and render optimistically; every intent answers with the full
+authoritative state.
+
+The wire types live in `packages/shared/src/protocol.ts` (`SyncPayload`, `IntentResponse`,
+`HarvestReportBody`, `GameEvent`, `PushMessage`, `AuthTokens`). Both the server and the client
+compile against them.
+
+## Conventions
+
+| Topic       | Rule                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth        | `Authorization: Bearer <accessToken>` on every route except `/health` and `/auth/*` sign-in routes.                                                                                         |
+| Errors      | Non-2xx bodies are `{ "error": "<code>", "message"?: "…" }`. Codes are stable (see below); 400 `bad_request` adds `issues` for schema errors.                                               |
+| Intents     | `POST` routes that change the city answer `{ "result": <route result>, "state": SyncPayload }`.                                                                                             |
+| Idempotency | Claims and speed-ups accept `Idempotency-Key: <string ≤128>`. The first result is stored and replayed for a retry with the same key. Harvest reports are idempotent by `seq`.               |
+| Time        | All timestamps are server epoch milliseconds. The client derives its clock offset from `serverNow`; the device clock is never trusted.                                                      |
+| Days        | Daily resets (tasks, sign-in) happen at 00:00 UTC.                                                                                                                                          |
+| Rate limits | `RATE_LIMIT_PER_MIN` (default 240) per player on game routes; `AUTH_RATE_LIMIT_PER_MIN` (default 20) per client IP on sign-in routes (refresh: 1.5×). Exceeding answers 429 `rate_limited`. |
+| Audit       | Every reward, claim, spend and purchase writes an `AuditLog` row (`reason`, `ref`, `delta`).                                                                                                |
+
+## Lazy simulation
+
+The city is not ticked on a timer. Each request first locks the player's city row
+(`SELECT … FOR UPDATE`), then advances it from `lastTickAt` to now:
+
+- **Online** (the previous request was less than 60 s ago): the economy is integrated in 0.25 s
+  steps (fuel burn, auto-feed, pylon buffers, production, meat, Hope, furnace HP). Build/research
+  timers, storm edges and overdrive end are split at their exact timestamps.
+- **Offline** (away 60 s or more), as in the prototype: production only, at 60 % efficiency
+  (100 % from VIP 5), capped at 8 h (12 h from VIP 5). The storm countdown is frozen, with at least
+  60 s left on return. An `offline` event reports the earnings once.
+- Storms start and end on server time. The reward is `stormReward(level)`; the next interval is
+  seeded per city and level.
+- Finished timers are also pushed: a BullMQ job (`thaw-timers`) fires at `endsAt`, ticks the city
+  and publishes `timer.done`.
+
+## Auth
+
+| Method | Path            | Body                                                       | Result                                                                                                                                                                      |
+| ------ | --------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/auth/guest`   | `{ deviceId }` (8–128 chars `[A-Za-z0-9._:-]`)             | `AuthTokens` (`isNew` true on first login). The same device id logs back into the same account.                                                                             |
+| POST   | `/auth/apple`   | `{ idToken, deviceId? }`                                   | `AuthTokens`. The ID token is verified against Apple's JWKS (issuer, audience = `APPLE_CLIENT_IDS`). A new identity on a device with an unlinked guest links to that guest. |
+| POST   | `/auth/google`  | `{ idToken, deviceId? }`                                   | Same, with Google's JWKS and `GOOGLE_CLIENT_IDS`.                                                                                                                           |
+| POST   | `/auth/link`    | `{ provider: 'apple'\|'google', idToken }` (authenticated) | `{ ok, provider }`. Attaches the identity to the current account (`identity_in_use` if it belongs to another).                                                              |
+| POST   | `/auth/refresh` | `{ refreshToken }`                                         | `AuthTokens`. Refresh tokens rotate on every use. Reusing an old one revokes the whole family (`refresh_reused`).                                                           |
+| POST   | `/auth/logout`  | – (authenticated)                                          | Revokes every refresh token of the player.                                                                                                                                  |
+
+`AuthTokens = { playerId, isNew, accessToken, refreshToken, expiresIn }`. The access token is an
+HS256 JWT (`JWT_ACCESS_TTL`, default 15 min). The refresh token is opaque, stored as SHA-256,
+valid `JWT_REFRESH_TTL_DAYS` (default 60).
+
+**Restoring an account on a new device.** Link Apple/Google once (`/auth/link`). After a
+reinstall, `/auth/apple` or `/auth/google` with a new `deviceId` returns the same `playerId` and
+city.
+
+## City
+
+| Method | Path              | Body                                                                           | Result                                                                                                                                                     |
+| ------ | ----------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/me/sync`        | –                                                                              | `SyncPayload` after a lazy tick (offline earnings are reported once in `events`).                                                                          |
+| GET    | `/me/peek`        | –                                                                              | `SyncPayload` without ticking (tooling, tests).                                                                                                            |
+| POST   | `/city/harvest`   | `HarvestReportBody`                                                            | `HarvestResultBody` + state.                                                                                                                               |
+| POST   | `/city/feed`      | `{ n }`                                                                        | `{ fed }`. Moves stock coal into the furnace (limited by capacity).                                                                                        |
+| POST   | `/city/skill`     | `{ id: 'over' }`                                                               | `{ id, until }`. Overdrive: triple burn and a wider heat radius for 15 s, then a 25 s cooldown (`cooldown`, `no_fuel`).                                    |
+| POST   | `/build/start`    | `{ slot }`                                                                     | `{ slot, endsAt, toLvl }`. First construction of a plot (needs its unlock quest and thawed ground) or an upgrade (table cost, builder limit, furnace cap). |
+| POST   | `/build/pylon`    | `{ x, y }`                                                                     | `{ slot, endsAt }`. Rules from the prototype: thawed ground, distance to the furnace and other buildings, pylon limit by furnace level.                    |
+| POST   | `/build/speedup`  | `{ slot \| 'research', kind: 'free'\|'s5'\|'s60'\|'gem' }` + `Idempotency-Key` | `{ ok }`. `free` only within the VIP free-finish window; `gem` is priced by the server.                                                                    |
+| POST   | `/research/start` | `{ id }`                                                                       | `{ id, endsAt }`. Needs the lab and a lab level ≥ the target level.                                                                                        |
+| POST   | `/laws/sign`      | `{ id }`                                                                       | `{ id, cooldownUntil }`. Respects conflicts and the law cooldown.                                                                                          |
+| POST   | `/survivors/job`  | `{ idx, job: 'wood'\|'coal' }`                                                 | `{ idx, job }`.                                                                                                                                            |
+| POST   | `/quests/claim`   | `{ idx }` + `Idempotency-Key`                                                  | `{ idx, reward }`. Only the current quest, only when the server-side metric is met.                                                                        |
+| POST   | `/quests/skip`    | `{ idx }`                                                                      | `{ idx }`. Only quests whose system ships in a later milestone.                                                                                            |
+
+### Harvest reports
+
+Chopping, mining and carrying run on the client for feel. Every ~10 s, before any spending
+intent, and when the app is hidden, the client reports:
+
+```json
+{
+  "seq": 12,
+  "chops": [
+    [41, 3],
+    [57, 1]
+  ],
+  "mines": [[8, 2]],
+  "chiefChops": 3,
+  "chiefMines": 2,
+  "delivered": { "w": 4, "c": 2 },
+  "chests": [5],
+  "kills": { "wolf": 1, "wraith": 0 }
+}
+```
+
+The server clamps the report instead of trusting it:
+
+- Action budget: `(chiefRate + workers/workSec) × window × 1.35 + 8`, with the window capped at
+  120 s.
+- Every spot must exist, stand on warm ground and still hold logs or coal (regrowth is tracked on
+  the server).
+- Deliveries can never exceed what was gathered and not yet delivered.
+- Chests must be discovered and unopened.
+- Kills are capped at `floor(window / 1.2) + 2`; wraiths count only during a storm.
+- Chest loot and kill gems are rolled on the server with a logged seed.
+
+The result shows what was accepted (`clamped: true` when anything was cut); the client then
+re-reads the map. A repeated or older `seq` answers `duplicate: true` without applying anything,
+so a report lost in transit is re-sent unchanged.
+
+## Progression
+
+| Method | Path                  | Body                                             | Result                                                         |
+| ------ | --------------------- | ------------------------------------------------ | -------------------------------------------------------------- |
+| GET    | `/tasks`              | –                                                | Daily/weekly task view (progress, points, chests, reset time). |
+| POST   | `/tasks/claim`        | `{ id }` + `Idempotency-Key`                     | `{ points, daily }`.                                           |
+| POST   | `/tasks/chest`        | `{ kind: 'day'\|'week', i }` + `Idempotency-Key` | `{ reward, daily }`.                                           |
+| GET    | `/signin`             | –                                                | `{ day, canClaim, rewards, resetsAt }`.                        |
+| POST   | `/signin/claim`       | – + `Idempotency-Key`                            | Reward of the day (VIP 6 adds 50 gems). One claim per UTC day. |
+| GET    | `/achievements`       | –                                                | `[{ id, tiers, tier, value }]`.                                |
+| POST   | `/achievements/claim` | `{ id }` + `Idempotency-Key`                     | Next tier's reward when its target is met.                     |
+
+## Mail
+
+| Method | Path             | Body     | Result                                                                                                                     |
+| ------ | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/mail/list`     | –        | `{ mails: [{ id, cat, title, body, attachments, createdAt, expiresAt, read, claimed }], unread }` (unexpired, newest 100). |
+| POST   | `/mail/read`     | `{ id }` | `{ ok, changed }`.                                                                                                         |
+| POST   | `/mail/claim`    | `{ id }` | `{ id, reward }`. Naturally idempotent (`already_claimed`).                                                                |
+| POST   | `/mail/claimAll` | –        | Claims every unclaimed attachment.                                                                                         |
+
+## Account
+
+| Method | Path              | Body                                              | Result                                                               |
+| ------ | ----------------- | ------------------------------------------------- | -------------------------------------------------------------------- |
+| POST   | `/account/name`   | `{ name }` (2–16 letters, digits, space, `_ . -`) | `{ name }`.                                                          |
+| POST   | `/account/delete` | `{ confirm: 'DELETE' }`                           | Hard-deletes the player and everything it owns (App Store 5.1.1(v)). |
+
+## WebSocket `/ws?token=<accessToken>`
+
+Browsers cannot set headers on a WebSocket, so the access token goes in the query. A bad token
+closes the socket with code **4401**; the client refreshes its token and reconnects. Send the
+text frame `ping` to get `{ type: 'pong', serverNow }`; the client does this every 25 s through
+proxies. Messages (`PushMessage`):
+
+| `type`                                                     | When                                                     |
+| ---------------------------------------------------------- | -------------------------------------------------------- |
+| `hello`                                                    | On connect, with `serverNow`.                            |
+| `city.updated`                                             | After any intent on this player (other devices re-sync). |
+| `timer.done`                                               | A build/research finished (from the timer worker).       |
+| `storm.start` / `storm.end`                                | Storm edges, with level and reward.                      |
+| `survivor.rescued`, `quest.done`, `furnace.out`, `offline` | City events from a tick.                                 |
+
+Fan-out uses Redis pub/sub (`thaw:p:<playerId>`) across API instances, or an in-process hub when
+`REDIS_URL` is empty.
+
+## Error codes
+
+Codes by area:
+
+- **Auth:** `token_missing`, `token_invalid`, `refresh_invalid`, `refresh_expired`,
+  `refresh_reused`, `id_token_invalid`, `provider_disabled`, `identity_in_use`, `banned`,
+  `account_gone`.
+- **Resources:** `not_enough_resources`, `not_enough_gems`, `not_enough_items`,
+  `not_enough_points`.
+- **Buildings:** `builders_busy`, `already_building`, `max_level`, `plot_locked`, `plot_frozen`,
+  `not_a_plot`, `building_not_found`, `no_timer`, `not_free_yet`.
+- **Pylons:** `pylon_limit`, `pylon_needs_thaw`, `pylon_too_close`, `pylon_too_close_furnace`,
+  `pylon_blocked`.
+- **Research:** `lab_required`, `lab_level_required`, `already_researching`, `unknown_research`.
+- **Laws:** `law_cooldown`, `law_blocked`, `law_in_force`, `unknown_law`.
+- **Survivors:** `unknown_job`, `survivor_not_found`.
+- **Quests:** `quest_not_current`, `quest_incomplete`, `quest_not_skippable`, `no_more_quests`.
+- **Tasks and achievements:** `unknown_task`, `task_incomplete`, `unknown_tier`,
+  `unknown_achievement`, `achievement_incomplete`, `already_claimed`, `nothing_to_claim`.
+- **Mail:** `mail_not_found`, `mail_expired`.
+- **City state:** `unknown_chest`, `cooldown`, `no_fuel`, `city_not_found`.
+- **Generic:** `bad_request`, `rate_limited`, `internal`.

@@ -28,6 +28,7 @@ import {
   activeBuilding,
   beds,
   fuelMaxOf,
+  overActive,
   pacing,
   pylonState,
   pylons,
@@ -93,6 +94,8 @@ function nextBoundary(a: CityAgg, t: number, end: number): number {
   if (a.resQ && a.resQ.endsAt > t && a.resQ.endsAt < n) n = a.resQ.endsAt;
   if (!a.bliz.active && a.bliz.nextAt > t && a.bliz.nextAt < n) n = a.bliz.nextAt;
   if (a.bliz.active && a.bliz.active.endAt > t && a.bliz.active.endAt < n) n = a.bliz.active.endAt;
+  const od = a.acc.over ?? 0;
+  if (od > t && od < n) n = od;
   return n;
 }
 
@@ -109,6 +112,8 @@ function integrate(a: CityAgg, from: number, to: number): void {
     }
     finishTimers(a, t);
     stormEdges(a, t);
+    // overdrive ending shrinks the heat radius
+    if ((a.acc.over ?? 0) === t) refreshWarm(a, t);
   }
 }
 
@@ -121,7 +126,7 @@ function economyStep(a: CityAgg, dt: number, now: number): void {
   a.acc.burn +=
     (dt * F.burnIntervalSec) /
     secondsPerFuel({
-      overdrive: false,
+      overdrive: overActive(a, now),
       oren: a.meta.leaderHeroId === 'oren',
       alloyLvl: a.research.alloy ?? 0,
       hearthLaw: a.laws.has('hearth'),
@@ -193,7 +198,7 @@ function economyStep(a: CityAgg, dt: number, now: number): void {
         fuel: C.fuel,
         meat: C.meat,
         storm: !!a.bliz.active,
-        overdrive: false,
+        overdrive: overActive(a, now),
         storyHope: 0,
       }),
     );

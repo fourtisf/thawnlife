@@ -11,6 +11,7 @@ import {
   speedUp,
   startBuild,
   startResearch,
+  useOverdrive,
 } from '../game/actions';
 import { applyHarvest, HarvestReport } from '../game/harvest';
 import { fuelMaxOf } from '../game/model';
@@ -56,6 +57,12 @@ export async function cityRoutes(app: FastifyInstance, ctx: AppContext): Promise
       a.stats.fed += k;
       return { fed: k };
     });
+  });
+
+  /** City skills with an economic effect (overdrive burns triple fuel). */
+  app.post('/city/skill', async (req) => {
+    const { id } = z.object({ id: z.literal('over') }).parse(req.body);
+    return cityIntent(ctx, req, (a, now) => ({ id, until: useOverdrive(a, now) }));
   });
 
   app.post('/build/start', async (req) => {

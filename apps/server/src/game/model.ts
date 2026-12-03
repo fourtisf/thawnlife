@@ -58,13 +58,18 @@ export function pylonState(a: CityAgg, slot: string): PylonState {
   return (acc.pyl[slot] ??= { buf: CITY.pylon.initialBuffer, cd: 0, pull: 0 });
 }
 
+/** Overdrive skill window (prototype `S.overdrive`): triple burn, wider heat, +Hope. */
+export function overActive(a: CityAgg, now: number): boolean {
+  return (a.acc.over ?? 0) > now;
+}
+
 export function heatInputsOf(a: CityAgg, now: number) {
   const storm = !!a.bliz.active && now >= a.bliz.active.startAt && now < a.bliz.active.endAt;
   return {
     furnaceLvl: a.city.furnaceLvl,
     fuel: a.city.fuel,
     storm,
-    overdrive: false,
+    overdrive: overActive(a, now),
     pylons: pylons(a).map((b) => ({
       x: b.x,
       y: b.y,

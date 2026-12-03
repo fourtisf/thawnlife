@@ -1,6 +1,8 @@
 /** Transaction helper and the sync payload sent to clients. */
 import { GAME_DATA, QUEST_BINDINGS } from '@thawline/content';
-import { packWarm } from '@thawline/shared';
+import { packWarm, type SyncPayload } from '@thawline/shared';
+
+export type { SyncPayload } from '@thawline/shared';
 import type { Db, Tx } from '../db';
 import { fuelMaxOf, rates, vipLv, warmPct } from './model';
 import { lockCity, loadCity, saveCity } from './state';
@@ -43,7 +45,7 @@ export async function withCity<T>(
 const fl = (n: number) => Math.floor(n);
 
 /** The full authoritative city state (GET /me/sync and every intent response). */
-export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []) {
+export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []): SyncPayload {
   const C = a.city;
   const r = rates(a, now);
   return {
@@ -87,6 +89,7 @@ export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []) {
       packCoal: C.packCoal,
       harvestSeq: C.harvestSeq,
       lawCdUntil: C.lawCdUntil,
+      overUntil: (a.acc.over ?? 0) > now ? a.acc.over! : 0,
       thawPct: warmPct(a),
     },
     warm: Buffer.from(packWarm(a.warm)).toString('base64'),
@@ -110,4 +113,3 @@ export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []) {
     events,
   };
 }
-export type SyncPayload = ReturnType<typeof syncPayload>;

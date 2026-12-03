@@ -15,6 +15,7 @@ export function canSkipQuest(c: City): boolean {
 /** Skip the current quest without reward. Returns false if it is playable or already done. */
 export function skipQuest(c: City): boolean {
   if (!canSkipQuest(c)) return false;
+  c.onAction?.({ t: 'questSkip', idx: c.quest });
   advanceQuest(c);
   return true;
 }

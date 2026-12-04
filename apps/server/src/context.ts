@@ -6,6 +6,7 @@ import type { Hub } from './realtime/hub';
 import type { TimerScheduler } from './jobs/timers';
 import type { ViewCache } from './game/viewcache';
 import type { RankStore } from './game/ranks';
+import type { LiveConfigReader } from './game/liveconfig';
 import type { IapVerifier } from './iap/verify';
 import type { Push } from './push/push';
 
@@ -26,4 +27,6 @@ export interface AppContext {
   iap: IapVerifier;
   /** Push notifications (M7). */
   push: Push;
+  /** Live-ops switches from the admin dashboard (M7). */
+  live: LiveConfigReader;
 }

@@ -69,7 +69,8 @@ async function cityTx<T>(
       const a = await loadCity(tx, playerId);
       const now = clock();
       // a new day, week or Pass season counts from the counters before anything happens
-      rollCityLive(a, now);
+      if (rollCityLive(a, now))
+        await tx.analyticsEvent.create({ data: { playerId, name: 'day_active', at: new Date(now) } });
       await ensureWorld(tx, a, now);
       await loadMarchObjects(tx, a);
       // members' helps cut running timers before the tick finishes them

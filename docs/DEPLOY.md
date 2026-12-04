@@ -163,8 +163,17 @@ Edit `.env`:
 - Push (M7): `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT` (a key file of a service account with the
   "Firebase Cloud Messaging API Admin" role). Upload the APNs auth key in the Firebase console so
   iOS devices get pushes through FCM. Without these the server only keeps pushes in memory.
-- Admin dashboard: `ADMIN_USERS` (`name:sha256(password)` pairs) and `ADMIN_JWT_SECRET`
-  (`openssl rand -hex 48`).
+- Admin dashboard (M7): `ADMIN_USERS`, comma-separated `name:scrypt:<salt>:<hash>` entries, and
+  `ADMIN_JWT_SECRET` (`openssl rand -hex 48`; the API refuses to start in production with admins
+  and the dev default). Make an entry without the password reaching the shell history:
+
+  ```bash
+  read -rs PW; printf '%s' "$PW" | pnpm --filter @thawline/server admin:hash ops; unset PW
+  ```
+
+  Remove a line from `ADMIN_USERS` and restart the API to lock that admin out (their token stops
+  working at once). The dashboard reads `ADMIN_API_URL` (default `http://127.0.0.1:4000`) and calls
+  the API from its own server process; the browser only holds an httpOnly session cookie.
 
 Keep `TRUST_PROXY=loopback`. PM2 binds the API to `127.0.0.1`, so only Nginx reaches it, and
 Fastify takes the client IP from the address Nginx appends to `X-Forwarded-For` (rate limits
@@ -206,7 +215,9 @@ PM2 runs three processes:
   for finished buildings and research, storm warnings (M7), and every hour (`thaw-live` queue)
   finishes Google purchases the API could not, deletes analytics older than 90 days and sends the
   18:00 nudge.
-- `thawline-admin`: the admin dashboard.
+- `thawline-admin`: the admin dashboard (Next.js on `127.0.0.1:3000`). It signs in against the
+  API (`POST /admin/login`) and keeps the 12-hour admin token in an httpOnly cookie. Nginx basic
+  auth stays in front of it as a second lock.
 
 The API stays correct without the worker, because every request runs the lazy tick first (marches
 included). Without the worker, pushes are lost and a finished march holds its node until its owner
@@ -221,7 +232,7 @@ for s in api admin; do sed 's/thawline\.example/YOURDOMAIN.com/g' /srv/thawline/
 ```
 
 ```bash
-htpasswd -c /etc/nginx/.thawline_admin alfa
+htpasswd -c /etc/nginx/.thawline_admin ops
 ```
 
 ```bash

@@ -29,10 +29,15 @@ import { counters } from './counters';
 import { pacing } from './model';
 import type { CityAgg } from './types';
 
-/** Start of the request: roll the day, week and Pass season over from the counters as they are. */
-export function rollCityLive(a: CityAgg, now: number): void {
+/**
+ * Start of the request: roll the day, week and Pass season over from the counters as they are.
+ * Returns true on the player's first request of a UTC day (the `day_active` analytics event).
+ */
+export function rollCityLive(a: CityAgg, now: number): boolean {
+  const day = a.live.day;
   rollLive(a.live, now, counters(a));
   a.meta.passPrem = a.live.pass.premium;
+  return a.live.day !== day;
 }
 
 export const perkState = (a: CityAgg): PerkState => ({

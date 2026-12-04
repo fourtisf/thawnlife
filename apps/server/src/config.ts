@@ -83,14 +83,13 @@ export type Config = z.infer<typeof Env>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const c = Env.parse(env);
-  if (
-    c.NODE_ENV === 'production' &&
-    (c.JWT_SECRET.startsWith('dev-only') || c.JWT_REFRESH_SECRET.startsWith('dev-only'))
-  )
+  // the built-in dev defaults and the `.env.example` placeholders
+  const placeholder = (s: string) => /^(dev-only|change-me)/.test(s);
+  if (c.NODE_ENV === 'production' && (placeholder(c.JWT_SECRET) || placeholder(c.JWT_REFRESH_SECRET)))
     throw new Error('JWT secrets must be set in production');
   if (c.NODE_ENV === 'production' && c.IAP_TEST_MODE)
     throw new Error('IAP_TEST_MODE is not allowed in production');
-  if (c.NODE_ENV === 'production' && c.ADMIN_USERS.length && c.ADMIN_JWT_SECRET.startsWith('dev-only'))
+  if (c.NODE_ENV === 'production' && c.ADMIN_USERS.length && placeholder(c.ADMIN_JWT_SECRET))
     throw new Error('ADMIN_JWT_SECRET must be set in production');
   return c;
 }

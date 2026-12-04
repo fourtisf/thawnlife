@@ -129,4 +129,5 @@ export const enShop = {
   'net.error.premium_required': 'That reward needs Frost Pass Premium',
   'net.error.milestone_locked': 'Score more points first',
   'net.error.offer_cooldown': 'Not now',
+  'net.error.event_closed': 'This event is closed for now',
 } as const;

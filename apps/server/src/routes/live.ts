@@ -22,7 +22,7 @@ import {
   type WheelSpinResultBody,
 } from '@thawline/shared';
 import type { AppContext } from '../context';
-import { badRequest } from '../errors';
+import { badRequest, GameError } from '../errors';
 import { counters } from '../game/counters';
 import { festivalBody, hallBody, passBody, wheelBody } from '../game/live';
 import { hallKey } from '../game/ranks';
@@ -102,9 +102,28 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext): Promise
     return { ...view, ...(await hallBoard(req.playerId, stateId, view.day)) };
   });
 
+  /** An event switched off in the admin dashboard. */
+  const open = async (k: 'hall' | 'festival' | 'wheel') => {
+    if (!(await ctx.live.get())[k].enabled) throw new GameError('event_closed');
+  };
+
+  /** Switches and the message of the day for the client (M7 admin). */
+  app.get('/live/config', async () => {
+    const c = await ctx.live.get();
+    const now = ctx.clock();
+    return {
+      offers: c.offers.enabled,
+      wheel: c.wheel.enabled,
+      festival: c.festival.enabled,
+      hall: c.hall.enabled,
+      motd: c.motd.text && (c.motd.until === null || c.motd.until > now) ? c.motd.text : null,
+    };
+  });
+
   app.post('/hall/claim', async (req) => {
     const b = z.object({ i: z.number().int().min(0).max(20) }).parse(req.body ?? {});
     requireKey(req);
+    await open('hall');
     return cityIntent(ctx, req, (a, now, tx) =>
       idempotent(tx, req, 'hall/claim', () => {
         const reward = claimHall(a.live, now, counters(a), b.i);
@@ -124,6 +143,7 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext): Promise
   app.post('/festival/buy', async (req) => {
     const b = z.object({ id: z.string().max(16) }).parse(req.body ?? {});
     requireKey(req);
+    await open('festival');
     return cityIntent(ctx, req, (a, _now, tx) =>
       idempotent(tx, req, 'festival/buy', (): ClaimResultBody<FestivalBody> => {
         const f = festBuy(a.live, a.city.tokens, a.army.skins, b.id);
@@ -145,6 +165,7 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.post('/wheel/spin', async (req) => {
     requireKey(req);
+    await open('wheel');
     return cityIntent(ctx, req, (a, now, tx) =>
       idempotent(tx, req, 'wheel/spin', async (): Promise<WheelSpinResultBody> => {
         const seed = randomInt(1, 2 ** 31 - 1);

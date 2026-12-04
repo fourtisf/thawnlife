@@ -27,6 +27,8 @@ import { pvpRoutes } from './routes/pvp';
 import { liveRoutes } from './routes/live';
 import { shopRoutes } from './routes/shop';
 import { iapFromConfig, pushFromConfig } from './services';
+import { createLiveConfig } from './game/liveconfig';
+import { adminRoutes } from './routes/admin';
 import { wsRoutes } from './routes/ws';
 import { worldRoutes } from './routes/world';
 
@@ -63,8 +65,10 @@ export async function buildApp(
     ranks: overrides.ranks ?? createRankStore(config.REDIS_URL, overrides.clock ?? Date.now),
     iap: overrides.iap ?? iapFromConfig(config, overrides.clock),
     push: null as unknown as AppContext['push'],
+    live: null as unknown as AppContext['live'],
   };
   ctx.push = overrides.push ?? pushFromConfig(config, ctx.db, ctx.clock);
+  ctx.live = overrides.live ?? createLiveConfig(ctx.db, ctx.clock);
 
   await app.register(cors, {
     origin: config.CORS_ORIGINS.length ? config.CORS_ORIGINS : true,
@@ -125,6 +129,7 @@ export async function buildApp(
   await app.register(async (i) => pvpRoutes(i, ctx));
   await app.register(async (i) => shopRoutes(i, ctx));
   await app.register(async (i) => liveRoutes(i, ctx));
+  await app.register(async (i) => adminRoutes(i, ctx));
   await app.register(async (i) => accountRoutes(i, ctx));
   await app.register(async (i) => wsRoutes(i, ctx));
 

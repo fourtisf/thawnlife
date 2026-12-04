@@ -160,8 +160,9 @@ export async function shopRoutes(app: FastifyInstance, ctx: AppContext): Promise
       const b = z
         .object({ trigger: z.enum(Object.keys(OFFER_TRIGGERS) as [OfferTrigger, ...OfferTrigger[]]) })
         .parse(req.body ?? {});
+      const on = (await ctx.live.get()).offers.enabled;
       return cityIntent(ctx, req, (a, now): OfferResultBody => {
-        if (!plausible(a, now, b.trigger)) return { offer: null };
+        if (!on || !plausible(a, now, b.trigger)) return { offer: null };
         const offer = triggerOffer(a.live, now, b.trigger, pacing(a), { builder2: a.meta.builder2 });
         if (offer) a.audits.push({ reason: 'offer.shown', ref: offer.id, delta: { trigger: b.trigger } });
         return { offer };

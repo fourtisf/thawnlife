@@ -435,6 +435,7 @@ of every city transaction, before the request changes anything.
 | POST   | `/analytics/batch`   | `{ events: [{ name, at, props? }] }` (≤ 50)              | `{ accepted, dropped }`: names outside `ANALYTICS_EVENTS` are dropped; 600 a player an hour.                                                 |
 | POST   | `/iap/notify/apple`  | `{ signedPayload }` (no auth)                            | App Store Server Notifications v2: `REFUND` / `REVOKE` take the purchase back.                                                               |
 | POST   | `/iap/notify/google` | Pub/Sub push `?token=<GOOGLE_RTDN_TOKEN>` (no auth)      | Play real-time developer notifications: a voided purchase takes the purchase back.                                                           |
+| GET    | `/live/config`       | –                                                        | `{ offers, wheel, festival, hall, motd }`: the admin switches (booleans) and the message of the day (null when none or expired).             |
 
 **Purchases.** The client buys through StoreKit 2 or Play Billing and sends the store's proof: on
 iOS the signed transaction (JWS), on Android the purchase token. The client should tie purchases
@@ -489,12 +490,46 @@ off; quiet hours 22:00–08:00 on the device's clock hold everything but `raid`;
 Audit rows: `iap.<product>` (items), `iap.purchase`, `iap.refund`, `firsttopup`,
 `firsttopup.gift`, `offer.shown`, `pass.free` / `pass.prem`, `hall.milestone`, `festival.buy`,
 `festival.item`, `festival.skin`, `wheel.spin` (gems), `wheel.prize`, `wheel.roll` (seed, segment).
-Analytics rows the server writes itself: `purchase_complete`, `refund`, `wheel_spin`.
+Analytics rows the server writes itself: `purchase_complete`, `refund`, `wheel_spin`, and
+`day_active` (at account creation and on each later UTC day's first city request: the DAU and
+retention source).
+
+**Admin switches.** While an event is switched off in the dashboard, `/wheel/spin`,
+`/festival/buy` and `/hall/claim` answer `event_closed` (409); the views still answer and Hall
+points keep counting. With offers off, `/offers/trigger` answers `{ offer: null }`. Each API
+process reads the switches at most 30 s late.
 
 Shop errors: `unknown_product` (400), `receipt_invalid` (400), `receipt_pending`, `receipt_used`,
 `store_unavailable` (503), `already_owned`, `nothing_to_claim`, `already_claimed`,
 `pass_tier_locked`, `premium_required`, `milestone_locked`, `sold_out`, `not_enough_tokens`,
-`not_enough_gems`, `wheel_limit` (409 unless noted).
+`not_enough_gems`, `wheel_limit`, `event_closed` (409 unless noted).
+
+## Admin (M7)
+
+For the live-ops dashboard (`apps/admin`), which calls these from its own server. Admins are
+configured in `ADMIN_USERS` (scrypt hashes). The admin token is separate from player tokens
+(`ADMIN_JWT_SECRET`, audience `thawline-admin`, 12 hours): neither works in place of the other,
+and an admin removed from `ADMIN_USERS` is refused at once. Every change writes an `AdminAudit`
+row (`admin`, `action`, `target`, `params`).
+
+| Method | Path                      | Body / query                                                        | Result                                                                                                                                               |
+| ------ | ------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/admin/login`            | `{ name, password }` (rate limited per IP)                          | `{ token, name }`; `admin_login_failed` (401). Audited as `login`.                                                                                   |
+| GET    | `/admin/kpi`              | `?days=1..90` (14), `&sandbox=true` to count store-tester purchases | `{ days[], topSpenders[], questFunnel[] }`. Each day (UTC, newest first): `dau`, `installs`, `revenueIdr`, `payers`, `purchases`, `d1`, `d7`, `d30`. |
+| GET    | `/admin/players`          | `?q=` name (contains), player id or device id                       | `{ players[] }` (25 at most, last seen first).                                                                                                       |
+| GET    | `/admin/players/:id`      | –                                                                   | `{ player, purchases[], audits[], adminActions[] }` (store tokens left out; sign-ins as booleans).                                                   |
+| POST   | `/admin/players/:id/ban`  | `{ banned, reason }`                                                | `{ ok }`. A ban deletes every refresh token (access tokens run out within `JWT_ACCESS_TTL`); sign-in answers `banned`.                               |
+| POST   | `/admin/players/:id/mail` | `{ title, body, reward \| null }`                                   | `{ mailId }`: a mail with attachments (`w c m g a t s5 s60 pf tok bait`, each bounded).                                                              |
+| POST   | `/admin/broadcast`        | `{ title, body, reward \| null, stateId \| null, ttlDays }`         | `{ sent, key }`: one mail per player (of one state, or all), in batches of 1,000.                                                                    |
+| GET    | `/admin/purchases`        | `?limit=1..200`                                                     | `{ purchases[] }`, newest first.                                                                                                                     |
+| GET    | `/admin/config`           | –                                                                   | `{ values }`: `offers`, `wheel`, `festival`, `hall` (`{ enabled }`), `motd` (`{ text, until }`).                                                     |
+| PUT    | `/admin/config/:key`      | `{ value }`                                                         | `{ values }` after the change.                                                                                                                       |
+| GET    | `/admin/audit`            | `?limit=1..200`                                                     | `{ actions[] }`, newest first.                                                                                                                       |
+
+Retention `dN` is the share of that day's installs with a `day_active` event N days later; it is
+null until that day has passed. Revenue sums the reference IDR prices of granted purchases
+(`env = production`, plus `sandbox` and `test` with `sandbox=true`). Errors: `admin_token_invalid`
+(401), `player_not_found` (404), `bad_request` (400).
 
 ## WebSocket `/ws?token=<accessToken>`
 
@@ -555,4 +590,5 @@ Codes by area:
 - **Alliance (409):** see [Alliance](#alliance-m5).
 - **PvP (409):** see [PvP and rankings](#pvp-and-rankings-m6).
 - **Shop and live ops:** see [Shop and live ops](#shop-and-live-ops-m7).
+- **Admin:** see [Admin](#admin-m7).
 - **Generic:** `bad_request`, `rate_limited`, `internal`.

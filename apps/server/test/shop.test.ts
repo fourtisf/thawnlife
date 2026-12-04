@@ -385,7 +385,7 @@ describe('analytics', () => {
     });
     expect(r.body).toEqual({ accepted: 3, dropped: 1 });
     const rows = await h.db.analyticsEvent.findMany({
-      where: { playerId: g.playerId },
+      where: { playerId: g.playerId, name: { not: 'day_active' } },
       orderBy: { id: 'asc' },
     });
     expect(rows.map((x) => x.name)).toEqual(['session_start', 'shop_open', 'screen_view']);

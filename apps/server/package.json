@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Server-authoritative game API (Fastify + Prisma + PostgreSQL + Redis + BullMQ).",
   "scripts": {
+    "admin:hash": "node scripts/admin-hash.mjs",
     "dev": "tsx watch src/main.ts",
     "dev:worker": "tsx watch src/worker.ts",
     "build": "tsup",

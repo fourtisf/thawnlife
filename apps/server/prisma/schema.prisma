@@ -38,6 +38,9 @@ model Player {
   arena         ArenaPlayer?
   purchases     Purchase[]
   pushTokens    PushToken[]
+
+  /// installs per day (admin KPIs)
+  @@index([createdAt])
 }
 
 model RefreshToken {
@@ -580,6 +583,8 @@ model AnalyticsEvent {
 
   @@index([name, at])
   @@index([at])
+  /// a player's day_active events (retention)
+  @@index([playerId, name, at])
 }
 
 /// Live-ops switches the admin dashboard edits (M7): key → JSON value.
@@ -588,4 +593,17 @@ model LiveConfig {
   value     Json
   updatedBy String   @default("")
   updatedAt DateTime @updatedAt
+}
+
+/// Every admin dashboard action (M7): who, what, on whom, with which parameters.
+model AdminAudit {
+  id        BigInt   @id @default(autoincrement())
+  admin     String
+  action    String
+  target    String?
+  params    Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([target, createdAt])
 }

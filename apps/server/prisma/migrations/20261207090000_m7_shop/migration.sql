@@ -64,6 +64,18 @@ CREATE TABLE "LiveConfig" (
     CONSTRAINT "LiveConfig_pkey" PRIMARY KEY ("key")
 );
 
+-- CreateTable
+CREATE TABLE "AdminAudit" (
+    "id" BIGSERIAL NOT NULL,
+    "admin" TEXT NOT NULL,
+    "action" TEXT NOT NULL,
+    "target" TEXT,
+    "params" JSONB NOT NULL DEFAULT '{}',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AdminAudit_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE INDEX "Purchase_playerId_createdAt_idx" ON "Purchase"("playerId", "createdAt");
 
@@ -81,6 +93,18 @@ CREATE INDEX "AnalyticsEvent_name_at_idx" ON "AnalyticsEvent"("name", "at");
 
 -- CreateIndex
 CREATE INDEX "AnalyticsEvent_at_idx" ON "AnalyticsEvent"("at");
+
+-- CreateIndex
+CREATE INDEX "AnalyticsEvent_playerId_name_at_idx" ON "AnalyticsEvent"("playerId", "name", "at");
+
+-- CreateIndex
+CREATE INDEX "AdminAudit_createdAt_idx" ON "AdminAudit"("createdAt");
+
+-- CreateIndex
+CREATE INDEX "AdminAudit_target_createdAt_idx" ON "AdminAudit"("target", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "Player_createdAt_idx" ON "Player"("createdAt");
 
 -- AddForeignKey
 ALTER TABLE "Purchase" ADD CONSTRAINT "Purchase_playerId_fkey" FOREIGN KEY ("playerId") REFERENCES "Player"("id") ON DELETE CASCADE ON UPDATE CASCADE;

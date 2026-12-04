@@ -307,7 +307,7 @@ describe('world view models', () => {
     expect(marchRows(s.c.worldInfo, s.c.world, s.port.objects(), s.clock.now)[0]!.recall).toBe(false);
   });
 
-  it('cards: a beast offers ATTACK with its threat, a site EXPLORE, home ENTER CITY', () => {
+  it('cards: a beast offers ATTACK with its threat, a site EXPLORE, home PEACE SHIELD and ENTER CITY', () => {
     const s = setup();
     const list = mapObjects(s.c.worldInfo, s.c.world, s.port);
     const ctx = { c: s.c, info: s.c.worldInfo, D: s.c.world, now: s.clock.now };
@@ -316,7 +316,8 @@ describe('world view models', () => {
     const site = list.find((o) => o.k === 'site' && o.ch === 0)!;
     expect(cardView(ctx, site).actions.map((a) => a.a)).toContain('explore');
     const home = list.find((o) => o.k === 'home')!;
-    expect(cardView(ctx, home).actions.map((a) => a.a)).toEqual(['troops', 'town']);
+    // M6: the Peace Shield sits on my city's card
+    expect(cardView(ctx, home).actions.map((a) => a.a)).toEqual(['troops', 'shield', 'town']);
   });
 
   it('the march dialog scales troops down to the cap and reports power and threat', () => {

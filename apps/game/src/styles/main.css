@@ -488,6 +488,12 @@ svg.i {
   background: linear-gradient(180deg, rgba(90, 150, 220, 0.94), rgba(20, 50, 100, 0.92));
   border-color: rgba(190, 230, 255, 0.6);
 }
+/* M6: a raid is marching on my city */
+.tchip.raid {
+  background: linear-gradient(180deg, rgba(255, 90, 110, 0.94), rgba(130, 20, 40, 0.92));
+  border-color: rgba(255, 190, 200, 0.6);
+  animation: pulseO 1.2s infinite;
+}
 #toasts {
   display: flex;
   flex-direction: column;
@@ -4389,6 +4395,13 @@ input[type='range']::-moz-range-thumb {
     sans-serif;
   text-align: center;
   border: 2px solid #0b1a28;
+}
+.nb .wb.raid {
+  background: linear-gradient(180deg, #ff9cad, #e0304c);
+  color: #fff;
+}
+.mhead .mraid {
+  color: #ff9cad;
 }
 .iconbtn.fbtn {
   background: linear-gradient(160deg, #ffb06a, #c7421c);

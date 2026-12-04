@@ -181,7 +181,7 @@ export class Input {
         hud.openMail();
         break;
       case 'KeyK':
-        hud.feature('city.feature.rank');
+        hud.openRank();
         break;
       case 'KeyC':
         hud.openProfile();

@@ -35,6 +35,7 @@ import {
 } from '@thawline/shared';
 import { leaderMul, updArmy } from './army';
 import { isColossus, scoreColossus, targets, updColossus } from './colossus';
+import { updRaids } from './pvp';
 import { updWorld, worldPerks } from './world';
 import { questAvailable, type City } from './city';
 import type { Chest, Coal, Den, EnemyKind, Item, Target, Tree, Worker } from './types';
@@ -71,6 +72,7 @@ export function updateCity(c: City, dt: number): void {
   updBuilds(c);
   updArmy(c, dt);
   updWorld(c, dt);
+  updRaids(c, dt);
   updHope(c, dt);
   for (const id in c.B) {
     const b = c.B[id]!;

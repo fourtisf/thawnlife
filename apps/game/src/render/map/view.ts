@@ -21,6 +21,8 @@ import {
   marchProgress,
   nodeLeft,
   objUp,
+  rivalPow,
+  rivalShield,
   sectorOf,
   threat,
   type MarchWire,
@@ -31,6 +33,7 @@ import type { Features } from '@thawline/shared';
 import type { BeastKind } from '@thawline/content';
 import { fmtN } from '../../hud/format';
 import {
+  CITY_COL,
   THREAT_RING,
   chapterTitle,
   marchColor,
@@ -102,7 +105,10 @@ export interface MapFrame {
   /** Troops at home, for the beast threat ring. */
   myPower: number;
   furnaceLvl: number;
-  home: { x: number; y: number; name: string; power: number };
+  /** `shield`: a Peace Shield or newbie protection is up (M6). */
+  home: { x: number; y: number; name: string; power: number; shield?: boolean };
+  /** Raids on their way to my city (M6): a red line from where they set off. */
+  raids?: readonly { x: number; y: number; t0: number; ta: number }[];
 }
 
 interface Baked {
@@ -286,6 +292,11 @@ export class MapView {
     );
   }
 
+  /** A chief's city (rival or player) with its banner colour, under a Peace Shield bubble or not. */
+  private city(col: string, shield: boolean): Baked {
+    return this.bake(`ci|${col}|${shield}`, CITY_BOUNDS, OBJ_RES, (g) => paintCity(g, col, shield));
+  }
+
   /** A march token sprite (the HUD list reuses the colours). */
   private token(col: string, glyph: string): Baked {
     return this.bake(`t|${col}|${glyph}`, TOKEN_BOUNDS, OBJ_RES, (g) => paintToken(g, col, glyph));
@@ -395,6 +406,18 @@ export class MapView {
       g.stroke();
       g.setLineDash([]);
     }
+    // raids on my city (prototype `S.raid`: red, faster dashes, from the raider to home)
+    for (const r of f.raids ?? []) {
+      g.strokeStyle = 'rgba(255,70,90,.95)';
+      g.lineWidth = 3.5 * fs;
+      g.setLineDash([12 * fs, 8 * fs]);
+      g.lineDashOffset = -tm * 60;
+      g.beginPath();
+      g.moveTo(r.x, r.y);
+      g.lineTo(f.home.x, f.home.y);
+      g.stroke();
+      g.setLineDash([]);
+    }
     const sel = f.sel ? f.objs.find((o) => o.id === f.sel) : null;
     if (sel && vis(sel.x, sel.y, 160)) {
       const big =
@@ -432,6 +455,12 @@ export class MapView {
       if (!vis(x, y, 40)) continue;
       const s = fs * (m.st === 'work' ? 1 + 0.08 * Math.sin(tm * 8) : 1);
       this.top.put(this.token(marchColor(m.k), marchGlyph(m.k)), x, y, s);
+    }
+    for (const r of f.raids ?? []) {
+      const p = clamp((f.now - r.t0) / Math.max(1, r.ta - r.t0), 0, 1);
+      const x = lerp(r.x, f.home.x, p);
+      const y = lerp(r.y, f.home.y, p);
+      if (vis(x, y, 40)) this.top.put(this.token('#ff5a6e', '⚔'), x, y, fs);
     }
     this.objs.end();
     this.top.end();
@@ -570,23 +599,17 @@ export class MapView {
       }
       case 'rival': {
         const r = o.r;
-        P.put(
-          this.bake(`ci|${r.col}|${r.sh}`, CITY_BOUNDS, OBJ_RES, (g) => paintCity(g, r.col, false)),
-          o.x,
-          o.y,
-        );
-        const pow = Math.round(r.f * Math.max(6000, f.home.power));
+        const sh = rivalShield(r, f.now);
+        P.put(this.city(r.col, sh), o.x, o.y);
+        const pow = rivalPow(r, f.home.power, f.now);
         P.put(this.label(`[${r.tag}] ${r.name}`, r.col, '⚔ ' + fmtN(pow)), o.x, o.y + 26, fs);
         return;
       }
       case 'city': {
         const tl = o.tile;
-        P.put(
-          this.bake('ci|#8fd3ff|false', CITY_BOUNDS, OBJ_RES, (g) => paintCity(g, '#8fd3ff', false)),
-          o.x,
-          o.y,
-        );
-        P.put(this.label(tl.name, '#d8f2ff', '⚔ ' + fmtN(tl.power)), o.x, o.y + 26, fs);
+        P.put(this.city(CITY_COL, tl.protectedUntil > f.now), o.x, o.y);
+        const name = tl.tag ? `[${tl.tag}] ${tl.name}` : tl.name;
+        P.put(this.label(name, '#d8f2ff', '⚔ ' + fmtN(tl.power)), o.x, o.y + 26, fs);
         return;
       }
       case 'home': {
@@ -610,6 +633,20 @@ export class MapView {
           a.beginPath();
           a.arc(x + 8 + p * 16, y - 58 - p * 40, 6 + p * 10, 0, TAU);
           a.fill();
+        }
+        if (f.home.shield) {
+          // Peace Shield bubble over my city (the prototype drew one on shielded rivals only)
+          const k = 0.75 + 0.25 * Math.sin(tm * 2.4);
+          a.fillStyle = `rgba(120,210,255,${(0.14 * k).toFixed(3)})`;
+          a.strokeStyle = `rgba(170,230,255,${(0.7 * k).toFixed(3)})`;
+          a.lineWidth = 2;
+          a.beginPath();
+          a.ellipse(x, y - 14, 78, 66, 0, Math.PI, 0);
+          a.lineTo(x + 78, y - 4);
+          a.ellipse(x, y - 4, 78, 22, 0, 0, Math.PI);
+          a.closePath();
+          a.fill();
+          a.stroke();
         }
         P.put(
           this.label(f.home.name, '#ffcf9f', t('world.home.label', { n: fmtN(f.home.power) })),

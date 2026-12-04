@@ -5,7 +5,6 @@
 import { CITY, GAME_DATA, QUEST_BINDINGS, t, type I18nKey } from '@thawline/content';
 import {
   C,
-  chiefPower,
   type PowerBreakdown,
   D2,
   HX,
@@ -21,7 +20,7 @@ import {
 import type { City } from '../sim/city';
 import { colossusIn, colossusLeft } from '../sim/colossus';
 import { hopeInputs } from '../sim/systems';
-import { awayTroops, worldPerks } from '../sim/world';
+import { cityPowerBreakdown, worldPerks } from '../sim/world';
 import type { Building } from '../sim/types';
 import { canSkipQuest } from '../sim/quests-extra';
 import { fmtN, fmtT } from './format';
@@ -60,20 +59,7 @@ export function temperature(c: City): number {
 }
 
 /** Chief power and its breakdown (shared `chiefPower`, the prototype's `power` and profile bars). */
-export function powerBreakdown(c: City): PowerBreakdown {
-  let bl = 0;
-  for (const b of Object.values(c.B)) if (b.built && b.kind !== 'furnace') bl += b.lvl;
-  return chiefPower(
-    {
-      furnaceLvl: c.furnace.lvl,
-      buildingLevels: bl,
-      survivors: c.workers.length,
-      warmCells: c.warmN,
-      marching: awayTroops(c),
-    },
-    c.army,
-  );
-}
+export const powerBreakdown = (c: City): PowerBreakdown => cityPowerBreakdown(c);
 
 /** Chief power (prototype `power`). */
 export const power = (c: City): number => powerBreakdown(c).total;
@@ -261,6 +247,15 @@ export interface TimerChip {
 export function timerChips(c: City, max: number): TimerChip[] {
   const out: TimerChip[] = [];
   const now = c.now();
+  // a raid on its way to my city comes first (prototype `updRaids` warning chip)
+  const raid = c.pvp.incoming[0];
+  if (raid)
+    out.push({
+      key: 'raid',
+      cls: 'raid',
+      label: t('pvp.chip'),
+      time: fmtT(Math.max(0, raid.ta - now) / 1000),
+    });
   for (const b of Object.values(c.B))
     if (b.build && !b.build.first)
       out.push({

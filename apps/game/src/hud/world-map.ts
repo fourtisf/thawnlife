@@ -12,9 +12,12 @@ import { beastIcon, paintScene } from '../render/map/painters';
 import type { MapView, MapTerrain } from '../render/map/view';
 import { protoMapOf } from '../sim/world';
 import type { WorldPort } from '../net/world-port';
-import { esc, fmtN } from './format';
+import { myProtection } from '../sim/pvp';
+import { esc, fmtN, fmtT, icI } from './format';
+import { patchHtml } from './morph';
 import { power } from './model';
-import { openMarchDialog, openRallyDialog, openRallyJoin, sendScouts } from './screens/march';
+import { nextRaid, raidEnemyPower, whoName } from './pvp-model';
+import { openMarchDialog, openRaidDialog, openRallyDialog, openRallyJoin, sendScouts } from './screens/march';
 import type { ScreenHost } from './screens/host';
 import {
   cardView,
@@ -53,6 +56,10 @@ export class WorldMap {
   private cardKey = '';
   /** The gathering rally the open titan card's JOIN RALLY joins. */
   private rallyId: string | null = null;
+  /** The player or rival the open card's SCOUT and RAID go to. */
+  private target: string | null = null;
+  /** A Peace Shield or scout on its way to the server (a double tap does not pay twice). */
+  private pvpBusy = false;
   private marchKey = '';
   private camSet = false;
   private hinted = false;
@@ -168,7 +175,9 @@ export class WorldMap {
           y: c.worldInfo.home.y,
           name: c.chiefName.trim() || t('army.profile.defaultName'),
           power: power(c),
+          shield: myProtection(c) > now,
         },
+        raids: c.pvp.incoming,
       });
     this.viewTick();
     this.uiT -= dt;
@@ -219,9 +228,13 @@ export class WorldMap {
     set('wmG', c.gems);
     const el = this.$('wmMarch');
     if (el) {
-      const rows = marchRows(c.worldInfo, c.world, this.d.port.objects(), c.now());
-      const key = rows.map((r) => r.id + r.label + r.recall + r.leave).join('|') + c.worldInfo.slots;
-      const head = `<div class="mhead glass">${esc(t('march.list', { n: rows.length, max: c.worldInfo.slots }))}</div>`;
+      const now = c.now();
+      const rows = marchRows(c.worldInfo, c.world, this.d.port.objects(), now);
+      const raid = nextRaid(c.pvp);
+      const key =
+        rows.map((r) => r.id + r.label + r.recall + r.leave).join('|') + c.worldInfo.slots + (raid?.id ?? '');
+      const warn = raid ? t('pvp.march.incoming', { t: fmtT((raid.ta - now) / 1000) }) : '';
+      const head = `<div class="mhead glass">${esc(t('march.list', { n: rows.length, max: c.worldInfo.slots }))}<span class="mraid" id="wmRaid">${warn ? ' · ' + esc(warn) : ''}</span></div>`;
       if (key !== this.marchKey) {
         this.marchKey = key;
         el.innerHTML =
@@ -232,7 +245,12 @@ export class WorldMap {
                 `<div class="glass mcard" data-mid="${esc(r.id)}"><span class="mi ${r.cls}">${r.glyph}</span><div class="grow"><b>${esc(r.label)}</b><div class="tbar"><i style="width:${r.pct}%"></i></div><small>${esc(r.remain)}</small></div>${r.recall || r.leave ? `<button class="btn ghost sm" data-rc="${esc(r.id)}" ${r.leave ? 'data-leave="1"' : ''}>${esc(t(r.leave ? 'rally.leave' : 'march.recall'))}</button>` : ''}</div>`,
             )
             .join('');
-      } else
+      } else {
+        const w = this.$('wmRaid');
+        const txt = warn ? ' · ' + warn : '';
+        if (w && w.textContent !== txt) w.textContent = txt;
+      }
+      if (key === this.marchKey)
         rows.forEach((r) => {
           const card = el.querySelector<HTMLElement>(`[data-mid="${CSS.escape(r.id)}"]`);
           if (!card) return;
@@ -267,14 +285,25 @@ export class WorldMap {
     }
     const c = this.h.city;
     const v = cardView(
-      { c, info: c.worldInfo, D: c.world, now: c.now(), rallies: this.h.alliance.rallies() },
+      {
+        c,
+        info: c.worldInfo,
+        D: c.world,
+        now: c.now(),
+        rallies: this.h.alliance.rallies(),
+        scout: (id) => this.h.pvp.report(id),
+      },
       o,
     );
+    this.target = v.target ?? null;
     this.rallyId = v.rallyId ?? null;
     const html = cardHtml(v);
     if (html === this.cardKey) return;
+    // same card, new text (a countdown, a status): patch it so a tap on a button is never lost
+    const patch = this.cardKey !== '';
     this.cardKey = html;
     el.classList.remove('hide');
+    if (patch && patchHtml(el, html)) return;
     el.innerHTML = html;
     this.h.fillIcons(el);
     el.querySelectorAll<HTMLCanvasElement>('canvas[data-wbeast]').forEach((cv) =>
@@ -290,8 +319,12 @@ export class WorldMap {
       x.onclick = () => {
         this.select(null);
       };
+    // the card may be patched after this: read the action and the selection at tap time
     el.querySelectorAll<HTMLElement>('[data-wa]').forEach((b) => {
-      b.onclick = () => this.act(b.dataset.wa ?? '', o);
+      b.onclick = () => {
+        const cur = this.selected();
+        if (cur) this.act(b.dataset.wa ?? '', cur);
+      };
     });
   }
 
@@ -323,12 +356,58 @@ export class WorldMap {
     }
     if ((a === 'gather' || a === 'attack') && (o.k === 'node' || o.k === 'beast'))
       openMarchDialog(h, a === 'gather' ? 'gather' : 'beast', o.o, () => this.select(null));
+    if (a === 'shield' && o.k === 'home') {
+      if (this.pvpBusy) return;
+      this.pvpBusy = true;
+      void h.pvp.shield().then((until) => {
+        this.pvpBusy = false;
+        if (until === null) return;
+        h.sfx('coin');
+        h.toast(esc(t('pvp.toast.shield', { t: fmtT((until - h.city.now()) / 1000) })), 'good');
+        h.save();
+        this.cardKey = '';
+        this.renderCard();
+      });
+      return;
+    }
+    const id = this.target;
+    if (!id || (o.k !== 'city' && o.k !== 'rival')) return;
+    if (a === 'scout') {
+      if (this.pvpBusy) return;
+      this.pvpBusy = true;
+      void h.pvp.scout(id).then((r) => {
+        this.pvpBusy = false;
+        if (!r) return;
+        h.sfx('coin');
+        h.toast(esc(t('pvp.toast.scouted')), 'good');
+        h.save();
+        this.cardKey = '';
+        this.renderCard();
+      });
+      return;
+    }
+    if (a === 'raid') {
+      const c = h.city;
+      const now = c.now();
+      const ep =
+        o.k === 'rival'
+          ? raidEnemyPower(c, { kind: 'rival', r: o.r }, now)
+          : raidEnemyPower(c, { kind: 'city', tile: o.tile, report: h.pvp.report(id) }, now);
+      const title = o.k === 'rival' ? whoName(o.r) : whoName(o.tile);
+      openRaidDialog(h, { id, x: o.x, y: o.y, title, ep }, () => this.select(null));
+    }
   }
 
   /** Server events the map reacts to: reload the view after marches change. */
   onEvents(events: readonly GameEvent[]): void {
     if (
-      events.some((e) => e.type === 'march.updated' || e.type === 'march.done' || e.type === 'report.new')
+      events.some(
+        (e) =>
+          e.type === 'march.updated' ||
+          e.type === 'march.done' ||
+          e.type === 'report.new' ||
+          e.type === 'raid.defended',
+      )
     ) {
       this.marchKey = '';
       this.requestView(false);
@@ -477,13 +556,16 @@ export function cardHtml(v: CardView): string {
     ? `<div class="tbar"><i style="width:${v.hp.pct.toFixed(1)}%;background:linear-gradient(90deg,#6fd0f6,#e8f8ff)"></i></div><p class="wc-sm">${esc(v.hp.text)}</p>`
     : '';
   const loot = v.loot ? `<div class="items">${lootChips(v.loot)}</div>` : '';
+  const status = v.status
+    ? `<div class="wc-row"><span class="pill2 ${v.status.cls}" id="wcStatus">${esc(v.status.text)}</span></div>`
+    : '';
   const acts =
     (v.pill ? `<span class="pill2 ${v.pill.cls}">${esc(v.pill.text)}</span>` : '') +
     v.actions
       .map(
         (a) =>
-          `<button class="btn ${a.cls} sm" data-wa="${a.a}" ${a.disabled ? 'disabled' : ''}>${esc(a.label)}</button>`,
+          `<button class="btn ${a.cls} sm" data-wa="${a.a}" ${a.disabled ? 'disabled' : ''}>${esc(a.label)}${a.cost ? ` · ${icI(a.cost.ic)} ${fmtN(a.cost.n)}` : ''}</button>`,
       )
       .join('');
-  return `<button class="m-close" id="wcX">✕</button><div class="wc-h">${icon}<div><div class="m-kicker">${esc(v.kicker)}</div><h3>${esc(v.title)}</h3><p>${esc(v.info)}</p></div></div>${tip}${hp}${loot}<div class="row" style="justify-content:flex-start;margin-top:10px">${acts}</div>`;
+  return `<button class="m-close" id="wcX">✕</button><div class="wc-h">${icon}<div><div class="m-kicker">${esc(v.kicker)}</div><h3>${esc(v.title)}</h3><p>${esc(v.info)}</p></div></div>${status}${tip}${hp}${loot}<div class="row" style="justify-content:flex-start;margin-top:10px">${acts}</div>`;
 }

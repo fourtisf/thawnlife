@@ -8,7 +8,14 @@
  * keep the prototype layout and open a "coming in a later update" sheet.
  */
 import { GAME_DATA, t } from '@thawline/content';
-import { clamp, lerp, type ColossusFinish, type GameEvent, type Replay } from '@thawline/shared';
+import {
+  clamp,
+  lerp,
+  type ColossusFinish,
+  type GameEvent,
+  type PvpEvent,
+  type Replay,
+} from '@thawline/shared';
 import { Snd } from '../core/audio';
 import {
   chiefPortrait,
@@ -26,6 +33,7 @@ import type { OfflineReport } from '../sim/save';
 import type { Building, Reward } from '../sim/types';
 import type { AllianceEvent, AlliancePort } from '../net/alliance-port';
 import type { ArmyPort } from '../net/army-port';
+import type { PvpPort } from '../net/pvp-port';
 import type { WorldPort } from '../net/world-port';
 import type { SpriteDef } from '../render/ctx';
 import type { MapView } from '../render/map/view';
@@ -56,6 +64,8 @@ import { openFishing } from './screens/fishing';
 import { openMail } from './screens/mail';
 import { openRallyJoin } from './screens/march';
 import { openProfile, type ProfileTab } from './screens/profile';
+import { openRank } from './screens/rank';
+import { whoName } from './pvp-model';
 import { playReplay } from './screens/replay';
 import { announceArtifact, openScene } from './screens/story';
 import { showComingSoon, showStormResult, showWelcome, type StormReward } from './screens/results';
@@ -81,6 +91,8 @@ export interface HudDeps {
   world: WorldPort;
   /** Alliance, rallies and the Frost Colossus finish (M5). */
   alliance: AlliancePort;
+  /** Scouting, raids, the Peace Shield, rankings and the arena (M6). */
+  pvp: PvpPort;
   /** The Pixi world map renderer. */
   mapView: MapView;
   /** The world map took over the screen (true) or gave it back to the city (false). */
@@ -112,6 +124,7 @@ export class Hud implements ScreenHost {
   readonly army: ArmyPort;
   readonly world: WorldPort;
   readonly alliance: AlliancePort;
+  readonly pvp: PvpPort;
   readonly worldMap: WorldMap;
   private readonly root: HTMLElement;
   private readonly deps: HudDeps;
@@ -135,6 +148,7 @@ export class Hud implements ScreenHost {
     this.army = deps.army;
     this.world = deps.world;
     this.alliance = deps.alliance;
+    this.pvp = deps.pvp;
     this.modal = new Modal(root, deps.atlas);
     this.fly = new FlyLayer(root, deps.atlas);
     this.worldMap = new WorldMap({
@@ -341,6 +355,50 @@ export class Hud implements ScreenHost {
   openEvents(): void {
     if (this.started) openEvents(this);
   }
+  openRank(): void {
+    if (this.started) openRank(this);
+  }
+
+  /** Raid reports already announced by a banner (their replay does not open on its own). */
+  private readonly defReports = new Set<string>();
+  /** Raids on my city already announced (a push and the sync after it carry the same raid). */
+  private readonly raidsSeen = new Set<string>();
+
+  /**
+   * A PvP event (online pushes, local NPC raids): the raid warning (prototype `updRaids` banner and
+   * toast), a raid called off, scouts at my gates. Each raid is announced once.
+   */
+  onPvpEvent(e: PvpEvent): void {
+    if (!this.started) return;
+    if (e.type === 'raid.incoming') {
+      const r = e.raid;
+      if (this.raidsSeen.has(r.id)) return;
+      this.raidsSeen.add(r.id);
+      const who = whoName(r.from);
+      this.banner(
+        t('pvp.banner.incoming'),
+        t('pvp.banner.incomingSub', { who, t: fmtT((r.ta - this.city.now()) / 1000) }),
+        'ice',
+      );
+      this.toast(esc(t('pvp.toast.incoming')), 'bad');
+      this.sfx('hurt');
+    } else if (e.type === 'raid.cancelled') this.toast(esc(t('pvp.toast.cancelled')), 'good');
+    else this.toast(esc(t('pvp.toast.scoutedBy', { who: whoName(e.by) })), 'bad');
+  }
+
+  /** A raid on my city was resolved (prototype `resolveRaid` banner); the report is in Mail. */
+  onRaidDefended(e: Extract<GameEvent, { type: 'raid.defended' }>): void {
+    if (!this.started) return;
+    this.defReports.add(`${e.id}:d`);
+    if (e.raided) {
+      this.banner(t('pvp.banner.raided'), t('pvp.banner.raidedSub'), 'ice');
+      this.sfx('hurt');
+    } else {
+      this.banner(t('pvp.banner.held'), t('pvp.banner.heldSub'), '');
+      this.sfx('win');
+    }
+    this.worldMap.onEvents([e]);
+  }
 
   /**
    * A Frost Colossus fight ended: score it (server or local rules, which grant the reward) and show
@@ -402,6 +460,8 @@ export class Hud implements ScreenHost {
         this.toast(loot ? t('march.back', { loot }) : esc(t('march.backEmpty')), 'good');
         announceArtifact(this, e.art);
       } else if (e.type === 'report.new') {
+        // a raid on my city: its banner already told the story; the replay waits in Mail
+        if (this.defReports.has(e.id)) continue;
         if (this.worldMap.open && !this.modal.isOpen) {
           const rep = e.replay;
           setTimeout(() => {
@@ -606,12 +666,19 @@ export class Hud implements ScreenHost {
     this.alliance.tick();
     this.$('mailDot')?.classList.toggle('hide', c.mailUnread <= 0);
     const marching = c.world.marches.length;
+    const raids = c.pvp.incoming.length;
     const wb = this.$('wbadge');
     if (wb) {
-      wb.classList.toggle('hide', marching <= 0);
-      const s = String(marching);
+      // a raid on its way turns the badge red (prototype: the WORLD dot lights up)
+      wb.classList.toggle('hide', marching <= 0 && raids <= 0);
+      wb.classList.toggle('raid', raids > 0);
+      const s = raids > 0 ? '⚠' : String(marching);
       if (wb.textContent !== s) wb.textContent = s;
     }
+    if (raids > 0) this.$('worldDot')?.classList.remove('hide');
+    // a raid only the sync told about (socket down, a reload): announce it too
+    for (const r of c.pvp.incoming)
+      if (!this.raidsSeen.has(r.id)) this.onPvpEvent({ type: 'raid.incoming', raid: r });
     const A = c.army;
     this.$('heroDot')?.classList.toggle('hide', !heroDotOn(A, c.tomes, c.gems));
     this.$('batDot')?.classList.toggle('hide', !batDotOn(A, c.now(), c.pacing.afkMaxHours));
@@ -707,6 +774,7 @@ export class Hud implements ScreenHost {
       else if (a === 'res') this.openResearch();
       else if (a === 'col') this.locateAt(COLPOS.x, COLPOS.y - 60, 20);
       else if (a === 'events') this.openEvents();
+      else if (a === 'raid') this.openMap();
     });
     this.$('toasts')?.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-trj]');

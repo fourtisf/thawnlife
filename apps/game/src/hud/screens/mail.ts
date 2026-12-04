@@ -16,11 +16,13 @@ import {
   mailCatName,
   mailIcon,
   mailTitle,
+  reportRows,
   reportView,
   type MailTab,
   type ReportRow,
 } from '../world-model';
 import { fmtN } from '../format';
+import { scoutView } from '../pvp-model';
 import type { ScreenHost } from './host';
 
 const ui = { tab: 'all' as MailTab, mails: [] as MailWire[] };
@@ -61,8 +63,20 @@ export function reportHtml(m: MailWire): string {
     : '';
   const tier = v.tier ? `<p class="center"><span class="pill2 good">${esc(v.tier)}</span></p>` : '';
   return `<div class="rep"><div class="rep-h ${v.win ? 'win' : 'lose'}">${esc(v.head)}</div><p class="sub center">${esc(v.sub)}</p>${tier}${kill}
-    <div class="rep-g"><div class="rep-c"><b>${esc(t('report.mine'))}</b><small>${esc(v.mine.power)}</small>${rrRows(v.mine.rows, true)}</div><div class="rep-c"><b>${esc(t('report.enemy'))}</b><small>${esc(v.enemy.power)}</small>${rrRows(v.enemy.rows, false)}</div></div>
+    <div class="rep-g"><div class="rep-c"><b>${esc(v.mineLabel)}</b><small>${esc(v.mine.power)}</small>${rrRows(v.mine.rows, true)}</div><div class="rep-c"><b>${esc(v.enemyLabel)}</b><small>${esc(v.enemy.power)}</small>${rrRows(v.enemy.rows, false)}</div></div>
+    ${v.lost ? `<div class="sec">${esc(t('report.def.lost'))}</div><div class="items">${lootHtml(v.lost)}</div>` : ''}
     ${v.spoils ? `<div class="sec">${esc(t('report.spoils'))}</div><div class="items">${lootHtml(v.spoils)}</div>` : `<p class="sub center">${esc(v.lose ?? '')}</p>`}</div>`;
+}
+
+/** A scout report mail (prototype scout mail: their army at home and what can be taken). */
+export function scoutHtml(m: MailWire, now: number): string {
+  if (!m.scout) return '';
+  const v = scoutView(m.scout, now);
+  const rows = reportRows(m.scout.troops, null, null);
+  return `<div class="rep"><div class="rep-h">${esc(v.head)}</div><p class="sub center">${esc(v.sub)}</p>
+    <div class="rep-c"><b>${esc(t('scout.army'))}</b><small>${esc(v.armyPow)}</small>${rrRows(rows, false)}</div>
+    <div class="sec">${esc(t('scout.loot'))}</div><div class="items">${lootHtml(v.loot)}</div>
+    ${v.towers ? `<p class="sub center">${esc(v.towers)}</p>` : ''}<p class="wc-sm center">${esc(v.fresh)}</p></div>`;
 }
 
 export function openMail(h: ScreenHost, id?: string | null): void {
@@ -74,6 +88,7 @@ export function openMail(h: ScreenHost, id?: string | null): void {
   void h.world.mail().then((r) => {
     if (!r) return;
     ui.mails = r.mails;
+    h.pvp.noteMail(r.mails);
     // only redraw if the inbox is still what is open
     if (h.modal.isOpen && h.modal.$('mailList')) h.modal.reopen(() => list(h));
   });
@@ -148,7 +163,7 @@ function detail(h: ScreenHost, id: string): void {
     : '';
   const html = `<button class="btn ghost sm" id="mBack">${esc(t('mail.back'))}</button><div class="m-kicker" style="margin-top:12px">${esc(mailCatName(m.cat))} · ${esc(new Date(m.createdAt).toLocaleString())}</div><h2>${esc(mailTitle(m))}</h2>
     ${m.report ? `<div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn ice sm" id="mRep">${esc(t('mail.replay'))}</button></div>` : ''}
-    <div class="mbody">${reportHtml(m)}${body ? `<p class="sub">${esc(body)}</p>` : ''}${
+    <div class="mbody">${reportHtml(m)}${scoutHtml(m, h.city.now())}${body ? `<p class="sub">${esc(body)}</p>` : ''}${
       m.scene != null
         ? `<div class="row"><button class="btn ember" data-scene="${m.scene}">${esc(t('mail.readChapter'))}</button></div>`
         : ''

@@ -17,9 +17,10 @@ import type { FxSink, Presenter } from './sim/presenter';
 import type { OfflineReport } from './sim/save';
 import type { CitySource } from './net/local';
 import type { CityBoot } from './net/session';
-import type { ChiefLevelUp, GameEvent } from '@thawline/shared';
+import type { ChiefLevelUp, GameEvent, PvpEvent } from '@thawline/shared';
 import type { AllianceEvent, AlliancePort } from './net/alliance-port';
 import type { ArmyPort } from './net/army-port';
+import type { PvpPort } from './net/pvp-port';
 import { EventDedup, isWorldEvent, type WorldPort } from './net/world-port';
 import { announceHealed, announceLevelUps, announceTrained } from './sim/army';
 import { spawnWolf, updateCity, updatePaused } from './sim/systems';
@@ -27,6 +28,7 @@ import * as actions from './sim/actions';
 import * as systems from './sim/systems';
 import { fishingQA } from './hud/screens/fishing';
 import { endColossus, forceColossus, startColossus } from './sim/colossus';
+import { ensureLocalPvp } from './sim/pvp';
 
 export interface GameOptions {
   root: HTMLElement;
@@ -103,6 +105,7 @@ export class Game {
   readonly army: ArmyPort;
   readonly worldPort: WorldPort;
   readonly alliance: AlliancePort;
+  readonly pvp: PvpPort;
   readonly mapView: MapView;
   started = false;
   private readonly dedup = new EventDedup();
@@ -134,7 +137,9 @@ export class Game {
     this.mapView = new MapView(app, atlas.ICON);
     this.worldPort = opts.source.worldPort(city);
     this.alliance = opts.source.alliancePort(city);
+    this.pvp = opts.source.pvpPort(city);
     city.onWorldEvents = (e) => this.onServerEvents(e);
+    city.onPvpEvent = (e) => this.onPvp(e);
 
     opts.root.insertAdjacentHTML('beforeend', hudMarkup({ version: opts.version }));
     this.hud = new Hud(opts.root, {
@@ -150,6 +155,7 @@ export class Game {
       setSkin: (id) => this.world.setSkin(id),
       world: this.worldPort,
       alliance: this.alliance,
+      pvp: this.pvp,
       mapView: this.mapView,
       onMapToggle: (open) => {
         this.world.visible = !open;
@@ -202,6 +208,8 @@ export class Game {
       else if (e.type === 'chief.level') ups.push({ lv: e.lv, reward: e.reward, owl: e.owl });
     }
     announceLevelUps(c, ups);
+    // a raid on my city was resolved: its banner before the report's mail (M6)
+    for (const e of fresh) if (e.type === 'raid.defended') this.hud.onRaidDefended(e);
     const world = fresh.filter(isWorldEvent);
     if (world.length) this.hud.onWorldEvents(world);
   }
@@ -213,7 +221,16 @@ export class Game {
 
   /** A game event pushed over the socket: world events are announced at once (the sync follows). */
   onPush(e: GameEvent): void {
-    if (isWorldEvent(e)) this.onServerEvents([e]);
+    if (isWorldEvent(e) || e.type === 'raid.defended') this.onServerEvents([e]);
+  }
+
+  /**
+   * A PvP event (M6): pushed over the socket online, or an NPC raid of local play. My city's state
+   * takes it in at once (the sync that follows confirms it); the HUD announces each raid once.
+   */
+  onPvp(e: PvpEvent): void {
+    this.pvp.onEvent(e);
+    this.hud.onPvpEvent(e);
   }
 
   /** Start screen → play (prototype btnBegin; the HUD already started audio and faded the screen). */
@@ -327,10 +344,29 @@ export class Game {
       map: this.hud.worldMap,
       worldPort: this.worldPort,
       alliance: this.alliance,
+      pvp: this.pvp,
+      pvpQA: this.pvpQA(),
       actions,
       systems,
       fishing: fishingQA,
       colossus: this.colossusQA(),
+    };
+  }
+
+  /**
+   * PvP QA (e2e, local play): an NPC raid sets off on the next tick (its 45 s warning as usual),
+   * or every raid on its way lands now.
+   */
+  private pvpQA() {
+    const c = this.city;
+    return {
+      raidSoon: (): void => {
+        ensureLocalPvp(c).raidT = 0;
+      },
+      land: (): void => {
+        const now = c.now();
+        for (const r of c.pvp.incoming) r.ta = Math.min(r.ta, now);
+      },
     };
   }
 

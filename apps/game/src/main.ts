@@ -37,6 +37,7 @@ async function boot(): Promise<void> {
       events: (e) => game.onServerEvents(e),
       push: (e) => game.onPush(e),
       alliance: (e) => game.onAlliance(e),
+      pvp: (e) => game.onPvp(e),
       status: (s) =>
         game.hud.toast(t(s === 'online' ? 'net.back' : 'net.offline'), s === 'online' ? 'good' : 'bad'),
     };

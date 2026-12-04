@@ -1,10 +1,11 @@
 /**
  * Battle screen (prototype openBattle / runBattle / afkBox): the expedition with its AFK camp,
  * stage, energy, team power against the frost beasts, tap-to-swap team slots and the battle
- * animation. The Arena tab waits for real PvP (M6).
+ * animation. The Cross-State Arena tab (M6) fights other states' teams on the server; local play
+ * shows it greyed out under a "needs a connection" note.
  */
 import { GAME_DATA, t } from '@thawline/content';
-import type { ExpeditionResult, HeroId } from '@thawline/shared';
+import type { ArenaBattleResultBody, ExpeditionResult, HeroId } from '@thawline/shared';
 import {
   BATTLE_TICK_MS,
   afkView,
@@ -16,6 +17,7 @@ import {
   type BeastKind,
 } from '../army-model';
 import { esc, fmtN, fmtT, itemsHtml } from '../format';
+import { arenaView } from '../pvp-model';
 import type { ScreenHost } from './host';
 
 type Tab = 'exp' | 'arena';
@@ -50,7 +52,8 @@ function teamHtml(h: ScreenHost): string {
     .join('');
 }
 
-export function openBattle(h: ScreenHost): void {
+/** `load`: fetch the arena when its tab opens (a redraw after the answer does not fetch again). */
+export function openBattle(h: ScreenHost, load = true): void {
   const c = h.city;
   const tab = ui.tab;
   const energy = c.army.energy;
@@ -63,14 +66,13 @@ export function openBattle(h: ScreenHost): void {
     body = `${afkBox(h)}<div class="kv">${kv(t('army.battle.stage'), v.stage + (v.boss ? ' · ' + t('army.battle.boss') : ''))}${kv(t('army.battle.energy'), `${v.energy} / ${v.cap}`)}${kv(t('army.battle.teamPower'), fmtN(v.teamPow))}${kv(t('army.battle.beasts'), fmtN(v.enemyPow), `color:${v.teamPow >= v.enemyPow ? '#b8ffe0' : '#ff9cad'}`)}</div>
     <div class="sec">${esc(t('army.battle.team'))}</div><div class="team">${teamHtml(h)}</div><div class="row" style="margin-top:14px"><button class="btn ember" id="goExp" ${!v.canBattle || ui.busy ? 'disabled' : ''}>${esc(t('army.battle.go'))}</button></div>
     <div class="note">${esc(t(v.boss ? 'army.battle.rewardsBoss' : 'army.battle.rewards', { t: fmtT(v.regenSec) }))}</div>`;
-  } else {
-    body = `<div class="feat"><h3>${esc(t('army.arena.title'))}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">${esc(t('army.arena.text'))}</div></div>`;
-  }
+  } else body = arenaHtml(h);
   const html = `<div class="m-kicker">${esc(t('army.battle.kicker'))}</div><h2>${esc(t(tab === 'exp' ? 'army.battle.expTitle' : 'army.battle.arenaTitle'))}</h2>${tabs}${body}`;
   h.modal.open(html, null, () => {
     // energy regenerates in the paused tick (updArmy); show it as it arrives
     if (ui.tab === 'exp' && h.modal.$('goExp') && c.army.energy !== energy)
       h.modal.reopen(() => openBattle(h));
+    if (ui.tab === 'arena') arenaTick(h);
   });
   const reopen = () => h.modal.reopen(() => openBattle(h));
   for (const b of h.modal.all('[data-btab]'))
@@ -95,6 +97,126 @@ export function openBattle(h: ScreenHost): void {
     };
   const g = h.modal.$('goExp');
   if (g) g.onclick = () => goExpedition(h);
+  if (tab === 'arena') wireArena(h, load);
+}
+
+// ------------------------------------------------------------------ arena (M6)
+
+/** The arena tab (prototype `openBattle` arena): rank, points, tickets, team and three opponents. */
+function arenaHtml(h: ScreenHost): string {
+  if (!h.pvp.online)
+    return `<div class="ally-off" aria-disabled="true"><div class="kv"><div><span>${esc(t('arena.rank'))}</span><b>—</b></div><div><span>${esc(t('arena.points'))}</span><b>—</b></div><div><span>${esc(t('arena.tickets'))}</span><b>—</b></div><div><span>${esc(t('army.battle.teamPower'))}</span><b>—</b></div></div><div class="row" style="margin-top:10px"><button class="btn ghost sm" disabled>${esc(t('arena.refresh'))}</button></div></div><div class="ally-note" id="arenaOffline">${esc(t('arena.offline'))}</div>`;
+  const a = h.pvp.arenaState;
+  if (!a) return `<p class="sub center" id="arenaLoading">${esc(t('arena.loading'))}</p>`;
+  const v = arenaView(a, h.city.now());
+  const kv = (k: string, val: string, id = '') =>
+    `<div><span>${esc(k)}</span><b${id ? ` id="${id}"` : ''}>${esc(val)}</b></div>`;
+  const opps = v.opps
+    .map(
+      (o) =>
+        `<div class="li">${o.hero ? `<canvas class="lic" data-hero="${esc(o.hero)}" width="80" height="80"></canvas>` : ''}<div class="grow"><h4>${esc(o.name)}</h4><p>${esc(o.info)}</p></div><button class="btn ${o.cls} sm" data-opp="${o.i}" ${!v.canFight || ui.busy ? 'disabled' : ''}>${esc(t('arena.fight'))}</button></div>`,
+    )
+    .join('');
+  const refresh = v.refreshIn > 0 ? t('arena.refreshIn', { t: fmtT(v.refreshIn) }) : t('arena.refresh');
+  return `<div class="kv" id="arenaKv">${kv(t('arena.rank'), v.rank)}${kv(t('arena.points'), v.points)}${kv(t('arena.tickets'), v.tickets + (v.refill ? ' · ' + v.refill : ''), 'arenaTk')}${kv(t('army.battle.teamPower'), v.teamPow)}</div>
+    <p class="wc-sm">${esc(v.record)}</p>
+    ${v.noTeam ? `<div class="wc-tip">💡 ${esc(t('arena.noTeam'))}</div>` : ''}
+    <div class="sec">${esc(t('arena.opps'))}</div><div class="list" id="arenaOpps">${opps}</div>
+    <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="refOpp" ${v.refreshIn > 0 ? 'disabled' : ''}>${esc(refresh)}</button></div><div class="note">${esc(t('arena.note'))}</div>`;
+}
+
+/** Every half second: the ticket refill and the refresh cooldown count down. */
+function arenaTick(h: ScreenHost): void {
+  const a = h.pvp.arenaState;
+  if (!a) return;
+  const v = arenaView(a, h.city.now());
+  const tk = h.modal.$('arenaTk');
+  const txt = v.tickets + (v.refill ? ' · ' + v.refill : '');
+  if (tk && tk.textContent !== txt) tk.textContent = txt;
+  const rf = h.modal.$('refOpp') as HTMLButtonElement | null;
+  if (rf) {
+    const label = v.refreshIn > 0 ? t('arena.refreshIn', { t: fmtT(v.refreshIn) }) : t('arena.refresh');
+    if (rf.textContent !== label) rf.textContent = label;
+    rf.disabled = v.refreshIn > 0;
+  }
+}
+
+function wireArena(h: ScreenHost, load: boolean): void {
+  if (!h.pvp.online) return;
+  const redraw = () => {
+    if (h.modal.isOpen && ui.tab === 'arena' && (h.modal.$('arenaKv') ?? h.modal.$('arenaLoading')))
+      h.modal.reopen(() => openBattle(h, false));
+  };
+  if (load) void h.pvp.arena().then((a) => a && redraw());
+  const rf = h.modal.$('refOpp') as HTMLButtonElement | null;
+  if (rf)
+    rf.onclick = () => {
+      rf.disabled = true;
+      void h.pvp.arenaRefresh().then((a) => {
+        if (a) redraw();
+        else rf.disabled = false;
+      });
+    };
+  for (const b of h.modal.all('[data-opp]'))
+    b.onclick = () => {
+      if (ui.busy) return;
+      ui.busy = true;
+      for (const x of h.modal.all('[data-opp]')) x.setAttribute('disabled', '');
+      void h.pvp.arenaBattle(Number(b.dataset.opp)).then((r) => {
+        ui.busy = false;
+        if (r) runArena(h, r);
+        else redraw();
+      });
+    };
+}
+
+/** An arena fight (prototype `runBattle` against heroes), replayed from the server's result. */
+export function runArena(h: ScreenHost, r: ArenaBattleResultBody): void {
+  const A = h.city.army;
+  const ids = r.team;
+  const foe = r.opp.heroes;
+  const left = ids.map((id, i) =>
+    unitHtml(
+      `<canvas data-hero="${id}" width="92" height="92"></canvas>`,
+      heroName(id),
+      t('city.lv', { lvl: A.heroes[id]?.lvl ?? 1 }),
+      i,
+      'ally',
+    ),
+  );
+  const right = foe.map((x, i) =>
+    unitHtml(
+      `<canvas data-hero="${x.id}" width="92" height="92"></canvas>`,
+      heroName(x.id),
+      t('city.lv', { lvl: x.lvl }),
+      i,
+      'enemy',
+    ),
+  );
+  fight(h, {
+    kicker: t('arena.opp', { state: r.opp.state, name: r.opp.name }),
+    vs: t('army.battle.vs', { a: fmtN(r.teamPow), b: fmtN(r.opp.pow) }),
+    left,
+    right,
+    anim: r.anim,
+    win: r.win,
+    done: () => arenaResult(h, r),
+  });
+}
+
+function arenaResult(h: ScreenHost, r: ArenaBattleResultBody): void {
+  const box = h.modal.$('bRes');
+  if (!box) return;
+  const d = r.delta;
+  const items =
+    `<span class="it">${esc(t('arena.pts', { d: (d >= 0 ? '+' : '') + d }))}</span>` +
+    (r.reward ? itemsHtml({ g: r.reward.g }) : '');
+  box.innerHTML = `<h2 style="color:${r.win ? '#ffcf9f' : '#9fdcff'}">${esc(t(r.win ? 'army.battle.victory' : 'army.battle.defeat'))}</h2><div class="rewards" id="arenaRes">${items}</div>${r.win ? '' : `<p class="sub" style="margin:8px 0 14px">${esc(t('army.battle.tryAgain'))}</p>`}<button class="btn ember" id="bBack">${esc(t('army.common.continue'))}</button>`;
+  h.fillIcons(box);
+  const back = h.modal.$('bBack');
+  if (back) back.onclick = () => h.modal.reopen(() => openBattle(h, false));
+  h.sfx(r.win ? 'win' : 'hurt');
+  h.save();
 }
 
 function goExpedition(h: ScreenHost): void {
@@ -119,33 +241,25 @@ function goExpedition(h: ScreenHost): void {
   );
 }
 
-/** The battle animation (prototype `runBattle`), replayed from the result's seed. */
-export function runBattle(h: ScreenHost, r: ExpeditionResult, ids: HeroId[], stage: number): void {
-  const A = h.city.army;
-  const beasts = stageBeasts(stage);
-  const unit = (cv: string, name: string, sub: string, i: number, side: string) =>
-    `<div class="unit ${side}" id="u${side}${i}">${cv}<div class="grow"><b>${esc(name)}</b><small>${esc(sub)}</small><div class="hpb"><i id="hp${side}${i}"></i></div></div></div>`;
-  const left = ids
-    .map((id, i) =>
-      unit(
-        `<canvas data-hero="${id}" width="92" height="92"></canvas>`,
-        heroName(id),
-        t('city.lv', { lvl: A.heroes[id]?.lvl ?? 1 }),
-        i,
-        'ally',
-      ),
-    )
-    .join('');
-  const right = beasts
-    .map((b, i) =>
-      unit(`<canvas data-beast="${b}" width="92" height="92"></canvas>`, t(BEAST_KEY[b]), '', i, 'enemy'),
-    )
-    .join('');
-  const name = t(r.boss ? 'army.battle.stageBoss' : 'army.battle.stageN', { n: stage });
-  const html = `<div class="center"><div class="m-kicker">${esc(name)}</div><h2>${esc(t('army.battle.title'))}</h2><p class="sub">${esc(t('army.battle.vs', { a: fmtN(r.teamPow), b: fmtN(r.enemyPow) }))}</p></div><div class="battle"><div class="team">${left}</div><div class="vs">${esc(t('army.battle.vsLabel'))}</div><div class="team">${right}</div></div><div class="center" id="bRes"><p class="sub">${esc(t('army.battle.fighting'))}</p></div>`;
+const unitHtml = (cv: string, name: string, sub: string, i: number, side: string): string =>
+  `<div class="unit ${side}" id="u${side}${i}">${cv}<div class="grow"><b>${esc(name)}</b><small>${esc(sub)}</small><div class="hpb"><i id="hp${side}${i}"></i></div></div></div>`;
+
+interface FightView {
+  kicker: string;
+  vs: string;
+  left: string[];
+  right: string[];
+  anim: number;
+  win: boolean;
+  done: () => void;
+}
+
+/** The battle sheet and its hit animation (prototype `runBattle`), replayed from a seed. */
+function fight(h: ScreenHost, f: FightView): void {
+  const html = `<div class="center"><div class="m-kicker">${esc(f.kicker)}</div><h2>${esc(t('army.battle.title'))}</h2><p class="sub">${esc(f.vs)}</p></div><div class="battle"><div class="team">${f.left.join('')}</div><div class="vs">${esc(t('army.battle.vsLabel'))}</div><div class="team">${f.right.join('')}</div></div><div class="center" id="bRes"><p class="sub">${esc(t('army.battle.fighting'))}</p></div>`;
   h.modal.open(html);
-  const script = battleScript(r.anim, r.win, ids.length, beasts.length);
-  const loser = r.win ? 'enemy' : 'ally';
+  const script = battleScript(f.anim, f.win, f.left.length, f.right.length);
+  const loser = f.win ? 'enemy' : 'ally';
   let tick = 0;
   const timer = setInterval(() => {
     if (!h.modal.$('bRes')) {
@@ -170,8 +284,35 @@ export function runBattle(h: ScreenHost, r: ExpeditionResult, ids: HeroId[], sta
       const el = h.modal.$('hp' + loser + i);
       if (el) el.style.width = '0%';
     });
-    showResult(h, r);
+    f.done();
   }, BATTLE_TICK_MS);
+}
+
+/** The battle animation (prototype `runBattle`), replayed from the result's seed. */
+export function runBattle(h: ScreenHost, r: ExpeditionResult, ids: HeroId[], stage: number): void {
+  const A = h.city.army;
+  const beasts = stageBeasts(stage);
+  const left = ids.map((id, i) =>
+    unitHtml(
+      `<canvas data-hero="${id}" width="92" height="92"></canvas>`,
+      heroName(id),
+      t('city.lv', { lvl: A.heroes[id]?.lvl ?? 1 }),
+      i,
+      'ally',
+    ),
+  );
+  const right = beasts.map((b, i) =>
+    unitHtml(`<canvas data-beast="${b}" width="92" height="92"></canvas>`, t(BEAST_KEY[b]), '', i, 'enemy'),
+  );
+  fight(h, {
+    kicker: t(r.boss ? 'army.battle.stageBoss' : 'army.battle.stageN', { n: stage }),
+    vs: t('army.battle.vs', { a: fmtN(r.teamPow), b: fmtN(r.enemyPow) }),
+    left,
+    right,
+    anim: r.anim,
+    win: r.win,
+    done: () => showResult(h, r),
+  });
 }
 
 function showResult(h: ScreenHost, r: ExpeditionResult): void {

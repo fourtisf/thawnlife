@@ -90,12 +90,12 @@ export class EventDedup {
   private readonly seen = new Set<string>();
   constructor(private readonly cap = 500) {}
 
-  /** The events not seen before, in order (world events only are de-duplicated). */
+  /** The events not seen before, in order (world events and raids on my city are de-duplicated). */
   fresh<E extends GameEvent>(events: readonly E[]): E[] {
     const out: E[] = [];
     for (const e of events) {
-      if (isWorldEvent(e)) {
-        const k = worldEventKey(e);
+      const k = isWorldEvent(e) ? worldEventKey(e) : e.type === 'raid.defended' ? `rd:${e.id}` : null;
+      if (k !== null) {
         if (this.seen.has(k)) continue;
         this.seen.add(k);
         if (this.seen.size > this.cap) this.seen.delete(this.seen.values().next().value!);

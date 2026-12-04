@@ -117,7 +117,8 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
   await sheet(page).locator('#bBack').click();
   await expect(sheet(page).locator('#goExp')).toBeVisible();
   await sheet(page).locator('[data-btab="arena"]').click();
-  await expect(sheet(page)).toContainText('Coming with PvP');
+  // M6: the arena needs the game server; local play shows why
+  await expect(sheet(page).locator('#arenaOffline')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

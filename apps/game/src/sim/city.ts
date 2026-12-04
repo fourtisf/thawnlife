@@ -52,10 +52,13 @@ import {
   type HeatField,
   type HeroId,
   type HeatSource,
+  type PvpEvent,
+  type PvpSync,
 } from '@thawline/shared';
 import { newFight, type ColossusEnd, type ColossusFight } from './colossus';
 import type { Presenter } from './presenter';
 import { defaultWorldInfo, freshWorld, type LocalWorld, type WorldInfo } from './world';
+import { noPvp, type LocalPvp } from './pvp';
 import type {
   Blizzard,
   Bolt,
@@ -234,6 +237,14 @@ export class City {
   col: ColossusFight = newFight();
   /** A fight ended: the game finishes it with the server or locally and shows the result. */
   onColossusEnd?: (e: ColossusEnd) => void;
+
+  // PvP (M6)
+  /** Peace Shield, newbie protection, raids on their way here and recent scouts (online: the server's). */
+  pvp: PvpSync = noPvp();
+  /** Local play only: rival memory, scouts and raids on rivals, the NPC raid timer (saved). */
+  lpvp: LocalPvp | null = null;
+  /** A raid set off for this city, was called off, or scouts came (online pushes; local NPC raids). */
+  onPvpEvent?: (e: PvpEvent) => void;
 
   // city map
   trees: Tree[];

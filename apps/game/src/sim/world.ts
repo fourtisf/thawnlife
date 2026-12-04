@@ -10,6 +10,7 @@
 import { WORLD } from '@thawline/content';
 import {
   baitMax,
+  chiefPower,
   marchSlots,
   marchingTroops,
   newObj,
@@ -23,6 +24,7 @@ import {
   storyPerks,
   type GameEvent,
   type MailWire,
+  type PowerBreakdown,
   type ProtoMap,
   type Troops,
   type WorldCtx,
@@ -32,6 +34,7 @@ import {
 } from '@thawline/shared';
 import { announceLevelUps, armyCtx, campLv, cityWallet, infirmaryLv } from './army';
 import type { City } from './city';
+import { localRaidView, pruneRaids } from './pvp';
 
 /** World numbers shown on both paths (online they come from the server). */
 export interface WorldInfo {
@@ -133,6 +136,25 @@ export function worldPerks(c: City): { lighthouseSet: boolean; pumpStory: boolea
 /** Troops away on marches (Chief power counts them). */
 export const awayTroops = (c: City): Troops => marchingTroops(c.world);
 
+/** Chief power and its breakdown (shared `chiefPower`, the prototype's `power` and profile bars). */
+export function cityPowerBreakdown(c: City): PowerBreakdown {
+  let bl = 0;
+  for (const b of Object.values(c.B)) if (b.built && b.kind !== 'furnace') bl += b.lvl;
+  return chiefPower(
+    {
+      furnaceLvl: c.furnace.lvl,
+      buildingLevels: bl,
+      survivors: c.workers.length,
+      warmCells: c.warmN,
+      marching: awayTroops(c),
+    },
+    c.army,
+  );
+}
+
+/** Chief power (prototype `power`). */
+export const cityPower = (c: City): number => cityPowerBreakdown(c).total;
+
 // ------------------------------------------------------------------ local play
 
 /** Local play: the prototype map's objects, sites and the welcome mail (idempotent). */
@@ -222,7 +244,14 @@ export function settleLocalWorld(c: City): GameEvent[] {
   settleBait(ctx, W, c.world);
   refreshWorldInfo(c);
   if (!c.world.marches.length) return [];
-  const out = settleWorld(ctx, c.army, W, c.world, localObjMap(lw));
+  const out = settleWorld(
+    { ...ctx, raid: (rid) => localRaidView(c, rid) },
+    c.army,
+    W,
+    c.world,
+    localObjMap(lw),
+  );
+  pruneRaids(c);
   const ev: GameEvent[] = [];
   for (const [k, n] of Object.entries(out.stats)) c.st2[k] = (c.st2[k] ?? 0) + (n ?? 0);
   for (const id of out.changed) {
@@ -232,11 +261,20 @@ export function settleLocalWorld(c: City): GameEvent[] {
   for (const tn of out.turned)
     ev.push({ type: 'march.updated', id: tn.id, k: tn.k, st: 'back', why: tn.why });
   for (const rep of out.reports) {
+    const pvp = rep.kind === 'pvp';
     const mail = addLocalMail(c, {
       cat: 'report',
-      title: rep.win ? 'mail.report.win.title' : 'mail.report.lose.title',
+      title: pvp
+        ? rep.win
+          ? 'mail.report.pvp.win.title'
+          : 'mail.report.pvp.lose.title'
+        : rep.win
+          ? 'mail.report.win.title'
+          : 'mail.report.lose.title',
       body: 'mail.report.body',
-      params: { target: '@world.beast.' + rep.target.t, lv: rep.target.lv },
+      params: pvp
+        ? { name: rep.city?.name ?? '', tag: rep.city?.tag ?? '@pvp.noTag' }
+        : { target: '@world.beast.' + rep.target.t, lv: rep.target.lv },
       scene: null,
       attachments: null,
       report: rep,

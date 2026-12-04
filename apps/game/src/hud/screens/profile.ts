@@ -69,7 +69,8 @@ function meTab(h: ScreenHost): string {
           (p) =>
             `<div class="pb"><span>${esc(t(PART_KEY[p.key]))}</span><div class="tbar"><i style="width:${p.pct}%"></i></div><b>${fmtN(p.v)}</b></div>`,
         )
-        .join('')}</div>`;
+        .join('')}</div>
+      <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost sm" id="pfRank">${esc(t('rank.btn'))}</button></div>`;
 }
 
 function gearTab(h: ScreenHost): string {
@@ -164,6 +165,8 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
   const reopen = () => h.modal.reopen(() => openProfile(h, cur));
   for (const b of h.modal.all('[data-pt]')) b.onclick = () => openProfile(h, b.dataset.pt as ProfileTab);
   if (cur === 'story') wireStoryTab(h);
+  const rk = h.modal.$('pfRank');
+  if (rk) rk.onclick = () => h.openRank();
   const sv = h.modal.$('pfSave');
   if (sv)
     sv.onclick = () => {

@@ -9,6 +9,7 @@ import { restore, snapshot, type CityRepository, type OfflineReport } from '../s
 import { ensureLocalWorld } from '../sim/world';
 import { LocalAlliancePort, type AlliancePort } from './alliance-port';
 import { LocalArmyPort, type ArmyPort } from './army-port';
+import { LocalPvpPort, type PvpPort } from './pvp-port';
 import { LocalWorldPort, type WorldPort } from './world-port';
 import type { CityBoot } from './session';
 
@@ -27,6 +28,8 @@ export interface CitySource {
   worldPort(city: City): WorldPort;
   /** Where the ALLIANCE screen, rallies and the Frost Colossus send theirs (M5). */
   alliancePort(city: City): AlliancePort;
+  /** Where scouting, raids, the Peace Shield, rankings and the arena go (M6). */
+  pvpPort(city: City): PvpPort;
 }
 
 export class LocalSource implements CitySource {
@@ -79,5 +82,9 @@ export class LocalSource implements CitySource {
 
   alliancePort(city: City): AlliancePort {
     return new LocalAlliancePort(city, () => this.save(city));
+  }
+
+  pvpPort(city: City): PvpPort {
+    return new LocalPvpPort(city, () => this.save(city));
   }
 }

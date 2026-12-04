@@ -3,7 +3,7 @@
  * march list and dialog, mail, battle reports, the frontier story and the codex. Derived from the
  * shared world rules; no DOM, unit-tested headless.
  */
-import { GAME_DATA, WORLD, en, t, type I18nKey } from '@thawline/content';
+import { GAME_DATA, PVP, WORLD, en, t, type I18nKey } from '@thawline/content';
 import {
   FISH,
   TROOP_TYPES,
@@ -39,6 +39,7 @@ import {
   type MarchWire,
   type RallyWire,
   type RivalDef,
+  type ScoutReport,
   type SiteDef,
   type Threat,
   type TroopType,
@@ -54,6 +55,10 @@ import type { WorldInfo } from '../sim/world';
 import { campLv } from '../sim/army';
 import { esc, fmtN, fmtT, ic } from './format';
 import { power } from './model';
+import { cityCard, homePvp, rivalCard, shieldAction, whoName } from './pvp-model';
+
+/** Other chiefs' cities on the state map (their banners and card icons). */
+export const CITY_COL = '#8fd3ff';
 
 /** Translate a key that is built at run time (unknown keys fall back to the key itself). */
 export function tk(key: string, vars?: Record<string, string | number>): string {
@@ -227,11 +232,17 @@ export function marchRows(
     k: m.k,
     cls: marchCls(m.k),
     glyph: marchGlyph(m.k),
-    label: marchLabel(m, targetName(info, objs, m.tid) || (m.k === 'rally' ? t('world.titan.name') : '')),
+    label: marchLabel(
+      m,
+      m.k === 'pvp' && m.who
+        ? whoName(m.who)
+        : targetName(info, objs, m.tid) || (m.k === 'rally' ? t('world.titan.name') : ''),
+    ),
     pct: Math.round(marchProgress(m as never, now) * 100),
     remain: fmtT(marchRemain(m as never, now) / 1000),
-    // a rally leaves only while it gathers; once on the road it goes to the end
-    recall: m.k !== 'rally' && m.st !== 'back',
+    // a rally leaves only while it gathers; once on the road it goes to the end; a raid that
+    // reached its target is fighting and comes home with its result
+    recall: m.k !== 'rally' && m.st !== 'back' && !(m.k === 'pvp' && now >= m.ta),
     leave: m.k === 'rally' && m.st === 'rally',
   }));
 }
@@ -250,10 +261,25 @@ export type CardIcon =
   | { kind: 'city'; tag: string; col: string };
 
 export interface CardAction {
-  a: 'troops' | 'town' | 'gather' | 'attack' | 'explore' | 'read' | 'dig' | 'ally' | 'rally' | 'rallyJoin';
+  a:
+    | 'troops'
+    | 'town'
+    | 'gather'
+    | 'attack'
+    | 'explore'
+    | 'read'
+    | 'dig'
+    | 'ally'
+    | 'rally'
+    | 'rallyJoin'
+    | 'shield'
+    | 'scout'
+    | 'raid';
   label: string;
   cls: 'ember' | 'ghost' | 'ice';
   disabled?: boolean;
+  /** A price after the label (Peace Shield gems, scouting meat). */
+  cost?: { ic: string; n: number };
 }
 
 export interface CardView {
@@ -267,7 +293,11 @@ export interface CardView {
   loot?: WireReward | null;
   hp?: { pct: number; text: string };
   pill?: { text: string; cls: 'good' | 'bad' };
+  /** A status line above the buttons (my city: Peace Shield, protection or none). */
+  status?: { text: string; cls: 'good' | 'bad' };
   actions: CardAction[];
+  /** A city or rival: the player or rival id SCOUT and RAID go to. */
+  target?: string;
   /** Titan: the gathering rally a JOIN RALLY button joins. */
   rallyId?: string;
 }
@@ -279,6 +309,8 @@ export interface CardInput {
   now: number;
   /** Rallies gathering in my alliance (online). */
   rallies?: readonly RallyWire[];
+  /** My fresh scout report of a player (online). */
+  scout?: (id: string) => ScoutReport | null;
 }
 
 /** The rally gathering on a titan, if any. */
@@ -297,20 +329,27 @@ export function cardView(x: CardInput, o: MapObj): CardView {
   const away = t('world.away', { t: fmtT(travelSec(info, o.x, o.y)) });
   const mine = (tid: string) => D.marches.some((m) => m.tid === tid);
   switch (o.k) {
-    case 'home':
+    case 'home': {
+      const pv = homePvp(c.pvp, now);
+      const tag = c.ally?.id ? c.ally.tag : null;
+      const name = c.chiefName.trim() || t('army.profile.defaultName');
       return {
         icon: { kind: 'chief' },
         kicker: t('world.home.kicker', { n: info.stateId }),
-        title: c.chiefName.trim() || t('army.profile.defaultName'),
+        title: tag ? `${name} · [${tag}]` : name,
         info: t('world.home.info', {
           power: fmtN(power(c)),
           troops: fmtN(troopCount(c.army.troops)),
         }),
+        ...(pv.tip ? { tip: pv.tip } : {}),
+        status: pv.status,
         actions: [
           { a: 'troops', label: t('world.home.troops'), cls: 'ghost' },
+          shieldAction(),
           { a: 'town', label: t('world.home.enter'), cls: 'ember' },
         ],
       };
+    }
     case 'node': {
       const w = o.o;
       const left = nodeLeft(w, now);
@@ -445,12 +484,17 @@ export function cardView(x: CardInput, o: MapObj): CardView {
     case 'city': {
       const tl = o.tile;
       return {
-        icon: { kind: 'city', tag: tl.name.slice(0, 3).toUpperCase(), col: '#8fd3ff' },
+        icon: { kind: 'city', tag: tl.tag ?? tl.name.slice(0, 3).toUpperCase(), col: CITY_COL },
         kicker: t('world.city.kicker', { fl: tl.furnaceLvl }),
-        title: tl.name,
-        info: t('world.city.info', { power: fmtN(tl.power), lv: tl.chiefLv }) + ' · ' + away,
-        tip: t('world.city.later'),
-        actions: [],
+        ...cityCard({
+          now,
+          myArmyPow: armyPower(c.army.troops),
+          away,
+          tile: tl,
+          myTag: c.ally?.id ? c.ally.tag : null,
+          scoutAt: c.pvp.scouts[tl.id],
+          report: x.scout?.(tl.id) ?? null,
+        }),
       };
     }
     case 'rival': {
@@ -458,10 +502,12 @@ export function cardView(x: CardInput, o: MapObj): CardView {
       return {
         icon: { kind: 'city', tag: r.tag, col: r.col },
         kicker: t('world.rival.kicker', { fl: r.fl }),
-        title: `[${r.tag}] ${r.name}`,
-        info: away,
-        tip: t('world.city.later'),
-        actions: [],
+        ...rivalCard(c, r, {
+          now,
+          myArmyPow: armyPower(c.army.troops),
+          away,
+          scoutAt: c.pvp.scouts[r.id],
+        }),
       };
     }
   }
@@ -500,11 +546,24 @@ export interface MarchDialogView {
   tip: string | null;
 }
 
+/** A raid's target in the march dialog (a city online, a rival in local play). */
+export interface RaidDialogTarget {
+  /** Player id (online) or rival id (local). */
+  id: string;
+  x: number;
+  y: number;
+  title: string;
+  /** Enemy power from a fresh scout report, null when unknown. */
+  ep: number | null;
+}
+
 export interface MarchDialogInput {
   c: City;
   info: WorldInfo;
-  k: 'gather' | 'beast' | 'rally';
+  k: 'gather' | 'beast' | 'rally' | 'pvp';
   o: WorldObj;
+  /** Raid mode: the target (`o` then only carries its position). */
+  raid?: RaidDialogTarget | null;
   n: TypeCounts;
   hero: HeroId | null;
   now: number;
@@ -536,6 +595,7 @@ export function marchDialog(x: MarchDialogInput): MarchDialogView {
   const n = capCounts(x.n, cap);
   const tr = pickTroops(A.troops, n);
   const power = marchPower(c, tr, x.hero);
+  if (k === 'pvp') return raidDialog(x, n, cap, power);
   const ep =
     k === 'beast'
       ? armyPower(beastArmy(o.t as BeastKind, o.lv))
@@ -585,6 +645,60 @@ export function marchDialog(x: MarchDialogInput): MarchDialogView {
     tip: k === 'beast' ? beastTip(o.t ?? '') : k === 'rally' ? t('world.titan.desc') : null,
   };
 }
+
+const dialogRows = (c: City, n: TypeCounts): MarchDialogView['rows'] =>
+  TROOP_TYPES.map((tt) => ({
+    k: tt,
+    name: GAME_DATA.troops.types[tt].name,
+    n: n[tt],
+    max: typeCount(c.army.troops, tt),
+  }));
+
+const dialogHeroes = (c: City, hero: HeroId | null): MarchDialogView['heroes'] => {
+  const busy = busyHeroes(c.world);
+  return ownedHeroes(c.army).map((id) => ({
+    id,
+    name: GAME_DATA.heroes[id].name.split(' ')[0] ?? id,
+    on: hero === id,
+    busy: busy.has(id),
+  }));
+};
+
+/** The raid dialog (prototype `openMarch('pvp')`): enemy power only from a fresh scout. */
+function raidDialog(x: MarchDialogInput, n: TypeCounts, cap: number, power: number): MarchDialogView {
+  const { c, info, o, now } = x;
+  const r = x.raid;
+  const ep = r?.ep ?? null;
+  const prot = Math.max(c.pvp.shieldUntil, c.pvp.newbieUntil) > now;
+  return {
+    kind: t('pvp.march.kind'),
+    title: r?.title ?? '',
+    travel: fmtT(travelSec(info, o.x, o.y)),
+    sideLabel: t('march.enemy'),
+    side: ep !== null ? fmtN(ep) : t('pvp.march.unknown'),
+    power,
+    threat: ep !== null ? threat(power, ep) : null,
+    count: t('march.count', { n: fmtN(n.shield + n.lance + n.bow), max: fmtN(cap) }),
+    cap,
+    rows: dialogRows(c, n),
+    heroes: dialogHeroes(c, x.hero),
+    tip: prot ? `${t('pvp.march.ends')} ${t('pvp.march.tip')}` : t('pvp.march.tip'),
+  };
+}
+
+/** A raid target as a map object (the march dialog's position). */
+export const raidTarget = (r: RaidDialogTarget): WorldObj => ({
+  id: r.id,
+  k: 'node',
+  t: null,
+  lv: 0,
+  x: r.x,
+  y: r.y,
+  left: null,
+  readyAt: null,
+  occ: null,
+  hp: null,
+});
 
 /** The titan a rally targets, as a map object (the march dialog's target). */
 export const rallyTarget = (r: RallyWire): WorldObj => ({
@@ -647,16 +761,21 @@ export interface ReportView {
   win: boolean;
   head: string;
   sub: string;
+  /** Column titles ("Your march" / "Enemy"; a defence: "Defenders" / "Raiders"). */
+  mineLabel: string;
+  enemyLabel: string;
   mine: { power: string; rows: ReportRow[] };
   enemy: { power: string; rows: ReportRow[] };
   spoils: WireReward | null;
   lose: string | null;
+  /** A raid on my city: what the raiders carried off. */
+  lost?: WireReward | null;
   /** Titan rally: "TIER n" and the kill banner. */
   tier?: string;
   kill?: { title: string; sub: string } | null;
 }
 
-const reportRows = (tr: Troops, lost: Troops | null, wounded: Troops | null): ReportRow[] =>
+export const reportRows = (tr: Troops, lost: Troops | null, wounded: Troops | null): ReportRow[] =>
   TROOP_TYPES.filter((k) => typeCount(tr, k) > 0).map((k) => ({
     k,
     name: GAME_DATA.troops.types[k].name,
@@ -665,9 +784,57 @@ const reportRows = (tr: Troops, lost: Troops | null, wounded: Troops | null): Re
     wounded: wounded ? typeCount(wounded, k) : 0,
   }));
 
+const res3 = (r: { w: number; c: number; m: number } | undefined): WireReward | null =>
+  r && r.w + r.c + r.m > 0 ? { w: r.w, c: r.c, m: r.m } : null;
+
+/** A raid report (mine: `pvp`) or a raid on my city (`def`). */
+function raidReport(r: BattleReport, hero: string | null): ReportView {
+  const who = whoName(r.city ?? { name: '', tag: null });
+  const towers = r.pvp?.towers ?? 0;
+  const pct = Math.round(towers * PVP.raid.towerPerLvl * 100);
+  const cols = {
+    mine: {
+      power: t('report.power', { n: fmtN(r.minePow) }),
+      rows: reportRows(r.mine, r.lostMine, r.wounded),
+    },
+    enemy: {
+      power: t('report.power', { n: fmtN(r.enemyPow) }),
+      rows: reportRows(r.enemy, r.lostEnemy, null),
+    },
+  };
+  if (r.kind === 'def') {
+    const sub = t('report.def.sub', { who });
+    const lost = res3(r.pvp?.lost ?? r.pvp?.plunder);
+    return {
+      win: r.win,
+      head: t(r.win ? 'report.def.held' : 'report.def.raided'),
+      sub: towers ? t('report.def.towers', { sub, n: pct }) : sub,
+      mineLabel: t('report.def.mine'),
+      enemyLabel: t('report.def.enemy'),
+      ...cols,
+      spoils: null,
+      lose: r.win ? t('report.def.heldNote') : t('report.def.tip'),
+      lost,
+    };
+  }
+  const target = t('report.pvp.sub', { who, lv: r.target.lv });
+  const sub = hero ? t('report.ledBy', { target, hero }) : target;
+  return {
+    win: r.win,
+    head: t(r.win ? 'report.victory' : 'report.defeat'),
+    sub: towers ? `${sub} · ${t('report.pvp.towers', { n: pct })}` : sub,
+    mineLabel: t('report.mine'),
+    enemyLabel: t('report.pvp.enemy'),
+    ...cols,
+    spoils: r.reward,
+    lose: r.win ? null : t('report.pvp.lose'),
+  };
+}
+
 export function reportView(r: BattleReport): ReportView {
+  const hero = r.hero ? (GAME_DATA.heroes[r.hero]?.name ?? null) : null;
+  if (r.kind === 'pvp' || r.kind === 'def') return raidReport(r, hero);
   const target = t('report.target', { name: beastName(r.target.t), lv: r.target.lv });
-  const hero = r.hero ? GAME_DATA.heroes[r.hero]?.name : null;
   const ra = r.kind === 'rally' ? r.rally : undefined;
   if (ra) {
     const title = t('report.rallyTitle', { lv: r.target.lv, dmg: fmtN(ra.dmg) });
@@ -675,6 +842,8 @@ export function reportView(r: BattleReport): ReportView {
       win: true,
       head: t('report.rally'),
       sub: t('report.rallySub', { title, n: ra.members }),
+      mineLabel: t('report.mine'),
+      enemyLabel: t('report.enemy'),
       mine: {
         power: t('report.power', { n: fmtN(r.minePow) }),
         rows: reportRows(r.mine, r.lostMine, r.wounded),
@@ -693,6 +862,8 @@ export function reportView(r: BattleReport): ReportView {
     win: r.win,
     head: t(r.win ? 'report.victory' : 'report.defeat'),
     sub: hero ? t('report.ledBy', { target, hero }) : target,
+    mineLabel: t('report.mine'),
+    enemyLabel: t('report.enemy'),
     mine: {
       power: t('report.power', { n: fmtN(r.minePow) }),
       rows: reportRows(r.mine, r.lostMine, r.wounded),

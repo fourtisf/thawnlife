@@ -15,6 +15,7 @@ import type {
   HarvestResultBody,
   IntentResponse,
   PushMessage,
+  PvpEvent,
   SyncPayload,
   WireReward,
 } from '@thawline/shared';
@@ -26,6 +27,7 @@ import type { CityAction } from '../sim/types';
 import { ServerAlliancePort, isAllianceEvent, type AllianceEvent, type AlliancePort } from './alliance-port';
 import { ApiError, newIdempotencyKey, type ApiClient } from './api';
 import { ServerArmyPort, type ArmyPort } from './army-port';
+import { ServerPvpPort, isPvpEvent, type PvpPort } from './pvp-port';
 import { ServerWorldPort, type WorldPort } from './world-port';
 import { HarvestLog } from './harvest';
 import { applyServerState } from './reconcile';
@@ -65,6 +67,8 @@ export interface SessionHooks {
   push?(event: GameEvent): void;
   /** An alliance event pushed over the socket (M5: chat, helps, gifts, rallies). */
   alliance?(event: AllianceEvent): void;
+  /** A PvP event pushed over the socket (M6: a raid on its way or called off, scouts came). */
+  pvp?(event: PvpEvent): void;
   status?(s: NetStatus): void;
 }
 
@@ -425,6 +429,14 @@ export class ServerSession {
     return this.alliance;
   }
 
+  private pvp: ServerPvpPort | null = null;
+
+  /** The PvP port for this session's city (call after `open`). */
+  pvpPort(city: City): PvpPort {
+    this.pvp ??= new ServerPvpPort(this, city);
+    return this.pvp;
+  }
+
   /** Send a JSON frame over the socket; false when it is not open (callers fall back to HTTP). */
   sendSocket(msg: object): boolean {
     if (!this.ws || !this.wsOpen) return false;
@@ -466,7 +478,7 @@ export class ServerSession {
     };
     ws.onmessage = (ev) => {
       try {
-        this.onPush(JSON.parse(String(ev.data)) as PushMessage | AllianceEvent);
+        this.onPush(JSON.parse(String(ev.data)) as PushMessage | AllianceEvent | PvpEvent);
       } catch {
         /* ignore malformed frames */
       }
@@ -494,11 +506,17 @@ export class ServerSession {
     this.st(() => this.connectWs(), d);
   }
 
-  onPush(m: PushMessage | AllianceEvent): void {
+  onPush(m: PushMessage | AllianceEvent | PvpEvent): void {
     if (isAllianceEvent(m)) {
       this.hooks.alliance?.(m);
       // chat changes nothing in the city; helps, gifts, rallies and membership do
       if (m.type !== 'alliance.chat') this.debouncedSync();
+      return;
+    }
+    if (isPvpEvent(m)) {
+      // a raid on its way (or called off) changes my incoming list; scouts leave a mail
+      this.hooks.pvp?.(m);
+      this.debouncedSync();
       return;
     }
     // a refused socket message (chat rate, not in an alliance)

@@ -6,6 +6,7 @@ import type { Modal } from '../modal';
 import type { SfxName } from '../../core/audio';
 import type { AlliancePort } from '../../net/alliance-port';
 import type { ArmyPort } from '../../net/army-port';
+import type { PvpPort } from '../../net/pvp-port';
 import type { WorldPort } from '../../net/world-port';
 import type { SpriteDef } from '../../render/ctx';
 import type { Replay } from '@thawline/shared';
@@ -21,6 +22,8 @@ export interface ScreenHost {
   readonly world: WorldPort;
   /** Alliance, rallies and the Frost Colossus finish (M5; local play has no alliances). */
   readonly alliance: AlliancePort;
+  /** Scouting, raids, the Peace Shield, rankings and the arena (M6). */
+  readonly pvp: PvpPort;
   /** The world map is on screen. */
   readonly mapOpen: boolean;
   toast(html: string, kind?: ToastKind): void;
@@ -46,6 +49,8 @@ export interface ScreenHost {
   openAlliance(): void;
   /** The Events calendar (Frost Colossus, Blizzard). */
   openEvents(): void;
+  /** Rankings (profile RANKINGS button, K key). */
+  openRank(): void;
   /** Battle replay; `after` runs on CONTINUE (default: close). */
   playReplay(rep: Replay, after?: () => void): void;
   /** A HUD icon sprite (replay troop icons). */

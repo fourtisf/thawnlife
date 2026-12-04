@@ -186,6 +186,17 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
     c.colCap = al.colossus.cap;
   }
 
+  // ---------------------------------------------------------------- PvP (M6): protection, raids on
+  // their way here and recent scouts, as the server sees them
+  const pv = s.pvp;
+  if (pv)
+    c.pvp = {
+      shieldUntil: pv.shieldUntil,
+      newbieUntil: pv.newbieUntil,
+      incoming: pv.incoming.map((r) => ({ ...r, from: { ...r.from } })).sort((a, b) => a.ta - b.ta),
+      scouts: { ...pv.scouts },
+    };
+
   // ---------------------------------------------------------------- survivors
   syncSurvivors(c, s, now, deep);
 

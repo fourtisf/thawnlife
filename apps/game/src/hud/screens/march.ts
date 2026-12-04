@@ -19,7 +19,15 @@ import {
 import type { BeastKind, NodeKind } from '@thawline/content';
 import { armyErrorText } from '../../net/army-port';
 import { esc, fmtN, fmtT } from '../format';
-import { THREAT_TEXT, defaultHero, dialogCap, marchDialog, rallyTarget } from '../world-model';
+import {
+  THREAT_TEXT,
+  defaultHero,
+  dialogCap,
+  marchDialog,
+  raidTarget,
+  rallyTarget,
+  type RaidDialogTarget,
+} from '../world-model';
 import type { ScreenHost } from './host';
 
 const ui = { hero: null as string | null };
@@ -46,7 +54,7 @@ export async function sendScouts(
   return true;
 }
 
-type DialogKind = 'gather' | 'beast' | 'rally';
+type DialogKind = 'gather' | 'beast' | 'rally' | 'pvp';
 
 function quick(h: ScreenHost, k: DialogKind, o: WorldObj): TypeCounts {
   const c = h.city;
@@ -64,6 +72,11 @@ function quick(h: ScreenHost, k: DialogKind, o: WorldObj): TypeCounts {
 /** Gather from a node or attack a beast camp. `sent` runs after a march leaves. */
 export function openMarchDialog(h: ScreenHost, k: 'gather' | 'beast', o: WorldObj, sent?: () => void): void {
   dialog(h, k, o, null, sent);
+}
+
+/** Raid a city (online) or a rival (local play): troops, QUICK SELECT and the hero, then send. */
+export function openRaidDialog(h: ScreenHost, target: RaidDialogTarget, sent?: () => void): void {
+  dialog(h, 'pvp', raidTarget(target), null, sent, target);
 }
 
 /** Start a Titan rally (`start`: the titan) or join one (`join`). */
@@ -95,11 +108,19 @@ export async function openRallyJoin(h: ScreenHost, id: string): Promise<void> {
   openRallyDialog(h, { join: r });
 }
 
-function dialog(h: ScreenHost, k: DialogKind, o: WorldObj, join: RallyWire | null, sent?: () => void): void {
+function dialog(
+  h: ScreenHost,
+  k: DialogKind,
+  o: WorldObj,
+  join: RallyWire | null,
+  sent?: () => void,
+  raid: RaidDialogTarget | null = null,
+): void {
   if (slotsFull(h)) return;
   const c = h.city;
   const st = { n: quick(h, k, o), hero: defaultHero(c, ui.hero) };
-  const view = () => marchDialog({ c, info: c.worldInfo, k, o, n: st.n, hero: st.hero, now: c.now(), join });
+  const view = () =>
+    marchDialog({ c, info: c.worldInfo, k, o, n: st.n, hero: st.hero, now: c.now(), join, raid });
   const goLabel = k === 'rally' ? t(join ? 'rally.join' : 'rally.start') : t('march.go');
   const v = view();
   const rows = v.rows
@@ -186,6 +207,23 @@ function dialog(h: ScreenHost, k: DialogKind, o: WorldObj, join: RallyWire | nul
         h.sfx('build');
         const gather = Math.max(0, (r.rally.gatherEndsAt - c.now()) / 1000);
         h.toast(join ? esc(t('rally.joined')) : esc(t('rally.started', { t: fmtT(gather) })), 'ember');
+        h.save();
+        sent?.();
+      });
+    };
+    return;
+  }
+  if (k === 'pvp') {
+    if (!raid) return;
+    go.onclick = () => {
+      go.disabled = true;
+      void h.pvp.raid({ id: raid.id, n: st.n, hero: st.hero }).then((r) => {
+        go.disabled = false;
+        if (!r) return;
+        h.modal.close();
+        h.sfx('build');
+        h.toast(esc(t('march.sent')), 'ember');
+        if (r.ended) h.toast(esc(t('pvp.toast.protectionEnded')), 'bad');
         h.save();
         sent?.();
       });

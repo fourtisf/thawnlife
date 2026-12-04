@@ -12,3 +12,4 @@ export * from './world/index';
 export * from './alliance/index';
 export * from './pvp/index';
 export * from './live/index';
+export * from './moderation/index';

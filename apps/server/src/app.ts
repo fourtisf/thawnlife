@@ -11,12 +11,14 @@ import type { Config } from './config';
 import type { AppContext } from './context';
 import { createDb } from './db';
 import { GameError } from './errors';
+import { registerClientGate } from './plugins/client-gate';
 import { createTimerScheduler } from './jobs/timers';
 import { createViewCache } from './game/viewcache';
 import { createRankStore } from './game/ranks';
 import { authPlugin } from './plugins/auth';
 import { createHub } from './realtime/hub';
 import { accountRoutes } from './routes/account';
+import { moderationRoutes } from './routes/moderation';
 import { allianceRoutes } from './routes/alliance';
 import { armyRoutes } from './routes/army';
 import { authRoutes } from './routes/auth';
@@ -92,6 +94,7 @@ export async function buildApp(
   });
   await app.register(websocket);
   await app.register(authPlugin, { tokens: ctx.tokens });
+  registerClientGate(app, ctx.live);
 
   app.setErrorHandler(
     (err: FastifyError | GameError | ArmyError | AllianceError | LiveError | ZodError, _req, reply) => {
@@ -131,6 +134,7 @@ export async function buildApp(
   await app.register(async (i) => liveRoutes(i, ctx));
   await app.register(async (i) => adminRoutes(i, ctx));
   await app.register(async (i) => accountRoutes(i, ctx));
+  await app.register(async (i) => moderationRoutes(i, ctx));
   await app.register(async (i) => wsRoutes(i, ctx));
 
   app.addHook('onClose', async () => {

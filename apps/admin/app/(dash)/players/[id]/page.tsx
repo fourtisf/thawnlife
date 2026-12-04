@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Note } from '../../../../components/Note';
 import { RewardFields } from '../../../../components/RewardFields';
-import { banPlayer, mailPlayer } from '../../../../lib/actions';
+import { banPlayer, deleteAccount, mailPlayer, renamePlayer } from '../../../../lib/actions';
 import { ApiError, api } from '../../../../lib/api';
 import { fmtInt, fmtTime } from '../../../../lib/format';
 import type { PlayerDetail } from '../../../../lib/types';
@@ -136,6 +136,48 @@ export default async function Player({
           </form>
         </section>
       </div>
+
+      <section className="panel">
+        <h2>Rename</h2>
+        <p className="muted">
+          For an offensive name or a support request. The new name shows in the city, the alliance and the
+          arena at once; mail and reports already sent keep the old one.
+        </p>
+        <form action={renamePlayer} className="stack" key={'ren' + (searchParams.t ?? '')}>
+          <input type="hidden" name="id" value={p.id} />
+          <label>
+            New name (2 to 16 letters, digits, spaces, _ . -)
+            <input name="name" required minLength={2} maxLength={16} defaultValue={p.name ?? ''} />
+          </label>
+          <label>
+            Reason (kept in the audit)
+            <input name="reason" required maxLength={2000} />
+          </label>
+          <button type="submit">Rename</button>
+        </form>
+      </section>
+
+      <section className="panel">
+        <h2>Delete account</h2>
+        <p className="muted">
+          For a deletion request made on the web page or to support, once the requester has shown the account
+          is theirs. Everything the player owns is deleted; this cannot be undone.
+        </p>
+        <form action={deleteAccount} className="stack" key={'del' + (searchParams.t ?? '')}>
+          <input type="hidden" name="id" value={p.id} />
+          <label>
+            Reason and request reference (kept in the audit)
+            <input name="reason" required maxLength={2000} />
+          </label>
+          <label>
+            Type DELETE to confirm
+            <input name="confirm" required autoComplete="off" />
+          </label>
+          <button type="submit" className="danger">
+            Delete this account
+          </button>
+        </form>
+      </section>
 
       <section className="panel scroll">
         <h2>Purchases</h2>

@@ -11,16 +11,17 @@ compile against them.
 
 ## Conventions
 
-| Topic       | Rule                                                                                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth        | `Authorization: Bearer <accessToken>` on every route except `/health` and `/auth/*` sign-in routes.                                                                                         |
-| Errors      | Non-2xx bodies are `{ "error": "<code>", "message"?: "…" }`. Codes are stable (see below); 400 `bad_request` adds `issues` for schema errors.                                               |
-| Intents     | `POST` routes that change the city answer `{ "result": <route result>, "state": SyncPayload }`.                                                                                             |
-| Idempotency | Claims and speed-ups accept `Idempotency-Key: <string ≤128>`. The first result is stored and replayed for a retry with the same key. Harvest reports are idempotent by `seq`.               |
-| Time        | All timestamps are server epoch milliseconds. The client derives its clock offset from `serverNow`; the device clock is never trusted.                                                      |
-| Days        | Daily resets (tasks, sign-in) happen at 00:00 UTC.                                                                                                                                          |
-| Rate limits | `RATE_LIMIT_PER_MIN` (default 240) per player on game routes; `AUTH_RATE_LIMIT_PER_MIN` (default 20) per client IP on sign-in routes (refresh: 1.5×). Exceeding answers 429 `rate_limited`. |
-| Audit       | Every reward, claim, spend and purchase writes an `AuditLog` row (`reason`, `ref`, `delta`).                                                                                                |
+| Topic       | Rule                                                                                                                                                                                                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth        | `Authorization: Bearer <accessToken>` on every route except `/health` and `/auth/*` sign-in routes.                                                                                                                                                                               |
+| Errors      | Non-2xx bodies are `{ "error": "<code>", "message"?: "…" }`. Codes are stable (see below); 400 `bad_request` adds `issues` for schema errors.                                                                                                                                     |
+| Intents     | `POST` routes that change the city answer `{ "result": <route result>, "state": SyncPayload }`.                                                                                                                                                                                   |
+| Idempotency | Claims and speed-ups accept `Idempotency-Key: <string ≤128>`. The first result is stored and replayed for a retry with the same key. Harvest reports are idempotent by `seq`.                                                                                                     |
+| Time        | All timestamps are server epoch milliseconds. The client derives its clock offset from `serverNow`; the device clock is never trusted.                                                                                                                                            |
+| Days        | Daily resets (tasks, sign-in) happen at 00:00 UTC.                                                                                                                                                                                                                                |
+| Rate limits | `RATE_LIMIT_PER_MIN` (default 240) per player on game routes; `AUTH_RATE_LIMIT_PER_MIN` (default 20) per client IP on sign-in routes (refresh: 1.5×). Exceeding answers 429 `rate_limited`.                                                                                       |
+| Audit       | Every reward, claim, spend and purchase writes an `AuditLog` row (`reason`, `ref`, `delta`).                                                                                                                                                                                      |
+| Version     | Builds send `X-Client: <ios\|android\|web>/<x.y.z>` (M8). Below live config's minimum for that platform, requests answer 426 `update_required` and the client opens the store. No header: no check. `/iap/*`, `/account/delete`, `/health`, `/admin/*` and `/ws` are never gated. |
 
 ## Lazy simulation
 
@@ -142,10 +143,34 @@ starting with `@` is itself an i18n key, translated first (for example
 
 ## Account
 
-| Method | Path              | Body                                              | Result                                                               |
-| ------ | ----------------- | ------------------------------------------------- | -------------------------------------------------------------------- |
-| POST   | `/account/name`   | `{ name }` (2–16 letters, digits, space, `_ . -`) | `{ name }`.                                                          |
-| POST   | `/account/delete` | `{ confirm: 'DELETE' }`                           | Hard-deletes the player and everything it owns (App Store 5.1.1(v)). |
+| Method | Path              | Body                                              | Result                                                                                                                                                              |
+| ------ | ----------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/account/name`   | `{ name }` (2–16 letters, digits, space, `_ . -`) | `{ name }`; `name_not_allowed` (400) for a name with a filtered word (M8).                                                                                          |
+| POST   | `/account/delete` | `{ confirm: 'DELETE' }`                           | Hard-deletes the player and everything it owns (App Store 5.1.1(v)): leaves the alliance, calls off raids, drops its rows; its analytics events lose the player id. |
+
+### Moderation (M8)
+
+Players report what they see and block whom they do not want to hear (App Store 1.2, Play UGC
+policy). Chief names, alliance tags and names are refused with `name_not_allowed` when they hold a
+filtered word; chat lines and alliance descriptions are stored with the word masked (`***`). The
+filter (`packages/shared/src/moderation`) folds case, accents and look-alike digits (`4→a`,
+`3→e`…), joins spelled-out letters (`f u c k`), matches short words only as whole words
+(`assassin`, `asuransi` pass) and keeps an allow list against the remaining false hits
+(`Scunthorpe`). The word lists are in `packages/content/src/moderation.ts` (English and
+Indonesian); live ops add words without a release (admin `PUT /admin/config/words`).
+
+| Method | Path          | Body                                                                        | Result                                                                                                                                                                       |
+| ------ | ------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/report`     | `{ kind: 'chat' \| 'player' \| 'alliance', targetId, ref?, reason, note? }` | `{ id, duplicate }`. `chat`: `targetId` is the writer, `ref` the line id (a line of my alliance written by them). The text is copied, so a deleted line can still be judged. |
+| GET    | `/blocks`     | –                                                                           | `{ blocks: [{ id, name, at }] }`.                                                                                                                                            |
+| POST   | `/blocks`     | `{ playerId }`                                                              | `{ blocks }`. Idempotent. Their chat lines no longer reach me (history and live), nothing else changes.                                                                      |
+| DELETE | `/blocks/:id` | –                                                                           | `{ blocks }`.                                                                                                                                                                |
+
+`reason` is one of `spam`, `abuse`, `hate`, `sexual`, `cheating`, `name`, `other`; `note` is free
+text, kept to its first 300 characters. The same report twice answers the first one with
+`duplicate: true`. Errors: `cannot_report_self`, `cannot_block_self`, `block_limit` (100 blocks),
+`report_limit` (429, 20 reports a day), `message_not_found`, `player_not_found`,
+`alliance_not_found` (404). Reports go to the admin queue (`/admin/reports`).
 
 ## Heroes and army (M3)
 
@@ -512,19 +537,24 @@ configured in `ADMIN_USERS` (scrypt hashes). The admin token is separate from pl
 and an admin removed from `ADMIN_USERS` is refused at once. Every change writes an `AdminAudit`
 row (`admin`, `action`, `target`, `params`).
 
-| Method | Path                      | Body / query                                                        | Result                                                                                                                                               |
-| ------ | ------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/admin/login`            | `{ name, password }` (rate limited per IP)                          | `{ token, name }`; `admin_login_failed` (401). Audited as `login`.                                                                                   |
-| GET    | `/admin/kpi`              | `?days=1..90` (14), `&sandbox=true` to count store-tester purchases | `{ days[], topSpenders[], questFunnel[] }`. Each day (UTC, newest first): `dau`, `installs`, `revenueIdr`, `payers`, `purchases`, `d1`, `d7`, `d30`. |
-| GET    | `/admin/players`          | `?q=` name (contains), player id or device id                       | `{ players[] }` (25 at most, last seen first).                                                                                                       |
-| GET    | `/admin/players/:id`      | –                                                                   | `{ player, purchases[], audits[], adminActions[] }` (store tokens left out; sign-ins as booleans).                                                   |
-| POST   | `/admin/players/:id/ban`  | `{ banned, reason }`                                                | `{ ok }`. A ban deletes every refresh token (access tokens run out within `JWT_ACCESS_TTL`); sign-in answers `banned`.                               |
-| POST   | `/admin/players/:id/mail` | `{ title, body, reward \| null }`                                   | `{ mailId }`: a mail with attachments (`w c m g a t s5 s60 pf tok bait`, each bounded).                                                              |
-| POST   | `/admin/broadcast`        | `{ title, body, reward \| null, stateId \| null, ttlDays }`         | `{ sent, key }`: one mail per player (of one state, or all), in batches of 1,000.                                                                    |
-| GET    | `/admin/purchases`        | `?limit=1..200`                                                     | `{ purchases[] }`, newest first.                                                                                                                     |
-| GET    | `/admin/config`           | –                                                                   | `{ values }`: `offers`, `wheel`, `festival`, `hall` (`{ enabled }`), `motd` (`{ text, until }`).                                                     |
-| PUT    | `/admin/config/:key`      | `{ value }`                                                         | `{ values }` after the change.                                                                                                                       |
-| GET    | `/admin/audit`            | `?limit=1..200`                                                     | `{ actions[] }`, newest first.                                                                                                                       |
+| Method | Path                         | Body / query                                                        | Result                                                                                                                                                                                |
+| ------ | ---------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/admin/login`               | `{ name, password }` (rate limited per IP)                          | `{ token, name }`; `admin_login_failed` (401). Audited as `login`.                                                                                                                    |
+| GET    | `/admin/kpi`                 | `?days=1..90` (14), `&sandbox=true` to count store-tester purchases | `{ days[], topSpenders[], questFunnel[] }`. Each day (UTC, newest first): `dau`, `installs`, `revenueIdr`, `payers`, `purchases`, `d1`, `d7`, `d30`.                                  |
+| GET    | `/admin/players`             | `?q=` name (contains), player id or device id                       | `{ players[] }` (25 at most, last seen first).                                                                                                                                        |
+| GET    | `/admin/players/:id`         | –                                                                   | `{ player, purchases[], audits[], adminActions[] }` (store tokens left out; sign-ins as booleans).                                                                                    |
+| POST   | `/admin/players/:id/ban`     | `{ banned, reason }`                                                | `{ ok }`. A ban deletes every refresh token (access tokens run out within `JWT_ACCESS_TTL`); sign-in answers `banned`.                                                                |
+| POST   | `/admin/players/:id/delete`  | `{ confirm: 'DELETE', reason }`                                     | `{ ok }`: the same deletion as `/account/delete`, for a request made on the web page or to support. Audited as `delete` (id and reason only).                                         |
+| POST   | `/admin/players/:id/rename`  | `{ name, reason }`                                                  | `{ ok }`: forces a name (the city, the arena board and the alliance follow). Audited as `rename` (`from`, `to`, `reason`).                                                            |
+| POST   | `/admin/players/:id/mail`    | `{ title, body, reward \| null }`                                   | `{ mailId }`: a mail with attachments (`w c m g a t s5 s60 pf tok bait`, each bounded).                                                                                               |
+| POST   | `/admin/broadcast`           | `{ title, body, reward \| null, stateId \| null, ttlDays }`         | `{ sent, key }`: one mail per player (of one state, or all), in batches of 1,000.                                                                                                     |
+| GET    | `/admin/purchases`           | `?limit=1..200`                                                     | `{ purchases[] }`, newest first.                                                                                                                                                      |
+| GET    | `/admin/reports`             | `?status=open\|dismissed\|actioned\|all&limit=1..200`               | `{ reports[] }` with `reporterName`, `targetName`, `targetBanned` and `targetReports` (open reports on the target). Open: oldest first.                                               |
+| POST   | `/admin/reports/:id/resolve` | `{ status: 'dismissed' \| 'actioned', resolution }`                 | `{ resolved }`: closes this report and every open report of the same thing. Audited as `report.<status>`. `report_not_found` (404).                                                   |
+| POST   | `/admin/chat/:id/delete`     | `{ reason }`                                                        | `{ ok }`: deletes an alliance chat line; members get `alliance.chat.deleted`. Audited as `chat.delete` with the text. `message_not_found` (404).                                      |
+| GET    | `/admin/config`              | –                                                                   | `{ values }`: `offers`, `wheel`, `festival`, `hall` (`{ enabled }`), `motd` (`{ text, until }`), `words` (`{ extra[] }`, M8), `client` (`{ minVersion: { ios, android, web } }`, M8). |
+| PUT    | `/admin/config/:key`         | `{ value }`                                                         | `{ values }` after the change.                                                                                                                                                        |
+| GET    | `/admin/audit`               | `?limit=1..200`                                                     | `{ actions[] }`, newest first.                                                                                                                                                        |
 
 Retention `dN` is the share of that day's installs with a `day_active` event N days later; it is
 null until that day has passed. Revenue sums the reference IDR prices of granted purchases
@@ -549,6 +579,7 @@ refused line answers `{ type: 'error', code }`. Messages (`PushMessage`):
 | `march.updated` / `march.done`                             | A march changed stage (`why` when it turned back) / came home with loot. |
 | `report.new`, `story.found`, `mail.new`                    | A battle report was mailed, scouts found a chapter, a new mail arrived.  |
 | `alliance.chat`                                            | A chat line (`{ message: ChatWire }`), including my own.                 |
+| `alliance.chat.deleted`                                    | A moderator deleted a chat line (`{ id }`): drop it from the log.        |
 | `alliance.help`                                            | Members helped my timers (`{ from, n }`); a re-sync shows the cut.       |
 | `alliance.updated`                                         | Membership, rank or tech changed (`reason`).                             |
 | `alliance.gift`                                            | Gifts arrived (`{ n }`).                                                 |
@@ -590,5 +621,8 @@ Codes by area:
 - **Alliance (409):** see [Alliance](#alliance-m5).
 - **PvP (409):** see [PvP and rankings](#pvp-and-rankings-m6).
 - **Shop and live ops:** see [Shop and live ops](#shop-and-live-ops-m7).
-- **Admin:** see [Admin](#admin-m7).
-- **Generic:** `bad_request`, `rate_limited`, `internal`.
+- **Account and moderation:** `name_not_allowed` (400), `cannot_report_self`,
+  `cannot_block_self`, `block_limit`, `report_limit` (429), `message_not_found` (404); see
+  [Moderation](#moderation-m8).
+- **Admin:** see [Admin](#admin-m7); also `report_not_found` (404).
+- **Generic:** `bad_request`, `rate_limited`, `update_required` (426), `internal`.

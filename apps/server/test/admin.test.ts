@@ -236,6 +236,23 @@ describe('players', () => {
     expect(acts[1]).toMatchObject({ admin: 'ops', params: { reason: 'chargeback abuse' } });
   });
 
+  it('deletes an account on a request made outside the app', async () => {
+    const g = await h.guest();
+    const url = `/admin/players/${g.playerId}/delete`;
+    expect((await ops().post(url, { reason: 'web request' })).status).toBe(400);
+    expect((await ops().post(url, { confirm: 'DELETE', reason: '' })).status).toBe(400);
+    expect((await ops().post(url, { confirm: 'DELETE', reason: 'web request #12' })).body).toEqual({
+      ok: true,
+    });
+    expect(await h.db.player.findUnique({ where: { id: g.playerId } })).toBeNull();
+    expect(await h.db.analyticsEvent.count({ where: { playerId: g.playerId } })).toBe(0);
+    expect((await ops().post(url, { confirm: 'DELETE', reason: 'again' })).status).toBe(404);
+    const acts = await h.db.adminAudit.findMany({ where: { target: g.playerId } });
+    expect(acts.map((x) => [x.admin, x.action, x.params])).toEqual([
+      ['ops', 'delete', { reason: 'web request #12' }],
+    ]);
+  });
+
   it('sends a compensation mail that the player claims once', async () => {
     const g = await h.guest();
     const r = await ops().post(`/admin/players/${g.playerId}/mail`, {

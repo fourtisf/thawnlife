@@ -190,17 +190,16 @@ export function generateCity(seed: number): CityLayout {
     if (d.need >= 7) mkIce(d.x - 70, d.y - 40);
   }
 
-  const blockers = (): [number, number, number][] => [
-    ...costPlots.map((b): [number, number, number] => [b.x, b.y - 10, 120]),
-    [HX, HY, 310],
-    ...ices.map((o): [number, number, number] => [o.x, o.y, 80]),
-    ...coals.map((o): [number, number, number] => [o.x, o.y, 80]),
-    ...chests.map((o): [number, number, number] => [o.x, o.y, 70]),
-    [pod.x, pod.y, 90],
-  ];
+  // Clear of plots, the furnace, ice, coal, chests and the pod. Reads the lists as they grow; no
+  // array is built per call (this runs tens of thousands of times per layout) and no RNG is drawn.
+  const near = (x: number, y: number, bx: number, by: number, r: number) => D2(x, y, bx, by) < r * r;
   const free = (x: number, y: number, extra = 0) => {
-    for (const b of blockers()) if (D2(x, y, b[0], b[1]) < (b[2] + extra) ** 2) return false;
-    return true;
+    for (const b of costPlots) if (near(x, y, b.x, b.y - 10, 120 + extra)) return false;
+    if (near(x, y, HX, HY, 310 + extra)) return false;
+    for (const o of ices) if (near(x, y, o.x, o.y, 80 + extra)) return false;
+    for (const o of coals) if (near(x, y, o.x, o.y, 80 + extra)) return false;
+    for (const o of chests) if (near(x, y, o.x, o.y, 70 + extra)) return false;
+    return !near(x, y, pod.x, pod.y, 90 + extra);
   };
   const farFromDens = (x: number, y: number, r: number) => !dens.some((d) => D2(x, y, d.x, d.y) < r * r);
   const inDeep = (x: number, y: number, m = 0) => deeps.some((d) => D2(x, y, d.x, d.y) < (d.r + m) ** 2);

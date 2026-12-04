@@ -38,6 +38,9 @@ model Player {
   arena         ArenaPlayer?
   purchases     Purchase[]
   pushTokens    PushToken[]
+  reports       Report[]            @relation("reportsFiled")
+  blocks        Block[]             @relation("blocksMade")
+  blockedBy     Block[]             @relation("blocksReceived")
 
   /// installs per day (admin KPIs)
   @@index([createdAt])
@@ -606,4 +609,44 @@ model AdminAudit {
 
   @@index([createdAt])
   @@index([target, createdAt])
+}
+
+/// A player's report of a chat line, a player or an alliance (M8 moderation). The reported text is
+/// copied, so moderators see it after the chat trims it. `targetId` is a player id (chat, player)
+/// or an alliance id.
+model Report {
+  id         String    @id @default(uuid()) @db.Uuid
+  reporterId String    @db.Uuid
+  kind       String
+  targetId   String    @db.Uuid
+  /// The chat message id (chat reports), else "".
+  ref        String    @default("")
+  reason     String
+  note       String    @default("")
+  /// What was reported, as it was: the chat line, the player name or the alliance name and notice.
+  text       String    @default("")
+  /// open · dismissed · actioned
+  status     String    @default("open")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  resolvedBy String?
+  resolution String    @default("")
+  reporter   Player    @relation("reportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, kind, targetId, ref])
+  @@index([status, createdAt])
+  @@index([targetId])
+  @@index([reporterId, createdAt])
+}
+
+/// A player hidden from another's chat (M8 moderation).
+model Block {
+  blockerId String   @db.Uuid
+  blockedId String   @db.Uuid
+  createdAt DateTime @default(now())
+  blocker   Player   @relation("blocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   Player   @relation("blocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
 }

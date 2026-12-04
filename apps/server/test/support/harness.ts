@@ -80,10 +80,11 @@ export async function makeApp(
     AUTH_RATE_LIMIT_PER_MIN: '100000',
     ...opts.env,
   });
+  const hub = createHub('');
   const app = await buildApp(config, {
     db: sharedDb,
     clock: () => clock.t,
-    hub: createHub(''),
+    hub,
     push: createPush(sharedDb, pushes, () => clock.t),
     ...(opts.timers ? { timers: opts.timers } : {}),
     ...(opts.iap ? { iap: opts.iap } : {}),
@@ -148,7 +149,7 @@ export async function makeApp(
     }
   };
 
-  return { app, clock, call, guest, client, advance, pushes, db: sharedDb, close: () => app.close() };
+  return { app, clock, call, guest, client, advance, pushes, hub, db: sharedDb, close: () => app.close() };
 }
 
 export type Harness = Awaited<ReturnType<typeof makeApp>>;

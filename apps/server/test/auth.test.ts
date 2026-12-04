@@ -174,8 +174,14 @@ describe('account', () => {
   it('deletes the account and everything it owns', async () => {
     const g = await h.guest();
     expect((await g.post('/account/delete', {})).status).toBe(400);
+    const events = await h.db.analyticsEvent.count({ where: { playerId: g.playerId } });
+    expect(events).toBeGreaterThan(0); // at least the install day's `day_active`
+    const total = await h.db.analyticsEvent.count();
     expect((await g.post('/account/delete', { confirm: 'DELETE' })).status).toBe(200);
     expect(await h.db.player.findUnique({ where: { id: g.playerId } })).toBeNull();
+    // analytics keep the event, not the player
+    expect(await h.db.analyticsEvent.count({ where: { playerId: g.playerId } })).toBe(0);
+    expect(await h.db.analyticsEvent.count()).toBe(total);
     expect(await h.db.city.findUnique({ where: { playerId: g.playerId } })).toBeNull();
     expect((await h.call('POST', '/auth/refresh', undefined, { refreshToken: g.refreshToken })).status).toBe(
       401,

@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 const NAV = [
   ['/', 'Overview'],
   ['/players', 'Players'],
+  ['/reports', 'Reports'],
   ['/broadcast', 'Broadcast'],
   ['/config', 'Live config'],
   ['/purchases', 'Purchases'],

@@ -86,9 +86,10 @@ export function worldCtx(a: CityAgg, now: number): WorldCtx {
 
 /** World data from its JSON column, filling fields added later. */
 export function worldData(raw: unknown, s: StateInfo, slot: number, now: number): WorldData {
-  const d = newWorld(now, frontierSites(s, slot));
-  if (!raw || typeof raw !== 'object') return d;
-  const r = raw as Partial<WorldData>;
+  const r = raw && typeof raw === 'object' ? (raw as Partial<WorldData>) : null;
+  // placing the frontier sites is the costliest part of a city load: only when none are stored
+  const d = newWorld(now, r?.sites?.length ? r.sites : frontierSites(s, slot));
+  if (!r) return d;
   return {
     marches: r.marches ?? d.marches,
     story: { ...d.story, ...(r.story ?? {}) },

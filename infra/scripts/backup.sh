@@ -2,7 +2,8 @@
 # Nightly PostgreSQL backup. Install with cron (as the deploy user):
 #   15 3 * * * /srv/thawline/infra/scripts/backup.sh >> /var/log/thawline-backup.log 2>&1
 # Reads DATABASE_URL, BACKUP_DIR, BACKUP_KEEP_DAYS, BACKUP_REMOTE from /srv/thawline/.env.
-# BACKUP_REMOTE (optional) is an rclone remote path (e.g. "b2:thawline-backups") for off-box copies.
+# BACKUP_REMOTE (optional) is an rclone remote path (e.g. "b2:thawline-backups") for off-box copies;
+# copies older than BACKUP_KEEP_DAYS are deleted there too. Use an rclone "crypt" remote to encrypt them.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -32,5 +33,9 @@ if [[ -n "${BACKUP_REMOTE:-}" ]]; then
 fi
 
 find "$BACKUP_DIR" -name 'thawline-*.dump*' -mtime +"$BACKUP_KEEP_DAYS" -delete
+# The privacy policy promises deleted accounts leave the backups within BACKUP_KEEP_DAYS: prune off-box too.
+if [[ -n "${BACKUP_REMOTE:-}" ]]; then
+  rclone delete --min-age "${BACKUP_KEEP_DAYS}d" --include 'thawline-*.dump*' "$BACKUP_REMOTE/"
+fi
 echo "done"
 # Restore: pg_restore --clean --if-exists --no-owner --dbname="$DB_URL" thawline-<stamp>.dump

@@ -55,7 +55,12 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm --filter @thawline/game exec playwright install --with-deps chromium
       - name: Start the API for the online e2e
+        # its own database: the unit tests above leave rows (and far-future clocks) in thawline_test
+        env:
+          DATABASE_URL: postgresql://thawline:thawline@localhost:5432/thawline_e2e?schema=public
+          IAP_TEST_MODE: '1'
         run: |
+          PGPASSWORD=thawline psql -h localhost -U thawline -d thawline_test -c 'CREATE DATABASE thawline_e2e'
           pnpm --filter @thawline/server db:deploy
           PORT=4000 RATE_LIMIT_PER_MIN=10000 node apps/server/dist/main.js > server.log 2>&1 &
           node apps/server/dist/worker.js > worker.log 2>&1 &

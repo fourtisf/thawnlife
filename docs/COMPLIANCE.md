@@ -1,0 +1,232 @@
+# Store and legal compliance
+
+Status of HANDOFF §6 and of what Apple, Google and the launch countries ask of THAWLINE, with the
+answers to give in App Store Connect and Play Console. "Server" items are in the repository and
+tested; "client" items are scheduled in M8 part 3 (see `docs/progress/M8.md`); "ops" items are
+done once, by a person, outside the code.
+
+Not legal advice: have a lawyer for the launch countries review the policy texts
+(`infra/www/legal`) and the answers below before the first public release.
+
+## Checklist
+
+| Requirement                                                   | Server                                                         | Client                                                 | Ops                                                    |
+| ------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| Digital goods only through IAP (Apple 3.1.1, Play Payments)   | Done (M7): receipts validated, refunds revoke                  | Done (M7 part 3): store sheet only, Restore button     | Create the products (DEPLOY §5.2)                      |
+| Random item odds shown before spending                        | Odds from content                                              | Done: recruit, Lucky Wheel, ice fishing                | –                                                      |
+| Account deletion in the app (Apple 5.1.1(v), Play)            | Done: `/account/delete`                                        | **To do**: Settings → Account → Delete account         | –                                                      |
+| Account deletion without the app (Play)                       | Done: admin delete for web and email requests                  | –                                                      | Publish `/delete-account` (DEPLOY §5.8)                |
+| Sign in with Apple when Google sign-in is offered (Apple 4.8) | Done: Apple and Google id tokens                               | **To do**: native buttons, link from a guest           | Apple: enable the capability; Google: OAuth client ids |
+| Revoke Apple tokens on deletion (Apple deletion guidance)     | **To do** with the native Apple button (see below)             | Send the authorization code                            | Sign in with Apple key in `.env`                       |
+| User-generated content (Apple 1.2, Play UGC)                  | Done: word filter, reports, blocks, admin queue, chat delete   | **To do**: Report / Block on names and chat lines      | Review the report queue every day                      |
+| Terms accepted before posting (Play UGC)                      | –                                                              | **To do**: terms and privacy links on the first screen | –                                                      |
+| Privacy policy URL, in the app and the listings               | –                                                              | **To do**: links in Settings                           | Publish `/privacy`, enter it in both consoles          |
+| App Privacy labels / Data safety form                         | –                                                              | –                                                      | Answers below                                          |
+| Age rating questionnaires                                     | –                                                              | –                                                      | Answers below                                          |
+| Push prompt only after the tutorial; quiet hours              | Done (M7): quiet 22–08 local, daily cap, categories            | Done (M7 part 3): asked once after the tutorial        | –                                                      |
+| Indonesia: PSE registration                                   | –                                                              | –                                                      | **Before** the Indonesian launch (below)               |
+| Local currency pricing                                        | Prices from the store; VIP points from the reference IDR price | Store-formatted prices                                 | Price points below                                     |
+| Encryption export                                             | HTTPS only                                                     | `ITSAppUsesNonExemptEncryption = NO` in `Info.plist`   | Answer "standard encryption only" in App Store Connect |
+| Target SDK levels                                             | –                                                              | **Check** in M8 part 3 (below)                         | –                                                      |
+
+## In-app purchases and random items
+
+- Every paid item is an App Store / Google Play product, granted by the server only after it
+  validates the receipt (`/iap/validate`). Refunds and revocations come in by server notification
+  and take the items back. There is no web shop, no link to outside payment, and no reward for
+  watching ads (the game shows no ads).
+- `thawline.starter` and `thawline.builder` are non-consumable; the client has a **Restore
+  purchases** button (Apple asks for one when there are non-consumables). The Monthly Card and the
+  Frost Pass are consumables that grant 30 days or one season: no auto-renewing subscription, so
+  no subscription terms are needed. If they become subscriptions, add the price, period and
+  cancellation text next to the buy button and in the listing.
+- Odds are shown before anything is spent:
+  - Hero recruit (gems): SSR 5%, SR 35%, R 60%, the banner hero 70% of SSRs, an SSR guaranteed
+    within 50 recruits. Shown under the recruit buttons.
+  - Lucky Wheel (one free spin a day, then 50 gems, at most 30 a day): every segment's chance is
+    shown in the wheel screen.
+  - Ice fishing (bait from play or gems): the catch odds for the hut level are shown before casting.
+- Gems are bought with money and spent on random items, so both stores' "random items purchasable"
+  questions are answered **yes** (below).
+
+## Account deletion
+
+- In the game: Settings → Account → **Delete account**, typed confirmation, then
+  `POST /account/delete`, which deletes at once and signs the device out. The client part is
+  M8 part 3.
+- Without the app: `https://play.<domain>/delete-account` explains the in-game steps and takes
+  email requests. Support checks the requester owns the account (player id from Settings, store
+  receipt, or the linked Apple or Google account), then deletes it on the admin player page
+  (**Delete account**, audited with the request reference). Answer within 30 days.
+- What goes and what stays is listed on the page and in `docs/API.md` (Account): the account, the
+  city and everything it owns, sign-ins, purchases, pushes, reports and blocks, alliance chat lines;
+  analytics events lose the player id. Backups age out in 14 days (`BACKUP_KEEP_DAYS`, also off-box).
+- **Apple token revocation.** Apple asks apps that offer Sign in with Apple to revoke the user's
+  tokens on deletion (`https://appleid.apple.com/auth/revoke`). That needs an Apple refresh token,
+  which the server can only get by exchanging the authorization code the native button returns,
+  signed with a Sign in with Apple key. To build with the native button (M8 part 3): send the
+  code on `/auth/apple` and `/auth/link`, exchange and store the refresh token (encrypted), revoke
+  it in `deletePlayer`. New `.env`: `APPLE_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_KEY`.
+
+## Sign-in
+
+- Guests play on one device. Linking Apple or Google keeps the city across devices.
+- On iOS the game offers Google sign-in, so it must also offer Sign in with Apple (guideline 4.8),
+  with the same prominence. The server already accepts both id tokens (`APPLE_CLIENT_IDS`,
+  `GOOGLE_CLIENT_IDS`). It keeps only the provider's user id, never the email address, so the
+  relay address of "Hide My Email" is never seen or needed.
+
+## User-generated content
+
+Chief names, alliance tags, names and descriptions, and alliance chat are written by players.
+Apple 1.2 and Google's UGC policy ask for:
+
+| Measure                         | How                                                                                                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Filtering objectionable content | Word filter in English and Indonesian (`packages/content/src/moderation.ts`): names with listed words are refused; chat and descriptions are masked. Live ops extend it in admin → Config. |
+| Reporting, with a timely answer | Report on a chief name, an alliance or a chat line (reasons: spam, abuse, hate, sexual, cheating, name, other). Reports go to admin → Reports; the pages promise review within 24 hours.   |
+| Blocking abusive users          | Block hides the player's chat lines, past and future. Up to 100 blocks; Settings lists them for unblocking.                                                                                |
+| Acting on reports               | Admin: delete the chat line (members' screens drop it at once), force a new name, ban (signs every device out), delete the account. Every action is audited.                               |
+| Published contact               | `/support` and the listings' support URL and email.                                                                                                                                        |
+| Terms accepted before posting   | The first screen says that playing accepts the Terms and the Privacy Policy, with links (M8 part 3).                                                                                       |
+
+**Ops:** someone checks admin → Reports at least once a day during launch, oldest first, and
+answers safety concerns sent to the support address the same day.
+
+## Privacy
+
+The facts behind both forms (they match `infra/www/legal/privacy.html`):
+
+- No ads, no advertising id, no tracking across apps or sites, no third-party analytics or crash
+  SDK, no location, contacts, photos, camera or microphone. App Tracking Transparency is not needed.
+- Third parties: the server host, Apple and Google (sign-in, payments) and Firebase Cloud Messaging
+  (push only). They act as service providers.
+- Everything goes over TLS. Players can delete their account in the game or by email.
+
+### App Store: App Privacy
+
+"Data used to track you": **none**. Data linked to the user, not used for tracking:
+
+| Category     | Data type             | What it is                                        | Purposes                     |
+| ------------ | --------------------- | ------------------------------------------------- | ---------------------------- |
+| Identifiers  | User ID               | Player id; Apple or Google user id when linked    | App functionality            |
+| Identifiers  | Device ID             | The random install id the app creates; push token | App functionality            |
+| Purchases    | Purchase history      | Products bought, store transaction ids, refunds   | App functionality, analytics |
+| User content | Other user content    | Chief and alliance names, chat, reports           | App functionality            |
+| Usage data   | Product interaction   | Gameplay analytics events                         | Analytics                    |
+| Diagnostics  | Other diagnostic data | The client's `error` analytics event              | Analytics, app functionality |
+
+Not collected: contact info (the email address from Apple or Google is not stored), location,
+health, financial info, contacts, browsing and search history, sensitive info.
+
+Privacy manifest (`PrivacyInfo.xcprivacy`, M8 part 3): `NSPrivacyTracking` false, no tracking
+domains, the collected types above, and a reason for every required-reason API the app and its
+plugins use. Capacitor's Preferences plugin (`UserDefaults`) takes `CA92.1`. Check the manifests
+the plugins ship with Xcode's privacy report before submitting.
+
+### Google Play: Data safety
+
+- Collects data: **yes**. Shares data: **no** (service providers are not sharing).
+- Encrypted in transit: **yes**. Users can request deletion: **yes**, with the URL
+  `https://play.<domain>/delete-account`.
+- Data types, all **collected**, none optional unless noted:
+
+| Data type                                   | What it is                              | Purposes                                           |
+| ------------------------------------------- | --------------------------------------- | -------------------------------------------------- |
+| Personal info → User IDs                    | Player id; Apple or Google user id      | App functionality, account management              |
+| Financial info → Purchase history           | Products bought, order ids, refunds     | App functionality, fraud prevention, analytics     |
+| Messages → Other in-app messages            | Alliance chat                           | App functionality                                  |
+| App activity → App interactions             | Gameplay analytics events               | Analytics                                          |
+| App activity → Other user-generated content | Chief and alliance names, reports       | App functionality                                  |
+| App info and performance → Diagnostics      | The client's `error` analytics event    | Analytics                                          |
+| Device or other IDs                         | Install id, push token (optional: push) | App functionality, developer communications (push) |
+
+## Age rating
+
+Facts to answer from:
+
+- **Violence:** fantasy combat between troops, beasts and raiders, drawn small on a map and in a
+  battle scene, no blood or gore. Answer "infrequent / mild fantasy violence".
+- **Gambling:** no real-money gambling, no casino games, no cash or transferable prizes. The Lucky
+  Wheel is a prize wheel for in-game items, spun free once a day or for gems. Answer
+  **simulated gambling: infrequent / mild**: a reviewer reads a prize wheel as gambling, and
+  declaring it avoids a rejection or a later re-rating.
+- **Purchases:** in-app purchases **including random items** (gems buy recruits and wheel spins).
+- **Users interact:** yes, alliance chat (filtered, with report and block). No voice, no images, no
+  sharing of location, no unrestricted web access.
+- No sexual content, nudity, drugs, alcohol, tobacco, horror, crude humour or profanity (filtered).
+
+Expected outcome: about 12+ on the App Store, Teen (ESRB) and PEGI 12 through IARC on Google Play,
+with the "In-Game Purchases (Includes Random Items)" and "Users Interact" notices. Accept the
+outcome each console computes; do not re-answer to lower it.
+
+Google Play target audience: **13 and over** (13–15, 16–17, 18+). Choosing under-13 groups brings
+in the Families policy (no chat with strangers, certified SDKs only), which the game does not meet.
+
+## Indonesia
+
+- **PSE registration.** Private electronic system operators (PSE Lingkup Privat) that serve users in
+  Indonesia must register with Komdigi (formerly Kominfo) before offering the service: a local
+  company through OSS (`oss.go.id`), a foreign one through the PSE portal. Unregistered services can be
+  blocked (games and storefronts were blocked in 2022 until they registered). **Register before
+  the Indonesian launch**; the soft-launch plan keeps Indonesia for phase B because of it.
+- **Game classification.** Indonesia's game rating system (IGRS) asks publishers to classify games
+  offered in Indonesia. Check the current rule with local counsel and register the classification
+  together with the PSE.
+- **Personal data.** The Personal Data Protection Law (UU No. 27/2022) applies; the privacy policy
+  names it, offers access, correction and deletion, and gives a contact.
+- **Tax.** Apple and Google collect and pay Indonesian VAT on in-app purchases.
+- **Pricing.** Make Indonesia the base country of each product in App Store Connect and enter the
+  reference prices in IDR; let both stores derive other countries, then round the Philippine prices
+  to local price points by hand:
+
+| Product                                      | Store ids                                    | IDR     |
+| -------------------------------------------- | -------------------------------------------- | ------- |
+| Welcome Pack                                 | `thawline.starter`                           | 15,000  |
+| Pouch of Gems (160)                          | `thawline.gems160`                           | 15,000  |
+| Coal Crate, Emergency Coal Crate (offer)     | `thawline.coal`, `thawline.offer_coal`       | 15,000  |
+| Speed Bundle, Blizzard Survival Pack (offer) | `thawline.speed`, `thawline.offer_storm`     | 29,000  |
+| Second Builder (shop and offer)              | `thawline.builder`, `thawline.offer_builder` | 49,000  |
+| Hero Growth Pack (shop and offer)            | `thawline.growth`, `thawline.offer_hero`     | 49,000  |
+| Monthly Card                                 | `thawline.monthly`                           | 75,000  |
+| Chest of Gems (980)                          | `thawline.gems980`                           | 79,000  |
+| Gem Chest (offer)                            | `thawline.offer_gems`                        | 99,000  |
+| Frost Pass Premium                           | `thawline.pass`                              | 129,000 |
+| Vault of Gems (4000)                         | `thawline.gems4000`                          | 299,000 |
+
+The store's local price is what the player pays and what the shop shows. VIP points use the
+reference IDR price everywhere, so a purchase earns the same points in every country.
+
+## Philippines
+
+- Data Privacy Act of 2012 (RA 10173): the privacy policy covers notice, purpose, retention and the
+  rights to access, correct and delete. National Privacy Commission registration is generally for
+  organizations with 250 or more employees or that process sensitive personal information of 1,000 or
+  more people; the game holds no sensitive personal information. Confirm with counsel.
+- No extra store requirements beyond the global ones.
+
+## Platform levels (check in M8 part 3)
+
+- **Google Play target API.** New apps must target an Android API level within about a year of
+  the newest Android release (API 35 since August 2025). Capacitor 6 projects start at
+  `targetSdkVersion 34`. Raise `compileSdkVersion` and `targetSdkVersion` in
+  `android/variables.gradle` to the level Play Console asks for, with the Android Gradle Plugin it
+  needs. If Capacitor 6 cannot build at that level, the fix is a Capacitor upgrade, which changes the
+  stack: it needs the owner's approval first.
+- **Play Billing Library.** Use the version Play requires for new apps (the native IAP plugin
+  pins it).
+- **Xcode / iOS SDK.** App Store uploads must be built with the Xcode and SDK Apple currently
+  requires (check App Store Connect's upload notice).
+- **Android 13+ notifications.** The push permission is a runtime prompt (`POST_NOTIFICATIONS`); it
+  is asked at the same moment as on iOS, after the tutorial.
+
+## Publisher details (ops)
+
+Set `LEGAL_EMAIL`, `LEGAL_COMPANY`, `LEGAL_ADDRESS`, `LEGAL_DATA_REGION` in `.env` and publish
+(DEPLOY §5.8). The same details go in both consoles:
+
+- App Store Connect: privacy policy URL `https://play.<domain>/privacy`, support URL
+  `https://play.<domain>/support`, marketing URL optional.
+- Play Console: privacy policy URL, account deletion URL `https://play.<domain>/delete-account`,
+  support email, the developer address (shown publicly for monetized apps).
+- If the game later ships in the EU: App Store "trader" status and the DSA contact details.

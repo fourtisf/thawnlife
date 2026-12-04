@@ -71,4 +71,26 @@ export interface LiveValues {
   festival: { enabled: boolean };
   hall: { enabled: boolean };
   motd: { text: string; until: number | null };
+  words: { extra: string[] };
+  client: { minVersion: { ios: string; android: string; web: string } };
+}
+
+export interface ReportRow {
+  id: string;
+  reporterId: string;
+  reporterName: string | null;
+  kind: 'chat' | 'player' | 'alliance';
+  targetId: string;
+  targetName: string | null;
+  targetBanned: boolean;
+  targetReports: number;
+  ref: string;
+  reason: string;
+  note: string;
+  text: string;
+  status: 'open' | 'dismissed' | 'actioned';
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  resolution: string;
 }

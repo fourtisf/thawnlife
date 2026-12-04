@@ -1,0 +1,147 @@
+/* THAWLINE legal and support pages: the game's navy glass, ember and ice, no external loads. */
+:root {
+  --bg: #06101b;
+  --panel: rgba(16, 34, 52, 0.78);
+  --line: rgba(120, 170, 210, 0.18);
+  --text: #dbe7f2;
+  --muted: #8fa6bb;
+  --ember: #f26a2c;
+  --ice: #7cc4f2;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--bg);
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(58, 159, 224, 0.16), transparent 70%),
+    radial-gradient(900px 500px at 100% 110%, rgba(242, 106, 44, 0.1), transparent 70%), var(--bg);
+  color: var(--text);
+  font:
+    16px/1.6 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  padding: 0 16px 64px;
+}
+header {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brand {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.22em;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+.brand span {
+  color: var(--ember);
+}
+nav.lang a,
+nav.links a {
+  color: var(--ice);
+  margin-left: 14px;
+  text-decoration: none;
+  font-size: 14px;
+}
+nav.lang a:first-child,
+nav.links a:first-child {
+  margin-left: 0;
+}
+main {
+  max-width: 760px;
+  margin: 0 auto;
+}
+article {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 8px 24px 24px;
+  margin: 16px 0;
+  backdrop-filter: blur(8px);
+}
+h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.25;
+  margin: 20px 0 4px;
+}
+h2 {
+  font-size: 18px;
+  margin: 28px 0 6px;
+  color: var(--ice);
+}
+p,
+li {
+  color: var(--text);
+}
+.muted,
+small {
+  color: var(--muted);
+}
+a {
+  color: var(--ice);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 8px 0;
+}
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.steps li {
+  margin: 6px 0;
+}
+.cta {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--ember);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.scroll {
+  overflow-x: auto;
+}
+footer {
+  max-width: 760px;
+  margin: 24px auto 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  article {
+    padding: 4px 16px 18px;
+  }
+  h1 {
+    font-size: 24px;
+  }
+}

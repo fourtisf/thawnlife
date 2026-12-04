@@ -3,7 +3,10 @@
  * bad values are ignored: the defaults (everything on) apply.
  */
 import { z } from 'zod';
+import { MODERATION } from '@thawline/content';
 import type { Db } from '../db';
+
+const Version = z.string().regex(/^(\d{1,4}\.\d{1,4}\.\d{1,4})?$/);
 
 export const LIVE_CONFIG = {
   offers: z.object({ enabled: z.boolean() }),
@@ -11,6 +14,14 @@ export const LIVE_CONFIG = {
   festival: z.object({ enabled: z.boolean() }),
   hall: z.object({ enabled: z.boolean() }),
   motd: z.object({ text: z.string().max(300), until: z.number().int().nullable() }),
+  /** Extra filtered words (M8): `word` whole, `word*` anywhere in a word. */
+  words: z.object({
+    extra: z.array(z.string().trim().toLowerCase().min(2).max(MODERATION.extraLen)).max(MODERATION.extraMax),
+  }),
+  /** Oldest supported build per platform (M8), `major.minor.patch`; empty: no minimum. */
+  client: z.object({
+    minVersion: z.object({ ios: Version, android: Version, web: Version }),
+  }),
 } as const;
 export type LiveConfigKey = keyof typeof LIVE_CONFIG;
 export type LiveConfigValues = { [K in LiveConfigKey]: z.infer<(typeof LIVE_CONFIG)[K]> };
@@ -21,6 +32,8 @@ export const LIVE_DEFAULTS: LiveConfigValues = {
   festival: { enabled: true },
   hall: { enabled: true },
   motd: { text: '', until: null },
+  words: { extra: [] },
+  client: { minVersion: { ios: '', android: '', web: '' } },
 };
 
 export interface LiveConfigReader {

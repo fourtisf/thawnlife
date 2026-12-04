@@ -283,6 +283,19 @@ Numbers live in `packages/content/src/shop.ts` (`PRODUCTS`, `SHOP`, `PASS`), `li
   30 paid spins a day (the prototype had no limit).
 - **Push.** At most 6 a day outside raids, one per category per 15 minutes, quiet 22:00–08:00.
 
+## Moderation (M8)
+
+Numbers live in `packages/content/src/moderation.ts` (`MODERATION`); extra words come from live
+config (`words`, admin Config page) and reach every API process within 30 s.
+
+- **Reports.** 20 a day per player (UTC); the note keeps 300 characters; the same report twice is
+  answered with the first. The admin queue shows open reports oldest first, with how many open
+  reports the target has.
+- **Blocks.** At most 100 per player.
+- **Word list.** Built-in English and Indonesian words and stems, plus up to 500 extra words of 2
+  to 32 characters. Names are refused; chat and alliance descriptions are masked. Add a word
+  with care: a short word with `*` matches inside every longer word.
+
 ## Known gaps to tune in soft launch
 
 - The prototype was balanced for roughly the first hours (HANDOFF §9). Furnace 10–15, tier 4
@@ -302,3 +315,5 @@ Numbers live in `packages/content/src/shop.ts` (`PRODUCTS`, `SHOP`, `PASS`), `li
   rewards are placeholders until the economy pass.
 - Shop: conversion by offer, first-purchase day, the share of Pass buyers who finish the premium
   track in 28 days, and gems from the wheel against gems spent on it.
+- Moderation: reports per 1,000 daily players and the share actioned; widen the word list from
+  the dismissed and actioned reports of the soft launch (both languages).

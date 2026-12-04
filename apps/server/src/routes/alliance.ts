@@ -17,6 +17,7 @@ import {
   type HeroId,
 } from '@thawline/shared';
 import type { AppContext } from '../context';
+import { wordsNow } from '../game/moderation';
 import { addStat2 } from '../game/army';
 import type { Db } from '../db';
 import { badRequest, notFound } from '../errors';
@@ -109,8 +110,9 @@ export async function allianceRoutes(app: FastifyInstance, ctx: AppContext): Pro
       })
       .parse(req.body ?? {});
     requireKey(req);
+    const words = await wordsNow(ctx.live);
     return cityIntent(ctx, req, (a, now, tx) =>
-      idempotent(tx, req, 'alliance/create', () => createAlliance(tx, a, now, b)),
+      idempotent(tx, req, 'alliance/create', () => createAlliance(tx, a, now, b, words)),
     );
   });
 
@@ -158,7 +160,7 @@ export async function allianceRoutes(app: FastifyInstance, ctx: AppContext): Pro
 
   app.post('/alliance/chat', async (req) => {
     const { text } = z.object({ text: z.string().max(400) }).parse(req.body ?? {});
-    const r = await sendChat(ctx.db, req.playerId, text, ctx.clock());
+    const r = await sendChat(ctx.db, req.playerId, text, ctx.clock(), await wordsNow(ctx.live));
     for (const id of r.to) ctx.hub.publish(id, { type: 'alliance.chat', message: r.message });
     return { message: r.message };
   });

@@ -10,8 +10,12 @@ import { z } from 'zod';
 import { checkPassword, parseAdmins, signAdmin, verifyAdmin } from '../admin/auth';
 import type { AppContext } from '../context';
 import { notFound, unauthorized } from '../errors';
+import { deletePlayer } from '../game/account';
+import { memberIds } from '../game/alliance';
 import { LIVE_CONFIG, type LiveConfigKey } from '../game/liveconfig';
 import { sendMail } from '../game/mail';
+import { withCity } from '../game/service';
+import { sendOut } from './helpers';
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 const DAY = 86_400_000;
@@ -34,6 +38,13 @@ const Attach = z
   .partial()
   .strict();
 const Text = z.string().trim().min(1).max(2000);
+/** The same rule as `/account/name`. */
+const PlayerName = z
+  .string()
+  .trim()
+  .min(2)
+  .max(16)
+  .regex(/^[\p{L}\p{N} _.-]+$/u);
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -246,6 +257,20 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
       return { ok: true };
     });
 
+    /**
+     * Account deletion requested outside the app (the web page Google Play links to, or support):
+     * the same deletion as in the app. The audit row keeps the id and the reason only.
+     */
+    a.post('/admin/players/:id/delete', async (req) => {
+      const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+      const b = z.object({ confirm: z.literal('DELETE'), reason: Text }).parse(req.body ?? {});
+      const p = await ctx.db.player.findUnique({ where: { id }, select: { id: true } });
+      if (!p) throw notFound('player_not_found');
+      await deletePlayer(ctx, id);
+      await audit(req.admin, 'delete', id, { reason: b.reason });
+      return { ok: true };
+    });
+
     /** A mail with attachments to one player (compensation, support). */
     a.post('/admin/players/:id/mail', async (req) => {
       const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
@@ -316,6 +341,116 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
     });
 
     // ------------------------------------------------------------------ purchases
+
+    /** Force a new name (an offensive one, a support request). */
+    a.post('/admin/players/:id/rename', async (req) => {
+      const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+      const b = z.object({ name: PlayerName, reason: Text }).parse(req.body ?? {});
+      const p = await ctx.db.player.findUnique({
+        where: { id },
+        select: { name: true, city: { select: { playerId: true } } },
+      });
+      if (!p) throw notFound('player_not_found');
+      if (p.city) {
+        // through the city transaction, so a request in flight cannot write the old name back
+        const r = await withCity(ctx.db, id, ctx.clock, async (agg) => {
+          agg.player.name = b.name;
+          return null;
+        });
+        await sendOut(ctx, r.agg);
+      } else await ctx.db.player.update({ where: { id }, data: { name: b.name } });
+      await ctx.db.arenaPlayer.updateMany({ where: { playerId: id }, data: { name: b.name } });
+      await audit(req.admin, 'rename', id, { from: p.name, to: b.name, reason: b.reason });
+      return { ok: true };
+    });
+
+    /** Reports to review (M8 moderation), oldest open first. */
+    a.get('/admin/reports', async (req) => {
+      const q = z
+        .object({
+          status: z.enum(['open', 'dismissed', 'actioned', 'all']).default('open'),
+          limit: z.coerce.number().int().min(1).max(200).default(50),
+        })
+        .parse(req.query ?? {});
+      const rows = await ctx.db.report.findMany({
+        where: q.status === 'all' ? {} : { status: q.status },
+        orderBy: { createdAt: q.status === 'open' ? 'asc' : 'desc' },
+        take: q.limit,
+      });
+      const pids = [
+        ...new Set(
+          rows.flatMap((r) => (r.kind === 'alliance' ? [r.reporterId] : [r.reporterId, r.targetId])),
+        ),
+      ];
+      const aids = [...new Set(rows.filter((r) => r.kind === 'alliance').map((r) => r.targetId))];
+      const [players, alliances, counts] = await Promise.all([
+        ctx.db.player.findMany({
+          where: { id: { in: pids } },
+          select: { id: true, name: true, banned: true },
+        }),
+        ctx.db.alliance.findMany({
+          where: { id: { in: aids } },
+          select: { id: true, tag: true, name: true },
+        }),
+        ctx.db.report.groupBy({
+          by: ['targetId'],
+          where: { targetId: { in: [...new Set(rows.map((r) => r.targetId))] } },
+          _count: { _all: true },
+        }),
+      ]);
+      const P = new Map(players.map((x) => [x.id, x]));
+      const A = new Map(alliances.map((x) => [x.id, `[${x.tag}] ${x.name}`]));
+      const N = new Map(counts.map((c) => [c.targetId, c._count._all]));
+      return {
+        reports: rows.map((r) => ({
+          ...r,
+          reporterName: P.get(r.reporterId)?.name ?? null,
+          targetName: r.kind === 'alliance' ? (A.get(r.targetId) ?? null) : (P.get(r.targetId)?.name ?? null),
+          targetBanned: r.kind === 'alliance' ? false : (P.get(r.targetId)?.banned ?? false),
+          /** Every report ever filed against this target. */
+          targetReports: N.get(r.targetId) ?? 0,
+        })),
+      };
+    });
+
+    /** Close a report and every other open report of the same thing. */
+    a.post('/admin/reports/:id/resolve', async (req) => {
+      const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+      const b = z
+        .object({ status: z.enum(['dismissed', 'actioned']), resolution: Text })
+        .parse(req.body ?? {});
+      const r = await ctx.db.report.findUnique({ where: { id } });
+      if (!r) throw notFound('report_not_found');
+      const n = await ctx.db.report.updateMany({
+        where: { kind: r.kind, targetId: r.targetId, ref: r.ref, status: 'open' },
+        data: {
+          status: b.status,
+          resolution: b.resolution,
+          resolvedBy: req.admin,
+          resolvedAt: new Date(ctx.clock()),
+        },
+      });
+      await audit(req.admin, 'report.' + b.status, r.targetId, {
+        report: id,
+        kind: r.kind,
+        ref: r.ref,
+        resolution: b.resolution,
+      });
+      return { resolved: n.count };
+    });
+
+    /** Remove a chat line from the alliance history (members' screens drop it on the next page). */
+    a.post('/admin/chat/:id/delete', async (req) => {
+      const { id } = z.object({ id: z.string().regex(/^\d{1,19}$/) }).parse(req.params);
+      const b = z.object({ reason: Text }).parse(req.body ?? {});
+      const m = await ctx.db.chatMessage.findUnique({ where: { id: BigInt(id) } });
+      if (!m) throw notFound('message_not_found');
+      await ctx.db.chatMessage.delete({ where: { id: BigInt(id) } });
+      for (const to of await memberIds(ctx.db, m.allianceId))
+        ctx.hub.publish(to, { type: 'alliance.chat.deleted', id });
+      await audit(req.admin, 'chat.delete', m.playerId, { id, text: m.text, reason: b.reason });
+      return { ok: true };
+    });
 
     a.get('/admin/purchases', async (req) => {
       const q = z

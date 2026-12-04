@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Note } from '../../../components/Note';
 import { api } from '../../../lib/api';
 import { fmtInt, fmtTime } from '../../../lib/format';
 import type { PlayerRow } from '../../../lib/types';
@@ -15,6 +16,7 @@ export default async function Players({
   return (
     <>
       <h1>Players</h1>
+      <Note sp={searchParams} />
       <form className="row" method="get">
         <input
           name="q"

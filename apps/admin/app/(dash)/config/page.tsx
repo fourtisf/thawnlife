@@ -1,5 +1,5 @@
 import { Note } from '../../../components/Note';
-import { setMotd, setSwitch } from '../../../lib/actions';
+import { setMinVersion, setMotd, setSwitch, setWords } from '../../../lib/actions';
 import { api } from '../../../lib/api';
 import type { LiveValues } from '../../../lib/types';
 
@@ -63,6 +63,44 @@ export default async function Config({ searchParams }: { searchParams: Record<st
             <input name="until" type="datetime-local" defaultValue={until} />
           </label>
           <button type="submit">Save</button>
+        </form>
+      </section>
+      <section className="panel" style={{ maxWidth: 760 }}>
+        <h2>Minimum app version</h2>
+        <p className="muted">
+          Builds older than this are stopped with an “update the game” screen that opens the store. Raise it
+          only once the new build is live in that store. Purchases always go through. Blank: no minimum.
+        </p>
+        <form action={setMinVersion} className="stack" key={'ver' + (searchParams.t ?? '')}>
+          {(['ios', 'android', 'web'] as const).map((k) => (
+            <label key={k}>
+              {k === 'ios' ? 'iOS' : k === 'android' ? 'Android' : 'Web'}
+              <input
+                name={k}
+                defaultValue={values.client.minVersion[k]}
+                placeholder="1.0.0"
+                pattern="\d{1,4}\.\d{1,4}\.\d{1,4}"
+                autoComplete="off"
+              />
+            </label>
+          ))}
+          <button type="submit">Save</button>
+        </form>
+      </section>
+      <section className="panel" style={{ maxWidth: 760 }}>
+        <h2>Extra filtered words</h2>
+        <p className="muted">
+          Added to the built-in English and Indonesian list. Chief and alliance names with these words are
+          refused; chat and alliance descriptions show them as ***. One per line or comma-separated; end a
+          word with * to match it inside longer words too (use sparingly). Up to 500 words of 2 to 32
+          characters.
+        </p>
+        <form action={setWords} className="stack" key={'words' + (searchParams.t ?? '')}>
+          <label>
+            Words ({values.words.extra.length} saved)
+            <textarea name="words" rows={8} defaultValue={values.words.extra.join('\n')} />
+          </label>
+          <button type="submit">Save words</button>
         </form>
       </section>
     </>

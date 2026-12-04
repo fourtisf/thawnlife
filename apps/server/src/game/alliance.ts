@@ -19,8 +19,12 @@ import {
 } from '@thawline/content';
 import {
   AllianceError,
+  DEFAULT_WORDS,
   cleanChat,
   cleanName,
+  isCleanText,
+  maskText,
+  type WordList,
   cleanTag,
   cleanText,
   donate as donateRule,
@@ -50,6 +54,7 @@ import type { PushNote } from '../push/push';
 import { addStat2 } from './army';
 import { PLOT_DEFS } from './model';
 import { grant, spendGems, type Reward } from './rewards';
+import { blockersOf } from './moderation';
 import { helpDay, loadAlly, type AllyAgg } from './social';
 import { runningTimers } from './state';
 import type { CityAgg } from './types';
@@ -260,8 +265,16 @@ export async function chatPage(db: Db, playerId: string, before: string | undefi
   const m = await db.allianceMember.findUnique({ where: { playerId } });
   if (!m) return fail('not_in_alliance');
   const n = ALLIANCE.chat.page;
+  const blocked = (
+    await db.block.findMany({ where: { blockerId: playerId }, select: { blockedId: true } })
+  ).map((b) => b.blockedId);
   const rows = await db.chatMessage.findMany({
-    where: { allianceId: m.allianceId, ...(before ? { id: { lt: BigInt(before) } } : {}) },
+    where: {
+      allianceId: m.allianceId,
+      ...(before ? { id: { lt: BigInt(before) } } : {}),
+      // system lines have no player: keep them
+      ...(blocked.length ? { OR: [{ playerId: null }, { playerId: { notIn: blocked } }] } : {}),
+    },
     orderBy: { id: 'desc' },
     take: n + 1,
   });
@@ -298,9 +311,11 @@ export async function sendChat(
   playerId: string,
   raw: unknown,
   now: number,
+  words: WordList = DEFAULT_WORDS,
 ): Promise<{ message: ChatWire; to: string[] }> {
-  const text = cleanChat(raw);
-  if (!text) return fail('chat_empty');
+  const clean = cleanChat(raw);
+  if (!clean) return fail('chat_empty');
+  const text = maskText(clean, words);
   const m = await db.allianceMember.findUnique({
     where: { playerId },
     include: { player: { select: { name: true } } },
@@ -314,9 +329,12 @@ export async function sendChat(
     data: { allianceId: m.allianceId, playerId, text, createdAt: new Date(now) },
   });
   await trimChat(db, m.allianceId, row.id);
+  // members who blocked the sender do not get the line (nor see it in the history)
+  const ids = await memberIds(db, m.allianceId);
+  const skip = await blockersOf(db, playerId, ids);
   return {
     message: chatWire(row, { id: playerId, name: m.player.name, rank: m.rank as AllianceRank }),
-    to: await memberIds(db, m.allianceId),
+    to: ids.filter((id) => !skip.has(id)),
   };
 }
 
@@ -345,11 +363,13 @@ export async function createAlliance(
   a: CityAgg,
   now: number,
   b: CreateInput,
+  words: WordList = DEFAULT_WORDS,
 ): Promise<AllianceResultBody> {
   if (a.ally) fail('already_in_alliance');
   const tag = cleanTag(b.tag) ?? fail('bad_tag');
   const name = cleanName(b.name) ?? fail('bad_alliance_name');
-  const desc = cleanText(b.desc ?? '', ALLIANCE.desc.max) ?? '';
+  if (!isCleanText(tag, words) || !isCleanText(name, words)) fail('name_not_allowed');
+  const desc = maskText(cleanText(b.desc ?? '', ALLIANCE.desc.max) ?? '', words);
   const lang = b.lang && /^[a-z]{2}$/.test(b.lang) ? b.lang : 'en';
   const stateId = worldOf(a).state.id;
   const nameKey = name.toLowerCase();

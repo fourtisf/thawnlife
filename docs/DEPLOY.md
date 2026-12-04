@@ -269,6 +269,67 @@ Restore a dump:
 pg_restore --clean --if-exists --no-owner --dbname="postgresql://thawline:PASSWORD@localhost:5432/thawline" /var/backups/thawline/thawline-<stamp>.dump
 ```
 
+### 5.8 Legal and support pages (M8)
+
+The store listings and the game link to `https://play.YOURDOMAIN.com/privacy`, `/terms`,
+`/delete-account` and `/support` (sources in `infra/www/legal`, English and Indonesian on one
+page). Fill in the publisher's details in `.env`; quote values with spaces:
+
+```bash
+LEGAL_EMAIL=support@YOURDOMAIN.com
+LEGAL_COMPANY="Your Studio Name"
+LEGAL_ADDRESS="Street 1, Jakarta 12345, Indonesia"
+LEGAL_DATA_REGION="Singapore"
+```
+
+Then publish (the same script as the web build). It refuses to publish a page with an unfilled
+`{{placeholder}}`, and dates the pages from the last commit that changed them:
+
+```bash
+cd /srv/thawline && sudo -u deploy infra/scripts/publish-play.sh /var/www/thawline
+```
+
+```bash
+for p in privacy terms delete-account support; do curl -s -o /dev/null -w "$p %{http_code}\n" https://play.YOURDOMAIN.com/$p; done
+```
+
+Have the texts reviewed by a lawyer for the launch countries before the first public release
+(see `docs/COMPLIANCE.md`).
+
+### 5.9 Log retention
+
+The privacy policy promises request logs are kept at most 14 days. Nginx on Ubuntu already rotates
+daily and keeps 14 (`/etc/logrotate.d/nginx`). Rotate PM2's logs the same way:
+
+```bash
+sudo -u deploy pm2 install pm2-logrotate
+```
+
+```bash
+sudo -u deploy sh -c "pm2 set pm2-logrotate:retain 14 && pm2 set pm2-logrotate:rotateInterval '0 0 * * *' && pm2 set pm2-logrotate:max_size 100M && pm2 set pm2-logrotate:compress true"
+```
+
+Backups keep `BACKUP_KEEP_DAYS` (14) days, on the VPS and on the `BACKUP_REMOTE` copy: a deleted
+account is gone from every copy within 14 days, as the privacy policy says.
+
+### 5.10 Load test before launch
+
+`apps/server/scripts/loadtest.mjs` signs in synthetic guests and plays a weighted mix of requests
+(sync, harvest reports, mail, world view, rankings, renames, city peeks), optionally with a
+WebSocket each, and prints p50 / p95 / p99 per route. It exits 1 when p95 or the error share is over
+budget. Run it against a **staging copy** (its own database and Redis db, never production: it
+creates real players), with the rate limits raised on that server, for example
+`RATE_LIMIT_PER_MIN=100000 AUTH_RATE_LIMIT_PER_MIN=100000`:
+
+```bash
+node apps/server/scripts/loadtest.mjs --url http://127.0.0.1:4300 --users 200 --duration 120 --ws --p95 300
+```
+
+Results on the development container (one API process, PostgreSQL and Redis on the same machine)
+are in `docs/progress/M8.md`: 200 players made about 175 requests/s with p95 under 80 ms, and one
+API process tops out near 240 requests/s. Size `API_INSTANCES` from the VPS's own run: one
+instance per spare CPU core, leaving one for PostgreSQL.
+
 ---
 
 ## 6. Routine deploy
@@ -285,7 +346,9 @@ cd /srv/thawline/apps/server && sudo -u deploy sh -c 'set -a; . ../../.env; set 
 cd /srv/thawline && sudo -u deploy pm2 reload infra/ecosystem.config.cjs --env production && sudo -u deploy infra/scripts/publish-play.sh /var/www/thawline
 ```
 
-`pm2 reload` restarts the API cluster one instance at a time (no downtime). Migrations run
+`pm2 reload` restarts the API cluster one instance at a time (no downtime). Each instance stops
+taking new connections on `SIGTERM`, finishes the requests in flight, closes its sockets (clients
+reconnect to the other instance) and exits within 7 s, before PM2's 8 s `kill_timeout`. Migrations run
 before the reload, so each one must work with both the old and the new code: add columns as
 nullable or with defaults, and drop them one release later. Never run `prisma migrate reset` or
 `migrate dev` on the VPS: they can drop data.

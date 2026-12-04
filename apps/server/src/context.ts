@@ -1,5 +1,6 @@
 import type { Config } from './config';
 import type { Db } from './db';
+import type { AppleTokens } from './auth/apple-tokens';
 import type { IdentityVerifier } from './auth/providers';
 import type { TokenConfig } from './auth/tokens';
 import type { Hub } from './realtime/hub';
@@ -17,6 +18,8 @@ export interface AppContext {
   clock: () => number;
   tokens: TokenConfig;
   verifier: IdentityVerifier;
+  /** Sign in with Apple refresh tokens, revoked on account deletion (M8). */
+  apple: AppleTokens;
   hub: Hub;
   timers: TimerScheduler;
   /** World-map sector views (M4). */

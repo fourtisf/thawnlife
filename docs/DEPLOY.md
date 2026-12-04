@@ -140,6 +140,16 @@ Edit `.env`:
 - `CORS_ORIGINS=https://play.YOURDOMAIN.com,capacitor://localhost,https://localhost`
 - `APPLE_CLIENT_IDS` (iOS bundle id / Services ID) and `GOOGLE_CLIENT_IDS` (OAuth client ids)
   for Sign in with Apple / Google.
+- Sign in with Apple token revocation (Apple requires it for account deletion):
+  - In the Apple Developer account, Keys → + → enable **Sign in with Apple** for the app's
+    primary App ID, and download `AuthKey_<KEYID>.p8` (it downloads only once).
+  - Copy it to the server (e.g. `/etc/thawline/AuthKey.p8`, owner `deploy`, mode 600).
+  - Set `APPLE_TEAM_ID`, `APPLE_SIGNIN_KEY_ID` and `APPLE_SIGNIN_KEY` (that path).
+  - Set `TOKEN_ENC_KEY` to `openssl rand -base64 32`. It seals the stored Apple tokens: keep it
+    with the database backups' secrets. If it is lost or changed, deletion can no longer revoke
+    older tokens; the player can still remove THAWLINE under Apple ID → Sign in with Apple.
+  - Without these four the server still signs players in with Apple; it just keeps no token. The
+    admin player page's deletion answer (`appleRevoked`) says whether Apple accepted the revoke.
 - In-app purchases (M7):
   - `APPLE_BUNDLE_ID` (the iOS bundle id). Purchases are checked against Apple Root CA - G3,
     pinned in `APPLE_ROOT_CA_SHA256`. To check the pin, download

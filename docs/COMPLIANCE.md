@@ -17,7 +17,7 @@ Not legal advice: have a lawyer for the launch countries review the policy texts
 | Account deletion in the app (Apple 5.1.1(v), Play)            | Done: `/account/delete`                                        | **To do**: Settings → Account → Delete account         | –                                                      |
 | Account deletion without the app (Play)                       | Done: admin delete for web and email requests                  | –                                                      | Publish `/delete-account` (DEPLOY §5.8)                |
 | Sign in with Apple when Google sign-in is offered (Apple 4.8) | Done: Apple and Google id tokens                               | **To do**: native buttons, link from a guest           | Apple: enable the capability; Google: OAuth client ids |
-| Revoke Apple tokens on deletion (Apple deletion guidance)     | **To do** with the native Apple button (see below)             | Send the authorization code                            | Sign in with Apple key in `.env`                       |
+| Revoke Apple tokens on deletion (Apple deletion guidance)     | Done (M8 part 2): code exchange, sealed token, revoke (below)  | **To do**: send the authorization code                 | Sign in with Apple key in `.env`                       |
 | User-generated content (Apple 1.2, Play UGC)                  | Done: word filter, reports, blocks, admin queue, chat delete   | **To do**: Report / Block on names and chat lines      | Review the report queue every day                      |
 | Terms accepted before posting (Play UGC)                      | –                                                              | **To do**: terms and privacy links on the first screen | –                                                      |
 | Privacy policy URL, in the app and the listings               | –                                                              | **To do**: links in Settings                           | Publish `/privacy`, enter it in both consoles          |
@@ -62,11 +62,14 @@ Not legal advice: have a lawyer for the launch countries review the policy texts
   city and everything it owns, sign-ins, purchases, pushes, reports and blocks, alliance chat lines;
   analytics events lose the player id. Backups age out in 14 days (`BACKUP_KEEP_DAYS`, also off-box).
 - **Apple token revocation.** Apple asks apps that offer Sign in with Apple to revoke the user's
-  tokens on deletion (`https://appleid.apple.com/auth/revoke`). That needs an Apple refresh token,
-  which the server can only get by exchanging the authorization code the native button returns,
-  signed with a Sign in with Apple key. To build with the native button (M8 part 3): send the
-  code on `/auth/apple` and `/auth/link`, exchange and store the refresh token (encrypted), revoke
-  it in `deletePlayer`. New `.env`: `APPLE_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_KEY`.
+  tokens on deletion (`https://appleid.apple.com/auth/revoke`). The server does it (M8 part 2):
+  `/auth/apple` and `/auth/link` take the `authorizationCode` the native button returns, exchange it
+  for a refresh token (client secret signed with the Sign in with Apple key), and keep it sealed
+  with AES-256-GCM (`TOKEN_ENC_KEY`). `deletePlayer` revokes it first, from the app or from the
+  admin page (whose answer and audit row say whether Apple accepted). A failed exchange never blocks
+  sign-in, and a failed revoke never blocks deletion. `.env`: `APPLE_TEAM_ID`,
+  `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_KEY`, `TOKEN_ENC_KEY` (DEPLOY §5.2). Left for the client
+  (part 3): send the code from the native button.
 
 ## Sign-in
 

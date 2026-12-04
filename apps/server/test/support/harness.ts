@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
 import type { InjectOptions } from 'fastify';
+import type { AppleTokens } from '../../src/auth/apple-tokens';
 import { buildApp } from '../../src/app';
 import { createIdentityVerifier } from '../../src/auth/providers';
 import { loadConfig } from '../../src/config';
@@ -63,6 +64,7 @@ export async function makeApp(
     env?: Record<string, string>;
     timers?: TimerScheduler;
     iap?: IapVerifier;
+    apple?: AppleTokens;
   } = {},
 ) {
   const k = await keysPromise;
@@ -88,6 +90,7 @@ export async function makeApp(
     push: createPush(sharedDb, pushes, () => clock.t),
     ...(opts.timers ? { timers: opts.timers } : {}),
     ...(opts.iap ? { iap: opts.iap } : {}),
+    ...(opts.apple ? { apple: opts.apple } : {}),
     verifier: createIdentityVerifier({
       appleClientIds: [APPLE_AUD],
       googleClientIds: [GOOGLE_AUD],

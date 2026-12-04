@@ -16,13 +16,15 @@ import { withCity } from './service';
  * - Rows keyed by player id without a foreign key are deleted (chat, helps, gifts, reports about
  *   the player); the rest cascade from `Player` (reports filed and blocks, both ways, included).
  * - Analytics events lose their player id (aggregate KPIs stay; nothing links back).
+ * - The Sign in with Apple token is revoked first (Apple's account-deletion guidance).
  * - Kept: other players' mail (battle reports name the attacker as they were then), finished
  *   raid rows other players' reports read, and admin audit rows (the id only).
  */
 export async function deletePlayer(
-  ctx: Pick<AppContext, 'db' | 'clock' | 'hub' | 'timers' | 'push' | 'ranks'>,
+  ctx: Pick<AppContext, 'db' | 'clock' | 'hub' | 'timers' | 'push' | 'ranks' | 'apple'>,
   playerId: string,
-): Promise<void> {
+): Promise<{ appleRevoked: boolean | null }> {
+  const appleRevoked = await revokeApple(ctx, playerId);
   let stateId: number | null = null;
   try {
     const r = await withCity(ctx.db, playerId, ctx.clock, async (a, now, tx) => {
@@ -46,4 +48,21 @@ export async function deletePlayer(
   ]);
   if (stateId !== null) await ctx.ranks.remove(powerKey(stateId), playerId);
   await ctx.ranks.remove(arenaKey(seasonOf(ctx.clock())), playerId);
+  return { appleRevoked };
+}
+
+/**
+ * Revoke the player's Sign in with Apple token before the row (and the token) goes. Null when there
+ * is nothing to revoke; false when Apple did not accept it (the deletion still goes ahead: the user
+ * can also remove THAWLINE under Apple ID → Sign in with Apple).
+ */
+async function revokeApple(ctx: Pick<AppContext, 'db' | 'apple'>, playerId: string): Promise<boolean | null> {
+  const p = await ctx.db.player.findUnique({
+    where: { id: playerId },
+    select: { appleRefresh: true, appleClientId: true },
+  });
+  if (!p?.appleRefresh || !p.appleClientId) return null;
+  const token = ctx.apple.open(p.appleRefresh);
+  if (!token) return false;
+  return ctx.apple.revoke(token, p.appleClientId);
 }

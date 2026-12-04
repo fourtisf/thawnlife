@@ -6,7 +6,10 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { unauthorized } from '../errors';
 
 export interface IdentityVerifier {
-  verify(provider: 'apple' | 'google', idToken: string): Promise<{ sub: string; email?: string }>;
+  verify(
+    provider: 'apple' | 'google',
+    idToken: string,
+  ): Promise<{ sub: string; email?: string; /** the client id the token was issued to */ aud?: string }>;
 }
 
 export interface ProviderConfig {
@@ -39,7 +42,11 @@ export function createIdentityVerifier(cfg: ProviderConfig): IdentityVerifier {
           audience,
         });
         if (typeof payload.sub !== 'string' || !payload.sub) throw new Error('no sub');
-        return { sub: payload.sub, email: typeof payload.email === 'string' ? payload.email : undefined };
+        return {
+          sub: payload.sub,
+          email: typeof payload.email === 'string' ? payload.email : undefined,
+          aud: typeof payload.aud === 'string' ? payload.aud : payload.aud?.[0],
+        };
       } catch {
         throw unauthorized('id_token_invalid');
       }

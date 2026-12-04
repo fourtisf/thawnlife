@@ -101,8 +101,13 @@ export async function deleteAccount(form: FormData): Promise<void> {
       if (str(form, 'confirm') !== 'DELETE') throw new FormError('Type DELETE to confirm');
       const reason = str(form, 'reason');
       if (!reason) throw new FormError('Give a reason (it goes in the audit)');
-      await api('POST', `/admin/players/${id}/delete`, { confirm: 'DELETE', reason: reason.slice(0, 2000) });
-      return `Account ${id} deleted`;
+      const r = await api<{ appleRevoked: boolean | null }>('POST', `/admin/players/${id}/delete`, {
+        confirm: 'DELETE',
+        reason: reason.slice(0, 2000),
+      });
+      return r.appleRevoked === false
+        ? `Account ${id} deleted. Apple did not accept the Sign in with Apple revoke: ask the player to remove THAWLINE under Apple ID → Sign in with Apple`
+        : `Account ${id} deleted`;
     },
     '/players',
   );

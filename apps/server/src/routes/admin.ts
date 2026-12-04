@@ -266,9 +266,10 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
       const b = z.object({ confirm: z.literal('DELETE'), reason: Text }).parse(req.body ?? {});
       const p = await ctx.db.player.findUnique({ where: { id }, select: { id: true } });
       if (!p) throw notFound('player_not_found');
-      await deletePlayer(ctx, id);
-      await audit(req.admin, 'delete', id, { reason: b.reason });
-      return { ok: true };
+      const { appleRevoked } = await deletePlayer(ctx, id);
+      // appleRevoked false: tell the player to remove THAWLINE under Apple ID → Sign in with Apple
+      await audit(req.admin, 'delete', id, { reason: b.reason, appleRevoked });
+      return { ok: true, appleRevoked };
     });
 
     /** A mail with attachments to one player (compensation, support). */

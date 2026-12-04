@@ -11,18 +11,22 @@ datasource db {
 }
 
 model Player {
-  id         String    @id @default(uuid()) @db.Uuid
-  deviceId   String?   @unique
-  appleSub   String?   @unique
-  googleSub  String?   @unique
-  name       String    @default("")
-  stateId    Int       @default(1)
-  vipPts     Int       @default(0)
-  gems       Int       @default(0)
-  createdAt  DateTime  @default(now())
-  lastSeenAt DateTime  @default(now())
-  banned     Boolean   @default(false)
-  deletedAt  DateTime?
+  id            String    @id @default(uuid()) @db.Uuid
+  deviceId      String?   @unique
+  appleSub      String?   @unique
+  googleSub     String?   @unique
+  name          String    @default("")
+  stateId       Int       @default(1)
+  vipPts        Int       @default(0)
+  gems          Int       @default(0)
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  banned        Boolean   @default(false)
+  deletedAt     DateTime?
+  /// Sign in with Apple refresh token, sealed (AES-256-GCM), revoked on account deletion
+  appleRefresh  String?
+  /// the Apple client id (bundle id) the token was issued to
+  appleClientId String?
 
   city          City?
   meta          PlayerMeta?

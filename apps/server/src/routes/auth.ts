@@ -35,41 +35,73 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
     return login(id, true);
   });
 
+  /**
+   * Keep the Apple refresh token so account deletion can revoke it (Apple's deletion guidance). The
+   * native Sign in with Apple button returns an authorization code with the identity token. Best
+   * effort: sign-in never fails because Apple did not answer the exchange.
+   */
+  const keepAppleToken = async (req: FastifyRequest, playerId: string, code?: string, clientId?: string) => {
+    if (!code || !clientId || !ctx.apple.enabled) return;
+    const refresh = await ctx.apple.exchange(code, clientId);
+    if (!refresh) {
+      req.log.warn({ playerId }, 'apple code exchange failed: the token cannot be revoked on deletion');
+      return;
+    }
+    await db.player.update({
+      where: { id: playerId },
+      data: { appleRefresh: ctx.apple.seal(refresh), appleClientId: clientId },
+    });
+  };
+  const AuthCode = z.string().min(10).max(2048).optional();
+
   /** Sign in with Apple / Google. A new identity on a device that already has a guest links to it. */
   for (const provider of ['apple', 'google'] as const) {
     app.post(`/auth/${provider}`, { config: { rateLimit: authLimit } }, async (req) => {
-      const body = z.object({ idToken: z.string().min(10), deviceId: DeviceId.optional() }).parse(req.body);
-      const { sub } = await ctx.verifier.verify(provider, body.idToken);
+      const body = z
+        .object({ idToken: z.string().min(10), deviceId: DeviceId.optional(), authorizationCode: AuthCode })
+        .parse(req.body);
+      const { sub, aud } = await ctx.verifier.verify(provider, body.idToken);
       const field = provider === 'apple' ? 'appleSub' : 'googleSub';
-      const existing = await db.player.findUnique({ where: { [field]: sub } as { appleSub: string } });
-      if (existing) return login(existing.id, false);
-      if (body.deviceId) {
-        const guest = await db.player.findUnique({ where: { deviceId: body.deviceId } });
-        if (guest && !guest[field]) {
-          await db.player.update({ where: { id: guest.id }, data: { [field]: sub } });
-          return login(guest.id, false);
+      const signIn = async (): Promise<[string, boolean]> => {
+        const existing = await db.player.findUnique({ where: { [field]: sub } as { appleSub: string } });
+        if (existing) return [existing.id, false];
+        if (body.deviceId) {
+          const guest = await db.player.findUnique({ where: { deviceId: body.deviceId } });
+          if (guest && !guest[field]) {
+            await db.player.update({ where: { id: guest.id }, data: { [field]: sub } });
+            return [guest.id, false];
+          }
         }
-      }
-      const id = await createPlayer(
-        db,
-        { [field]: sub, deviceId: body.deviceId },
-        ctx.config.PACING_PROFILE,
-        ctx.clock(),
-      );
-      return login(id, true);
+        const id = await createPlayer(
+          db,
+          { [field]: sub, deviceId: body.deviceId },
+          ctx.config.PACING_PROFILE,
+          ctx.clock(),
+        );
+        return [id, true];
+      };
+      const [id, isNew] = await signIn();
+      const res = await login(id, isNew);
+      if (provider === 'apple') await keepAppleToken(req, id, body.authorizationCode, aud);
+      return res;
     });
   }
 
   /** Attach Apple / Google to the signed-in (guest) account so a reinstall can log back in. */
   app.post('/auth/link', { preHandler: app.authenticate }, async (req) => {
     const body = z
-      .object({ provider: z.enum(['apple', 'google']), idToken: z.string().min(10) })
+      .object({
+        provider: z.enum(['apple', 'google']),
+        idToken: z.string().min(10),
+        authorizationCode: AuthCode,
+      })
       .parse(req.body);
-    const { sub } = await ctx.verifier.verify(body.provider, body.idToken);
+    const { sub, aud } = await ctx.verifier.verify(body.provider, body.idToken);
     const field = body.provider === 'apple' ? 'appleSub' : 'googleSub';
     const other = await db.player.findUnique({ where: { [field]: sub } as { appleSub: string } });
     if (other && other.id !== req.playerId) throw new GameError('identity_in_use');
     await db.player.update({ where: { id: req.playerId }, data: { [field]: sub } });
+    if (body.provider === 'apple') await keepAppleToken(req, req.playerId, body.authorizationCode, aud);
     return { ok: true, provider: body.provider };
   });
 

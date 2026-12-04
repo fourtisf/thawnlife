@@ -125,7 +125,7 @@ JELAJAHI LEMBAH BEKU
 Kirim pasukan melintasi peta dunia. Kumpulkan sumber daya, buru monster, dan kirim pengintai untuk mengungkap apa yang terjadi pada dunia.
 
 LEBIH KUAT BERSAMA
-Bergabunglah dengan aliansi: mengobrol, saling bantu membangun lebih cepat, berbagi hadiah, dan meneliti teknologi aliansi. Galang serangan melawan Frost Colossus dan serbu kota saingan, atau lindungi kotamu sendiri.
+Bergabunglah dengan aliansi: mengobrol, saling bantu membangun lebih cepat, berbagi hadiah, dan meriset teknologi aliansi. Lancarkan serangan gabungan ke Frost Colossus dan serbu kota saingan, atau lindungi kotamu sendiri.
 
 PUNCAKI PERINGKAT
 Bertarung di Arena, rebut puncak papan kekuatan dan Arena mingguan, dan menangkan permata. Setiap hari Hall of Chiefs punya tema baru; setiap minggu Festival Es membuka tokonya. Putar Roda Keberuntungan, memancing di danau beku, dan selesaikan Frost Pass.

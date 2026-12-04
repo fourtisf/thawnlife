@@ -31,7 +31,8 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
   /** In-app account deletion (App Store 5.1.1(v)): see `deletePlayer`. */
   app.post('/account/delete', async (req) => {
     z.object({ confirm: z.literal('DELETE') }).parse(req.body);
-    await deletePlayer(ctx, req.playerId);
+    const { appleRevoked } = await deletePlayer(ctx, req.playerId);
+    if (appleRevoked === false) req.log.warn('apple token revocation failed on account deletion');
     return { ok: true };
   });
 }

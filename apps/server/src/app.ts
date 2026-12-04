@@ -6,6 +6,7 @@ import { GAME_DATA } from '@thawline/content';
 import { AllianceError, ArmyError, LiveError } from '@thawline/shared';
 import { Redis } from 'ioredis';
 import { ZodError } from 'zod';
+import { appleTokensFromConfig } from './auth/apple-tokens';
 import { createIdentityVerifier } from './auth/providers';
 import type { Config } from './config';
 import type { AppContext } from './context';
@@ -61,6 +62,7 @@ export async function buildApp(
         appleClientIds: config.APPLE_CLIENT_IDS,
         googleClientIds: config.GOOGLE_CLIENT_IDS,
       }),
+    apple: overrides.apple ?? appleTokensFromConfig(config),
     hub: overrides.hub ?? createHub(config.REDIS_URL),
     timers: overrides.timers ?? createTimerScheduler(config.REDIS_URL),
     cache: overrides.cache ?? createViewCache(config.REDIS_URL, overrides.clock ?? Date.now),

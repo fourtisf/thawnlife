@@ -45,6 +45,13 @@ const Env = z.object({
   JWT_REFRESH_TTL_DAYS: z.coerce.number().default(60),
   APPLE_CLIENT_IDS: csv,
   GOOGLE_CLIENT_IDS: csv,
+  /** Sign in with Apple key (token exchange and revocation on account deletion), see DEPLOY.md. */
+  APPLE_TEAM_ID: z.string().default(''),
+  APPLE_SIGNIN_KEY_ID: z.string().default(''),
+  /** Path of the .p8 key, or the PEM itself (`\n` escapes allowed). */
+  APPLE_SIGNIN_KEY: z.string().default(''),
+  /** 32 random bytes, base64: seals the Apple refresh tokens kept for revocation. */
+  TOKEN_ENC_KEY: z.string().default(''),
   CORS_ORIGINS: csv,
   PACING_PROFILE: z.enum(['production', 'demo']).default('production'),
   /** Login/refresh attempts per IP per minute (sign-in routes). */
@@ -91,6 +98,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('IAP_TEST_MODE is not allowed in production');
   if (c.NODE_ENV === 'production' && c.ADMIN_USERS.length && placeholder(c.ADMIN_JWT_SECRET))
     throw new Error('ADMIN_JWT_SECRET must be set in production');
+  if (c.APPLE_SIGNIN_KEY && (!c.TOKEN_ENC_KEY || !c.APPLE_TEAM_ID || !c.APPLE_SIGNIN_KEY_ID))
+    throw new Error('APPLE_SIGNIN_KEY needs APPLE_TEAM_ID, APPLE_SIGNIN_KEY_ID and TOKEN_ENC_KEY');
   return c;
 }
 

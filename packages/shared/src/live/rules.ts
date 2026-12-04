@@ -334,14 +334,14 @@ export const owns = (p: ProductDef, s: PerkState): boolean =>
   (p.kind === 'daily' && s.deal) ||
   (!!p.skin && s.skins.includes(p.skin));
 
-export const vipPtsOf = (p: ProductDef): number => Math.round(p.idr * SHOP.vipPerIdr);
+export const vipPtsOf = (p: ProductDef): number => Math.round(p.cents * SHOP.vipPerCent);
 
 /** Grant a validated store purchase. Always grants something: a duplicate becomes gems. */
 export function applyPurchase(p: ProductDef, s: PerkState, now: number, bannerHero: string): PurchaseOutcome {
   const perks: PerkState = { ...s, firstTopUp: s.firstTopUp === 0 ? 1 : s.firstTopUp };
   const vipPts = vipPtsOf(p);
   if (owns(p, s)) {
-    const g = Math.round(p.idr * SHOP.duplicateGemsPerIdr);
+    const g = Math.round(p.cents * SHOP.duplicateGemsPerCent);
     return { reward: { g }, perks, vipPts, duplicateGems: g, skin: null, boosts: {} };
   }
   const { shb, ...rest } = p.reward;

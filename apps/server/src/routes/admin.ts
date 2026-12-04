@@ -56,7 +56,7 @@ export interface KpiDay {
   day: string;
   dau: number;
   installs: number;
-  revenueIdr: number;
+  revenueCents: number;
   payers: number;
   purchases: number;
   /** Share of that day's installs back the next day / a week / a month later (null: not yet). */
@@ -133,7 +133,7 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
           (SELECT count(DISTINCT e."playerId") FROM "AnalyticsEvent" e
             WHERE e.name = 'day_active' AND e.at >= d AND e.at < d + interval '1 day') AS dau,
           (SELECT count(*) FROM "Player" p WHERE p."createdAt" >= d AND p."createdAt" < d + interval '1 day') AS installs,
-          (SELECT coalesce(sum(x.idr), 0) FROM "Purchase" x WHERE x.status = 'granted' AND x.env = ANY(${envs})
+          (SELECT coalesce(sum(x.cents), 0) FROM "Purchase" x WHERE x.status = 'granted' AND x.env = ANY(${envs})
             AND x."createdAt" >= d AND x."createdAt" < d + interval '1 day') AS revenue,
           (SELECT count(DISTINCT x."playerId") FROM "Purchase" x WHERE x.status = 'granted' AND x.env = ANY(${envs})
             AND x."createdAt" >= d AND x."createdAt" < d + interval '1 day') AS payers,
@@ -150,7 +150,7 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
           day: new Date(d).toISOString().slice(0, 10),
           dau: Number(r.dau),
           installs: Number(r.installs),
-          revenueIdr: Number(r.revenue),
+          revenueCents: Number(r.revenue),
           payers: Number(r.payers),
           purchases: Number(r.purchases),
           d1: share(r.r1, r.c, 1, d),
@@ -158,16 +158,21 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
           d30: share(r.r30, r.c, 30, d),
         };
       });
-      const top = await ctx.db.$queryRaw<{ id: string; name: string; idr: bigint; n: bigint }[]>(Prisma.sql`
-        SELECT p.id::text AS id, p.name, sum(x.idr) AS idr, count(*) AS n
+      const top = await ctx.db.$queryRaw<{ id: string; name: string; cents: bigint; n: bigint }[]>(Prisma.sql`
+        SELECT p.id::text AS id, p.name, sum(x.cents) AS cents, count(*) AS n
         FROM "Purchase" x JOIN "Player" p ON p.id = x."playerId"
         WHERE x.status = 'granted' AND x.env = ANY(${envs})
-        GROUP BY p.id, p.name ORDER BY idr DESC LIMIT 10`);
+        GROUP BY p.id, p.name ORDER BY cents DESC LIMIT 10`);
       const quests = await ctx.db.$queryRaw<{ idx: number; n: bigint }[]>(Prisma.sql`
         SELECT idx, count(*) AS n FROM "QuestProgress" GROUP BY idx ORDER BY idx`);
       return {
         days,
-        topSpenders: top.map((t) => ({ id: t.id, name: t.name, idr: Number(t.idr), purchases: Number(t.n) })),
+        topSpenders: top.map((t) => ({
+          id: t.id,
+          name: t.name,
+          cents: Number(t.cents),
+          purchases: Number(t.n),
+        })),
         questFunnel: quests.map((x) => ({ idx: x.idx, players: Number(x.n) })),
       };
     });
@@ -472,7 +477,7 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
           storeTxId: true,
           productId: true,
           env: true,
-          idr: true,
+          cents: true,
           vipPts: true,
           status: true,
           createdAt: true,

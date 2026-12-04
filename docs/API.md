@@ -501,7 +501,7 @@ the proof with the store before it grants anything:
 One `Purchase` row per store transaction (`platform` + `storeTxId`) makes the grant idempotent: a
 retry, a second device or a restore replays the first result with `replay: true`. A product
 already owned (Welcome Pack, Second Builder, this season's Pass) is never lost: its reference price
-comes back as gems at the Chest of Gems rate (`duplicateGems`). VIP points: 1 per IDR 100 of the
+comes back as gems at 2 a US cent (`duplicateGems`). VIP points: 1 per US cent of the
 reference price, so every country earns the same. The first purchase makes the first top-up gift
 claimable. A refund takes back the VIP points, the perk (Monthly Card: its 30 days) and the gems
 granted, as far as the balance allows; the rest is written to the audit (`gemsShort`).
@@ -595,7 +595,7 @@ row (`admin`, `action`, `target`, `params`).
 | GET    | `/admin/audit`               | `?limit=1..200`                                                     | `{ actions[] }`, newest first.                                                                                                                                                                                                                                                         |
 
 Retention `dN` is the share of that day's installs with a `day_active` event N days later; it is
-null until that day has passed. Revenue sums the reference IDR prices of granted purchases
+null until that day has passed. Revenue sums the reference USD prices (in cents, `revenueCents`) of granted purchases
 (`env = production`, plus `sandbox` and `test` with `sandbox=true`). Errors: `admin_token_invalid`
 (401), `player_not_found` (404), `bad_request` (400).
 

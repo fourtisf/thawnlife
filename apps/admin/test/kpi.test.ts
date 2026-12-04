@@ -5,7 +5,7 @@ const day = (day: string, o: Partial<KpiDay> = {}): KpiDay => ({
   day,
   dau: 0,
   installs: 0,
-  revenueIdr: 0,
+  revenueCents: 0,
   payers: 0,
   purchases: 0,
   d1: null,
@@ -17,8 +17,8 @@ const day = (day: string, o: Partial<KpiDay> = {}): KpiDay => ({
 describe('kpi summary', () => {
   it('reads yesterday, sums the window and weights retention by installs', () => {
     const s = summarize([
-      day('2031-06-12', { dau: 5, revenueIdr: 15_000, payers: 1 }),
-      day('2031-06-11', { dau: 40, installs: 10, revenueIdr: 79_000, payers: 2, d1: 0.5 }),
+      day('2031-06-12', { dau: 5, revenueCents: 15_000, payers: 1 }),
+      day('2031-06-11', { dau: 40, installs: 10, revenueCents: 79_000, payers: 2, d1: 0.5 }),
       day('2031-06-10', { dau: 50, installs: 30, d1: 0.3, d7: 0.1 }),
     ]);
     expect(s.dau).toBe(40);

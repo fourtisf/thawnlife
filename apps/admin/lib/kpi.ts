@@ -4,7 +4,7 @@ export interface KpiDay {
   day: string;
   dau: number;
   installs: number;
-  revenueIdr: number;
+  revenueCents: number;
   payers: number;
   purchases: number;
   d1: number | null;
@@ -14,7 +14,7 @@ export interface KpiDay {
 
 export interface KpiBody {
   days: KpiDay[];
-  topSpenders: { id: string; name: string; idr: number; purchases: number }[];
+  topSpenders: { id: string; name: string; cents: number; purchases: number }[];
   questFunnel: { idx: number; players: number }[];
 }
 
@@ -49,14 +49,14 @@ const weighted = (days: KpiDay[], k: 'd1' | 'd7' | 'd30'): number | null => {
 /** `days` newest first, as the API answers; the first row is today (still running). */
 export function summarize(days: KpiDay[]): Summary {
   const done = days.slice(1);
-  const sum = (k: 'dau' | 'revenueIdr' | 'payers' | 'installs') => days.reduce((s, d) => s + d[k], 0);
+  const sum = (k: 'dau' | 'revenueCents' | 'payers' | 'installs') => days.reduce((s, d) => s + d[k], 0);
   const dau = sum('dau');
   return {
     dau: done[0]?.dau ?? days[0]?.dau ?? 0,
     dauPrev: done[1]?.dau ?? null,
-    revenue: sum('revenueIdr'),
+    revenue: sum('revenueCents'),
     installs: sum('installs'),
-    arpdau: dau ? sum('revenueIdr') / dau : null,
+    arpdau: dau ? sum('revenueCents') / dau : null,
     conversion: dau ? sum('payers') / dau : null,
     d1: weighted(days, 'd1'),
     d7: weighted(days, 'd7'),

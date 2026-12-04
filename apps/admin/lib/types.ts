@@ -19,7 +19,7 @@ export interface PurchaseRow {
   storeTxId: string;
   productId: string;
   env: string;
-  idr: number;
+  cents: number;
   vipPts: number;
   status: string;
   createdAt: string;

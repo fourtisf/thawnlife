@@ -3,7 +3,7 @@ import { Note } from '../../../../components/Note';
 import { RewardFields } from '../../../../components/RewardFields';
 import { banPlayer, deleteAccount, mailPlayer, renamePlayer } from '../../../../lib/actions';
 import { ApiError, api } from '../../../../lib/api';
-import { fmtInt, fmtTime } from '../../../../lib/format';
+import { fmtInt, fmtTime, fmtUsd } from '../../../../lib/format';
 import type { PlayerDetail } from '../../../../lib/types';
 
 const json = (v: unknown) => {
@@ -193,7 +193,7 @@ export default async function Player({
               <th>Product</th>
               <th>Store</th>
               <th>Env</th>
-              <th className="num">IDR</th>
+              <th className="num">USD</th>
               <th>Status</th>
               <th>Transaction</th>
             </tr>
@@ -205,7 +205,7 @@ export default async function Player({
                 <td>{x.productId}</td>
                 <td>{x.platform}</td>
                 <td>{x.env}</td>
-                <td className="num">{fmtInt(x.idr)}</td>
+                <td className="num">{fmtUsd(x.cents)}</td>
                 <td>{x.status === 'refunded' ? <span className="tag bad">refunded</span> : x.status}</td>
                 <td className="muted">{x.storeTxId}</td>
               </tr>

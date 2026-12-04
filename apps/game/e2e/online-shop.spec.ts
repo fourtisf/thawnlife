@@ -71,30 +71,30 @@ test('online shop: a test-receipt gem pack granted once, then the First Top-Up G
   await page.locator('#btnShop').click();
   await expect(sheet(page).locator('#shopScreen')).toBeVisible();
   await expect(sheet(page)).toContainText('Test store');
-  const buy = sheet(page).locator('[data-buy="gems160"]');
+  const buy = sheet(page).locator('[data-buy="gems500"]');
   await expect(buy).toBeEnabled({ timeout: 15_000 });
   await buy.click();
-  await expect.poll(() => thaw(page, (t) => t.city.gems), { timeout: 30_000 }).toBe(g0 + 160);
-  expect(await thaw(page, (t) => t.city.vipPts)).toBe(150);
+  await expect.poll(() => thaw(page, (t) => t.city.gems), { timeout: 30_000 }).toBe(g0 + 500);
+  expect(await thaw(page, (t) => t.city.vipPts)).toBe(299);
   // the store transaction was finished after the grant
   const receipts = await thaw(page, (t) => t.iap?.finished ?? []);
   expect(receipts).toHaveLength(1);
   expect(receipts[0]).toMatch(/^test:/);
-  await expect(page.locator('.toast')).toContainText(['+150']);
+  await expect(page.locator('.toast')).toContainText(['+299']);
 
   // the same receipt again: a replay, nothing more is granted
   const again = await W(page)(
     (receipt) =>
       (window as unknown as { THAW: Thaw }).THAW.session.request<Purchase>('/iap/validate', {
         platform: 'apple',
-        sku: 'thawline.gems160',
+        sku: 'thawline.gems500',
         receipt,
       }),
     receipts[0]!,
   );
   expect(again.replay).toBe(true);
   await page.waitForTimeout(500);
-  expect(await thaw(page, (t) => t.city.gems)).toBe(g0 + 160);
+  expect(await thaw(page, (t) => t.city.gems)).toBe(g0 + 500);
 
   // the gift is unlocked: the strip and the 1ST TOP-UP button say so
   await expect.poll(() => thaw(page, (t) => t.city.live.firstTopUp)).toBe(1);
@@ -104,7 +104,7 @@ test('online shop: a test-receipt gem pack granted once, then the First Top-Up G
   await expect(sheet(page).locator('#fbScreen')).toBeVisible();
   await sheet(page).locator('#fbGo').click();
   await expect(sheet(page).locator('#fbScreen .pill2.good')).toBeVisible({ timeout: 30_000 });
-  await expect.poll(() => thaw(page, (t) => t.city.gems), { timeout: 30_000 }).toBe(g0 + 160 + 500);
+  await expect.poll(() => thaw(page, (t) => t.city.gems), { timeout: 30_000 }).toBe(g0 + 500 + 500);
   expect(await thaw(page, (t) => t.city.army.skins.includes('ember'))).toBe(true);
   expect(await thaw(page, (t) => !!t.city.army.pets.hound)).toBe(true);
   await close(page);

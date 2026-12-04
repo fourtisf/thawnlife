@@ -56,7 +56,11 @@ test('daily local: tasks, a chest, the sign-in, the Events row and an achievemen
   await expect(sheet(page).locator('[data-dt="day"]')).toHaveClass(/on/);
   const chop = sheet(page).locator('[data-tk="chop"]');
   await expect(chop).toBeEnabled();
-  await expect(sheet(page).locator('[data-tk="feed"]')).toBeDisabled();
+  // a task still to do has no CLAIM: it says what to do, and GO takes you there
+  await expect(sheet(page).locator('[data-tk="feed"]')).toHaveCount(0);
+  await expect(sheet(page).locator('[data-go="feed"]')).toBeVisible();
+  await expect(sheet(page).locator('.tk-how li')).toHaveCount(3);
+  await expect(sheet(page).locator('.tk-chests .tk-chest')).toHaveCount(5);
   await chop.click();
   await expect(chop).toHaveCount(0);
   await sheet(page).locator('[data-tk="mine"]').click();
@@ -65,11 +69,11 @@ test('daily local: tasks, a chest, the sign-in, the Events row and an achievemen
 
   // 20 points open today's first chest; the second needs more
   const wood = await thaw(page, (t) => t.city.wood);
-  await expect(sheet(page).locator('[data-ch="day:0"]')).toHaveClass(/ready/);
-  await sheet(page).locator('[data-ch="day:0"]').click();
-  await expect(sheet(page).locator('[data-ch="day:0"]')).toHaveClass(/got/);
+  await expect(sheet(page).locator('.actv [data-ch="day:0"]')).toHaveClass(/ready/);
+  await sheet(page).locator('.actv [data-ch="day:0"]').click();
+  await expect(sheet(page).locator('.actv [data-ch="day:0"]')).toHaveClass(/got/);
   expect(await thaw(page, (t) => t.city.wood)).toBeGreaterThan(wood);
-  await sheet(page).locator('[data-ch="day:1"]').click();
+  await sheet(page).locator('.actv [data-ch="day:1"]').click();
   await expect(page.locator('#toasts')).toContainText('40');
 
   // the week counts the same points
@@ -77,6 +81,13 @@ test('daily local: tasks, a chest, the sign-in, the Events row and an achievemen
   await expect(sheet(page).locator('.tk-pts')).toHaveText('20');
 
   await expect(sheet(page).locator('[data-dt="sign"]')).toHaveText('SIGN-IN · 1');
+  await sheet(page).locator('[data-dt="day"]').click();
+  await expect(sheet(page).locator('.li.tk.todo', { hasText: 'Train troops' })).toContainText(
+    'Open the Camp and train troops',
+  );
+  await sheet(page).locator('[data-go="train"]').click();
+  await expect(sheet(page).locator('#dailyScreen')).toHaveCount(0);
+  await expect(sheet(page)).toContainText('Troops');
   await close(page);
 
   // Events: the sign-in row's CLAIM opens 7-Day Rewards

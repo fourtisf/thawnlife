@@ -141,48 +141,48 @@ describe('KPIs', () => {
     await h.advance(DAY);
     await a.get('/me/sync');
     expect(await h.db.analyticsEvent.count({ where: { playerId: a.playerId, name: 'day_active' } })).toBe(2);
-    const sale = (g: G, idr: number, env: string) =>
+    const sale = (g: G, cents: number, env: string) =>
       h.db.purchase.create({
         data: {
           playerId: g.playerId,
           platform: 'apple',
           storeTxId: 'kpi-' + randomUUID(),
-          sku: 'thawline.gems980',
-          productId: 'gems980',
+          sku: 'thawline.gems1000',
+          productId: 'gems1000',
           env,
-          idr,
-          vipPts: idr / 100,
+          cents,
+          vipPts: cents,
           result: {},
           store: {},
           createdAt: day(1),
         },
       });
-    await sale(a, 4_000_000, 'production');
-    await sale(a, 79_000, 'production');
-    await sale(b, 15_000, 'sandbox');
+    await sale(a, 9_999, 'production');
+    await sale(a, 499, 'production');
+    await sale(b, 299, 'sandbox');
     await h.advance(DAY);
     admin = (await h.call('POST', '/admin/login', undefined, { name: 'ops', password: PASSWORD })).body.token;
 
     const k = (await ops().get('/admin/kpi?days=3')).body;
     expect(k.days.map((d: { day: string }) => d.day)).toEqual(['2031-06-12', '2031-06-11', '2031-06-10']);
     const [d2, d1, d0] = k.days;
-    expect(d0).toMatchObject({ dau: 2, installs: 2, revenueIdr: 0, d1: 0.5, d7: null, d30: null });
+    expect(d0).toMatchObject({ dau: 2, installs: 2, revenueCents: 0, d1: 0.5, d7: null, d30: null });
     expect(d1).toMatchObject({
       dau: 1,
       installs: 0,
-      revenueIdr: 4_079_000,
+      revenueCents: 10_498,
       payers: 1,
       purchases: 2,
       d1: null,
     });
-    expect(d2).toMatchObject({ dau: 0, revenueIdr: 0 });
-    expect(k.topSpenders[0]).toMatchObject({ id: a.playerId, idr: 4_079_000, purchases: 2 });
+    expect(d2).toMatchObject({ dau: 0, revenueCents: 0 });
+    expect(k.topSpenders[0]).toMatchObject({ id: a.playerId, cents: 10_498, purchases: 2 });
     expect(k.topSpenders.some((t: { id: string }) => t.id === b.playerId)).toBe(false);
     expect(Array.isArray(k.questFunnel)).toBe(true);
 
     // store testers count only when asked
     const all = (await ops().get('/admin/kpi?days=3&sandbox=true')).body;
-    expect(all.days[1]).toMatchObject({ revenueIdr: 4_094_000, payers: 2, purchases: 3 });
+    expect(all.days[1]).toMatchObject({ revenueCents: 10_797, payers: 2, purchases: 3 });
     expect((await ops().get('/admin/kpi?days=0')).status).toBe(400);
   });
 });
@@ -202,7 +202,7 @@ describe('players', () => {
 
     await g.post('/iap/validate', {
       platform: 'apple',
-      sku: 'thawline.gems160',
+      sku: 'thawline.gems500',
       receipt: 'test:adm-' + randomUUID(),
     });
     const d = (await ops().get('/admin/players/' + g.playerId)).body;

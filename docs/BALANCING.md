@@ -264,11 +264,15 @@ Numbers live in `packages/content/src/shop.ts` (`PRODUCTS`, `SHOP`, `PASS`), `li
 `FESTIVAL`, `WHEEL`, `PUSH`, `ANALYTICS`), GAME_DATA `economy` and the pacing profiles
 (`offerShowSec`, `offerCooldownSec`).
 
-- **Prices.** Reference prices in IDR from GAME_DATA `shopPacksIDR` and the offers; each store sets
-  local prices from its own tiers. VIP points: 1 per IDR 100 of the reference price (Welcome Pack
-  150, Chest of Gems 790). VIP levels at 100 / 300 / 700 / 1500 / 3000 / 6000.
-- **Duplicates.** Something owned bought again becomes gems at 980 / IDR 79,000 (Welcome Pack →
-  186 gems).
+- **Prices.** Reference prices in US dollars (`cents` in `PRODUCTS`, cheapest $2.99; GAME_DATA's
+  `shopPacksIDR` is no longer used); each store sets local prices from its own tiers. VIP points: 1
+  per US cent of the reference price (Welcome Pack 299, Pouch of Gems 499). VIP levels at 100 / 300
+  / 700 / 1500 / 3000 / 6000.
+- **Gem packs.** 170 gems a dollar plus a bonus that grows with the pack: $2.99 → 500, $4.99 →
+  1,000 (+150), $9.99 → 2,100 (+400, most popular), $19.99 → 4,500 (+1,100), $49.99 → 12,000
+  (+3,500), $99.99 → 26,000 (+9,000, best value).
+- **Duplicates.** Something owned bought again becomes gems at 2 a US cent (Welcome Pack → 598
+  gems).
 - **Monthly Card.** 300 gems at once and production ×1.5 for 30 days; a second card adds 30 days.
 - **First top-up.** 500 gems, 80 alloy, 2 one-hour speed-ups, 20 pet food, the Ember Lord outfit
   (+5% troop attack) and the Ember Hound.

@@ -203,7 +203,7 @@ Categories: Reports, System, Alliance. Attachments can be claimed one at a time 
 - **Packs** (prototype prices in IDR, see `economy.shopPacksIDR`): Chief's Welcome Pack (one-time), Monthly Card (+300 gems, production ×1.5), Frost Pass Premium, Second Builder (permanent), Speed-up Bundle, Hero Growth, gem tiers 160/980/4000, Coal Crate.
 - **First top-up gift**: any purchase unlocks Ember Lord + Ember Hound + 500 gems + 80 alloy + 2 × 1 h speed-ups + 20 pet food.
 - **Triggered offers** (`economy.offers`): out of coal, builder busy, no gems, and others, each with a countdown.
-- **VIP**: thresholds `[0,100,300,700,1500,3000,6000]` points; 1 point per IDR 100 spent. Perks are in `economy.vipPerks`.
+- **VIP**: thresholds `[0,100,300,700,1500,3000,6000]` points; 1 point per US cent of the reference price (USD, cheapest $2.99). Perks are in `economy.vipPerks`.
 - Gem sinks: speed-ups, gacha, Peace Shield, bait, pet adoption, skins, wheel spins, gear ascension.
 - **All purchases in production go through Apple and Google IAP.** Grant items only after server-side receipt validation (idempotent by transaction ID).
 

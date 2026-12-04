@@ -53,13 +53,15 @@ test('shop local: catalogue with buying off and why, first top-up gift, VIP', as
   await expect(sheet(page).locator('#shopScreen')).toBeVisible();
   await expect(sheet(page)).toContainText('Welcome Pack');
   await expect(sheet(page)).toContainText('Monthly Card');
-  await expect(sheet(page)).toContainText('Rp 15.000');
+  await expect(sheet(page)).toContainText('$2.99');
+  await expect(sheet(page).locator('.gem-card')).toHaveCount(6);
+  await expect(sheet(page).locator('[data-buy="gems26000"]')).toContainText('BEST VALUE');
   // every buy button is off, and the note says purchases need the app and the server
   const buys = sheet(page).locator('[data-buy]');
   expect(await buys.count()).toBeGreaterThanOrEqual(10);
   for (const b of await buys.all()) await expect(b).toBeDisabled();
   await expect(sheet(page).locator('#shopNote')).toContainText('THAWLINE app');
-  await sheet(page).locator('[data-buy="gems160"]').click({ force: true });
+  await sheet(page).locator('[data-buy="gems500"]').click({ force: true });
   expect(await thaw(page, (t) => t.city.gems)).toBe(gems);
 
   // the strip opens the First Top-Up Gift
@@ -258,7 +260,7 @@ test('test shop (?testshop, the offline test APK): products bought free, kept in
     first: t.city.live.firstTopUp,
     items: t.city.army.items,
   }));
-  expect(after.gems).toBe(gems + 120 + 1000);
+  expect(after.gems).toBe(gems + 500 + 1000);
   expect(after.first).toBe(1);
   expect(after.items).toMatchObject({ horn: 1, ward: 1, fury: 6, banner: 2 });
   // the purchases live in this device's save

@@ -8,6 +8,7 @@ import {
   BUNDLE_IDS,
   FUND,
   GAME_DATA,
+  GEM_PACK_IDS,
   HALL,
   PASS,
   PRODUCTS,
@@ -42,13 +43,13 @@ const DAY = 86_400_000;
 
 // ------------------------------------------------------------------ prices and names
 
-/** The reference price as the prototype showed it: `Rp 15.000`. */
-export const fmtIdr = (n: number): string =>
-  t('shop.price', { n: String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') });
+/** The reference price in US cents as dollars: `$2.99`, `$99.99`. */
+export const fmtUsd = (cents: number): string =>
+  t('shop.price', { n: (Math.round(cents) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',') });
 
-/** The store's localized price when known, else the reference price. */
+/** The store's localized price when known (the apps), else the reference price in dollars. */
 export const priceOf = (id: ProductId, store: (id: ProductId) => string | null): string =>
-  store(id) ?? fmtIdr(productOf(id)?.idr ?? 0);
+  store(id) ?? fmtUsd(productOf(id)?.cents ?? 0);
 
 export const productName = (id: ProductId): string =>
   tk('shop.' + (id.startsWith('offer.') ? id : 'product.' + id));
@@ -90,11 +91,28 @@ export interface ShopCardView {
   disabled: boolean;
 }
 
+/** A gem pack tile: the gems, the bonus inside them and the ribbon. */
+export interface GemCardView {
+  id: ProductId;
+  /** 1 (cheapest) to 6: the size of the gem pile. */
+  tier: number;
+  title: string;
+  gems: string;
+  /** `+150 bonus`, null for the smallest pack. */
+  bonus: string | null;
+  /** `+18% more`, null for the smallest pack. */
+  more: string | null;
+  tag: { kind: 'popular' | 'best'; text: string } | null;
+  btn: string;
+  disabled: boolean;
+}
+
 export interface ShopView {
   kicker: string;
   /** Why the buy buttons are off (null: they work). */
   block: string | null;
   starter: ShopCardView;
+  gems: GemCardView[];
   grid: ShopCardView[];
   offer: OfferView | null;
 }
@@ -108,18 +126,7 @@ export interface ShopViewOptions {
   offer: ActiveOffer | null;
 }
 
-const GRID: readonly ProductId[] = [
-  'monthly',
-  'pass',
-  'builder',
-  'speed',
-  'growth',
-  'gems160',
-  'gems980',
-  'gems4000',
-  'coal',
-  'warchest',
-];
+const GRID: readonly ProductId[] = ['monthly', 'pass', 'builder', 'speed', 'growth', 'coal', 'warchest'];
 
 export function blockText(b: BuyBlock): string | null {
   return b === 'app' ? t('shop.needApp') : b === 'offline' ? t('shop.needOnline') : null;
@@ -146,8 +153,29 @@ export function shopView(b: ShopBody, o: ShopViewOptions): ShopView {
     kicker: t('shop.kicker', { lv: b.vip.lv }),
     block: blockText(o.block),
     starter: card('starter'),
+    gems: GEM_PACK_IDS.map((id, i) => gemCard(id, i + 1, priceOf(id, o.price), off)),
     grid: GRID.map(card),
     offer: o.offer ? offerView(o.offer, o.now, o.bannerHero, o.price, o.block) : null,
+  };
+}
+
+/** Every digit: 26,000 (a gem count is the point of the tile). */
+const fullN = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+function gemCard(id: ProductId, tier: number, price: string, off: boolean): GemCardView {
+  const p = productOf(id)!;
+  const g = p.reward.g ?? 0;
+  const bonus = p.bonus ?? 0;
+  return {
+    id,
+    tier,
+    title: productName(id),
+    gems: fullN(g),
+    bonus: bonus ? t('shop.gems.bonus', { n: fullN(bonus) }) : null,
+    more: bonus ? t('shop.gems.more', { p: Math.round((bonus / (g - bonus)) * 100) }) : null,
+    tag: p.tag ? { kind: p.tag, text: t(p.tag === 'best' ? 'shop.gems.best' : 'shop.gems.popular') } : null,
+    btn: price,
+    disabled: off,
   };
 }
 

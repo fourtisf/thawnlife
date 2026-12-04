@@ -195,7 +195,7 @@ export function localShopBody(c: City): ShopBody {
       id: p.id,
       kind: p.kind,
       sku: storeIdOf(p.id),
-      idr: p.idr,
+      cents: p.cents,
       reward: p.reward,
       owned: owns(p, s),
     })),

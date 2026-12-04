@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { api } from '../../../lib/api';
-import { fmtInt, fmtTime } from '../../../lib/format';
+import { fmtTime, fmtUsd } from '../../../lib/format';
 import type { PurchaseRow } from '../../../lib/types';
 
 export default async function Purchases() {
@@ -17,7 +17,7 @@ export default async function Purchases() {
               <th>Product</th>
               <th>Store</th>
               <th>Env</th>
-              <th className="num">IDR</th>
+              <th className="num">USD</th>
               <th>Status</th>
               <th>Finished</th>
             </tr>
@@ -32,7 +32,7 @@ export default async function Purchases() {
                 <td>{x.productId}</td>
                 <td>{x.platform}</td>
                 <td>{x.env}</td>
-                <td className="num">{fmtInt(x.idr)}</td>
+                <td className="num">{fmtUsd(x.cents)}</td>
                 <td>{x.status === 'refunded' ? <span className="tag bad">refunded</span> : x.status}</td>
                 <td>{x.platform === 'google' ? fmtTime(x.finishedAt) : '–'}</td>
               </tr>

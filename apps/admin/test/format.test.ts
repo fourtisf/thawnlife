@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { fmtCompact, fmtDay, fmtIdr, fmtPct, fmtTime, niceTicks } from '../lib/format';
+import { fmtCompact, fmtDay, fmtUsd, fmtPct, fmtTime, niceTicks } from '../lib/format';
 
 describe('format', () => {
   it('writes numbers in full below 10,000 and compact above', () => {
     expect(fmtCompact(1284)).toBe('1,284');
     expect(fmtCompact(12_900)).toBe('12.9K');
-    expect(fmtIdr(4_079_000)).toBe('IDR 4.1M');
+    expect(fmtUsd(4_079_000)).toBe('$40.8K');
+    expect(fmtUsd(10_498)).toBe('$104.98');
+    expect(fmtUsd(299)).toBe('$2.99');
     expect(fmtPct(0.5)).toBe('50.0%');
     expect(fmtPct(null)).toBe('–');
     expect(fmtDay('2031-06-12')).toBe('Jun 12');

@@ -15,6 +15,7 @@ import {
   productName,
   shopView,
   vipView,
+  type GemCardView,
   type ShopCardView,
 } from '../shop-model';
 import { lootHtml, tk } from '../world-model';
@@ -71,6 +72,81 @@ function cardHtml(v: ShopCardView, busy: boolean): string {
   return `<div class="card"><h4>${title}</h4><div class="d">${esc(v.desc)}</div><button class="btn ${v.disabled ? 'ghost' : 'ice'}" data-buy="${esc(v.id)}" ${off ? 'disabled' : ''}>${esc(v.btn)}</button></div>`;
 }
 
+/** Gem piles, back row first: [x, y, width] in a 120×80 box, one more row per tier. */
+const PILES: readonly (readonly [number, number, number])[][] = [
+  [[60, 42, 44]],
+  [
+    [46, 46, 34],
+    [74, 40, 40],
+  ],
+  [
+    [60, 30, 32],
+    [40, 50, 34],
+    [80, 50, 34],
+  ],
+  [
+    [47, 30, 30],
+    [73, 30, 30],
+    [33, 52, 32],
+    [60, 52, 34],
+    [87, 52, 32],
+  ],
+  [
+    [60, 18, 28],
+    [44, 36, 30],
+    [76, 36, 30],
+    [28, 56, 30],
+    [60, 56, 34],
+    [92, 56, 30],
+  ],
+  [
+    [60, 12, 24],
+    [44, 28, 26],
+    [76, 28, 26],
+    [28, 46, 28],
+    [60, 46, 30],
+    [92, 46, 28],
+    [16, 64, 24],
+    [44, 64, 28],
+    [76, 64, 28],
+    [104, 64, 24],
+  ],
+];
+
+/** One faceted gem (24×20), drawn by the pile art through `<use>`. */
+const GEM_DEFS =
+  '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gemFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f8ff"/><stop offset=".45" stop-color="#58cdf7"/><stop offset="1" stop-color="#1767c4"/></linearGradient><symbol id="gemOne" viewBox="0 0 24 20"><path d="M6 1h12l5 6-11 12L1 7z" fill="url(#gemFill)"/><path d="M6 1h12l-3 6H9z" fill="#fff" opacity=".42"/><path d="M1 7h22M9 7l3 12 3-12M6 1l3 6 3-6 3 6 3-6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".7" stroke-linejoin="round"/></symbol></defs></svg>';
+
+const SPARK = (x: number, y: number, r: number): string =>
+  `<path d="M${x} ${y - r}l${r * 0.28} ${r * 0.72} ${r * 0.72} ${r * 0.28}-${r * 0.72} ${r * 0.28}-${r * 0.28} ${r * 0.72}-${r * 0.28}-${r * 0.72}-${r * 0.72}-${r * 0.28} ${r * 0.72}-${r * 0.28}z" fill="#fff"/>`;
+
+function gemArt(tier: number): string {
+  const pile = PILES[Math.min(PILES.length, Math.max(1, tier)) - 1]!;
+  const gems = pile
+    .map(([x, y, w]) => {
+      const h = (w * 20) / 24;
+      return `<use href="#gemOne" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}"/>`;
+    })
+    .join('');
+  const sparks = tier >= 4 ? SPARK(18, 18, 6) + SPARK(102, 22, 5) + (tier >= 6 ? SPARK(98, 6, 4) : '') : '';
+  return `<svg class="gem-art" viewBox="0 0 120 80" aria-hidden="true">${gems}${sparks}</svg>`;
+}
+
+/** The gem packs, front and centre: a pile that grows with the pack, the bonus and a ribbon. */
+function gemsHtml(cards: GemCardView[], busy: boolean): string {
+  const tiles = cards
+    .map((g) => {
+      const tag = g.tag ? `<span class="gem-tag ${g.tag.kind}">${esc(g.tag.text)}</span>` : '';
+      const more = g.more ? `<span class="gem-more">${esc(g.more)}</span>` : '';
+      const bonus = g.bonus
+        ? `<span class="gem-bonus">${esc(g.bonus)}</span>`
+        : '<span class="gem-bonus none"></span>';
+      return `<button class="gem-card t${g.tier}${g.tag ? ' ' + g.tag.kind : ''}" data-buy="${esc(g.id)}" ${g.disabled || busy ? 'disabled' : ''}>${tag}${more}${gemArt(g.tier)}<b class="gem-n">${esc(g.gems)}</b><span class="gem-name">${esc(g.title)}</span>${bonus}<span class="gem-price">${esc(g.btn)}</span></button>`;
+    })
+    .join('');
+  return `<section class="gem-shop">${GEM_DEFS}<div class="gem-head">${ic('gem')}<div><h3>${esc(t('shop.gems.title'))}</h3><p>${esc(t('shop.gems.sub'))}</p></div></div><div class="gem-grid">${tiles}</div></section>`;
+}
+
 const offerItems = (items: [string, string][]): string =>
   items.map(([icon, s]) => `<span class="it">${icon ? ic(icon) + ' ' : ''}${esc(s)}</span>`).join('');
 
@@ -118,7 +194,7 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
     const head = `<div id="shopScreen"><div class="m-kicker">${esc(v.kicker)}</div><h2>${esc(t('shop.title'))}</h2><div class="tabs">${tabs}</div>`;
     if (shopUi.tab === 'items') return `${head}${itemsTab(h)}</div>`;
     const busy = h.shop.busy;
-    return `${head}<p class="sub">${esc(t('shop.sub'))}</p>${note}${fb}${offer}${dealHtml(h, body, busy)}${starter}${fundHtml(h, body, busy)}${bundlesHtml(h, body, busy)}
+    return `${head}<p class="sub">${esc(t('shop.sub'))}</p>${note}${fb}${gemsHtml(v.gems, busy)}${offer}${dealHtml(h, body, busy)}${starter}${fundHtml(h, body, busy)}${bundlesHtml(h, body, busy)}
       <div class="grid3">${v.grid.map((g) => cardHtml(g, h.shop.busy)).join('')}</div>
       <div class="note">${esc(t('shop.vipNote'))}</div>${restore}</div>`;
   };

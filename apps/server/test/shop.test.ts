@@ -53,9 +53,9 @@ describe('shop', () => {
     const g = await h.guest();
     const s = (await g.get('/shop')).body;
     expect(s.products.map((p: { id: string }) => p.id)).toEqual(PRODUCTS.map((p) => p.id));
-    expect(s.products.find((p: { id: string }) => p.id === 'gems980')).toMatchObject({
-      sku: 'thawline.gems980',
-      idr: 79000,
+    expect(s.products.find((p: { id: string }) => p.id === 'gems1000')).toMatchObject({
+      sku: 'thawline.gems1000',
+      cents: 499,
       owned: false,
     });
     expect(s.vip).toEqual({ pts: 0, lv: 0, next: 100 });
@@ -72,25 +72,25 @@ describe('purchases', () => {
     const g = await h.guest();
     const gems0 = (await g.get('/me/sync')).body.player.gems;
     const tx = 'tx-' + randomUUID();
-    const r = await buy(g, 'gems980', tx);
+    const r = await buy(g, 'gems1000', tx);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body.result).toMatchObject({
-      product: 'gems980',
-      reward: { g: 980 },
-      vipPts: 790,
-      vip: 3,
+      product: 'gems1000',
+      reward: { g: 1000 },
+      vipPts: 499,
+      vip: 2,
       firstTopUp: 1,
       replay: false,
     });
-    expect(r.body.state.player.gems).toBe(gems0 + 980);
+    expect(r.body.state.player.gems).toBe(gems0 + 1000);
     expect(r.body.state.live.firstTopUp).toBe(1);
     // a retry (or a restore) replays without granting again
-    const again = await buy(g, 'gems980', tx);
-    expect(again.body.result).toMatchObject({ product: 'gems980', replay: true });
-    expect(again.body.state.player.gems).toBe(gems0 + 980);
+    const again = await buy(g, 'gems1000', tx);
+    expect(again.body.result).toMatchObject({ product: 'gems1000', replay: true });
+    expect(again.body.state.player.gems).toBe(gems0 + 1000);
     // another account can't use the same transaction
     const other = await h.guest();
-    const used = await buy(other, 'gems980', tx);
+    const used = await buy(other, 'gems1000', tx);
     expect([used.status, used.body.error]).toEqual([409, 'receipt_used']);
     // the row, the audit and the analytics event
     const row = await h.db.purchase.findUniqueOrThrow({
@@ -98,9 +98,9 @@ describe('purchases', () => {
     });
     expect(row).toMatchObject({
       playerId: g.playerId,
-      productId: 'gems980',
+      productId: 'gems1000',
       env: 'test',
-      idr: 79000,
+      cents: 499,
       status: 'granted',
     });
     expect(row.finishedAt).not.toBeNull();
@@ -117,12 +117,12 @@ describe('purchases', () => {
         .error,
     ).toBe('unknown_product');
     expect(
-      (await g.post('/iap/validate', { platform: 'apple', sku: 'thawline.gems160', receipt: 'test:bad id!' }))
+      (await g.post('/iap/validate', { platform: 'apple', sku: 'thawline.gems500', receipt: 'test:bad id!' }))
         .body.error,
     ).toBe('receipt_invalid');
     // a production server never takes test receipts
     const prod = iapFromConfig(loadConfig({ NODE_ENV: 'test', IAP_TEST_MODE: '0' }));
-    await expect(prod.verify('apple', 'thawline.gems160', 'test:abc')).rejects.toMatchObject({
+    await expect(prod.verify('apple', 'thawline.gems500', 'test:abc')).rejects.toMatchObject({
       code: 'receipt_invalid',
     });
     expect(() =>
@@ -139,26 +139,26 @@ describe('purchases', () => {
     const other = await h.guest();
     const apple = await g.post('/iap/validate', {
       platform: 'apple',
-      sku: 'thawline.gems160',
+      sku: 'thawline.gems500',
       receipt: `test:acct-${randomUUID()}#${other.playerId.toUpperCase()}`,
     });
     expect([apple.status, apple.body.error]).toEqual([409, 'receipt_other_account']);
     const google = await g.post('/iap/validate', {
       platform: 'google',
-      sku: 'thawline.gems160',
+      sku: 'thawline.gems500',
       receipt: `test:acct-${randomUUID()}#${googleAccountOf(other.playerId)}`,
     });
     expect(google.body.error).toBe('receipt_other_account');
     // tied to this account: granted (Apple sends the UUID in capitals)
     const mine = await g.post('/iap/validate', {
       platform: 'apple',
-      sku: 'thawline.gems160',
+      sku: 'thawline.gems500',
       receipt: `test:acct-${randomUUID()}#${g.playerId.toUpperCase()}`,
     });
     expect(mine.status, JSON.stringify(mine.body)).toBe(200);
     const mineG = await g.post('/iap/validate', {
       platform: 'google',
-      sku: 'thawline.gems160',
+      sku: 'thawline.gems500',
       receipt: `test:acct-${randomUUID()}#${googleAccountOf(g.playerId)}`,
     });
     expect(mineG.status, JSON.stringify(mineG.body)).toBe(200);
@@ -168,11 +168,11 @@ describe('purchases', () => {
     const g = await h.guest();
     const s = await buy(g, 'starter');
     expect(s.body.state.perks.starter).toBe(true);
-    expect(s.body.result.reward).toEqual({ w: 500, c: 300, g: 300, s5: 5 });
+    expect(s.body.result.reward).toEqual({ w: 1500, c: 1000, g: 800, s5: 10 });
     const dup = await buy(g, 'starter');
     expect(dup.body.result).toMatchObject({
-      duplicateGems: Math.round(15000 * SHOP.duplicateGemsPerIdr),
-      reward: { g: 186 },
+      duplicateGems: Math.round(299 * SHOP.duplicateGemsPerCent),
+      reward: { g: 598 },
     });
     expect((await g.get('/shop')).body.products.find((p: { id: string }) => p.id === 'starter').owned).toBe(
       true,
@@ -186,14 +186,14 @@ describe('purchases', () => {
     const gr = await buy(g, 'growth');
     const hero = bannerHero(h.clock.t, 7 * 24 * 3600);
     expect(gr.body.result.reward).toEqual({ t: 300, sh: { [hero]: 30 } });
-    // VIP from every purchase: 150 + 150 + 490 + 750 + 750 + 490
-    expect(gr.body.state.player.vipPts).toBe(2780);
+    // VIP from every purchase (1 a cent): 299 + 299 + 499 + 499 + 499 + 299
+    expect(gr.body.state.player.vipPts).toBe(2394);
   });
 
   it('the first top-up gift: outfit, pet and items, once', async () => {
     const g = await h.guest();
     expect((await g.post('/firsttopup/claim', {}, key())).body.error).toBe('nothing_to_claim');
-    await buy(g, 'gems160');
+    await buy(g, 'gems500');
     const k = key();
     const c = await g.post('/firsttopup/claim', {}, k);
     expect(c.status, JSON.stringify(c.body)).toBe(200);
@@ -223,7 +223,7 @@ describe('purchases', () => {
     const audit = await h.db.auditLog.findFirstOrThrow({
       where: { playerId: g.playerId, reason: 'iap.refund' },
     });
-    expect(audit.delta).toMatchObject({ vipPts: -150, g: -300 });
+    expect(audit.delta).toMatchObject({ vipPts: -299, g: -800 });
     // a second notice changes nothing
     await h.call('POST', '/iap/notify/apple', undefined, { signedPayload: JSON.stringify({ txId: tx }) });
     expect(await h.db.auditLog.count({ where: { playerId: g.playerId, reason: 'iap.refund' } })).toBe(1);
@@ -248,7 +248,7 @@ describe('purchases', () => {
     expect(shop.products.find((p: { id: string }) => p.id === 'bundle.phoenix').owned).toBe(true);
     // the outfit owned: a second bundle comes back as gems
     const dup = await buy(g, 'bundle.phoenix');
-    expect(dup.body.result.duplicateGems).toBe(Math.round(149000 * SHOP.duplicateGemsPerIdr));
+    expect(dup.body.result.duplicateGems).toBe(Math.round(999 * SHOP.duplicateGemsPerCent));
     expect(dup.body.result.skin).toBeUndefined();
     // a refund: the outfit goes (back to the default outfit), unused boosts too
     await g.post('/boosts/use', { id: 'fury' }, key());
@@ -268,7 +268,7 @@ describe('purchases', () => {
     const g = await h.guest();
     const d = await buy(g, 'daily');
     expect(d.body.result).toMatchObject({
-      reward: { g: 120, s60: 1 },
+      reward: { g: 500, s60: 2 },
       boosts: { horn: 1, ward: 1, fury: 1 },
     });
     expect(d.body.state.army.items).toMatchObject({ horn: 1, ward: 1, fury: 1 });
@@ -333,7 +333,7 @@ describe('purchases', () => {
     const g = await h.guest();
     const tx = 'GPA.' + randomUUID();
     // a Google purchase in test mode has no token to finish
-    await buy(g, 'gems160', tx, 'google');
+    await buy(g, 'gems500', tx, 'google');
     const data = Buffer.from(
       JSON.stringify({ voidedPurchaseNotification: { orderId: tx, refundType: 1 } }),
     ).toString('base64');

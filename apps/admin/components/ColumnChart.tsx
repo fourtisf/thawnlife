@@ -5,7 +5,7 @@
  * keyboard focus. The page shows the same numbers in a table.
  */
 import { useEffect, useRef, useState } from 'react';
-import { fmtCompact, fmtIdr, fmtInt, niceTicks } from '../lib/format';
+import { fmtCompact, fmtUsd, fmtInt, niceTicks } from '../lib/format';
 
 export interface Point {
   label: string;
@@ -14,8 +14,8 @@ export interface Point {
   value: number;
 }
 
-type Unit = 'int' | 'idr';
-const fmt = (u: Unit, v: number) => (u === 'idr' ? fmtIdr(v) : fmtInt(v));
+type Unit = 'int' | 'cents';
+const fmt = (u: Unit, v: number) => (u === 'cents' ? fmtUsd(v) : fmtInt(v));
 
 const H = 200;
 const PAD = { top: 22, right: 8, bottom: 24, left: 44 };
@@ -111,7 +111,7 @@ export function ColumnChart({
           ))}
           {last >= 0 && points[last]!.value > 0 && (
             <text x={xOf(last) + barW / 2} y={y(points[last]!.value) - 6} textAnchor="end" className="cap">
-              {unit === 'idr' ? fmtCompact(points[last]!.value) : fmtInt(points[last]!.value)}
+              {unit === 'cents' ? fmtUsd(points[last]!.value) : fmtInt(points[last]!.value)}
             </text>
           )}
         </svg>

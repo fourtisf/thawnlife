@@ -1,9 +1,10 @@
 /**
  * Shop and monetization (M7), from GAME_DATA `economy` and the prototype `openShop`, `buy`,
  * `grantOffer`, `openFirstBuy` and `passXP` code. Every product is sold through Apple and Google
- * in-app purchases: the server grants it after validating the store's receipt. `idr` is the
- * prototype's reference price; the stores set real prices per country. VIP points are awarded
- * from the reference price (1 point per IDR 100), so every country earns the same points.
+ * in-app purchases: the server grants it after validating the store's receipt. `cents` is the
+ * reference price in US cents (the cheapest product is $2.99); the stores set real prices per
+ * country. VIP points are awarded from the reference price (1 point per cent), so every country
+ * earns the same points.
  */
 import type { BoostId } from './army';
 import { GAME_DATA } from './generated/gameData';
@@ -33,6 +34,17 @@ export const OFFER_IDS: readonly OfferId[] = ['coal', 'storm', 'hero', 'builder'
 export type BundleId = 'phoenix' | 'winterking';
 export const BUNDLE_IDS: readonly BundleId[] = ['phoenix', 'winterking'];
 
+/** The gem packs, cheapest first (named by the gems they give). */
+export type GemPackId = 'gems500' | 'gems1000' | 'gems2100' | 'gems4500' | 'gems12000' | 'gems26000';
+export const GEM_PACK_IDS: readonly GemPackId[] = [
+  'gems500',
+  'gems1000',
+  'gems2100',
+  'gems4500',
+  'gems12000',
+  'gems26000',
+];
+
 export type ProductId =
   | 'starter'
   | 'monthly'
@@ -40,9 +52,7 @@ export type ProductId =
   | 'builder'
   | 'speed'
   | 'growth'
-  | 'gems160'
-  | 'gems980'
-  | 'gems4000'
+  | GemPackId
   | 'coal'
   | 'daily'
   | 'fund'
@@ -53,8 +63,12 @@ export type ProductId =
 export interface ProductDef {
   id: ProductId;
   kind: ProductKind;
-  /** Reference price in IDR (prototype `shopPacksIDR` / offer `rp`). */
-  idr: number;
+  /** Reference price in US cents (299 = $2.99). */
+  cents: number;
+  /** Gem packs: the bonus gems inside `reward.g` (shown as "+N bonus"). */
+  bonus?: number;
+  /** Gem packs: the shop's ribbon. */
+  tag?: 'popular' | 'best';
   /** Items granted. `shb` = shards of the banner hero at the time of purchase. */
   reward: Reward;
   perk?: PerkId;
@@ -64,22 +78,40 @@ export interface ProductDef {
   boosts?: Partial<Record<BoostId, number>>;
 }
 
+/**
+ * Offer prices in US cents, and the bigger crates that came with the $2.99 floor (the rest keep the
+ * prototype's items).
+ */
+const OFFER_USD: Record<OfferId, { cents: number; items?: Reward }> = {
+  coal: { cents: 299, items: { c: 4500, s5: 5 } },
+  storm: { cents: 299, items: { c: 1500, m: 500, g: 150 } },
+  hero: { cents: 299 },
+  builder: { cents: 499 },
+  gems: { cents: 499 },
+};
+
 const offer = (id: OfferId): ProductDef => {
   const o = E.offers[id]!;
   const { builder, ...items } = o.items as Reward;
+  const usd = OFFER_USD[id];
   return {
     id: `offer.${id}`,
     kind: 'offer',
-    idr: o.rp,
-    reward: items,
+    cents: usd.cents,
+    reward: usd.items ?? items,
     ...(builder ? { perk: 'builder2' as const } : {}),
   };
 };
 
-const P = E.shopPacksIDR;
-
-/** Reference prices of the M10 products (not in the prototype's data). */
-const P10 = { daily: 15_000, fund: 99_000, warchest: 79_000, bundle: 149_000 } as const;
+/** A gem pack: 170 gems a dollar, plus a bonus that grows with the pack. */
+const gems = (id: GemPackId, cents: number, g: number, bonus = 0, tag?: 'popular' | 'best'): ProductDef => ({
+  id,
+  kind: 'gems',
+  cents,
+  reward: { g },
+  ...(bonus ? { bonus } : {}),
+  ...(tag ? { tag } : {}),
+});
 
 /** The catalog (prototype shop grid, offers last). */
 export const PRODUCTS: readonly ProductDef[] = [
@@ -87,39 +119,42 @@ export const PRODUCTS: readonly ProductDef[] = [
   {
     id: 'starter',
     kind: 'once',
-    idr: P.starter!,
-    reward: { w: 500, c: 300, g: 300, s5: 5 },
+    cents: 299,
+    reward: { w: 1500, c: 1000, g: 800, s5: 10 },
     perk: 'starter',
   },
-  { id: 'monthly', kind: 'card', idr: P.monthly!, reward: { g: 300 }, perk: 'monthly' },
-  { id: 'pass', kind: 'pass', idr: P.pass!, reward: {}, perk: 'passPrem' },
-  { id: 'builder', kind: 'once', idr: P.builder!, reward: {}, perk: 'builder2' },
-  { id: 'speed', kind: 'pack', idr: P.speed!, reward: { s5: 10, s60: 2 } },
-  { id: 'growth', kind: 'pack', idr: P.growth!, reward: { t: 300, shb: 30 } },
-  { id: 'gems160', kind: 'gems', idr: P.gems160!, reward: { g: 160 } },
-  { id: 'gems980', kind: 'gems', idr: P.gems980!, reward: { g: 980 } },
-  { id: 'gems4000', kind: 'gems', idr: P.gems4000!, reward: { g: 4000 } },
-  { id: 'coal', kind: 'pack', idr: P.coal!, reward: { c: 2000, m: 500 } },
+  { id: 'monthly', kind: 'card', cents: 499, reward: { g: 300 }, perk: 'monthly' },
+  { id: 'pass', kind: 'pass', cents: 999, reward: {}, perk: 'passPrem' },
+  { id: 'builder', kind: 'once', cents: 499, reward: {}, perk: 'builder2' },
+  { id: 'speed', kind: 'pack', cents: 299, reward: { s5: 15, s60: 3 } },
+  { id: 'growth', kind: 'pack', cents: 299, reward: { t: 300, shb: 30 } },
+  gems('gems500', 299, 500),
+  gems('gems1000', 499, 1000, 150),
+  gems('gems2100', 999, 2100, 400, 'popular'),
+  gems('gems4500', 1999, 4500, 1100),
+  gems('gems12000', 4999, 12000, 3500),
+  gems('gems26000', 9999, 26000, 9000, 'best'),
+  { id: 'coal', kind: 'pack', cents: 299, reward: { c: 6000, m: 1500 } },
   // M10: the Daily Deal, the Growth Fund, the War Chest and the legendary outfit bundles
   {
     id: 'daily',
     kind: 'daily',
-    idr: P10.daily,
-    reward: { g: 120, s60: 1 },
+    cents: 299,
+    reward: { g: 500, s60: 2 },
     boosts: { horn: 1, ward: 1, fury: 1 },
   },
-  { id: 'fund', kind: 'once', idr: P10.fund, reward: {}, perk: 'fund' },
+  { id: 'fund', kind: 'once', cents: 999, reward: {}, perk: 'fund' },
   {
     id: 'warchest',
     kind: 'pack',
-    idr: P10.warchest,
+    cents: 499,
     reward: { g: 300 },
     boosts: { banner: 1, bulwark: 1, horn: 3, ward: 3, fury: 3 },
   },
   {
     id: 'bundle.phoenix',
     kind: 'once',
-    idr: P10.bundle,
+    cents: 999,
     reward: { g: 1000 },
     skin: 'phoenix',
     boosts: { fury: 5, banner: 2 },
@@ -127,7 +162,7 @@ export const PRODUCTS: readonly ProductDef[] = [
   {
     id: 'bundle.winterking',
     kind: 'once',
-    idr: P10.bundle,
+    cents: 999,
     reward: { g: 1000 },
     skin: 'winterking',
     boosts: { banner: 2, bulwark: 2 },
@@ -140,16 +175,16 @@ export const productOf = (id: string): ProductDef | undefined => PRODUCTS.find((
 export const SHOP = {
   /** Store product id: `thawline.<id>` with dots as underscores (`thawline.offer_coal`). */
   storePrefix: 'thawline.',
-  /** VIP points per reference IDR. */
-  vipPerIdr: 1 / 100,
+  /** VIP points per reference US cent ($2.99 = 299 points). */
+  vipPerCent: 1,
   vipThresholds: E.vipThresholds as readonly number[],
   /** Monthly Card length; a second card adds 30 days on top. */
   monthlyDays: 30,
   /**
    * Something owned bought again (a race between two devices, a restored purchase) turns into
-   * gems at the Chest of Gems rate: a paid purchase is never lost.
+   * gems (2 a cent, the Pouch of Gems rate): a paid purchase is never lost.
    */
-  duplicateGemsPerIdr: 980 / 79000,
+  duplicateGemsPerCent: 2,
   /** First top-up gift (prototype `FB_REW` plus the Ember Lord outfit and the Ember Hound pet). */
   firstTopUp: { reward: E.firstTopUp as Reward, skin: 'ember', pet: 'hound' },
 } as const;

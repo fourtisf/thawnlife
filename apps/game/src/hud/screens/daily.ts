@@ -10,7 +10,7 @@ import { GAME_DATA, dataText, t } from '@thawline/content';
 import { canSignin, type DailyBody, type SigninBody } from '@thawline/shared';
 import { esc, fmtT } from '../format';
 import { activityView, signinView, taskViews, type ActivityView, type SignDayView } from '../daily-model';
-import { lootHtml } from '../world-model';
+import { lootHtml, tk } from '../world-model';
 import type { ScreenHost } from './host';
 
 export type DailyTab = 'day' | 'week' | 'sign';
@@ -32,6 +32,35 @@ function chestBar(a: ActivityView, key: 'day' | 'week'): string {
 
 const resetsIn = (b: { resetsAt: number }, now: number): string => fmtT((b.resetsAt - now) / 1000);
 
+/** Where GO takes each task (tasks done out in the city say what to do instead). */
+const GO: Record<string, (h: ScreenHost) => void> = {
+  train: (h) => h.openCamp(),
+  beast: (h) => h.openMap(),
+  gath: (h) => h.openMap(),
+  fish: (h) => h.openFishing(),
+  build: (h) => h.openBuildMenu(),
+  hero: (h) => h.openHeroes(),
+  help: (h) => h.openAlliance(),
+};
+
+/** What to do for a task, in a few words (`daily.hint.<id>`). */
+const hintOf = (id: string): string => tk(`daily.hint.${id}`);
+
+/** The three steps: do tasks, claim their points, open the chests. */
+const howHtml = (): string =>
+  `<ol class="tk-how">${[1, 2, 3].map((n) => `<li><b>${n}</b>${esc(t(`daily.how.${n}` as 'daily.how.1'))}</li>`).join('')}</ol>`;
+
+/** Each chest's reward under the bar: what the points are for. */
+function chestRewards(a: ActivityView, key: 'day' | 'week'): string {
+  const cells = a.chests
+    .map(
+      (c) =>
+        `<button class="tk-chest ${c.state}" data-ch="${key}:${c.i}"><span class="tk-chest-p">${CHEST_SVG}${c.points}</span><span class="items">${lootHtml(c.reward)}</span></button>`,
+    )
+    .join('');
+  return `<div class="m-kicker" style="margin-top:14px">${esc(t('daily.rewards'))}</div><div class="tk-chests">${cells}</div>`;
+}
+
 function dayBody(v: DailyBody, now: number): string {
   const a = activityView(v, 'day');
   const tasks = taskViews(v)
@@ -39,12 +68,15 @@ function dayBody(v: DailyBody, now: number): string {
       const right =
         x.state === 'done'
           ? `<span class="pill2 good">${esc(t('daily.done'))}</span>`
-          : `<button class="btn ${x.state === 'ready' ? 'ember' : 'ghost'} sm" data-tk="${esc(x.id)}" ${x.state === 'ready' ? '' : 'disabled'}>${esc(t('daily.claim'))}</button>`;
-      return `<div class="li tk ${x.state === 'done' ? 'done' : ''}"><span class="tk-p">+${x.points}</span><div class="grow"><h4>${esc(x.name)}</h4><div class="tbar" style="margin:6px 0 2px"><i style="width:${x.pct}%"></i></div><p>${esc(x.prog)}</p></div>${right}</div>`;
+          : x.state === 'ready'
+            ? `<button class="btn ember sm" data-tk="${esc(x.id)}">${esc(t('daily.claim'))}</button>`
+            : `<button class="btn ice sm" data-go="${esc(x.id)}">${esc(t('daily.go'))}</button>`;
+      const hint = x.state === 'todo' ? `<span class="tk-hint">${esc(hintOf(x.id))}</span>` : '';
+      return `<div class="li tk ${x.state}"><span class="tk-p">+${x.points}</span><div class="grow"><h4>${esc(x.name)}</h4><div class="tbar" style="margin:6px 0 2px"><i style="width:${x.pct}%"></i></div><p><b>${esc(x.prog)}</b>${hint}</p></div>${right}</div>`;
     })
     .join('');
-  return `<div class="tk-top"><div><div class="m-kicker">${esc(t('daily.today'))}</div><b class="tk-pts">${a.points}</b><span class="tk-sub" id="dyReset">${esc(t('daily.todaySub', { max: a.max, time: resetsIn(v, now) }))}</span></div></div>${chestBar(a, 'day')}
-    <div class="list" style="margin-top:16px">${tasks}</div>`;
+  return `${howHtml()}<div class="tk-top"><div><div class="m-kicker">${esc(t('daily.today'))}</div><b class="tk-pts">${a.points}</b><span class="tk-sub" id="dyReset">${esc(t('daily.todaySub', { max: a.max, time: resetsIn(v, now) }))}</span></div></div>${chestBar(a, 'day')}
+    <div class="list" style="margin-top:16px">${tasks}</div>${chestRewards(a, 'day')}`;
 }
 
 function weekBody(v: DailyBody): string {
@@ -159,6 +191,15 @@ export function openDaily(h: ScreenHost, tab?: DailyTab): void {
           }
           show();
         });
+      };
+    for (const b of h.modal.all('[data-go]'))
+      b.onclick = () => {
+        const id = b.dataset.go ?? '';
+        h.sfx('ui');
+        h.modal.close();
+        const go = GO[id];
+        if (go) go(h);
+        else h.toast(esc(hintOf(id)), 'ember');
       };
     for (const b of h.modal.all('[data-ch]'))
       b.onclick = () => {

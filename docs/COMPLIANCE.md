@@ -25,7 +25,7 @@ Not legal advice: have a lawyer for the launch countries review the policy texts
 | Age rating questionnaires                                     | –                                                              | –                                                                                                          | Answers below                                          |
 | Push prompt only after the tutorial; quiet hours              | Done (M7): quiet 22–08 local, daily cap, categories            | Done (M7 part 3): asked once after the tutorial                                                            | –                                                      |
 | Indonesia: PSE registration                                   | –                                                              | –                                                                                                          | **Before** the Indonesian launch (below)               |
-| Local currency pricing                                        | Prices from the store; VIP points from the reference IDR price | Store-formatted prices                                                                                     | Price points below                                     |
+| Local currency pricing                                        | Prices from the store; VIP points from the reference USD price | Store-formatted prices                                                                                     | Price points below                                     |
 | Encryption export                                             | HTTPS only                                                     | `ITSAppUsesNonExemptEncryption = NO` in `Info.plist`                                                       | Answer "standard encryption only" in App Store Connect |
 | Target SDK levels                                             | –                                                              | Done (M8 part 3): API 36, checked in CI (below)                                                            | –                                                      |
 
@@ -187,31 +187,34 @@ in the Families policy (no chat with strangers, certified SDKs only), which the 
 - **Personal data.** The Personal Data Protection Law (UU No. 27/2022) applies; the privacy policy
   names it, offers access, correction and deletion, and gives a contact.
 - **Tax.** Apple and Google collect and pay Indonesian VAT on in-app purchases.
-- **Pricing.** Make Indonesia the base country of each product in App Store Connect and enter the
-  reference prices in IDR; let both stores derive other countries, then round the Philippine prices
-  to local price points by hand:
+- **Pricing.** Enter every product in US dollars (the shop's reference prices, cheapest $2.99)
+  and let both stores derive local prices, Indonesia included; round the Indonesian and Philippine
+  prices to local price points by hand:
 
-| Product                                      | Store ids                                    | IDR     |
-| -------------------------------------------- | -------------------------------------------- | ------- |
-| Welcome Pack                                 | `thawline.starter`                           | 15,000  |
-| Pouch of Gems (160)                          | `thawline.gems160`                           | 15,000  |
-| Coal Crate, Emergency Coal Crate (offer)     | `thawline.coal`, `thawline.offer_coal`       | 15,000  |
-| Speed Bundle, Blizzard Survival Pack (offer) | `thawline.speed`, `thawline.offer_storm`     | 29,000  |
-| Second Builder (shop and offer)              | `thawline.builder`, `thawline.offer_builder` | 49,000  |
-| Hero Growth Pack (shop and offer)            | `thawline.growth`, `thawline.offer_hero`     | 49,000  |
-| Monthly Card                                 | `thawline.monthly`                           | 75,000  |
-| Chest of Gems (980)                          | `thawline.gems980`                           | 79,000  |
-| Gem Chest (offer)                            | `thawline.offer_gems`                        | 99,000  |
-| Frost Pass Premium                           | `thawline.pass`                              | 129,000 |
-| Vault of Gems (4000)                         | `thawline.gems4000`                          | 299,000 |
-| Daily Deal (M10, consumable)                 | `thawline.daily`                             | 15,000  |
-| War Chest (M10, consumable)                  | `thawline.warchest`                          | 79,000  |
-| Growth Fund (M10, one-time)                  | `thawline.fund`                              | 99,000  |
-| Phoenix Bundle (M10, one-time)               | `thawline.bundle_phoenix`                    | 149,000 |
-| Winter King Bundle (M10, one-time)           | `thawline.bundle_winterking`                 | 149,000 |
+| Product                                        | Store ids                                    | USD   |
+| ---------------------------------------------- | -------------------------------------------- | ----- |
+| Welcome Pack                                   | `thawline.starter`                           | 2.99  |
+| Handful of Gems (500)                          | `thawline.gems500`                           | 2.99  |
+| Coal Crate, Emergency Coal Crate (offer)       | `thawline.coal`, `thawline.offer_coal`       | 2.99  |
+| Speed Bundle, Blizzard Survival Pack (offer)   | `thawline.speed`, `thawline.offer_storm`     | 2.99  |
+| Hero Growth Pack (shop and offer)              | `thawline.growth`, `thawline.offer_hero`     | 2.99  |
+| Daily Deal (M10, consumable)                   | `thawline.daily`                             | 2.99  |
+| Pouch of Gems (1,000)                          | `thawline.gems1000`                          | 4.99  |
+| Second Builder (shop and offer)                | `thawline.builder`, `thawline.offer_builder` | 4.99  |
+| Monthly Card                                   | `thawline.monthly`                           | 4.99  |
+| Gem Chest (offer)                              | `thawline.offer_gems`                        | 4.99  |
+| War Chest (M10, consumable)                    | `thawline.warchest`                          | 4.99  |
+| Chest of Gems (2,100)                          | `thawline.gems2100`                          | 9.99  |
+| Frost Pass Premium                             | `thawline.pass`                              | 9.99  |
+| Growth Fund (M10, one-time)                    | `thawline.fund`                              | 9.99  |
+| Phoenix Bundle, Winter King Bundle (M10, once) | `thawline.bundle_phoenix`, `..._winterking`  | 9.99  |
+| Big Chest of Gems (4,500)                      | `thawline.gems4500`                          | 19.99 |
+| Vault of Gems (12,000)                         | `thawline.gems12000`                         | 49.99 |
+| Royal Treasury (26,000)                        | `thawline.gems26000`                         | 99.99 |
 
-The store's local price is what the player pays and what the shop shows. VIP points use the
-reference IDR price everywhere, so a purchase earns the same points in every country.
+The store's local price is what the player pays and what the apps show; the web shows the dollar
+prices. VIP points use the reference price everywhere (1 point a US cent), so a purchase earns the
+same points in every country.
 
 ## Philippines
 

@@ -822,10 +822,10 @@ export interface LiveSync {
 export interface ProductWire {
   id: ProductId;
   kind: ProductKind;
-  /** Store product id (`thawline.gems980`). */
+  /** Store product id (`thawline.gems1000`). */
   sku: string;
-  /** Reference price in IDR; the store shows the real local price. */
-  idr: number;
+  /** Reference price in US cents (299 = $2.99); the store shows the real local price. */
+  cents: number;
   reward: Reward;
   owned: boolean;
 }

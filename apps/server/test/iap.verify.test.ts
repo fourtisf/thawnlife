@@ -86,7 +86,7 @@ const tx = (over: object = {}) => ({
   transactionId: '2000000123',
   originalTransactionId: '2000000123',
   bundleId: 'com.fourtis.thawline',
-  productId: 'thawline.gems980',
+  productId: 'thawline.gems1000',
   purchaseDate: NOW - 5000,
   signedDate: NOW - 4000,
   type: 'Consumable',
@@ -108,7 +108,7 @@ const apple = (allowSandbox = true) =>
 
 describe('App Store signed transactions', () => {
   it('accepts a transaction signed by the pinned chain', async () => {
-    const v = await apple().verify('apple', 'thawline.gems980', await sign(tx()));
+    const v = await apple().verify('apple', 'thawline.gems1000', await sign(tx()));
     expect(v).toMatchObject({
       platform: 'apple',
       txId: '2000000123',
@@ -121,7 +121,7 @@ describe('App Store signed transactions', () => {
     const good = await sign(tx());
     expect(() => verifyAppleJws(good, '00'.repeat(32), NOW)).toThrow(/untrusted root/);
     const [h, , s] = good.split('.');
-    const forged = `${h}.${Buffer.from(JSON.stringify(tx({ productId: 'thawline.gems4000' }))).toString('base64url')}.${s}`;
+    const forged = `${h}.${Buffer.from(JSON.stringify(tx({ productId: 'thawline.gems4500' }))).toString('base64url')}.${s}`;
     expect(() => verifyAppleJws(forged, rootSha, NOW)).toThrow(/bad signature/);
     const plain = await sign(tx(), noMarkerX5c, 'plain.key');
     expect(() => verifyAppleJws(plain, rootSha, NOW)).toThrow(/App Store certificate/);
@@ -130,20 +130,20 @@ describe('App Store signed transactions', () => {
       verifyAppleJws(good.split('.').slice(0, 2).join('.') + '.' + 'A'.repeat(86), rootSha, NOW),
     ).toThrow();
     await expect(
-      apple().verify('apple', 'thawline.gems980', await sign(tx({ bundleId: 'com.other' }))),
+      apple().verify('apple', 'thawline.gems1000', await sign(tx({ bundleId: 'com.other' }))),
     ).rejects.toMatchObject({ code: 'receipt_invalid' });
-    await expect(apple().verify('apple', 'thawline.gems160', await sign(tx()))).rejects.toThrow(
+    await expect(apple().verify('apple', 'thawline.gems500', await sign(tx()))).rejects.toThrow(
       /other product/,
     );
     await expect(
-      apple().verify('apple', 'thawline.gems980', await sign(tx({ revocationDate: NOW }))),
+      apple().verify('apple', 'thawline.gems1000', await sign(tx({ revocationDate: NOW }))),
     ).rejects.toThrow(/refunded/);
   });
 
   it('sandbox purchases are accepted only when allowed', async () => {
     const sb = await sign(tx({ environment: 'Sandbox' }));
-    expect((await apple(true).verify('apple', 'thawline.gems980', sb)).env).toBe('sandbox');
-    await expect(apple(false).verify('apple', 'thawline.gems980', sb)).rejects.toThrow(/sandbox/);
+    expect((await apple(true).verify('apple', 'thawline.gems1000', sb)).env).toBe('sandbox');
+    await expect(apple(false).verify('apple', 'thawline.gems1000', sb)).rejects.toThrow(/sandbox/);
   });
 
   it('reads refund notifications', async () => {
@@ -207,12 +207,12 @@ describe('Google Play', () => {
       purchaseType: undefined,
       obfuscatedExternalAccountId: 'abc',
     });
-    const p = await v.verify('google', 'thawline.gems980', TOKEN);
+    const p = await v.verify('google', 'thawline.gems1000', TOKEN);
     expect(p).toMatchObject({ txId: 'GPA.1234-5678', env: 'production', token: TOKEN, account: 'abc' });
     expect(calls[1]).toBe(
-      `GET https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.fourtis.thawline/purchases/products/thawline.gems980/tokens/${TOKEN}`,
+      `GET https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.fourtis.thawline/purchases/products/thawline.gems1000/tokens/${TOKEN}`,
     );
-    await v.finish({ platform: 'google', sku: 'thawline.gems980', token: TOKEN, consumable: true });
+    await v.finish({ platform: 'google', sku: 'thawline.gems1000', token: TOKEN, consumable: true });
     await v.finish({ platform: 'google', sku: 'thawline.starter', token: TOKEN, consumable: false });
     expect(calls.slice(-2).map((c) => c.split(':').at(-1))).toEqual(['consume', 'acknowledge']);
     // one OAuth token for all calls

@@ -8,8 +8,18 @@ export const fmtInt = (n: number): string => int.format(n);
 /** 1,284 / 12.9K / 4.1M: full below 10,000, compact above. */
 export const fmtCompact = (n: number): string => (Math.abs(n) < 10_000 ? int.format(n) : compact.format(n));
 
-/** Reference-price revenue (the stores pay in local currencies; the dashboard sums IDR). */
-export const fmtIdr = (n: number): string => 'IDR ' + fmtCompact(n);
+const usd = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Reference-price revenue in US cents (the stores pay in local currencies; the dashboard sums the
+ * shop's dollar prices): `$104.98` below $10,000, `$40.8K` above.
+ */
+export const fmtUsd = (cents: number): string => {
+  const d = cents / 100;
+  return (
+    (d < 0 ? '-$' : '$') + (Math.abs(d) < 10_000 ? usd.format(Math.abs(d)) : compact.format(Math.abs(d)))
+  );
+};
 
 export const fmtPct = (r: number | null, digits = 1): string =>
   r === null || !Number.isFinite(r) ? '–' : (r * 100).toFixed(digits) + '%';

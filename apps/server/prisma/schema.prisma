@@ -563,7 +563,8 @@ model Purchase {
   productId  String
   /// production, sandbox (store testers, App Review) or test (IAP_TEST_MODE, never in production).
   env        String
-  idr        Int
+  /// Reference price in US cents (rows before December 2026 converted at IDR 16,000 a dollar).
+  cents      Int
   vipPts     Int
   /// What was granted (shared `PurchaseOutcome` without the perks) and the store's own fields.
   result     Json

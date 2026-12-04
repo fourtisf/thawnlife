@@ -71,7 +71,7 @@ export async function grantPurchase(
       sku: v.sku,
       productId: p.id,
       env: v.env,
-      idr: p.idr,
+      cents: p.cents,
       vipPts: o.vipPts,
       result: json({ ...result, season: p.perk === 'passPrem' ? passSeasonOf(now) : undefined }),
       store: json(v.store),
@@ -86,7 +86,7 @@ export async function grantPurchase(
     delta: {
       product: p.id,
       env: v.env,
-      idr: p.idr,
+      cents: p.cents,
       vipPts: o.vipPts,
       duplicateGems: o.duplicateGems,
       ...(o.skin ? { skin: o.skin } : {}),
@@ -98,7 +98,7 @@ export async function grantPurchase(
       playerId: a.playerId,
       name: 'purchase_complete',
       at: new Date(now),
-      props: json({ product: p.id, idr: p.idr, env: v.env, platform: v.platform }),
+      props: json({ product: p.id, cents: p.cents, env: v.env, platform: v.platform }),
     },
   });
   return result;
@@ -158,7 +158,7 @@ export async function refundPurchase(tx: Tx, a: CityAgg, now: number, purchaseId
       playerId: a.playerId,
       name: 'refund',
       at: new Date(now),
-      props: json({ product: row.productId, idr: row.idr, env: row.env, platform: row.platform }),
+      props: json({ product: row.productId, cents: row.cents, env: row.env, platform: row.platform }),
     },
   });
   return true;

@@ -3,7 +3,7 @@ import type { enTopup } from './en.topup';
 
 export const idTopup: { [K in keyof typeof enTopup]: string } = {
   'shop.product.daily': 'Promo Harian',
-  'shop.product.daily.desc': 'Paket murah berisi permata, percepatan, dan penguat · sekali sehari',
+  'shop.product.daily.desc': '500 permata, 2 percepatan 1 jam, dan 3 penguat · sekali sehari',
   'shop.product.fund': 'Dana Pertumbuhan',
   'shop.product.fund.desc': 'Permata di setiap tahap level tungku · total 5.000',
   'shop.product.warchest': 'Peti Perang',

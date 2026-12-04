@@ -1,7 +1,7 @@
 /** The M10 top-up products: the Daily Deal, the Growth Fund, the War Chest and the outfit bundles. */
 export const enTopup = {
   'shop.product.daily': 'Daily Deal',
-  'shop.product.daily.desc': 'A cheap pack of gems, a speed-up and boosts · once a day',
+  'shop.product.daily.desc': '500 gems, 2 one-hour speed-ups and 3 boosts · once a day',
   'shop.product.fund': 'Growth Fund',
   'shop.product.fund.desc': 'Gems as your Furnace levels up · 5,000 in total',
   'shop.product.warchest': 'War Chest',

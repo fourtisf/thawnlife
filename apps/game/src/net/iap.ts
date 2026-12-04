@@ -22,7 +22,7 @@ export type StorePlatform = 'apple' | 'google';
 /** A store purchase waiting to be checked by the server. */
 export interface IapReceipt {
   platform: StorePlatform;
-  /** Store product id (`thawline.gems980`). */
+  /** Store product id (`thawline.gems1000`). */
   sku: string;
   /** Apple: the signed transaction (JWS). Google: the purchase token. */
   receipt: string;

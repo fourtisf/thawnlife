@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ColumnChart } from '../../components/ColumnChart';
 import { api } from '../../lib/api';
-import { fmtDay, fmtIdr, fmtInt, fmtPct } from '../../lib/format';
+import { fmtDay, fmtUsd, fmtInt, fmtPct } from '../../lib/format';
 import { delta, questReach, summarize, type KpiBody } from '../../lib/kpi';
 
 const RANGES = [7, 14, 30, 90] as const;
@@ -66,8 +66,8 @@ export default async function Overview({
           change={delta(s.dau, s.dauPrev)}
           {...(before ? { vs: fmtDay(before) } : {})}
         />
-        <Tile label={`Revenue, ${days} days`} value={fmtIdr(s.revenue)} />
-        <Tile label="ARPDAU" value={s.arpdau === null ? '–' : fmtIdr(Math.round(s.arpdau))} />
+        <Tile label={`Revenue, ${days} days`} value={fmtUsd(s.revenue)} />
+        <Tile label="ARPDAU" value={s.arpdau === null ? '–' : fmtUsd(Math.round(s.arpdau))} />
         <Tile label="Paying share of actives" value={fmtPct(s.conversion)} />
         <Tile label="D1 retention" value={fmtPct(s.d1)} />
         <Tile label="D7 retention" value={fmtPct(s.d7)} />
@@ -82,10 +82,10 @@ export default async function Overview({
         </section>
         <section className="panel">
           <ColumnChart
-            title="Revenue per day (IDR reference prices)"
-            unit="idr"
+            title="Revenue per day (USD reference prices)"
+            unit="cents"
             tone="ember"
-            points={chrono.map((d) => ({ label: fmtDay(d.day), name: d.day, value: d.revenueIdr }))}
+            points={chrono.map((d) => ({ label: fmtDay(d.day), name: d.day, value: d.revenueCents }))}
           />
         </section>
       </div>
@@ -113,7 +113,7 @@ export default async function Overview({
                   <td>{d.day}</td>
                   <td className="num">{fmtInt(d.dau)}</td>
                   <td className="num">{fmtInt(d.installs)}</td>
-                  <td className="num">{fmtInt(d.revenueIdr)}</td>
+                  <td className="num">{fmtUsd(d.revenueCents)}</td>
                   <td className="num">{fmtInt(d.payers)}</td>
                   <td className="num">{fmtInt(d.purchases)}</td>
                   <td className="num">{fmtPct(d.d1)}</td>
@@ -172,7 +172,7 @@ export default async function Overview({
                 <tr>
                   <th>Player</th>
                   <th className="num">Purchases</th>
-                  <th className="num">IDR</th>
+                  <th className="num">USD</th>
                 </tr>
               </thead>
               <tbody>
@@ -182,7 +182,7 @@ export default async function Overview({
                       <Link href={`/players/${t.id}`}>{t.name || t.id.slice(0, 8)}</Link>
                     </td>
                     <td className="num">{fmtInt(t.purchases)}</td>
-                    <td className="num">{fmtInt(t.idr)}</td>
+                    <td className="num">{fmtUsd(t.cents)}</td>
                   </tr>
                 ))}
                 {!k.topSpenders.length && (

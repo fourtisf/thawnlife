@@ -4117,6 +4117,194 @@ input[type='range']::-moz-range-thumb {
     sans-serif;
   letter-spacing: 0.05em;
 }
+/* Gem packs, the top of the shop: a pile that grows with the pack, bonus and ribbons */
+.gem-shop {
+  margin: 16px 0 10px;
+}
+.gem-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.gem-head canvas {
+  width: 34px;
+  height: 34px;
+}
+.gem-head h3 {
+  margin: 0;
+  font:
+    900 21px/1.1 Cinzel,
+    Georgia,
+    serif;
+}
+.gem-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font:
+    500 12.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.gem-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 12px;
+}
+.gem-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px 10px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(120, 210, 255, 0.24);
+  background:
+    radial-gradient(120% 70% at 50% 18%, rgba(88, 205, 247, 0.24), transparent 62%),
+    linear-gradient(180deg, rgba(22, 46, 72, 0.96), rgba(9, 21, 36, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 6px 18px rgba(0, 0, 0, 0.28);
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+.gem-card:hover:not([disabled]) {
+  transform: translateY(-3px);
+  border-color: rgba(143, 227, 255, 0.6);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.36),
+    0 0 26px rgba(88, 205, 247, 0.2);
+}
+.gem-card[disabled] {
+  cursor: default;
+}
+.gem-card.popular {
+  border-color: rgba(255, 138, 74, 0.65);
+  background:
+    radial-gradient(120% 70% at 50% 18%, rgba(255, 138, 74, 0.24), transparent 62%),
+    linear-gradient(180deg, rgba(40, 34, 48, 0.96), rgba(14, 20, 34, 0.96));
+}
+.gem-card.best {
+  border-color: rgba(255, 214, 110, 0.7);
+  background:
+    radial-gradient(120% 70% at 50% 18%, rgba(255, 210, 100, 0.26), transparent 62%),
+    linear-gradient(180deg, rgba(44, 38, 30, 0.96), rgba(16, 20, 30, 0.96));
+  box-shadow:
+    0 0 0 1px rgba(255, 214, 110, 0.18),
+    0 8px 26px rgba(233, 169, 26, 0.2);
+}
+.gem-art {
+  width: 100%;
+  max-width: 150px;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  filter: drop-shadow(0 6px 10px rgba(30, 140, 230, 0.45));
+}
+.gem-n {
+  margin-top: 4px;
+  font:
+    900 27px/1 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.01em;
+  background: linear-gradient(180deg, #fff 20%, #b5ecff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.gem-name {
+  margin-top: 5px;
+  color: var(--muted);
+  font:
+    600 12px Inter,
+    system-ui,
+    sans-serif;
+}
+.gem-bonus {
+  margin: 8px 0 10px;
+  min-height: 22px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 196, 80, 0.42);
+  background: rgba(255, 196, 80, 0.14);
+  color: #ffd77a;
+  font:
+    800 11.5px/14px Inter,
+    system-ui,
+    sans-serif;
+}
+.gem-bonus.none {
+  visibility: hidden;
+}
+.gem-price {
+  width: 100%;
+  margin-top: auto;
+  padding: 9px 0;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffd7a8, #ff9a4a 55%, #f06a1c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 4px 12px rgba(240, 106, 28, 0.3);
+  color: #3a1204;
+  font:
+    900 15px Inter,
+    system-ui,
+    sans-serif;
+}
+.gem-card[disabled] .gem-price {
+  filter: saturate(0.55) brightness(0.88);
+}
+.gem-more {
+  position: absolute;
+  top: 12px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(80, 220, 140, 0.16);
+  color: #9ff0c4;
+  font:
+    800 10.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.gem-tag {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 4px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+  color: #fff;
+  font:
+    900 10.5px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.07em;
+}
+.gem-tag.popular {
+  background: linear-gradient(180deg, #ff8a4a, #e2531a);
+  box-shadow: 0 3px 10px rgba(226, 83, 26, 0.45);
+}
+.gem-tag.best {
+  background: linear-gradient(180deg, #ffe08a, #e9a91a);
+  box-shadow: 0 3px 10px rgba(233, 169, 26, 0.45);
+  color: #3a2300;
+}
+@media (max-width: 560px) {
+  .gem-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 10px;
+  }
+  .gem-n {
+    font-size: 24px;
+  }
+}
 .fbs-d {
   grid-area: d;
   font:
@@ -4739,6 +4927,125 @@ input[type='range']::-moz-range-thumb {
   border-radius: 10px;
   background: rgba(255, 138, 61, 0.14);
   border: 1px solid rgba(255, 176, 106, 0.35);
+}
+.li.tk.ready {
+  border-color: rgba(255, 176, 106, 0.55);
+  background: rgba(255, 138, 61, 0.08);
+}
+.li.tk p b {
+  color: #fff;
+  font-weight: 800;
+}
+.tk-hint {
+  display: block;
+  margin-top: 2px;
+  color: #a8dcf5;
+  font:
+    500 12px/1.35 Inter,
+    system-ui,
+    sans-serif;
+}
+/* how the screen works: do tasks, claim points, open chests */
+.tk-how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.tk-how li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e4f1fa;
+  font:
+    700 12px/1.25 Inter,
+    system-ui,
+    sans-serif;
+}
+.tk-how b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffb06a, #f06a1c);
+  color: #3a1204;
+  font:
+    900 12px Inter,
+    system-ui,
+    sans-serif;
+}
+/* each chest's reward: what the points are for */
+.tk-chests {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.tk-chest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  cursor: pointer;
+}
+.tk-chest-p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffd9a8;
+  font:
+    900 13px Inter,
+    system-ui,
+    sans-serif;
+}
+.tk-chest-p svg {
+  width: 18px;
+  height: 18px;
+  color: #ffb06a;
+}
+.tk-chest .items {
+  margin: 0;
+  justify-content: center;
+  gap: 4px;
+}
+.tk-chest.ready {
+  border-color: rgba(255, 176, 106, 0.7);
+  background: rgba(255, 138, 61, 0.14);
+  box-shadow: 0 0 16px rgba(255, 138, 61, 0.25);
+  animation: tkGlow 1.6s ease-in-out infinite;
+}
+.tk-chest.got {
+  opacity: 0.45;
+}
+@keyframes tkGlow {
+  50% {
+    box-shadow: 0 0 26px rgba(255, 138, 61, 0.45);
+  }
+}
+@media (max-width: 560px) {
+  .tk-how li {
+    flex-direction: column;
+    text-align: center;
+    gap: 5px;
+    padding: 8px 6px;
+    font-size: 11.5px;
+  }
+  .tk-chests {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .wkr {
   padding: 10px 12px;

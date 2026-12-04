@@ -24,7 +24,7 @@ import {
   dealView,
   festView,
   firstStrip,
-  fmtIdr,
+  fmtUsd,
   fmtOdds,
   fundView,
   hallView,
@@ -74,7 +74,7 @@ function shopBody(o: Partial<ShopBody> = {}, owned: string[] = []): ShopBody {
       id: p.id,
       kind: p.kind,
       sku: storeIdOf(p.id),
-      idr: p.idr,
+      cents: p.cents,
       reward: p.reward,
       owned: owned.includes(p.id),
     })),
@@ -123,9 +123,9 @@ const city = (seed = 4242, now = NOW): City => {
 
 describe('shop view models', () => {
   it('formats the reference price like the prototype', () => {
-    expect(fmtIdr(15000)).toBe('Rp 15.000');
-    expect(fmtIdr(299000)).toBe('Rp 299.000');
-    expect(fmtIdr(1299000)).toBe('Rp 1.299.000');
+    expect(fmtUsd(299)).toBe('$2.99');
+    expect(fmtUsd(9999)).toBe('$99.99');
+    expect(fmtUsd(129900)).toBe('$1,299.00');
   });
 
   it('the shop: buttons off with the reason, owned items, the store price when known', () => {
@@ -133,40 +133,48 @@ describe('shop view models', () => {
     const web = shopView(shopBody(), { ...o, block: 'app' });
     expect(web.block).toBe(t('shop.needApp'));
     expect([web.starter, ...web.grid].every((c) => c.disabled)).toBe(true);
-    expect(web.starter.btn).toBe('Rp 15.000');
+    expect(web.starter.btn).toBe('$2.99');
     expect(web.grid.find((c) => c.id === 'growth')!.desc).toContain('Sera');
 
     const app = shopView(shopBody({}, ['starter', 'pass', 'builder']), {
       ...o,
       block: null,
-      price: (id) => (id === 'gems160' ? '$0.99' : null),
+      price: (id) => (id === 'gems500' ? '$0.99' : null),
     });
     expect(app.block).toBeNull();
     expect(app.starter).toMatchObject({ btn: 'OWNED', disabled: true });
     expect(app.grid.find((c) => c.id === 'pass')).toMatchObject({ btn: 'ACTIVE', disabled: true });
     expect(app.grid.find((c) => c.id === 'builder')).toMatchObject({ btn: 'OWNED', disabled: true });
-    expect(app.grid.find((c) => c.id === 'gems160')).toMatchObject({ btn: '$0.99', disabled: false });
+    expect(app.gems.find((c) => c.id === 'gems500')).toMatchObject({ btn: '$0.99', disabled: false });
     expect(app.grid.map((c) => c.id)).toEqual([
       'monthly',
       'pass',
       'builder',
       'speed',
       'growth',
-      'gems160',
-      'gems980',
-      'gems4000',
       'coal',
       'warchest',
     ]);
+    // the gem packs: cheapest first, the bonus inside the count, the two ribbons
+    expect(app.gems.map((c) => [c.id, c.gems, c.bonus, c.more, c.tag?.kind ?? null])).toEqual([
+      ['gems500', '500', null, null, null],
+      ['gems1000', '1,000', '+150 bonus', '+18% more', null],
+      ['gems2100', '2,100', '+400 bonus', '+24% more', 'popular'],
+      ['gems4500', '4,500', '+1,100 bonus', '+32% more', null],
+      ['gems12000', '12,000', '+3,500 bonus', '+41% more', null],
+      ['gems26000', '26,000', '+9,000 bonus', '+53% more', 'best'],
+    ]);
+    expect(web.gems.map((c) => c.btn)).toEqual(['$2.99', '$4.99', '$9.99', '$19.99', '$49.99', '$99.99']);
+    expect(web.gems.every((c) => c.disabled)).toBe(true);
   });
 
   it('M10: the Daily Deal, the legendary bundles and the Growth Fund', () => {
     const o = { now: NOW, block: null, price: () => null };
     const deal = dealView(shopBody(), o);
-    expect(deal).toMatchObject({ btn: 'Rp 15.000', disabled: false, next: null });
+    expect(deal).toMatchObject({ btn: '$2.99', disabled: false, next: null });
     expect(deal.items.map((x) => x.label)).toEqual([
-      '120',
-      '1× 1h',
+      '500',
+      '2× 1h',
       '1× War Horn',
       '1× Frost Guard',
       "1× Chief's Fury",
@@ -182,14 +190,14 @@ describe('shop view models', () => {
       ['bundle.winterking', 'Winter King', true, true],
     ]);
     expect(b[0]!).toMatchObject({
-      btn: 'Rp 149.000',
+      btn: '$9.99',
       aura: '#ff8a3a',
       bonus: '+12% troop attack, +30% Chief damage',
     });
     expect(b[1]!.btn).toBe('OWNED');
 
     const off = fundView(shopBody(), o);
-    expect(off).toMatchObject({ on: false, btn: 'Rp 99.000', progress: null });
+    expect(off).toMatchObject({ on: false, btn: '$9.99', progress: null });
     expect(off.desc).toContain('5,000');
     expect(off.steps.every((x) => x.state === 'off')).toBe(true);
     const on = fundView(shopBody({ fund: { on: true, got: [0], furnaceLvl: 7 } }), o);
@@ -370,7 +378,7 @@ describe('LocalShopPort', () => {
     const body = await port.shop();
     expect(body!.products).toHaveLength(PRODUCTS.length);
     const gems = c.gems;
-    expect(await port.buy('gems160')).toBeNull();
+    expect(await port.buy('gems500')).toBeNull();
     expect(c.gems).toBe(gems);
     expect(toasts).toContain(t('shop.needOnline'));
     port.trigger('fire_out');
@@ -413,14 +421,14 @@ describe('LocalShopPort', () => {
     const gems = c.gems;
     // the Welcome Pack: items, the perk, VIP points, the First Top-Up Gift unlocked
     const r = await port.buy('starter');
-    expect(r).toMatchObject({ product: 'starter', reward: { g: 300 }, vipPts: 150, vip: 1, firstTopUp: 1 });
-    expect(c.gems).toBe(gems + 300);
+    expect(r).toMatchObject({ product: 'starter', reward: { g: 800 }, vipPts: 299, vip: 1, firstTopUp: 1 });
+    expect(c.gems).toBe(gems + 800);
     expect(c.starter).toBe(true);
     expect(c.live.firstTopUp).toBe(1);
     expect(saved).toBe(1);
     expect(localShopBody(c).products.find((p) => p.id === 'starter')!.owned).toBe(true);
     // bought again: gems instead
-    expect((await port.buy('starter'))!.duplicateGems).toBe(Math.round(15000 * SHOP.duplicateGemsPerIdr));
+    expect((await port.buy('starter'))!.duplicateGems).toBe(Math.round(299 * SHOP.duplicateGemsPerCent));
     // a legendary bundle: worn, boosts in the bag; the fund and the deal; the Pass
     expect(await port.buy('bundle.winterking')).toMatchObject({ skin: 'winterking', boosts: { banner: 2 } });
     expect(c.army.skin).toBe('winterking');
@@ -453,7 +461,7 @@ describe('LocalShopPort', () => {
     expect(back.army.skins).toContain('winterking');
     // a normal local build still refuses
     const plain = new LocalShopPort(city());
-    expect(await plain.buy('gems160')).toBeNull();
+    expect(await plain.buy('gems500')).toBeNull();
     expect(await plain.claimFirstTopUp()).toBeNull();
   });
 
@@ -600,10 +608,10 @@ function harness(route: (c: Call, state: () => SyncPayload) => Answer | null = (
 const keyOf = (c: Call | undefined): string | undefined => c?.headers['idempotency-key']?.split(':')[0];
 
 const purchase = (o: Partial<PurchaseResultBody> = {}): PurchaseResultBody => ({
-  product: 'gems160',
-  reward: { g: 160 },
+  product: 'gems500',
+  reward: { g: 500 },
   duplicateGems: 0,
-  vipPts: 150,
+  vipPts: 299,
   vip: 1,
   firstTopUp: 1,
   replay: false,
@@ -623,7 +631,7 @@ class SpyStore implements IapStore {
     return Promise.resolve();
   }
   price(sku: string): string | null {
-    return sku === storeIdOf('gems160') ? 'US$0.99' : null;
+    return sku === storeIdOf('gems500') ? 'US$0.99' : null;
   }
   purchase(sku: string) {
     return Promise.resolve({
@@ -677,10 +685,10 @@ describe('ServerShopPort', () => {
     expect(port.testStore).toBe(true);
     const gems = c.gems;
     c.gems += 1000; // nothing is granted on the client
-    const r = await port.buy('gems160');
-    expect(r).toMatchObject({ product: 'gems160', vipPts: 150 });
+    const r = await port.buy('gems500');
+    expect(r).toMatchObject({ product: 'gems500', vipPts: 299 });
     const call = h.calls.find((x) => x.path === '/iap/validate')!;
-    expect(call.body).toMatchObject({ platform: 'apple', sku: 'thawline.gems160' });
+    expect(call.body).toMatchObject({ platform: 'apple', sku: 'thawline.gems500' });
     expect(String(call.body!.receipt)).toMatch(/^test:[\w.-]{1,64}$/);
     expect(store.finished).toEqual([call.body!.receipt]);
     expect(c.gems).toBe(gems + 160);
@@ -692,7 +700,7 @@ describe('ServerShopPort', () => {
     const h = harness((c, state) => {
       if (c.path !== '/iap/validate') return null;
       log.push('validate');
-      return { body: { result: purchase({ product: 'gems980' }), state: state() } };
+      return { body: { result: purchase({ product: 'gems1000' }), state: state() } };
     });
     const { city: c } = await h.session.open(h.presenter);
     const store = new SpyStore(log);
@@ -701,14 +709,14 @@ describe('ServerShopPort', () => {
     expect(store.inited!.skus).toEqual(storeProducts().map((p) => p.sku));
     expect(storeProducts().find((p) => p.sku === 'thawline.starter')!.consumable).toBe(false);
     expect(storeProducts().find((p) => p.sku === 'thawline.offer_coal')!.consumable).toBe(true);
-    expect(port.price('gems160')).toBe('US$0.99');
+    expect(port.price('gems500')).toBe('US$0.99');
     expect(port.canRestore).toBe(true);
-    await port.buy('gems980');
+    await port.buy('gems1000');
     expect(log).toEqual(['validate', 'finish']);
     expect(h.calls.find((x) => x.path === '/iap/validate')!.body).toEqual({
       platform: 'google',
-      sku: 'thawline.gems980',
-      receipt: 'tok-thawline.gems980',
+      sku: 'thawline.gems1000',
+      receipt: 'tok-thawline.gems1000',
     });
   });
 
@@ -753,7 +761,7 @@ describe('ServerShopPort', () => {
     const { city: c } = await h.session.open(h.presenter);
     const port = h.session.shopPort(c, new NoStore(), null);
     expect(port.buyBlock).toBe('app');
-    expect(await port.buy('gems160')).toBeNull();
+    expect(await port.buy('gems500')).toBeNull();
     expect(h.toasts).toContain(t('shop.needApp'));
     expect(h.calls.some((x) => x.path === '/iap/validate')).toBe(false);
   });

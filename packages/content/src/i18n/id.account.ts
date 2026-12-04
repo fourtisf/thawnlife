@@ -45,6 +45,7 @@ export const idAccount: { [K in keyof typeof enAccount]: string } = {
   'account.login.sub': 'Masuk untuk memainkan kotamu di perangkat ini.',
   'account.login.welcome': 'Selamat datang kembali',
   'account.login.stay': 'Kamu tetap masuk di perangkat ini.',
+  'account.login.leaveGuest': 'Kota tamu di perangkat ini akan diganti.',
   'account.login.link': 'Masuk',
   'account.login.backTo': '← Kembali ke Masuk',
   'account.backLink': '← Kembali',

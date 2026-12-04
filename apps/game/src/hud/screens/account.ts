@@ -71,6 +71,7 @@ const ICON = {
     '<path d="m3 3 18 18"/><path d="M10.6 5.6a9.8 9.8 0 0 1 1.4-.1c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.9M6.5 6.9C4 8.6 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.6-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   ),
   key: svg('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-5-1 2 2"/>'),
+  info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>'),
 };
 
 type FieldKind = 'email' | 'username' | 'current-password' | 'new-password' | 'code';
@@ -612,10 +613,14 @@ function lift(h: ScreenHost, from: 'start' | 'account'): void {
  * What logging in to another account costs here: said only when the city on screen has progress (a
  * new visitor's fresh city is nothing to lose).
  */
-const leaveNote = (h: ScreenHost): string => (h.city.quest > 0 ? loseNote(ui.info) : '');
+const leaveNote = (h: ScreenHost): string => {
+  if (h.city.quest <= 0 || !ui.info) return '';
+  return linkedNames(ui.info).length ? loseNote(ui.info) : t('account.login.leaveGuest');
+};
 
+/** A quiet line with an info icon (above the main button). */
 const noteBox = (id: string, note: string): string =>
-  `<div class="auth-note" id="${id}"${note ? '' : ' hidden'}>${esc(note)}</div>`;
+  `<p class="auth-note" id="${id}"${note ? '' : ' hidden'}>${ICON.info}<span>${esc(note)}</span></p>`;
 
 /** The start screen has not loaded the account yet: show what is lost when it arrives. */
 function noteWhenLoaded(h: ScreenHost, id: string): void {
@@ -625,7 +630,7 @@ function noteWhenLoaded(h: ScreenHost, id: string): void {
     const n = h.modal.$(id);
     const text = leaveNote(h);
     if (n && text) {
-      n.textContent = text;
+      n.querySelector('span')!.textContent = text;
       n.hidden = false;
     }
   });

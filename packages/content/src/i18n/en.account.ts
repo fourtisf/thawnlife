@@ -44,6 +44,7 @@ export const enAccount = {
   'account.login.sub': 'Log in to play your city on this device.',
   'account.login.welcome': 'Welcome back',
   'account.login.stay': 'You stay logged in on this device.',
+  'account.login.leaveGuest': 'Your guest city on this device will be replaced.',
   'account.login.link': 'Log in',
   'account.login.backTo': '← Back to log in',
   'account.backLink': '← Back',

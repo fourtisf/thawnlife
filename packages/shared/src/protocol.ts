@@ -390,6 +390,8 @@ export interface AccountInfo {
   id: string;
   name: string;
   linked: Record<SignInProvider, boolean>;
+  /** The email this account logs in with (email + password), or null. */
+  email: string | null;
   createdAt: number;
 }
 

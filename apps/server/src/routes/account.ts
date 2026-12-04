@@ -14,7 +14,15 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
   app.get('/account', async (req): Promise<AccountInfo> => {
     const p = await ctx.db.player.findUnique({
       where: { id: req.playerId },
-      select: { id: true, name: true, appleSub: true, googleSub: true, createdAt: true, deletedAt: true },
+      select: {
+        id: true,
+        name: true,
+        appleSub: true,
+        googleSub: true,
+        email: true,
+        createdAt: true,
+        deletedAt: true,
+      },
     });
     // an access token outlives a deleted account by up to its lifetime
     if (!p || p.deletedAt) throw unauthorized('account_gone');
@@ -22,6 +30,7 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
       id: p.id,
       name: p.name,
       linked: { apple: !!p.appleSub, google: !!p.googleSub },
+      email: p.email,
       createdAt: p.createdAt.getTime(),
     };
   });

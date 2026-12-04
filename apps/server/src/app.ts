@@ -30,6 +30,7 @@ import { pvpRoutes } from './routes/pvp';
 import { liveRoutes } from './routes/live';
 import { shopRoutes } from './routes/shop';
 import { iapFromConfig, pushFromConfig } from './services';
+import { emailFromConfig } from './email/sender';
 import { createLiveConfig } from './game/liveconfig';
 import { adminRoutes } from './routes/admin';
 import { wsRoutes } from './routes/ws';
@@ -70,6 +71,7 @@ export async function buildApp(
     iap: overrides.iap ?? iapFromConfig(config, overrides.clock),
     push: null as unknown as AppContext['push'],
     live: null as unknown as AppContext['live'],
+    email: overrides.email ?? emailFromConfig(config),
   };
   ctx.push = overrides.push ?? pushFromConfig(config, ctx.db, ctx.clock);
   ctx.live = overrides.live ?? createLiveConfig(ctx.db, ctx.clock);

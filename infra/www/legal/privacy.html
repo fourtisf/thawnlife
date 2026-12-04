@@ -35,9 +35,14 @@
               <tr>
                 <td>
                   A player id, a random install id the app creates, and, if you link one, the anonymous user
-                  id of your Apple or Google account (we do not store your email address)
+                  id of your Apple or Google account (we do not get the email of that account). If you create
+                  an account with email and password: that email address and your password, stored only as a
+                  scrypt hash that cannot be turned back into the password
                 </td>
-                <td>To sign you in and restore your city on a new device</td>
+                <td>
+                  To sign you in, restore your city on a new device, and email you the one-time codes that
+                  check your address and reset your password (we do not send marketing email)
+                </td>
                 <td>Until you delete your account</td>
               </tr>
               <tr>
@@ -107,7 +112,7 @@
         <h2>Where it is stored</h2>
         <p>
           On servers in {{DATA_REGION}}, protected by encrypted connections (TLS), hashed sign-in tokens and
-          restricted staff access. Backups are kept for up to 14 days.
+          passwords, and restricted staff access. Backups are kept for up to 14 days.
         </p>
 
         <h2>Your choices and rights</h2>
@@ -175,9 +180,14 @@
               <tr>
                 <td>
                   ID pemain, ID instalasi acak yang dibuat aplikasi, dan, jika Anda menautkannya, ID pengguna
-                  anonim akun Apple atau Google Anda (kami tidak menyimpan alamat email Anda)
+                  anonim akun Apple atau Google Anda (kami tidak menerima email akun tersebut). Jika Anda
+                  membuat akun dengan email dan password: alamat email itu dan password Anda, yang hanya
+                  disimpan sebagai hash scrypt dan tidak bisa diubah kembali menjadi password
                 </td>
-                <td>Untuk masuk dan memulihkan kota Anda di perangkat baru</td>
+                <td>
+                  Untuk masuk, memulihkan kota Anda di perangkat baru, dan mengirim kode sekali pakai untuk
+                  memeriksa alamat email dan mengatur ulang password (kami tidak mengirim email promosi)
+                </td>
                 <td>Sampai Anda menghapus akun</td>
               </tr>
               <tr>
@@ -245,8 +255,8 @@
 
         <h2>Tempat penyimpanan</h2>
         <p>
-          Di server di {{DATA_REGION}}, dilindungi koneksi terenkripsi (TLS), token masuk yang di-hash, dan
-          akses staf yang dibatasi. Cadangan disimpan paling lama 14 hari.
+          Di server di {{DATA_REGION}}, dilindungi koneksi terenkripsi (TLS), token masuk dan password yang
+          di-hash, serta akses staf yang dibatasi. Cadangan disimpan paling lama 14 hari.
         </p>
 
         <h2>Pilihan dan hak Anda</h2>

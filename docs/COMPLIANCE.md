@@ -74,7 +74,11 @@ Not legal advice: have a lawyer for the launch countries review the policy texts
 
 ## Sign-in
 
-- Guests play on one device. Linking Apple or Google keeps the city across devices.
+- Guests play on one device. Creating an account with email + password (any platform, the web
+  included) or linking Apple or Google keeps the city across devices. The password is stored only
+  as a scrypt hash; a wrong password and an unknown email get the same `bad_login` answer, and
+  sign-in is rate-limited per IP (`AUTH_RATE_LIMIT_PER_MIN`). There is no reset email yet: a
+  player who forgot the password writes to support with the player id.
 - On iOS the game offers Google sign-in, so it must also offer Sign in with Apple (guideline 4.8),
   with the same prominence. The server already accepts both id tokens (`APPLE_CLIENT_IDS`,
   `GOOGLE_CLIENT_IDS`). It keeps only the provider's user id, never the email address, so the
@@ -113,6 +117,7 @@ The facts behind both forms (they match `infra/www/legal/privacy.html`):
 
 | Category     | Data type             | What it is                                        | Purposes                     |
 | ------------ | --------------------- | ------------------------------------------------- | ---------------------------- |
+| Contact info | Email address         | Only if the player creates an email account       | App functionality            |
 | Identifiers  | User ID               | Player id; Apple or Google user id when linked    | App functionality            |
 | Identifiers  | Device ID             | The random install id the app creates; push token | App functionality            |
 | Purchases    | Purchase history      | Products bought, store transaction ids, refunds   | App functionality, analytics |
@@ -120,7 +125,7 @@ The facts behind both forms (they match `infra/www/legal/privacy.html`):
 | Usage data   | Product interaction   | Gameplay analytics events                         | Analytics                    |
 | Diagnostics  | Other diagnostic data | The client's `error` analytics event              | Analytics, app functionality |
 
-Not collected: contact info (the email address from Apple or Google is not stored), location,
+Not collected: other contact info (the email address from Apple or Google is not stored), location,
 health, financial info, contacts, browsing and search history, sensitive info.
 
 Privacy manifest (`PrivacyInfo.xcprivacy`, M8 part 3): `NSPrivacyTracking` false, no tracking
@@ -138,6 +143,7 @@ plugins ship their own. Check them together in Xcode's privacy report before sub
 
 | Data type                                   | What it is                              | Purposes                                           |
 | ------------------------------------------- | --------------------------------------- | -------------------------------------------------- |
+| Personal info → Email address (optional)    | Only for an email + password account    | App functionality, account management              |
 | Personal info → User IDs                    | Player id; Apple or Google user id      | App functionality, account management              |
 | Financial info → Purchase history           | Products bought, order ids, refunds     | App functionality, fraud prevention, analytics     |
 | Messages → Other in-app messages            | Alliance chat                           | App functionality                                  |

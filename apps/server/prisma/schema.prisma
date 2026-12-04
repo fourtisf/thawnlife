@@ -15,6 +15,9 @@ model Player {
   deviceId      String?   @unique
   appleSub      String?   @unique
   googleSub     String?   @unique
+  /// Email + password sign-in: the address, lowercased, and the password as a scrypt hash only
+  email         String?   @unique
+  passwordHash  String?
   name          String    @default("")
   stateId       Int       @default(1)
   vipPts        Int       @default(0)
@@ -48,6 +51,25 @@ model Player {
 
   /// installs per day (admin KPIs)
   @@index([createdAt])
+}
+
+/// A one-time code sent by email: `link` proves the address before it goes on the account (with the
+/// password chosen at sign-up); `reset` sets a new password. Only an HMAC of the code is kept.
+model EmailCode {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String
+  purpose      String
+  codeHash     String
+  /// `link`: the account the address goes on
+  playerId     String?   @db.Uuid
+  /// `link`: the password chosen at sign-up, already hashed
+  passwordHash String?
+  attempts     Int       @default(0)
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  usedAt       DateTime?
+
+  @@index([email, purpose, createdAt])
 }
 
 model RefreshToken {

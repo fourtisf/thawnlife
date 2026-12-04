@@ -61,6 +61,7 @@ import {
   type Point,
 } from './model';
 import { openBuilding, openBuildMenu, openLaws, openResearch, openSurvivors } from './screens/city';
+import { openLogin } from './screens/account';
 import { openAlliance } from './screens/alliance';
 import { openBattle } from './screens/battle';
 import { openCamp } from './screens/camp';
@@ -276,19 +277,26 @@ export class Hud implements ScreenHost {
     this.startSignIn();
   }
 
-  /** "Already have a city? Sign in with Apple / Google" (M8): restores a linked account here. */
+  /**
+   * "Already have a city? LOG IN · Sign in with Apple / Google" (M8): opens an account made on
+   * another device here (online only).
+   */
   private startSignIn(): void {
     const box = this.$('startSignIn');
     const btns = this.$('startSignBtns');
-    const ps = this.account.online ? this.account.providers : [];
-    if (!box || !btns || !ps.length) return;
-    btns.innerHTML = ps
-      .map(
-        (p) =>
-          `<button class="btn ghost sm sign-${p}" data-signin="${p}">${esc(t('account.signInWith', { provider: t(`account.provider.${p}`) }))}</button>`,
-      )
-      .join('');
+    if (!box || !btns || !this.account.online) return;
+    const ps = this.account.providers;
+    btns.innerHTML =
+      `<button class="btn ghost sm sign-email" id="startLogin">${esc(t('account.email.login'))}</button>` +
+      ps
+        .map(
+          (p) =>
+            `<button class="btn ghost sm sign-${p}" data-signin="${p}">${esc(t('account.signInWith', { provider: t(`account.provider.${p}`) }))}</button>`,
+        )
+        .join('');
     box.classList.remove('hide');
+    const login = this.$('startLogin');
+    if (login) login.onclick = () => openLogin(this, 'start');
     for (const b of Array.from(btns.querySelectorAll<HTMLButtonElement>('[data-signin]')))
       b.onclick = () => {
         b.disabled = true;

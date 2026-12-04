@@ -10,6 +10,7 @@ import type { RankStore } from './game/ranks';
 import type { LiveConfigReader } from './game/liveconfig';
 import type { IapVerifier } from './iap/verify';
 import type { Push } from './push/push';
+import type { EmailSender } from './email/sender';
 
 /** Everything route handlers need; tests swap the clock, identity verifier and Redis-backed parts. */
 export interface AppContext {
@@ -32,4 +33,6 @@ export interface AppContext {
   push: Push;
   /** Live-ops switches from the admin dashboard (M7). */
   live: LiveConfigReader;
+  /** Sign-up and password-reset codes from the support mailbox. */
+  email: EmailSender;
 }

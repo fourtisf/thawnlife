@@ -178,7 +178,11 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
       const { q } = z.object({ q: z.string().trim().min(1).max(100) }).parse(req.query ?? {});
       const isId = z.string().uuid().safeParse(q).success;
       const rows = await ctx.db.player.findMany({
-        where: isId ? { id: q } : { OR: [{ name: { contains: q, mode: 'insensitive' } }, { deviceId: q }] },
+        where: isId
+          ? { id: q }
+          : q.includes('@')
+            ? { email: q.toLowerCase() }
+            : { OR: [{ name: { contains: q, mode: 'insensitive' } }, { deviceId: q }] },
         orderBy: { lastSeenAt: 'desc' },
         take: 25,
         select: {
@@ -213,6 +217,7 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
           deviceId: true,
           appleSub: true,
           googleSub: true,
+          email: true,
           city: {
             select: { furnaceLvl: true, power: true, wood: true, coal: true, meat: true, tokens: true },
           },

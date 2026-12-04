@@ -138,6 +138,29 @@ export class ApiClient {
     );
   }
 
+  /**
+   * Email + password (any device): the tokens of the account with this address. Not yet used: the
+   * caller finishes with the session on screen first, then hands them to `useTokens`.
+   */
+  emailLogin(email: string, password: string): Promise<AuthTokens> {
+    return this.raw<AuthTokens>('POST', '/auth/email/login', { email, password }, { anonymous: true });
+  }
+
+  /** Forgot the password: the server emails a code when an account has the address. */
+  emailForgot(email: string, lang: string): Promise<{ ok: boolean }> {
+    return this.raw('POST', '/auth/email/forgot', { email, lang }, { anonymous: true });
+  }
+
+  /** A new password with the emailed code: the account's tokens (not yet used, as `emailLogin`). */
+  emailReset(email: string, code: string, password: string): Promise<AuthTokens> {
+    return this.raw<AuthTokens>('POST', '/auth/email/reset', { email, code, password }, { anonymous: true });
+  }
+
+  /** Make tokens from `emailLogin` / `emailReset` this session's. */
+  useTokens(t: AuthTokens): AuthTokens {
+    return this.adopt(t, false);
+  }
+
   /** Forget the session (logout / account deletion). */
   forget(): void {
     this.access = null;

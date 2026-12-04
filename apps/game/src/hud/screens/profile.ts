@@ -37,7 +37,7 @@ import { gearIcon } from '../../render/painters';
 import { powerParts } from '../army-model';
 import { esc, fmtDec, fmtN, fmtT, ic, icI, itemsHtml } from '../format';
 import { powerBreakdown } from '../model';
-import { accountRow, openAccount } from './account';
+import { accountCard, accountRow, openAccount, wireAccountCard } from './account';
 import { achievementViews } from '../daily-model';
 import { lootHtml } from '../world-model';
 import type { ScreenHost } from './host';
@@ -83,6 +83,7 @@ function meTab(h: ScreenHost): string {
   const kv = (a: string, b: string) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
   return `<div class="prof"><canvas id="pfAv" data-chief="${esc(A.skin)}" width="200" height="200"></canvas><div class="grow"><div class="m-kicker">${esc(t('army.profile.level', { lvl: A.chiefLv }))}</div>${rename}
       <div class="tbar"><i style="width:${Math.min(100, (A.chiefXp / need) * 100)}%"></i></div><p class="wc-sm">${esc(t('army.profile.xp', { xp: fmtN(A.chiefXp), need: fmtN(need) }))}</p></div></div>
+      ${accountCard(h)}
       <div class="kv">${kv(t('army.profile.totalPower'), fmtN(pw.total))}${kv(t('army.profile.alloy'), fmtN(c.alloy))}${kv(t('army.profile.petFood'), fmtN(c.petFood))}${kv(t('army.profile.heroes'), String(Object.values(A.heroes).filter((x) => x && x.stars > 0).length))}</div>
       <div class="sec">${esc(t('army.profile.breakdown'))}</div><div class="pbars">${powerParts(pw)
         .map(
@@ -285,6 +286,7 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
   if (rk) rk.onclick = () => h.openRank();
   const ac = h.modal.$('pfAccount');
   if (ac) ac.onclick = () => openAccount(h);
+  wireAccountCard(h);
   for (const b of h.modal.all('[data-push]'))
     b.onclick = () => {
       const key = b.dataset.push as PushCategory | 'quiet';

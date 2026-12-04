@@ -1,8 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { codeBlocked, RESEND_MS, sendCode, useCode } from '../auth/email-codes';
+import { hashPassword, verifyPassword } from '../auth/password';
 import { issueTokens, revokeAll, rotateRefresh } from '../auth/tokens';
 import type { AppContext } from '../context';
-import { GameError, unauthorized } from '../errors';
+import { GameError, badRequest, unauthorized } from '../errors';
 import { createPlayer } from '../game/players';
 
 const DeviceId = z
@@ -104,6 +106,124 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
     await db.player.update({ where: { id: req.playerId }, data: { [field]: sub } });
     if (body.provider === 'apple') await keepAppleToken(req, req.playerId, body.authorizationCode, aud);
     return { ok: true, provider: body.provider };
+  });
+
+  /** Email + password: the address is kept lowercased; passwords are 8–128 characters. */
+  const Email = z.string().trim().toLowerCase().max(254).email();
+  const Password = z.string().min(8).max(128);
+  const Code = z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/);
+  const Lang = z.enum(['en', 'id']).default('en');
+  const taken = (e: unknown) => (e as { code?: string })?.code === 'P2002';
+  const mailOn = () => {
+    if (!ctx.email.enabled) throw new GameError('mail_unavailable', undefined, 503);
+  };
+  /** The address is free and this account has none yet. */
+  const canLink = async (playerId: string, email: string) => {
+    const me = await db.player.findUnique({
+      where: { id: playerId },
+      select: { email: true, deletedAt: true },
+    });
+    if (!me || me.deletedAt) throw unauthorized('account_gone');
+    if (me.email) throw new GameError('email_already_set');
+    const other = await db.player.findUnique({ where: { email }, select: { id: true } });
+    if (other) throw new GameError('email_in_use');
+  };
+  const mailFailed = (req: FastifyRequest, e: unknown) => {
+    if (e instanceof GameError && e.code === 'mail_failed')
+      req.log.error({ err: e.cause }, 'sending the code failed');
+  };
+
+  /**
+   * Create an account, step 1: the address and the password for the city being played (the device's
+   * guest); a 6-digit code goes to the address. One address per account, an address on one account.
+   */
+  app.post(
+    '/auth/email/start',
+    { preHandler: app.authenticate, config: { rateLimit: authLimit } },
+    async (req) => {
+      const body = z.object({ email: Email, password: Password, lang: Lang }).parse(req.body);
+      mailOn();
+      await canLink(req.playerId, body.email);
+      const blocked = await codeBlocked(ctx, body.email, 'link');
+      if (blocked) throw blocked;
+      const passwordHash = await hashPassword(body.password);
+      try {
+        await sendCode(ctx, {
+          email: body.email,
+          purpose: 'link',
+          lang: body.lang,
+          playerId: req.playerId,
+          passwordHash,
+        });
+      } catch (e) {
+        mailFailed(req, e);
+        throw e;
+      }
+      return { ok: true, email: body.email, resendInSec: RESEND_MS / 1000 };
+    },
+  );
+
+  /** Create an account, step 2: the emailed code puts the address and the password on the account. */
+  app.post(
+    '/auth/email/verify',
+    { preHandler: app.authenticate, config: { rateLimit: authLimit } },
+    async (req) => {
+      const body = z.object({ email: Email, code: Code }).parse(req.body);
+      await canLink(req.playerId, body.email);
+      const { passwordHash } = await useCode(ctx, { ...body, purpose: 'link', playerId: req.playerId });
+      try {
+        await db.player.update({ where: { id: req.playerId }, data: { email: body.email, passwordHash } });
+      } catch (e) {
+        if (taken(e)) throw new GameError('email_in_use');
+        throw e;
+      }
+      return { ok: true, email: body.email };
+    },
+  );
+
+  /**
+   * Forgot the password: a code goes to the address when an account has it. The answer is the same
+   * either way (and does not wait for the mail server), so it does not tell who plays.
+   */
+  app.post('/auth/email/forgot', { config: { rateLimit: authLimit } }, async (req) => {
+    const body = z.object({ email: Email, lang: Lang }).parse(req.body);
+    mailOn();
+    const p = await db.player.findUnique({ where: { email: body.email }, select: { id: true } });
+    if (p && !(await codeBlocked(ctx, body.email, 'reset')))
+      void sendCode(ctx, { email: body.email, purpose: 'reset', lang: body.lang }).catch((e: unknown) =>
+        mailFailed(req, e),
+      );
+    return { ok: true, resendInSec: RESEND_MS / 1000 };
+  });
+
+  /** New password with the emailed code: other devices are signed out, this one is logged in. */
+  app.post('/auth/email/reset', { config: { rateLimit: authLimit } }, async (req) => {
+    const body = z.object({ email: Email, code: Code, password: Password }).parse(req.body);
+    const p = await db.player.findUnique({ where: { email: body.email }, select: { id: true } });
+    if (!p) throw badRequest('code_expired');
+    await useCode(ctx, { email: body.email, code: body.code, purpose: 'reset' });
+    await db.player.update({
+      where: { id: p.id },
+      data: { passwordHash: await hashPassword(body.password) },
+    });
+    await revokeAll(db, p.id);
+    return login(p.id, false);
+  });
+
+  /** Log in with email + password, on any device: the account that has the address. */
+  app.post('/auth/email/login', { config: { rateLimit: authLimit } }, async (req) => {
+    const body = z.object({ email: Email, password: z.string().min(1).max(128) }).parse(req.body);
+    const p = await db.player.findUnique({
+      where: { email: body.email },
+      select: { id: true, passwordHash: true },
+    });
+    // the same answer (and about the same time) for an unknown address and a wrong password
+    const ok = await verifyPassword(body.password, p?.passwordHash);
+    if (!p || !ok) throw unauthorized('bad_login');
+    return login(p.id, false);
   });
 
   app.post(

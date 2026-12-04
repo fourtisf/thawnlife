@@ -3,12 +3,17 @@
  * browser plays chief A; chief B is a second guest driven over the API from the test. A founds an
  * alliance, B joins and writes in chat; A reports the line, blocks B (the line goes), finds B in
  * Settings → Account → Blocked chiefs and unblocks; then A deletes the account with the typed word
- * and the next start is a new city.
+ * and the next start is a new city. Also: the Chief profile shows the player id, an email + password
+ * account is made on one device (with the emailed code) and logged in to from the start screen of
+ * another, and a third device sets a new password with a code.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const API = process.env.E2E_API_URL;
+/** The API's log: without a mail server, the development server writes each code email there. */
+const SERVER_LOG = process.env.E2E_SERVER_LOG;
 
 interface Thaw {
   city: { serverAuth: boolean; ally: { id: string | null } | null };
@@ -40,6 +45,18 @@ async function call<T>(
   return { status: r.status, body: (await r.json()) as T };
 }
 
+/** The `nth` code (1-based) emailed to `to`, read from the server log. */
+async function mailedCode(to: string, nth: number): Promise<string> {
+  for (let i = 0; i < 75; i++) {
+    const codes = [...readFileSync(SERVER_LOG!, 'utf8').matchAll(/ to (\S+): (\d{6}) is your THAWLINE code/g)]
+      .filter((m) => m[1] === to)
+      .map((m) => m[2]!);
+    if (codes.length >= nth) return codes[nth - 1]!;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`code ${nth} for ${to} is not in the server log`);
+}
+
 async function boot(page: Page): Promise<void> {
   await page.goto(`/?api=${encodeURIComponent(API!)}`);
   await page.waitForFunction(
@@ -68,10 +85,10 @@ test('online: report and block a chief from chat, unblock in Account, then delet
   await boot(page);
   const me = (await thaw(page, (t) => t.session.api.playerId))!;
 
-  // ---- Settings → Account: the player id, no sign-in on the web, nothing blocked
+  // ---- Settings → Account: the player id, the create-account form, nothing blocked
   await openAccount(page);
   await expect(page.locator('#sheet #acctId')).toHaveText(me);
-  await expect(page.locator('#sheet #acctWebNote')).toBeVisible();
+  await expect(page.locator('#sheet #acctEmailForm')).toBeVisible();
   await expect(page.locator('#sheet #acctOut')).toHaveCount(0);
   await expect(page.locator('#sheet #acctBlocks')).toContainText('You have not blocked anyone.');
   await page.locator('#sheet #mClose').click();
@@ -83,7 +100,9 @@ test('online: report and block a chief from chat, unblock in Account, then delet
     const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     for (let i = 0; i < 6 && !T.city.ally?.id; i++) {
       const tg = Array.from({ length: 3 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
-      await T.alliance.create({ tag: tg, name: `Ward ${tg}${i}`, desc: 'e2e', lang: 'en' });
+      const r = await T.alliance.create({ tag: tg, name: `Ward ${tg}${i}`, desc: 'e2e', lang: 'en' });
+      // the city takes the alliance from the state the session applies next, not at once
+      for (let k = 0; r && k < 100 && !T.city.ally?.id; k++) await new Promise((ok) => setTimeout(ok, 100));
     }
     return T.city.ally?.id ?? null;
   });
@@ -173,5 +192,94 @@ test('online: report and block a chief from chat, unblock in Account, then delet
   expect(next).not.toBe(me);
   // a new city starts from the beginning
   await expect(page.locator('#btnBegin')).toHaveText('LIGHT THE FURNACE');
+  expect(errors).toEqual([]);
+});
+
+test('online: the profile shows the player id; an email account made here opens on another device', async ({
+  page,
+  browser,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'one profile is enough for the server round trip');
+  test.skip(!SERVER_LOG, 'E2E_SERVER_LOG not set (the codes are read from the server log)');
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await boot(page);
+  const me = (await thaw(page, (t) => t.session.api.playerId))!;
+
+  // ---- the Chief profile: the player id, and the city is a guest
+  await page.locator('.chief .av').click();
+  await expect(page.locator('#sheet #pfId')).toHaveText(me);
+  await expect(page.locator('#sheet #pfAcctState')).toContainText('Guest', { timeout: 15_000 });
+  await page.locator('#sheet #pfAcctBtn').click();
+  await expect(page.locator('#sheet #acctEmailForm')).toBeVisible({ timeout: 15_000 });
+
+  // ---- create the account (a short password is caught before the server)
+  const email = `e2e.${randomUUID().slice(0, 8)}@gmail.com`;
+  await page.locator('#sheet #acctMail').fill(email);
+  await page.locator('#sheet #acctPass').fill('short');
+  await page.locator('#sheet #acctCreate').click();
+  await expect(page.locator('#sheet #acctErr')).toHaveText('The password needs at least 8 characters');
+  await page.locator('#sheet #acctPass').fill('snowfall-77');
+  await page.locator('#sheet #acctCreate').click();
+  // ---- the code step: the email has the code; a wrong one says so
+  await expect(page.locator('#sheet #acctCodeSent')).toContainText(email, { timeout: 15_000 });
+  await expect(page.locator('#sheet #acctResend')).toBeDisabled();
+  const code = await mailedCode(email, 1);
+  await page.locator('#sheet #acctCode').fill(code === '000000' ? '111111' : '000000');
+  await page.locator('#sheet #acctConfirm').click();
+  await expect(page.locator('#sheet #acctErr')).toHaveText('Wrong code — try again', { timeout: 15_000 });
+  await page.locator('#sheet #acctCode').fill(code);
+  await page.locator('#sheet #acctConfirm').click();
+  await expect(page.locator('#sheet #acctEmailNow')).toHaveText(email, { timeout: 15_000 });
+  await expect(page.locator('#sheet #acctOut')).toBeVisible();
+
+  const ready = (p: Page) =>
+    p.waitForFunction(() => (window as unknown as { __THAW_READY__?: boolean }).__THAW_READY__ === true);
+  const device = async (): Promise<Page> => {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(String(e)));
+    await p.goto(`/?api=${encodeURIComponent(API!)}`);
+    await ready(p);
+    expect(await thaw(p, (t) => t.session.api.playerId)).not.toBe(me);
+    return p;
+  };
+
+  // ---- another device: LOG IN on the start screen opens the same city
+  const other = await device();
+  await other.locator('#startLogin').click();
+  await other.locator('#sheet #loginMail').fill(email.toUpperCase());
+  await other.locator('#sheet #loginPass').fill('wrong-password');
+  await other.locator('#sheet #loginGo').click();
+  await expect(other.locator('#sheet #loginErr')).toHaveText('Wrong email or password', { timeout: 15_000 });
+  await expect(other.locator('#sheet #loginGo')).toBeEnabled();
+  expect(await thaw(other, (t) => t.session.api.playerId)).not.toBe(me);
+  await other.locator('#sheet #loginPass').fill('snowfall-77');
+  await Promise.all([other.waitForEvent('load'), other.locator('#sheet #loginGo').click()]);
+  await ready(other);
+  expect(await thaw(other, (t) => t.session.api.playerId)).toBe(me);
+  await other.context().close();
+
+  // ---- a third device forgot the password: a code, a new password, and the city opens
+  const third = await device();
+  await third.locator('#startLogin').click();
+  await third.locator('#sheet #loginMail').fill(email);
+  await third.locator('#sheet #loginForgot').click();
+  await expect(third.locator('#sheet #forgotMail')).toHaveValue(email);
+  await third.locator('#sheet #forgotSend').click();
+  await expect(third.locator('#sheet #forgotSent')).toContainText(email, { timeout: 15_000 });
+  const reset = await mailedCode(email, 2);
+  await third.locator('#sheet #forgotCode').fill(reset);
+  await third.locator('#sheet #forgotPass').fill('new-snow-88');
+  await Promise.all([third.waitForEvent('load'), third.locator('#sheet #forgotGo').click()]);
+  await ready(third);
+  expect(await thaw(third, (t) => t.session.api.playerId)).toBe(me);
+  await third.context().close();
+
+  // the old password no longer works
+  const old = await call<{ error: string }>('/auth/email/login', null, { email, password: 'snowfall-77' });
+  expect(old.status).toBe(401);
   expect(errors).toEqual([]);
 });

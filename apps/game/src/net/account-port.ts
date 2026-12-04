@@ -5,8 +5,8 @@
  *
  * Online only. Local play keeps its city on the device and has no account: every call is a no-op.
  */
-import { t as tr } from '@thawline/content';
-import type { AccountInfo, BlockWire, ReportBody, SignInProvider } from '@thawline/shared';
+import { getLocale, t as tr } from '@thawline/content';
+import type { AccountInfo, AuthTokens, BlockWire, ReportBody, SignInProvider } from '@thawline/shared';
 import type { City } from '../sim/city';
 import { ApiError } from './api';
 import { armyErrorText } from './army-port';
@@ -23,6 +23,8 @@ export type LinkResult =
 
 export interface AccountPort {
   readonly online: boolean;
+  /** The signed-in player's id (online), else null. */
+  readonly playerId: string | null;
   /** The sign-ins this build offers on this device (none on the web). */
   readonly providers: readonly SignInProvider[];
   info(): Promise<AccountInfo | null>;
@@ -33,6 +35,20 @@ export interface AccountPort {
    * no account has it). The game reloads into it; false when nothing changed.
    */
   signIn(p: SignInProvider, token?: IdentityToken): Promise<boolean>;
+  /*
+   * Email + password. Each call answers null when it worked, else the text to show on the screen
+   * (the start screen covers toasts). Log-in and reset reload the game into that account.
+   */
+  /** Create an account, step 1: a 6-digit code goes to the address. */
+  startEmail(email: string, password: string): Promise<string | null>;
+  /** Create an account, step 2: the code puts the address and the password on this city. */
+  verifyEmail(email: string, code: string): Promise<string | null>;
+  /** Log in: that account's city opens on this device. */
+  logInEmail(email: string, password: string): Promise<string | null>;
+  /** Forgot the password: a code goes to the address (if an account has it). */
+  forgotPassword(email: string): Promise<string | null>;
+  /** A new password with the emailed code, then that account opens on this device. */
+  resetPassword(email: string, code: string, password: string): Promise<string | null>;
   /** Sign out of a linked account: this device starts a new guest city (the game reloads). */
   signOut(): Promise<boolean>;
   /** Delete the account now (typed confirmation in the screen); the device is signed out. */
@@ -46,6 +62,7 @@ export interface AccountPort {
 /** Local play: no account. */
 export class LocalAccountPort implements AccountPort {
   readonly online = false;
+  readonly playerId = null;
   readonly providers: readonly SignInProvider[] = [];
   constructor(private readonly c: City) {}
   private offline<T>(v: T): Promise<T> {
@@ -60,6 +77,24 @@ export class LocalAccountPort implements AccountPort {
   }
   signIn(): Promise<boolean> {
     return this.offline(false);
+  }
+  private noEmail(): Promise<string | null> {
+    return Promise.resolve(tr('account.offline'));
+  }
+  startEmail(): Promise<string | null> {
+    return this.noEmail();
+  }
+  verifyEmail(): Promise<string | null> {
+    return this.noEmail();
+  }
+  logInEmail(): Promise<string | null> {
+    return this.noEmail();
+  }
+  forgotPassword(): Promise<string | null> {
+    return this.noEmail();
+  }
+  resetPassword(): Promise<string | null> {
+    return this.noEmail();
   }
   signOut(): Promise<boolean> {
     return this.offline(false);
@@ -108,6 +143,10 @@ export class ServerAccountPort implements AccountPort {
 
   get providers(): readonly SignInProvider[] {
     return this.driver.providers;
+  }
+
+  get playerId(): string | null {
+    return this.s.api.playerId;
   }
 
   private fail(e: unknown): void {
@@ -171,6 +210,70 @@ export class ServerAccountPort implements AccountPort {
     this.s.close();
     this.reload();
     return true;
+  }
+
+  /** The text for a failed call. */
+  private errorText(e: unknown): string {
+    const code = e instanceof ApiError ? (e.network ? 'network' : e.code) : 'generic';
+    if (!(e instanceof ApiError)) console.warn('account', e);
+    return armyErrorText(code);
+  }
+
+  private async tryText(run: () => Promise<unknown>): Promise<string | null> {
+    try {
+      await run();
+      return null;
+    } catch (e) {
+      return this.errorText(e);
+    }
+  }
+
+  startEmail(email: string, password: string): Promise<string | null> {
+    return this.tryText(() => this.s.api.post('/auth/email/start', { email, password, lang: getLocale() }));
+  }
+
+  verifyEmail(email: string, code: string): Promise<string | null> {
+    return this.tryText(() => this.s.api.post('/auth/email/verify', { email, code }));
+  }
+
+  forgotPassword(email: string): Promise<string | null> {
+    return this.tryText(() => this.s.api.emailForgot(email, getLocale()));
+  }
+
+  logInEmail(email: string, password: string): Promise<string | null> {
+    return this.switchTo(() => this.s.api.emailLogin(email, password), tr('account.login.same'));
+  }
+
+  resetPassword(email: string, code: string, password: string): Promise<string | null> {
+    // the reset signs the account out everywhere: reload even when it is the one on screen
+    return this.switchTo(() => this.s.api.emailReset(email, code, password), null);
+  }
+
+  /**
+   * Get an account's tokens, then hand this device over to it (the game reloads). When it is the
+   * account already on screen and `same` is given, the tokens are kept and `same` is the answer.
+   */
+  private async switchTo(get: () => Promise<AuthTokens>, same: string | null): Promise<string | null> {
+    const before = this.s.api.playerId;
+    // report what was gathered while this account is still the one signed in
+    this.s.save();
+    await this.s.idle();
+    let tokens: AuthTokens;
+    try {
+      tokens = await get();
+    } catch (e) {
+      return this.errorText(e);
+    }
+    if (same !== null && tokens.playerId === before) {
+      this.s.api.useTokens(tokens);
+      return same;
+    }
+    // pushes for the account on screen stop reaching this device (the next one registers at start)
+    await this.push?.unregister();
+    this.s.api.useTokens(tokens);
+    this.s.close();
+    this.reload();
+    return null;
   }
 
   async signOut(): Promise<boolean> {

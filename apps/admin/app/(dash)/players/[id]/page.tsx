@@ -26,7 +26,12 @@ export default async function Player({
     throw e;
   }
   const p = d.player;
-  const sign = [p.deviceId && 'guest device', p.appleSub && 'Apple', p.googleSub && 'Google']
+  const sign = [
+    p.deviceId && 'guest device',
+    p.email && `email (${p.email})`,
+    p.appleSub && 'Apple',
+    p.googleSub && 'Google',
+  ]
     .filter(Boolean)
     .join(', ');
 

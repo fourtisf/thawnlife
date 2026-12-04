@@ -65,9 +65,15 @@ export class Modal {
     fn();
   }
 
+  /** Show the open modal above the start screen (until it closes). */
+  raise(): void {
+    this.el.classList.add('front');
+  }
+
   close(): void {
     this.stopTick();
     this.el.classList.add('hide');
+    this.el.classList.remove('front');
     const f = this.onClose;
     this.onClose = null;
     f?.();

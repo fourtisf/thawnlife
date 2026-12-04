@@ -42,6 +42,8 @@ export interface PlayerDetail {
     deviceId: string | null;
     appleSub: boolean;
     googleSub: boolean;
+    /** The email of an email + password account, or null. */
+    email: string | null;
     city: {
       furnaceLvl: number;
       power: number;

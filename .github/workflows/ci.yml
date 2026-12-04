@@ -114,6 +114,8 @@ jobs:
         env:
           CI: 'true'
           E2E_API_URL: http://localhost:4000
+          # the code emails (no mail server in CI: the API writes them to its log)
+          E2E_SERVER_LOG: ${{ github.workspace }}/server.log
       - name: Server log
         if: failure()
         run: |

@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLocale } from '@thawline/content';
 import type { AllianceEvent, ChatWire, SyncPayload } from '@thawline/shared';
-import { deleteWordOk } from '../src/hud/screens/account';
+import { codeOf, credError, deleteWordOk } from '../src/hud/screens/account';
 import { termsHtml } from '../src/hud/markup';
 import { ServerAccountPort } from '../src/net/account-port';
 import { AllianceDedup, ServerAlliancePort } from '../src/net/alliance-port';
@@ -176,6 +176,115 @@ describe('account port', () => {
     expect(await port.signIn('apple')).toBe(false);
     expect(h.reloads.n).toBe(0);
     expect(h.toasts.at(-1)).toBe('Linked to Apple');
+  });
+
+  it('creates an account with email + password: a code goes out, then the code confirms it', async () => {
+    const h = await opened((c) => {
+      if (c.path === '/auth/email/start' && c.body?.email === 'used@gmail.com')
+        return { status: 409, body: { error: 'email_in_use' } };
+      if (c.path === '/auth/email/verify' && c.body?.code === '000000')
+        return { status: 400, body: { error: 'code_wrong' } };
+      return null;
+    });
+    const port = new ServerAccountPort(h.city, { session: h.session, reload: () => void h.reloads.n++ });
+    expect(port.playerId).toBe('p1');
+    expect(await port.startEmail('chief@gmail.com', 'snowfall-77')).toBeNull();
+    const start = h.calls.find((c) => c.path === '/auth/email/start')!;
+    expect(start.body).toEqual({ email: 'chief@gmail.com', password: 'snowfall-77', lang: 'en' });
+    expect(start.headers.authorization).toBe('Bearer acc-p11');
+    // a wrong code is the text the screen shows (the toasts stay quiet)
+    expect(await port.verifyEmail('chief@gmail.com', '000000')).toBe('Wrong code — try again');
+    expect(await port.verifyEmail('chief@gmail.com', '123456')).toBeNull();
+    const verify = h.calls.filter((c) => c.path === '/auth/email/verify').at(-1)!;
+    expect(verify.body).toEqual({ email: 'chief@gmail.com', code: '123456' });
+    expect(verify.headers.authorization).toBe('Bearer acc-p11');
+    expect(await port.startEmail('used@gmail.com', 'snowfall-77')).toBe(
+      'That email is already used by another account',
+    );
+    expect(h.toasts).toEqual([]);
+    expect(h.reloads.n).toBe(0);
+  });
+
+  it('logs in with email + password: push first, then that city opens here', async () => {
+    const store = memoryStore();
+    const h = await opened((c) => (c.path === '/auth/email/login' ? { body: auth('p2') } : null), store);
+    const push = pushFor(h);
+    await push.afterTutorial();
+    const port = new ServerAccountPort(h.city, {
+      session: h.session,
+      push,
+      reload: () => void h.reloads.n++,
+    });
+    expect(await port.logInEmail('chief@gmail.com', 'snowfall-77')).toBeNull();
+    const paths = h.calls.map((c) => c.path);
+    expect(paths.indexOf('/auth/email/login')).toBeLessThan(paths.indexOf('/push/unregister'));
+    const li = h.calls.find((c) => c.path === '/auth/email/login')!;
+    expect(li.body).toEqual({ email: 'chief@gmail.com', password: 'snowfall-77' });
+    expect(li.headers.authorization).toBeUndefined();
+    // the push token left with the old account's session, before the new tokens came in
+    const un = h.calls.find((c) => c.path === '/push/unregister')!;
+    expect(un.headers.authorization).toBe('Bearer acc-p11');
+    expect(h.api.playerId).toBe('p2');
+    expect(store.get('thaw.refresh')).toBe('ref-p21');
+    expect(h.reloads.n).toBe(1);
+  });
+
+  it('a wrong password keeps the city on screen; the same account changes nothing', async () => {
+    let answer: Answer = { status: 401, body: { error: 'bad_login' } };
+    const store = memoryStore();
+    const h = await opened((c) => (c.path === '/auth/email/login' ? answer : null), store);
+    const port = new ServerAccountPort(h.city, { session: h.session, reload: () => void h.reloads.n++ });
+    expect(await port.logInEmail('chief@gmail.com', 'nope-nope')).toBe('Wrong email or password');
+    expect(h.api.playerId).toBe('p1');
+    expect(store.get('thaw.refresh')).toBe('ref-p11');
+    answer = { body: auth('p1', 2) };
+    expect(await port.logInEmail('chief@gmail.com', 'snowfall-77')).toBe(
+      'You are already playing this account',
+    );
+    expect(h.reloads.n).toBe(0);
+    expect(h.toasts).toEqual([]);
+  });
+
+  it('forgot the password: the code and a new password open that account here', async () => {
+    const store = memoryStore();
+    let reset: Answer = { status: 400, body: { error: 'code_expired' } };
+    const h = await opened((c) => (c.path === '/auth/email/reset' ? reset : null), store);
+    const port = new ServerAccountPort(h.city, { session: h.session, reload: () => void h.reloads.n++ });
+    expect(await port.forgotPassword('chief@gmail.com')).toBeNull();
+    const fg = h.calls.find((c) => c.path === '/auth/email/forgot')!;
+    expect(fg.body).toEqual({ email: 'chief@gmail.com', lang: 'en' });
+    expect(fg.headers.authorization).toBeUndefined();
+    expect(await port.resetPassword('chief@gmail.com', '123456', 'new-snow-88')).toBe(
+      'That code is too old — tap SEND AGAIN',
+    );
+    expect(h.reloads.n).toBe(0);
+    // the reset signs the account out everywhere: the game reloads even into the same account
+    reset = { body: auth('p1', 3) };
+    expect(await port.resetPassword('chief@gmail.com', '123456', 'new-snow-88')).toBeNull();
+    const rs = h.calls.filter((c) => c.path === '/auth/email/reset').at(-1)!;
+    expect(rs.body).toEqual({ email: 'chief@gmail.com', code: '123456', password: 'new-snow-88' });
+    expect(rs.headers.authorization).toBeUndefined();
+    expect(store.get('thaw.refresh')).toBe('ref-p13');
+    expect(h.reloads.n).toBe(1);
+  });
+
+  it('reads a typed code: six digits, spaces and dashes dropped', () => {
+    expect(codeOf('123456')).toBe('123456');
+    expect(codeOf(' 123 456 ')).toBe('123456');
+    expect(codeOf('123-456')).toBe('123456');
+    expect(codeOf('12345')).toBeNull();
+    expect(codeOf('1234567')).toBeNull();
+    expect(codeOf('12a456')).toBeNull();
+  });
+
+  it('checks typed credentials before asking the server', () => {
+    expect(credError('', 'x', false)).toBe('account.login.empty');
+    expect(credError('a@b.co', '', false)).toBe('account.login.empty');
+    expect(credError('not-an-email', 'long-enough', true)).toBe('account.email.bad');
+    expect(credError('chief@gmail.com', 'short', true)).toBe('account.email.short');
+    // logging in does not judge the length of an old password
+    expect(credError(' chief@gmail.com ', 'short', false)).toBeNull();
+    expect(credError('chief@gmail.com', 'long-enough', true)).toBeNull();
   });
 
   it('sign-out: push first, logout, then a new device id so the next guest is a new city', async () => {

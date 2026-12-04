@@ -23,6 +23,11 @@
 #
 # Optional: LE_EMAIL (Let's Encrypt expiry notices), BRANCH, REPO, APP_DIR, WEB_DIR, and
 # DATABASE_URL / REDIS_URL to use a database or Redis this script did not set up.
+#
+# Email accounts (sign-up and new-password codes) need a mailbox to send from. On any run, pass its
+# password as SMTP_PASS (read it with `read -rs SMTP_PASS && export SMTP_PASS`, so it stays out of
+# the shell history) and it is saved in .env; SMTP_USER (default support@DOMAIN), SMTP_HOST
+# (default smtp.hostinger.com) and SMTP_PORT (default 465) can change the rest.
 set -euo pipefail
 
 REPO="${REPO:-https://github.com/fourtisf/thawnlife.git}"
@@ -209,6 +214,22 @@ SQL
   envset GOOGLE_RTDN_TOKEN "$(openssl rand -hex 24)"
   envset ADMIN_API_URL "http://127.0.0.1:$api_port"
 fi
+# --- the mailbox for code emails (any run that is given SMTP_PASS) --------------------------
+if [[ -n "${SMTP_PASS:-}" ]]; then
+  # .env is read by Node and sourced by sh (migrations): single quotes keep the password literal
+  [[ "$SMTP_PASS" != *"'"* && "$SMTP_PASS" != *\\* && "$SMTP_PASS" != *$'\n'* ]] ||
+    die "SMTP_PASS cannot hold ' or \\ or a line break: give the mailbox another password"
+  smtp_user="${SMTP_USER:-support@$DOMAIN}"
+  envset SMTP_HOST "${SMTP_HOST:-smtp.hostinger.com}"
+  envset SMTP_PORT "${SMTP_PORT:-465}"
+  envset SMTP_USER "$smtp_user"
+  envset SMTP_PASS "'$SMTP_PASS'"
+  envset MAIL_FROM "'THAWLINE <$smtp_user>'"
+  echo "Code emails go out from $smtp_user"
+fi
+[[ -n "$(envget SMTP_HOST)" ]] ||
+  warn "no mailbox in .env: email accounts stay off until you run this again with SMTP_PASS (docs/DEPLOY.md §0)"
+
 API_PORT="$(envget API_PORT)"
 API_PORT="${API_PORT:-4000}"
 ADMIN_PORT="$(envget ADMIN_PORT)"

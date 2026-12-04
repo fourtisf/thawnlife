@@ -21,7 +21,7 @@ export default async function Players({
         <input
           name="q"
           defaultValue={q}
-          placeholder="Name, player id or device id"
+          placeholder="Name, player id, email or device id"
           style={{ flex: '1 1 260px' }}
         />
         <button type="submit">Search</button>

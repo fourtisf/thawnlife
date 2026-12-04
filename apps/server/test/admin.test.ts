@@ -188,11 +188,13 @@ describe('KPIs', () => {
 });
 
 describe('players', () => {
-  it('finds a player by name, id or device and shows their record', async () => {
+  it('finds a player by name, id, email or device and shows their record', async () => {
     const g = await h.guest();
     const name = 'Zed' + randomUUID().slice(0, 6);
+    const email = `${name.toLowerCase()}@gmail.com`;
     await h.db.player.update({ where: { id: g.playerId }, data: { name } });
-    for (const q of [name.toLowerCase(), g.playerId, g.deviceId]) {
+    expect((await h.linkEmail(g, email, 'long-enough')).status).toBe(200);
+    for (const q of [name.toLowerCase(), g.playerId, g.deviceId, email.toUpperCase()]) {
       const r = (await ops().get('/admin/players?q=' + encodeURIComponent(q))).body;
       expect(r.players.map((p: { id: string }) => p.id)).toContain(g.playerId);
     }
@@ -204,7 +206,8 @@ describe('players', () => {
       receipt: 'test:adm-' + randomUUID(),
     });
     const d = (await ops().get('/admin/players/' + g.playerId)).body;
-    expect(d.player).toMatchObject({ id: g.playerId, name, banned: false, appleSub: false });
+    expect(d.player).toMatchObject({ id: g.playerId, name, banned: false, appleSub: false, email });
+    expect(d.player).not.toHaveProperty('passwordHash');
     expect(d.player.city.furnaceLvl).toBeGreaterThanOrEqual(1);
     expect(d.purchases).toHaveLength(1);
     expect(d.purchases[0]).not.toHaveProperty('token');

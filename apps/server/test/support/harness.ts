@@ -12,6 +12,7 @@ import { createHub } from '../../src/realtime/hub';
 import type { IapVerifier } from '../../src/iap/verify';
 import { createPush, memorySender } from '../../src/push/push';
 import { TEST_DB } from './global-setup';
+import { memoryEmail, type EmailSender } from '../../src/email/sender';
 
 export const T0 = Date.UTC(2026, 11, 1, 10, 0, 0);
 const APPLE_AUD = 'com.fourtis.thawline';
@@ -65,11 +66,13 @@ export async function makeApp(
     timers?: TimerScheduler;
     iap?: IapVerifier;
     apple?: AppleTokens;
+    email?: EmailSender;
   } = {},
 ) {
   const k = await keysPromise;
   const clock = { t: T0 };
   const pushes = memorySender();
+  const mails = memoryEmail();
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: TEST_DB,
@@ -91,6 +94,7 @@ export async function makeApp(
     ...(opts.timers ? { timers: opts.timers } : {}),
     ...(opts.iap ? { iap: opts.iap } : {}),
     ...(opts.apple ? { apple: opts.apple } : {}),
+    email: opts.email ?? mails,
     verifier: createIdentityVerifier({
       appleClientIds: [APPLE_AUD],
       googleClientIds: [GOOGLE_AUD],
@@ -156,7 +160,38 @@ export async function makeApp(
     }
   };
 
-  return { app, clock, call, guest, client, advance, pushes, hub, db: sharedDb, close: () => app.close() };
+  /** The 6-digit code in the last email sent to `to`. */
+  const codeFor = (to: string): string | null => {
+    const m = mails.sent.filter((x) => x.to === to).at(-1);
+    return m ? (/\b(\d{6})\b/.exec(m.text)?.[1] ?? null) : null;
+  };
+
+  /** Create an email account on a client's city: start, read the emailed code, verify. */
+  const linkEmail = async (
+    c: { post: (u: string, b?: unknown) => Promise<{ status: number; body: unknown }> },
+    email: string,
+    password: string,
+  ) => {
+    const s = await c.post('/auth/email/start', { email, password });
+    if (s.status !== 200) return s;
+    return c.post('/auth/email/verify', { email, code: codeFor(email.trim().toLowerCase()) });
+  };
+
+  return {
+    app,
+    clock,
+    call,
+    guest,
+    client,
+    advance,
+    pushes,
+    mails,
+    codeFor,
+    linkEmail,
+    hub,
+    db: sharedDb,
+    close: () => app.close(),
+  };
 }
 
 export type Harness = Awaited<ReturnType<typeof makeApp>>;

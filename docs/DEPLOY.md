@@ -74,6 +74,30 @@ thawline-pm2 logs --lines 100
 
 The build needs about 2 GB of free memory: on a smaller VPS, add swap first.
 
+**Email accounts.** Players can create an account with their email and a password, and log in to
+it on any device. The game emails a 6-digit code to check the address and to set a new password,
+so the API needs a mailbox to send from (for example `support@<domain>` in Hostinger Email). Make
+the mailbox, check that the domain's MX, SPF and DKIM records are set (Hostinger's Email → DNS
+page shows them), then run the command again with the mailbox password. Read the password without
+it landing in the shell history:
+
+```bash
+read -rs SMTP_PASS && export SMTP_PASS
+```
+
+```bash
+bash /srv/thawline/infra/scripts/deploy-vps.sh
+```
+
+```bash
+unset SMTP_PASS
+```
+
+It saves `SMTP_HOST` (default `smtp.hostinger.com`), `SMTP_PORT` (465), `SMTP_USER`
+(`support@<domain>`; set `SMTP_USER` to use another address), `SMTP_PASS` and `MAIL_FROM` in
+`.env`. Until then the account screen says email accounts are not ready, and guests keep playing as
+before.
+
 ---
 
 ## 1. DNS
@@ -247,6 +271,9 @@ Edit `.env`:
   Remove a line from `ADMIN_USERS` and restart the API to lock that admin out (their token stops
   working at once). The dashboard reads `ADMIN_API_URL` (default `http://127.0.0.1:4000`) and calls
   the API from its own server process; the browser only holds an httpOnly session cookie.
+
+For email accounts, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` (the
+mailbox the codes come from; see §0).
 
 Keep `TRUST_PROXY=loopback`. PM2 binds the API to `127.0.0.1`, so only Nginx reaches it, and
 Fastify takes the client IP from the address Nginx appends to `X-Forwarded-For` (rate limits

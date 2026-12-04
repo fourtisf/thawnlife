@@ -80,6 +80,16 @@ const Env = z.object({
   /** Path of a service-account key allowed to send with Firebase Cloud Messaging (or the JSON). */
   FCM_SERVICE_ACCOUNT: z.string().default(''),
 
+  // ---- email (sign-up and password-reset codes)
+  /** SMTP server of the support mailbox (e.g. smtp.hostinger.com); empty = no email codes. */
+  SMTP_HOST: z.string().default(''),
+  /** 465 = TLS from the start (SMTPS); 587 = STARTTLS. */
+  SMTP_PORT: z.coerce.number().int().default(465),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  /** Sender shown to players, e.g. `THAWLINE <support@thawline.app>` (default: the SMTP user). */
+  MAIL_FROM: z.string().default(''),
+
   // ---- admin (M7)
   /** Admin dashboard logins: `name:sha256(password)` pairs, comma-separated. */
   ADMIN_USERS: csv,
@@ -100,6 +110,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('ADMIN_JWT_SECRET must be set in production');
   if (c.APPLE_SIGNIN_KEY && (!c.TOKEN_ENC_KEY || !c.APPLE_TEAM_ID || !c.APPLE_SIGNIN_KEY_ID))
     throw new Error('APPLE_SIGNIN_KEY needs APPLE_TEAM_ID, APPLE_SIGNIN_KEY_ID and TOKEN_ENC_KEY');
+  if (c.SMTP_HOST && (!c.SMTP_USER || !c.SMTP_PASS))
+    throw new Error('SMTP_HOST needs SMTP_USER and SMTP_PASS');
   return c;
 }
 

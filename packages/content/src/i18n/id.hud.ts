@@ -47,6 +47,7 @@ export const idHud: { [K in keyof typeof enHud]: string } = {
   'hud.start.chipKeys':
     'E: menu bangunan · B: bangun · H: pahlawan · X: pertempuran · L: aliansi · M: peta dunia · T: pasukan',
   'hud.start.chipMove': 'Gerak: WASD / panah atau seret',
+  'hud.start.chipMoveTouch': 'Gerak: sentuh dan seret di mana saja',
   'hud.start.continue': 'LANJUTKAN',
   'hud.start.footer': 'AKSES AWAL · v{version} · progres tersimpan di perangkat ini',
   'hud.start.logo': 'THAWLINE',

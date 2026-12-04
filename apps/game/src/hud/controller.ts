@@ -715,6 +715,8 @@ export class Hud implements ScreenHost {
     this.toggle('zoneState', 'cold', !warm);
     this.width('pHp', (c.P.hp / c.P.maxhp) * 100);
     this.toggle('php', 'low', c.P.hp < c.P.maxhp * 0.35);
+    // a phone hides the bar while the Chief is unhurt (CSS)
+    this.toggle('php', 'full', c.P.hp >= c.P.maxhp);
 
     // skills
     const col = c.col.actor;

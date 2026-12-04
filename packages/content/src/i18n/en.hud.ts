@@ -45,6 +45,7 @@ export const enHud = {
   'hud.start.chipKeys':
     'E: building menu · B: build · H: heroes · X: battle · L: alliance · M: world map · T: troops',
   'hud.start.chipMove': 'Move: WASD / arrows or drag',
+  'hud.start.chipMoveTouch': 'Move: touch and drag anywhere',
   'hud.start.continue': 'CONTINUE',
   'hud.start.footer': 'EARLY ACCESS · v{version} · progress saves on this device',
   'hud.start.logo': 'THAWLINE',

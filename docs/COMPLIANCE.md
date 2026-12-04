@@ -124,8 +124,9 @@ health, financial info, contacts, browsing and search history, sensitive info.
 
 Privacy manifest (`PrivacyInfo.xcprivacy`, M8 part 3): `NSPrivacyTracking` false, no tracking
 domains, the collected types above, and a reason for every required-reason API the app and its
-plugins use. Capacitor's Preferences plugin (`UserDefaults`) takes `CA92.1`. Check the manifests
-the plugins ship with Xcode's privacy report before submitting.
+plugins use: `UserDefaults` takes `CA92.1` (Capacitor and the store plugin keep settings there).
+It is in `apps/game/ios/App/App/PrivacyInfo.xcprivacy`; Capacitor, Firebase Messaging and the
+plugins ship their own. Check them together in Xcode's privacy report before submitting.
 
 ### Google Play: Data safety
 

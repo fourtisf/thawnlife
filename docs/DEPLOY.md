@@ -365,5 +365,81 @@ nullable or with defaults, and drop them one release later. Never run `prisma mi
 
 ## 7. Mobile builds
 
-See `apps/game/README.md` (Capacitor): `pnpm --filter @thawline/game cap:android` on a machine
-with Android Studio, `pnpm --filter @thawline/game cap:ios` on a Mac with Xcode.
+The Capacitor 8 projects are committed in `apps/game/android` and `apps/game/ios`
+(`apps/game/README.md`). The store builds load the same web client as `play.<domain>/app/`,
+bundled into the app, so `.env` on the build machine must hold the production `VITE_API_URL`
+(`https://api.YOURDOMAIN.com`). The API's `CORS_ORIGINS` must keep `capacitor://localhost` (iOS)
+and `https://localhost` (Android).
+
+Build machines: Node 22 and pnpm; JDK 21 and the Android SDK with platform 36 (Android Studio
+installs both); a Mac with Xcode 26 for iOS. CI (`.github/workflows/native.yml`) proves both
+projects build on every client change, but store builds are signed on a trusted machine.
+
+### 7.1 Push (Firebase Cloud Messaging)
+
+1. Create a Firebase project. Add an Android app `com.fourtis.thawline` and an iOS app with the
+   same bundle id.
+2. Put `google-services.json` in `apps/game/android/app/` and `GoogleService-Info.plist` in
+   `apps/game/ios/App/App/`. Both are git-ignored. Without them the apps run, and pushes stay off.
+3. Upload the APNs auth key (Apple Developer → Keys, with Apple Push Notifications service) in
+   Firebase → Project settings → Cloud Messaging. The iOS app trades its APNs token for an FCM
+   token (`AppDelegate.swift`), so the server sends to both platforms through FCM.
+4. Server: `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT` (§5.2).
+
+### 7.2 Version
+
+`apps/game/package.json` `version` (x.y.z) is the version players see and the one the build
+sends in `X-Client`. For each release:
+
+1. Raise it, and set the same value as `MARKETING_VERSION` in Xcode (target App → General →
+   Version). `pnpm --filter @thawline/game test` fails when the two differ.
+2. Android's `versionCode` must grow with every upload: pass `-PversionCode=<n>`.
+3. Once the new build is live in both stores and most players have it, raise admin → Live config
+   → Minimum app version, so older builds get the "update the game" screen (426).
+
+### 7.3 Android (Google Play)
+
+Make the upload key once, on the trusted machine, and keep it and its passwords in the team's
+password manager (Play App Signing holds the real signing key):
+
+```bash
+keytool -genkeypair -v -keystore ~/keys/thawline-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Build the bundle (`apps/game/android/app/build/outputs/bundle/release/app-release.aab`):
+
+```bash
+pnpm --filter @thawline/game cap:sync
+```
+
+```bash
+cd apps/game/android && THAWLINE_KEYSTORE=~/keys/thawline-upload.jks THAWLINE_KEY_ALIAS=upload THAWLINE_KEYSTORE_PASSWORD='…' THAWLINE_KEY_PASSWORD='…' ./gradlew bundleRelease -PversionCode=1
+```
+
+Upload it in Play Console → Testing → Internal testing first. The app targets API 36, the level
+Play asks of new apps and updates. Its permissions are internet, notifications, vibration,
+billing and FCM's own; the store listing, Data safety and content rating answers are in
+`STORE.md` and `COMPLIANCE.md`.
+
+### 7.4 iOS (App Store)
+
+1. Apple Developer: App ID `com.fourtis.thawline` with **Sign in with Apple**, **Push
+   Notifications** and **In-App Purchase**. App Store Connect: the app record, the products
+   (§5.2), the age rating and privacy answers (`COMPLIANCE.md`).
+2. Google Sign-In on iOS: create an iOS OAuth client for the bundle id in Google Cloud, then set
+   the target's `GOOGLE_REVERSED_CLIENT_ID` build setting (Xcode → target App → Build Settings,
+   "User-Defined") to its reversed client id (`com.googleusercontent.apps.…`). Add the client id to
+   the API's `GOOGLE_CLIENT_IDS`.
+3. Build and open Xcode:
+
+   ```bash
+   pnpm --filter @thawline/game cap:ios
+   ```
+
+4. Target App → Signing & Capabilities: choose the team (automatic signing). The entitlements
+   (`App.entitlements`) and the privacy manifest (`PrivacyInfo.xcprivacy`) are already in the
+   project.
+5. Product → Archive, then Distribute App → App Store Connect. Before the first submission open
+   the archive's privacy report (Organizer → right-click the archive → Generate Privacy Report)
+   and check that it matches `COMPLIANCE.md`.
+6. Test through TestFlight (sandbox purchases need `IAP_ALLOW_SANDBOX=1` on the API, §5.2).

@@ -1,9 +1,9 @@
 {
   "name": "@thawline/game",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "THAWLINE client: Vite + TypeScript + PixiJS v8, wrapped with Capacitor 6 for iOS/Android.",
+  "description": "THAWLINE client: Vite + TypeScript + PixiJS v8, wrapped with Capacitor 8 for iOS/Android.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -14,22 +14,25 @@
     "e2e": "playwright test --trace off",
     "cap:sync": "vite build && cap sync",
     "cap:android": "vite build && cap sync android && cap open android",
-    "cap:ios": "vite build && cap sync ios && cap open ios"
+    "cap:ios": "vite build && cap sync ios && cap open ios",
+    "cap:assets": "node scripts/resources.mjs"
   },
   "dependencies": {
-    "@capacitor/app": "^6.0.3",
-    "@capacitor/core": "^6.2.1",
-    "@capacitor/haptics": "^6.0.3",
-    "@capacitor/push-notifications": "^6.0.5",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.3.7",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/push-notifications": "^8.1.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capgo/capacitor-social-login": "^8.7.13",
     "@thawline/content": "workspace:*",
     "@thawline/shared": "workspace:*",
     "capacitor-plugin-cdv-purchase": "^13.20.0",
     "pixi.js": "^8.13.0"
   },
   "devDependencies": {
-    "@capacitor/android": "^6.2.1",
-    "@capacitor/cli": "^6.2.1",
-    "@capacitor/ios": "^6.2.1",
+    "@capacitor/android": "^8.3.7",
+    "@capacitor/cli": "^8.3.7",
+    "@capacitor/ios": "^8.3.7",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.19.0",
     "typescript": "~5.9.3",

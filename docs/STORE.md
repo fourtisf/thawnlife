@@ -192,7 +192,7 @@ App preview video (optional, later): 15 to 30 s, 886 × 1920, the same story as 
 ## Icon
 
 - Artwork: the furnace flame from `apps/game/public/favicon.svg` (ember `#ff7a2f` outer flame,
-  `#ffd27a` core) with an ice-blue (`#9fd4ff`) frost arc below, on the navy `#0b1a2b` with a
+  `#ffd27a` core) with an ice-blue (`#9fd4ff`) frost bowl holding it, on the navy `#0b1a2b` with a
   faint snow texture. No text, no border, no black-and-gold. It must read at 48 px.
 - App Store: 1024 × 1024 PNG, no transparency, square corners (iOS rounds them).
 - Google Play: 512 × 512 32-bit PNG, up to 1 MB.

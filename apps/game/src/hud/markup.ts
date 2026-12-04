@@ -17,7 +17,7 @@ export interface HudMarkupOptions {
 }
 
 export function hudMarkup(opts: HudMarkupOptions = {}): string {
-  const version = opts.version ?? '0.1.0';
+  const version = opts.version ?? '1.0.0';
   return `
 <div id="hud" class="hide">
   <div class="tl">

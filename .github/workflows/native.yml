@@ -1,0 +1,101 @@
+name: Native
+
+# Builds the Capacitor shells: an Android debug APK and release bundle (unsigned) on Linux, and an
+# iOS simulator build on macOS. Runs only when the client or its packages change (macOS minutes are
+# expensive); run it by hand from the Actions tab before a release.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'apps/game/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/native.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  android:
+    name: Android (API 36)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: pnpm install --frozen-lockfile
+      - name: Build the web client
+        run: pnpm turbo run build --filter=@thawline/game...
+      - name: Sync the native project
+        run: pnpm --filter @thawline/game exec cap sync android
+      - name: Debug APK and release bundle
+        working-directory: apps/game/android
+        run: ./gradlew assembleDebug bundleRelease --no-daemon -PversionCode=${{ github.run_number }}
+      - name: Check the APK (target SDK, permissions, orientation)
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          APK=apps/game/android/app/build/outputs/apk/debug/app-debug.apk
+          "$AAPT2" dump badging "$APK" | tee badging.txt | grep -E "^package|targetSdk|uses-permission"
+          grep -q "targetSdkVersion:'36'" badging.txt
+          if grep -E "USE_BIOMETRIC|USE_FINGERPRINT|LOCATION|READ_CONTACTS|RECORD_AUDIO|CAMERA" badging.txt; then
+            echo "::error::a permission the game does not use came in through a dependency"; exit 1
+          fi
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > manifest.txt
+          grep -q "screenOrientation(0x0101001e)=1" manifest.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thawline-android-${{ github.run_number }}
+          path: |
+            apps/game/android/app/build/outputs/apk/debug/app-debug.apk
+            apps/game/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
+
+  ios:
+    name: iOS (simulator)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the web client
+        run: pnpm turbo run build --filter=@thawline/game...
+      - name: Sync the native project
+        run: pnpm --filter @thawline/game exec cap sync ios
+      - name: Simulator build (no signing)
+        run: |
+          xcodebuild -project apps/game/ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1 \
+            || { grep -E "error:|BUILD FAILED" xcodebuild.log | head -60; tail -40 xcodebuild.log; exit 1; }
+          tail -5 xcodebuild.log
+      - name: Check the app bundle (privacy manifest, plist keys)
+        run: |
+          APP=build/ios/Build/Products/Debug-iphonesimulator/App.app
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          plutil -extract ITSAppUsesNonExemptEncryption raw "$APP/Info.plist" | grep -q false
+          ORIENT=$(plutil -extract UISupportedInterfaceOrientations json -o - "$APP/Info.plist")
+          echo "$ORIENT"
+          test "$ORIENT" = '["UIInterfaceOrientationPortrait"]'
+          plutil -extract CFBundleDisplayName raw "$APP/Info.plist" | grep -q THAWLINE

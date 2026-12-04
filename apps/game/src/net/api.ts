@@ -27,6 +27,8 @@ export interface ApiOptions {
   /** Local wall clock (tests). */
   now?: () => number;
   timeoutMs?: number;
+  /** `X-Client: <ios|android|web>/<x.y.z>` (M8): the server answers 426 to builds below its minimum. */
+  client?: string;
 }
 
 export interface RequestOptions {
@@ -44,6 +46,7 @@ export class ApiClient {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
   private readonly timeoutMs: number;
+  private readonly client: string | undefined;
   private access: string | null = null;
   private authing: Promise<AuthTokens> | null = null;
   playerId: string | null = null;
@@ -58,6 +61,7 @@ export class ApiClient {
     this.fetchImpl = o.fetch ?? ((...a) => fetch(...a));
     this.now = o.now ?? (() => Date.now());
     this.timeoutMs = o.timeoutMs ?? 15_000;
+    this.client = o.client;
   }
 
   get deviceId(): string {
@@ -152,6 +156,7 @@ export class ApiClient {
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (!o.anonymous && this.access) headers.authorization = 'Bearer ' + this.access;
     if (o.idempotencyKey) headers['idempotency-key'] = o.idempotencyKey;
+    if (this.client) headers['x-client'] = this.client;
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctl ? setTimeout(() => ctl.abort(), this.timeoutMs) : null;
     const t0 = this.now();

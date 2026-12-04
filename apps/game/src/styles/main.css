@@ -5340,3 +5340,31 @@ input[type='range']::-moz-range-thumb {
   font-size: 12px;
   color: #a9cfe6;
 }
+/* Safe areas (M8): the native builds draw edge to edge (viewport-fit=cover), so notches, the
+   Dynamic Island and rounded corners would cover the HUD. The canvas still fills the screen; the
+   HUD, sheets, the world map's bars and the start screen stay inside the safe area. On the web
+   every inset is 0. */
+#hud {
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+.modal {
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.sheet {
+  max-height: min(
+    92vh,
+    calc(100vh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+  );
+}
+.wm-top {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+}
+.wm-march {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+#start,
+#connect {
+  padding-top: max(20px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+}

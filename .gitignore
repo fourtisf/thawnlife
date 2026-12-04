@@ -19,3 +19,7 @@ apps/game/ios/App/build/
 
 # Redis snapshots from local runs
 *.rdb
+
+# Firebase config for push, per environment (docs/DEPLOY.md §7)
+apps/game/android/app/google-services.json
+apps/game/ios/App/App/GoogleService-Info.plist

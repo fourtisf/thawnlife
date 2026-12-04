@@ -169,6 +169,21 @@ describe('ApiClient', () => {
     expect(e).toBeInstanceOf(ApiError);
     expect((e as ApiError).network).toBe(true);
   });
+
+  it('names the build on every request (X-Client), auth included', async () => {
+    const calls: Call[] = [];
+    const api = new ApiClient({
+      baseUrl: 'http://api.test',
+      store: memoryStore(),
+      client: 'android/1.2.3',
+      fetch: fakeFetch((c) => ({ body: c.path === '/auth/guest' ? tokens(1) : {} }), calls),
+    });
+    await api.get('/me/sync');
+    expect(calls.map((c) => [c.path, c.headers['x-client']])).toEqual([
+      ['/auth/guest', 'android/1.2.3'],
+      ['/me/sync', 'android/1.2.3'],
+    ]);
+  });
 });
 
 // ------------------------------------------------------------------ session

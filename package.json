@@ -3,10 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "THAWLINE — snow-survival city builder (client, server, admin, shared packages)",
+  "description": "THAWLINE \u2014 snow-survival city builder (client, server, admin, shared packages)",
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=20.11"
+    "node": ">=22"
   },
   "scripts": {
     "build": "turbo run build",

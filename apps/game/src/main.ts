@@ -7,6 +7,7 @@ import { ApiClient } from './net/api';
 import { NoStore, createIapStore } from './net/iap';
 import { PushService, createPushTransport } from './net/push';
 import { connectWithRetry } from './net/connect-screen';
+import { clientPlatform, hideSplash } from './net/native';
 import { LocalSource, type CitySource } from './net/local';
 import { ServerSession } from './net/session';
 import { browserStore } from './net/storage';
@@ -24,9 +25,10 @@ async function boot(): Promise<void> {
   let source: CitySource;
   let session: ServerSession | null = null;
   if (apiUrl && params.get('local') === null) {
-    session = new ServerSession(new ApiClient({ baseUrl: apiUrl, store: browserStore }));
+    const client = `${clientPlatform()}/${__APP_VERSION__}`;
+    session = new ServerSession(new ApiClient({ baseUrl: apiUrl, store: browserStore, client }));
     const s = session;
-    await connectWithRetry(root, () => s.prepare());
+    await connectWithRetry(root, () => s.prepare(), hideSplash);
     source = s;
   } else {
     const profile = params.get('pacing') === 'demo' ? 'demo' : 'production';
@@ -50,6 +52,7 @@ async function boot(): Promise<void> {
     locale: () => getLocale(),
   });
   const game = await Game.create({ root, version: __APP_VERSION__, source, iap, analytics, push });
+  hideSplash();
   analytics.attach();
   if (session) {
     session.hooks = {

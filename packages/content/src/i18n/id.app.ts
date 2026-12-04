@@ -13,6 +13,14 @@ export const idApp: { [K in keyof typeof enApp]: string } = {
   'settings.lang.id': 'Bahasa Indonesia',
   'settings.lang.changed': 'Bahasa diganti — memuat ulang…',
 
+  'settings.gfx': 'Grafis',
+  'settings.gfx.note': 'Rendah menggambar lebih sedikit piksel dan salju: lebih lancar di ponsel lama.',
+  'settings.gfx.auto': 'Otomatis',
+  'settings.gfx.autoIs': 'Otomatis ({tier})',
+  'settings.gfx.high': 'Tinggi',
+  'settings.gfx.low': 'Rendah',
+  'settings.gfx.changed': 'Grafis diganti — memuat ulang…',
+
   'city.surv.trait.Hardy': 'Tangguh',
   'city.surv.trait.Hardy.desc': 'Jarang sakit',
   'city.surv.trait.Swift': 'Gesit',

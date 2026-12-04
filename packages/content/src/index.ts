@@ -1,5 +1,7 @@
 export { GAME_DATA } from './generated/gameData';
-export * from './schema';
+// types only: the zod schema checks GAME_DATA at generation time and in tests (import it from
+// './schema'); its runtime objects would otherwise ship in every client bundle
+export type * from './schema';
 export * from './pacing';
 export * from './city';
 export * from './army';

@@ -15,9 +15,16 @@ export interface MinimapState {
   view: { x: number; y: number; w: number; h: number };
 }
 
+/** The warm area tinted earth-brown, kept until the mask changes (`version`) or the size does. */
 let tmp: HTMLCanvasElement | null = null;
+let tmpVersion = -1;
 
-export function drawMinimap(cv: HTMLCanvasElement, mask: HTMLCanvasElement, s: MinimapState): void {
+export function drawMinimap(
+  cv: HTMLCanvasElement,
+  mask: HTMLCanvasElement,
+  version: number,
+  s: MinimapState,
+): void {
   const mn = cv.getContext('2d');
   if (!mn) return;
   const w = cv.width;
@@ -40,14 +47,18 @@ export function drawMinimap(cv: HTMLCanvasElement, mask: HTMLCanvasElement, s: M
   if (tmp.width !== w || tmp.height !== h) {
     tmp.width = w;
     tmp.height = h;
+    tmpVersion = -1;
   }
-  const tg = tmp.getContext('2d')!;
-  tg.globalCompositeOperation = 'source-over';
-  tg.clearRect(0, 0, w, h);
-  tg.drawImage(mask, 0, 0, w, h);
-  tg.globalCompositeOperation = 'source-in';
-  tg.fillStyle = '#9a6c45';
-  tg.fillRect(0, 0, w, h);
+  if (tmpVersion !== version) {
+    tmpVersion = version;
+    const tg = tmp.getContext('2d')!;
+    tg.globalCompositeOperation = 'source-over';
+    tg.clearRect(0, 0, w, h);
+    tg.drawImage(mask, 0, 0, w, h);
+    tg.globalCompositeOperation = 'source-in';
+    tg.fillStyle = '#9a6c45';
+    tg.fillRect(0, 0, w, h);
+  }
   mn.drawImage(tmp, 0, 0);
   mn.fillStyle = '#2a9fd6';
   for (const o of s.ices) {

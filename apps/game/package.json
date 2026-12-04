@@ -15,7 +15,9 @@
     "cap:sync": "vite build && cap sync",
     "cap:android": "vite build && cap sync android && cap open android",
     "cap:ios": "vite build && cap sync ios && cap open ios",
-    "cap:assets": "node scripts/resources.mjs"
+    "cap:assets": "node scripts/resources.mjs",
+    "perf": "node scripts/perf.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",

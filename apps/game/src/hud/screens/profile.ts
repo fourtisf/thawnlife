@@ -29,6 +29,7 @@ import {
   type SkinId,
 } from '@thawline/shared';
 import { saveLocale } from '../../core/locale';
+import { QUALITY_PREFS, saveQualityPref, type QualityPref } from '../../render/quality';
 import { browserStore } from '../../net/storage';
 import { gearIcon } from '../../render/painters';
 import { powerParts } from '../army-model';
@@ -88,7 +89,10 @@ function meTab(h: ScreenHost): string {
       ${settingsHtml(h)}`;
 }
 
-/** Settings: the language (M8), the notification switches (M7, sent with the push token), Account (M8). */
+/**
+ * Settings: the language and graphics (M8), the notification switches (M7, sent with the push
+ * token), Account (M8).
+ */
 function settingsHtml(h: ScreenHost): string {
   const p = h.push.prefs();
   const row = (key: PushCategory | 'quiet', on: boolean) => {
@@ -103,7 +107,15 @@ function settingsHtml(h: ScreenHost): string {
       `<button class="${l === cur ? 'on' : ''}" data-lang="${l}" aria-pressed="${l === cur}">${esc(t(`settings.lang.${l}`))}</button>`,
   ).join('');
   const lang = `<div class="list" id="pfLang"><div class="li"><div class="grow"><h4>${esc(t('settings.lang'))}</h4></div><div class="seg" role="group" aria-label="${esc(t('settings.lang'))}">${langs}</div></div></div>`;
-  return `<div class="sec">${esc(t('settings.title'))}</div>${lang}<div class="sec">${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}${accountRow()}`;
+  // M8: graphics tier; "Auto" names the tier it picked
+  const q = h.quality;
+  const gfxs = QUALITY_PREFS.map((k) => {
+    const label =
+      k === 'auto' ? t('settings.gfx.autoIs', { tier: t(`settings.gfx.${q.tier}`) }) : t(`settings.gfx.${k}`);
+    return `<button class="${k === q.pref ? 'on' : ''}" data-gfx="${k}" aria-pressed="${k === q.pref}">${esc(label)}</button>`;
+  }).join('');
+  const gfx = `<div class="list" id="pfGfx"><div class="li"><div class="grow"><h4>${esc(t('settings.gfx'))}</h4><p>${esc(t('settings.gfx.note'))}</p></div><div class="seg" role="group" aria-label="${esc(t('settings.gfx'))}">${gfxs}</div></div></div>`;
+  return `<div class="sec">${esc(t('settings.title'))}</div>${lang}${gfx}<div class="sec">${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}${accountRow()}`;
 }
 
 function gearTab(h: ScreenHost): string {
@@ -219,6 +231,17 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
       h.save();
       h.sfx('ui');
       h.toast(t('settings.lang.changed', undefined, l), 'good');
+      setTimeout(() => location.reload(), 900);
+    };
+  for (const b of h.modal.all('[data-gfx]'))
+    b.onclick = () => {
+      const g = b.dataset.gfx as QualityPref;
+      if (g === h.quality.pref) return;
+      saveQualityPref(browserStore, g);
+      h.track('settings_change', { key: 'quality', value: g });
+      h.save();
+      h.sfx('ui');
+      h.toast(t('settings.gfx.changed'), 'good');
       setTimeout(() => location.reload(), 900);
     };
   for (const b of h.modal.all('[data-fb]')) b.onclick = () => h.openFirstBuy();

@@ -23,8 +23,13 @@ Run this on real hardware before the soft launch. The cloud CI renders WebGL in 
 
   Measure with Android GPU Inspector / Xcode Instruments, or a debug frame-time overlay.
 
-- [ ] **Low tier holds at least 30 fps**, otherwise lower the lighting resolution and particle
-      caps.
+- [ ] **Low tier holds at least 30 fps.** Check what Settings → Graphics says "Auto" picked on
+      each device (low for 2 GB of memory or less, two cores or fewer, or software WebGL), then
+      play both tiers on the low-tier phone. If Low still drops below 30 fps, lower more in
+      `apps/game/src/render/quality.ts` (resolution, snow, ground scale) before cutting effects.
+      If a mid-tier phone is detected as Low, loosen `autoTier`. The client's own work per frame
+      can be compared between builds with `pnpm --filter @thawline/game perf` (CPU slowed 4×;
+      the GPU's share needs the real phone).
 - [ ] **Thermals:** after 20 minutes of play the device is not throttling below target. Record
       battery drain per 30 minutes.
 - [ ] **Memory:** no growth over 30 minutes; the app is not killed when sent to the background

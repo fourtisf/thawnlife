@@ -10,6 +10,7 @@ import type { PvpPort } from '../../net/pvp-port';
 import type { AnalyticsProps } from '../../net/analytics';
 import type { AccountPort } from '../../net/account-port';
 import type { PushService } from '../../net/push';
+import type { QualityProfile } from '../../render/quality';
 import type { ShopPort } from '../../net/shop-port';
 import type { WorldPort } from '../../net/world-port';
 import type { SpriteDef } from '../../render/ctx';
@@ -37,6 +38,8 @@ export interface ScreenHost {
   readonly account: AccountPort;
   /** Where the privacy policy, terms and support pages live (`''`: unknown, links hidden). */
   readonly legalBase: string;
+  /** The graphics tier in use and the player's choice (M8 settings). */
+  readonly quality: Pick<QualityProfile, 'tier' | 'pref'>;
   /** Client analytics (M7; a no-op in local play). */
   track(name: AnalyticsEventName, props?: AnalyticsProps): void;
   /** The world map is on screen. */

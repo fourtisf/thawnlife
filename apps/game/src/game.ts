@@ -35,6 +35,7 @@ import * as systems from './sim/systems';
 import { fishingQA } from './hud/screens/fishing';
 import { endColossus, forceColossus, startColossus } from './sim/colossus';
 import { ensureLocalPvp } from './sim/pvp';
+import { qualityProfile, type QualityProfile } from './render/quality';
 
 export interface GameOptions {
   root: HTMLElement;
@@ -51,6 +52,8 @@ export interface GameOptions {
   account?: (city: City) => AccountPort;
   /** Base URL of the privacy policy, terms and support pages (M8). */
   legalBase?: string;
+  /** Graphics tier (M8; default: high). */
+  quality?: QualityProfile;
 }
 
 const SAVE_EVERY_SEC = 10;
@@ -126,6 +129,8 @@ export class Game {
   readonly push: PushService;
   readonly account: AccountPort;
   readonly mapView: MapView;
+  /** Graphics tier (M8). */
+  readonly quality: QualityProfile;
   started = false;
   private readonly dedup = new EventDedup();
   private readonly relay: Relay;
@@ -134,11 +139,14 @@ export class Game {
   private saveT = SAVE_EVERY_SEC;
   private last = 0;
   private loopErr = 0;
+  /** Seconds until the scene behind an open menu is drawn again (M8). */
+  private menuT = 0;
   private readonly opts: GameOptions;
 
   private constructor(opts: GameOptions, app: Application, relay: Relay, boot: CityBoot) {
     this.opts = opts;
     this.app = app;
+    this.quality = opts.quality ?? qualityProfile('high', 'high', app.renderer.resolution);
     this.relay = relay;
     const city = boot.city;
     this.hadSave = boot.hadSave;
@@ -149,7 +157,7 @@ export class Game {
     for (const d of city.dens) for (let k = 0; k < 2; k++) spawnWolf(city, d);
 
     const atlas = buildSpriteAtlas();
-    this.world = new WorldView({ app, city, atlas });
+    this.world = new WorldView({ app, city, atlas, quality: this.quality });
     this.world.started = false;
     relay.world = this.world;
     this.army = opts.source.armyPort(city);
@@ -187,6 +195,7 @@ export class Game {
       push: this.push,
       account: this.account,
       legalBase: opts.legalBase ?? '',
+      quality: this.quality,
       track: (name, props) => opts.analytics?.track(name, props),
       mapView: this.mapView,
       onMapToggle: (open) => {
@@ -203,12 +212,13 @@ export class Game {
 
   static async create(opts: GameOptions): Promise<Game> {
     const app = new Application();
+    const q = opts.quality ?? qualityProfile('high', 'high', window.devicePixelRatio || 1);
     await app.init({
       background: '#b9cddd',
       resizeTo: window,
-      antialias: true,
+      antialias: q.antialias,
       autoDensity: true,
-      resolution: Math.min(2, window.devicePixelRatio || 1),
+      resolution: q.resolution,
       powerPreference: 'high-performance',
     });
     app.canvas.id = 'game';
@@ -361,7 +371,11 @@ export class Game {
       tense: c.bliz.state === 'storm' || c.enemies.some((e) => e.raid && !e.dead),
       night,
     });
-    if (window.innerWidth > 1 && window.innerHeight > 1) {
+    // behind an open menu (the sheet and a blur cover the scene) the scene is drawn less often
+    this.menuT -= uiDt;
+    const drawScene = !this.hud.paused || this.menuT <= 0;
+    if (drawScene && window.innerWidth > 1 && window.innerHeight > 1) {
+      if (this.hud.paused) this.menuT = 1 / this.quality.menuFps;
       // the world map replaces the city on screen (the city keeps simulating underneath)
       if (this.hud.mapOpen) this.hud.worldMap.frame(dt, this.hud.paused);
       else this.world.render(paused ? null : this.hud.guideTarget(), paused);

@@ -15,6 +15,7 @@ import { ServerSession } from './net/session';
 import { createSignIn } from './net/signin';
 import { browserStore } from './net/storage';
 import { showUpdateRequired, storeUrl } from './net/update-screen';
+import { chooseQuality, readQualityPref } from './render/quality';
 import { LocalCityRepository } from './sim/save';
 
 declare const __APP_VERSION__: string;
@@ -69,10 +70,13 @@ async function boot(): Promise<void> {
     webOrigin: !isNative() && /^https?:$/.test(location.protocol) ? location.origin : undefined,
   });
   const signIn = s ? createSignIn() : undefined;
+  // M8: graphics tier (Settings choice, else detected; `?quality=` for QA)
+  const quality = chooseQuality(readQualityPref(browserStore, params.get('quality')));
   const game = await Game.create({
     root,
     version: __APP_VERSION__,
     source,
+    quality,
     iap,
     analytics,
     push,

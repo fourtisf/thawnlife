@@ -92,7 +92,12 @@ export class ScreenFx {
   private vh = 0;
   private streaks = false;
 
-  constructor(initW: number, initH: number) {
+  /** `snow`: share of the flakes drawn (the low graphics tier draws fewer, M8). */
+  constructor(
+    initW: number,
+    initH: number,
+    private readonly snow = 1,
+  ) {
     this.view.eventMode = 'none';
     this.warm.tint = 0xffbe8c;
     this.cool.tint = 0x4678be;
@@ -216,7 +221,7 @@ export class ScreenFx {
   }
 
   private drawSnow(ti: number): void {
-    const n = Math.floor(SNOW_N * (0.45 + 0.55 * Math.max(ti, 0.3)));
+    const n = Math.floor(SNOW_N * this.snow * (0.45 + 0.55 * Math.max(ti, 0.3)));
     const streaks = ti > 0.3;
     if (streaks !== this.streaks) {
       this.streaks = streaks;

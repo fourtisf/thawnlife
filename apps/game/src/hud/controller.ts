@@ -37,6 +37,7 @@ import type { AllianceEvent, AlliancePort } from '../net/alliance-port';
 import type { AnalyticsProps } from '../net/analytics';
 import type { ArmyPort } from '../net/army-port';
 import type { AccountPort } from '../net/account-port';
+import type { QualityProfile } from '../render/quality';
 import { TUTORIAL_QUESTS, type PushService } from '../net/push';
 import type { PvpPort } from '../net/pvp-port';
 import type { ShopPort } from '../net/shop-port';
@@ -111,6 +112,8 @@ export interface HudDeps {
   account: AccountPort;
   /** Base URL of the legal and support pages (M8; `''` hides the links). */
   legalBase?: string;
+  /** The graphics tier in use and the player's choice (M8 settings; default: high). */
+  quality?: Pick<QualityProfile, 'tier' | 'pref'>;
   /** Client analytics (M7). */
   track?(name: AnalyticsEventName, props?: AnalyticsProps): void;
   /** The Pixi world map renderer. */
@@ -142,6 +145,7 @@ export class Hud implements ScreenHost {
   readonly push: PushService;
   readonly account: AccountPort;
   readonly legalBase: string;
+  readonly quality: Pick<QualityProfile, 'tier' | 'pref'>;
   readonly worldMap: WorldMap;
   private readonly root: HTMLElement;
   private readonly deps: HudDeps;
@@ -172,6 +176,7 @@ export class Hud implements ScreenHost {
     this.push = deps.push;
     this.account = deps.account;
     this.legalBase = deps.legalBase ?? '';
+    this.quality = deps.quality ?? { tier: 'high', pref: 'high' };
     this.modal = new Modal(root, deps.atlas);
     this.fly = new FlyLayer(root, deps.atlas);
     this.worldMap = new WorldMap({

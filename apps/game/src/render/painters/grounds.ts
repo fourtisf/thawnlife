@@ -1,6 +1,6 @@
 /**
  * World ground textures (prototype GROUNDS + drawDeepGround): a frozen snowfield and the thawed
- * earth revealed under the heat mask, both world-sized (W×H px). buildGrounds() paints with
+ * earth revealed under the heat mask, both world-sized (W×H px, or a fraction on the low tier). buildGrounds() paints with
  * Math.random (cosmetic, as in the prototype). The deep-ice decals are then painted onto the frozen
  * ground with the *seeded* RNG continued from city generation, exactly like the prototype's boot
  * order (genNoise → initWorld → buildGrounds → drawDeepGround), so every client sees the same zones.
@@ -229,13 +229,22 @@ export function drawDeepGround(frozen: HTMLCanvasElement, deeps: readonly DeepZo
 
 /**
  * Paint both ground canvases and the deep-ice decals. Consumes `rng` (defaults to `layout.rng`, the
- * seeded generator continued from `generateCity`): call once per city layout.
+ * seeded generator continued from `generateCity`): call once per city layout. `scale` sizes the
+ * canvases (1 = one pixel per world px; the low graphics tier paints at 0.5, a quarter of the
+ * memory and upload, M8); the painters keep working in world px.
  */
-export function buildGrounds(layout: CityLayout, rng: Rng = layout.rng): GroundCanvases {
-  const frozen = makeCanvas(W, H);
-  paintFrozen(frozen.getContext('2d')!);
-  const thawed = makeCanvas(W, H);
-  paintThawed(thawed.getContext('2d')!);
+export function buildGrounds(layout: CityLayout, rng: Rng = layout.rng, scale = 1): GroundCanvases {
+  const s = scale > 0 ? scale : 1;
+  const ctxAt = (c: HTMLCanvasElement) => {
+    const g = c.getContext('2d')!;
+    g.setTransform(s, 0, 0, s, 0, 0);
+    return g;
+  };
+  const frozen = makeCanvas(Math.round(W * s), Math.round(H * s));
+  paintFrozen(ctxAt(frozen));
+  const thawed = makeCanvas(Math.round(W * s), Math.round(H * s));
+  paintThawed(ctxAt(thawed));
+  // the frozen canvas's context keeps the transform for the decals
   drawDeepGround(frozen, layout.deeps, rng);
   return { frozen, thawed };
 }

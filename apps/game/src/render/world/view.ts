@@ -72,6 +72,7 @@ import {
 import { LightingLayer, type Light } from './lighting';
 import { drawMinimap as paintMinimap } from './minimap';
 import { ScreenFx } from './screenfx';
+import type { QualityProfile } from '../quality';
 import { TextPool } from './text';
 import {
   sprOf,
@@ -93,6 +94,8 @@ export interface WorldViewOptions {
   skinId?: string;
   /** World-label translator (defaults to the i18n `world.*` keys). */
   text?: WorldText;
+  /** Graphics tier (M8): snow density, ground texture size and the heat-mask refresh. */
+  quality?: Pick<QualityProfile, 'snow' | 'maskEvery' | 'groundScale'>;
 }
 
 type Vis = (x: number, y: number, m: number) => boolean;
@@ -186,11 +189,16 @@ export class WorldView {
     const fx = this.fx;
     this.app.renderer.background.color = 0xb9cddd;
 
-    const grounds = buildGrounds(c.layout);
-    this.ground = new GroundLayer(this.app.renderer, grounds.frozen, grounds.thawed, c.warm);
+    const q = opts.quality;
+    const grounds = buildGrounds(c.layout, c.layout.rng, q?.groundScale);
+    this.ground = new GroundLayer(this.app.renderer, grounds.frozen, grounds.thawed, c.warm, q?.maskEvery);
     c.dirtyCells.length = 0;
     this.lighting = new LightingLayer(this.app.renderer);
-    this.screen = new ScreenFx(Math.max(1, window.innerWidth || 1), Math.max(1, window.innerHeight || 1));
+    this.screen = new ScreenFx(
+      Math.max(1, window.innerWidth || 1),
+      Math.max(1, window.innerHeight || 1),
+      q?.snow ?? 1,
+    );
 
     this.root.eventMode = 'none';
     this.root.interactiveChildren = false;
@@ -515,7 +523,7 @@ export class WorldView {
   drawMinimap(canvas: HTMLCanvasElement): void {
     const c = this.city;
     const Z = this.Z;
-    paintMinimap(canvas, this.ground.maskC, {
+    paintMinimap(canvas, this.ground.maskC, this.ground.version, {
       deeps: c.deeps,
       ices: c.ices,
       dens: c.dens,

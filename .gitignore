@@ -23,3 +23,6 @@ apps/game/ios/App/build/
 # Firebase config for push, per environment (docs/DEPLOY.md §7)
 apps/game/android/app/google-services.json
 apps/game/ios/App/App/GoogleService-Info.plist
+
+# Store screenshots: made by apps/game/scripts/screenshots.mjs (or the Store screenshots workflow)
+store/screenshots/

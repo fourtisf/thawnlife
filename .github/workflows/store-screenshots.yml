@@ -1,0 +1,32 @@
+name: Store screenshots
+
+# Run by hand (Actions → Store screenshots → Run workflow) after UI changes; the PNGs for the App
+# Store and Google Play, in English and Indonesian, come back as a downloadable artifact.
+on:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the game
+        run: pnpm turbo run build --filter=@thawline/game
+        env:
+          TURBO_TELEMETRY_DISABLED: '1'
+      - name: Install Playwright Chromium
+        run: pnpm --filter @thawline/game exec playwright install --with-deps chromium
+      - name: Take the screenshots
+        run: pnpm --filter @thawline/game screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-screenshots
+          path: store/screenshots
+          retention-days: 30

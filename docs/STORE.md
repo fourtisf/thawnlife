@@ -161,16 +161,33 @@ Taken from the real game (Apple rejects mock-ups), portrait, with a caption band
 style: navy glass, Cinzel title in ember orange, Inter subtitle in ice blue. No black-and-gold, no
 light backgrounds. Eight frames, the same order in both stores and both languages:
 
-| #   | Scene                                                      | Caption (EN)              | Caption (ID)               |
-| --- | ---------------------------------------------------------- | ------------------------- | -------------------------- |
-| 1   | The town at dusk, furnace lit, the warm circle on the snow | Keep the fire alive       | Jaga api tetap menyala     |
-| 2   | A blizzard over the town, the storm banner up              | Survive the blizzard      | Bertahan dari badai salju  |
-| 3   | Survivors at work, the Chief card with Hope, the laws      | Lead your survivors       | Pimpin para penyintas      |
-| 4   | The hero roster with an SSR hero open                      | Recruit legendary heroes  | Rekrut pahlawan legendaris |
-| 5   | A battle in progress against beasts                        | Battle beasts and raiders | Lawan monster dan perampok |
-| 6   | The world map with marches and gathering nodes             | Explore the frozen valley | Jelajahi lembah beku       |
-| 7   | An alliance rally on the Frost Colossus, the chat open     | Rally your alliance       | Satukan aliansimu          |
-| 8   | The Arena board and the Frost Pass                         | Climb the rankings        | Puncaki peringkat          |
+| #   | Scene (local play, seeded city)                              | Caption (EN)              | Caption (ID)               |
+| --- | ------------------------------------------------------------ | ------------------------- | -------------------------- |
+| 1   | The grown town at dusk, furnace Lv 3 lit, the warm circle    | Keep the fire alive       | Jaga api tetap menyala     |
+| 2   | A blizzard over the town, the BLIZZARD! banner up            | Survive the blizzard      | Bertahan dari badai salju  |
+| 3   | The Survivors screen: Hope, beds, survivors and their jobs   | Lead your survivors       | Pimpin para penyintas      |
+| 4   | The hero roster with the SSR hero Kaia selected              | Recruit legendary heroes  | Rekrut pahlawan legendaris |
+| 5   | An expedition battle in progress against Frost Wolves        | Battle beasts and raiders | Lawan monster dan perampok |
+| 6   | The world map with a gather march on its way                 | Explore the frozen valley | Jelajahi lembah beku       |
+| 7   | The Frost Colossus live over the town, the fight chip        | Rally your alliance       | Satukan aliansimu          |
+| 8   | The Frost Pass with eight tiers reached and rewards to claim | Climb the rankings        | Puncaki peringkat          |
+
+Subtitles under each caption (Inter, ice blue):
+
+| #   | Subtitle (EN)                                  | Subtitle (ID)                                           |
+| --- | ---------------------------------------------- | ------------------------------------------------------- |
+| 1   | Fuel the furnace and thaw the frozen valley    | Isi tungku dan cairkan lembah yang membeku              |
+| 2   | Wolves come with the storm. Hold the warm zone | Serigala datang bersama badai. Jaga zona hangat         |
+| 3   | Give every survivor a job, a home and hope     | Beri setiap penyintas tugas, rumah, dan harapan         |
+| 4   | Odds always shown. Build your strongest team   | Peluang selalu ditampilkan. Bentuk tim terkuat          |
+| 5   | Lead troops and heroes into real-time fights   | Pimpin pasukan dan pahlawan dalam pertempuran           |
+| 6   | Gather, hunt beasts and uncover old ruins      | Kumpulkan sumber daya, buru monster, temukan reruntuhan |
+| 7   | Strike the Frost Colossus together for rewards | Serang Frost Colossus bersama demi hadiah               |
+| 8   | Season tiers, events and the Frost Pass        | Tingkat musim, event, dan Frost Pass                    |
+
+Frames 7 and 8 come from local play, where the alliance chat and the Arena board need the game
+server: frame 7 shows the alliance boss itself and frame 8 the Frost Pass. Retake them online
+(with a live alliance and arena) when the soft-launch server has players.
 
 Sizes:
 
@@ -181,11 +198,19 @@ Sizes:
 | Google Play | Phone           | 1080 × 1920         | 8 (2 to 8)   | Long side at most twice the short side; 1080 px or more for promotion. |
 | Google Play | Feature graphic | 1024 × 500          | 1            | Key art with the logo, no screenshot; JPEG or 24-bit PNG, no alpha.    |
 
-How (M8 part 3): a Playwright script runs the web build in local mode with a seeded save for each
-scene, at the device size and `deviceScaleFactor` that gives the pixel size above, hides the
-debug UI, and composes the caption band in HTML. One run per language (`?lang=en`, `?lang=id`).
-Output goes to `store/screenshots/<store>/<lang>/NN.png`, committed with the script so they can be
-remade after UI changes.
+How: `pnpm --filter @thawline/game screenshots` (after `pnpm --filter @thawline/game build`), or
+the **Store screenshots** workflow (Actions → Run workflow), which returns them as an artifact. The
+script (`apps/game/scripts/screenshots.mjs`) plays the web build in local mode with a seeded city,
+sets each scene up through the game's debug handle (the one the e2e tests use: the town grown,
+survivors, heroes, a storm, a march, the Colossus), captures the real game at the device size and
+`deviceScaleFactor` that give the pixel sizes above (440 × 956 and 360 × 640 at 3×, high graphics),
+and frames it under the caption band composed in HTML with the fonts embedded. Toasts and banners
+that pop up at random are muted while a scene is set up; the storm's own banner is kept. One pass
+per language (the browser's language picks it, as on a phone). Output:
+`store/screenshots/<appstore|play>/<en|id>/NN.png` (RGB, no alpha; the script checks) and
+`store/screenshots/play/<lang>/feature.jpg` (1024 × 500: the flame icon, THAWLINE in Cinzel, the
+tagline). About 45 MB in all, so the output is not committed (`.gitignore`); remake it after UI
+changes. `--store`, `--lang` and `--only 1,5` narrow a run.
 
 App preview video (optional, later): 15 to 30 s, 886 × 1920, the same story as frames 1, 2, 5, 7.
 

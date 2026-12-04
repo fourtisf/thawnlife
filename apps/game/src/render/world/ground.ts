@@ -2,9 +2,12 @@
  * The valley floor: frozen snowfield + thawed earth revealed through a soft heat mask (prototype
  * frozenC / thawC / maskC / softC composition).
  *
- * The mask is a per-cell alpha canvas (2 px per cell) blurred into a 4 px-per-cell canvas, exactly
- * as the prototype does, and uploaded as a texture. On WebGL the three textures are composited by
- * one quad with a tiny shader (one pass, no filter); other renderers fall back to a masked sprite.
+ * The mask is a per-cell alpha canvas (2 px per cell), blurred like the prototype's softC and
+ * uploaded as a texture. The prototype blurred into a 4 px-per-cell canvas; this one stays at 2 px
+ * per cell with the same blur in cells (the texture's linear filtering smooths it on screen), a
+ * quarter of the bytes on every upload, which a blizzard repeats several times a second (M8).
+ * On WebGL the three textures are composited by one quad with a tiny shader (one pass, no
+ * filter); other renderers fall back to a masked sprite.
  */
 import { Container, Mesh, MeshGeometry, RendererType, Shader, Sprite, Texture, type Renderer } from 'pixi.js';
 import { GH, GW, H, W, cellCX, cellCY } from '@thawline/shared';
@@ -54,12 +57,21 @@ export class GroundLayer {
   private shader: Shader | null = null;
   private dirty = true;
   private softT = -1;
+  /** Bumped whenever the mask changes (the minimap repaints its copy only then). */
+  version = 0;
 
-  constructor(renderer: Renderer, frozen: HTMLCanvasElement, thawed: HTMLCanvasElement, warm: Uint8Array) {
+  /** `every`: seconds of game time between uploads while the warm area changes. */
+  constructor(
+    renderer: Renderer,
+    frozen: HTMLCanvasElement,
+    thawed: HTMLCanvasElement,
+    warm: Uint8Array,
+    private readonly every = 0.08,
+  ) {
     this.view.eventMode = 'none';
     this.maskC = makeCanvas(GW * 2, GH * 2);
     this.mctx = this.maskC.getContext('2d')!;
-    this.softC = makeCanvas(GW * 4, GH * 4);
+    this.softC = makeCanvas(GW * 2, GH * 2);
     this.sctx = this.softC.getContext('2d')!;
     this.tinyC = makeCanvas(GW, GH);
     this.tctx = this.tinyC.getContext('2d')!;
@@ -104,6 +116,7 @@ export class GroundLayer {
     this.mctx.fillStyle = '#fff';
     for (let i = 0; i < warm.length; i++) if (warm[i]) this.mctx.fillRect(cellCX(i) * 2, cellCY(i) * 2, 2, 2);
     this.dirty = true;
+    this.version++;
   }
 
   /** Prototype paintMask for one cell. */
@@ -115,11 +128,12 @@ export class GroundLayer {
       this.mctx.fillRect(x, y, 2, 2);
     } else this.mctx.clearRect(x, y, 2, 2);
     this.dirty = true;
+    this.version++;
   }
 
-  /** Re-blur and upload the mask at most every 50 ms of game time (prototype render). */
+  /** Re-blur and upload the mask at most every `every` seconds of game time (prototype: 50 ms). */
   update(time: number): void {
-    if (!this.dirty || time - this.softT <= 0.05) return;
+    if (!this.dirty || time - this.softT <= this.every) return;
     this.softT = time;
     this.refreshSoft();
     this.maskTex.source.update();
@@ -131,7 +145,8 @@ export class GroundLayer {
     s.clearRect(0, 0, this.softC.width, this.softC.height);
     s.imageSmoothingEnabled = true;
     if (this.filterOk) {
-      s.filter = 'blur(2.5px)';
+      // the prototype's 2.5 px at 4 px a cell
+      s.filter = 'blur(1.25px)';
       s.drawImage(this.maskC, 0, 0, this.softC.width, this.softC.height);
       s.filter = 'none';
     } else {

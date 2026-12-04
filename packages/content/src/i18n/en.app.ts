@@ -14,6 +14,15 @@ export const enApp = {
   'settings.lang.id': 'Bahasa Indonesia',
   'settings.lang.changed': 'Language changed — reloading…',
 
+  // Settings → Graphics (M8)
+  'settings.gfx': 'Graphics',
+  'settings.gfx.note': 'Low draws fewer pixels and less snow: smoother on older phones.',
+  'settings.gfx.auto': 'Auto',
+  'settings.gfx.autoIs': 'Auto ({tier})',
+  'settings.gfx.high': 'High',
+  'settings.gfx.low': 'Low',
+  'settings.gfx.changed': 'Graphics changed — reloading…',
+
   // survivor traits (GAME_DATA.survivors.traits; the save keeps the English trait id)
   'city.surv.trait.Hardy': 'Hardy',
   'city.surv.trait.Hardy.desc': 'Rarely gets sick',

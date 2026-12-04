@@ -3,7 +3,8 @@
  * saying why, the First Top-Up Gift and VIP screens, the Frost Pass (a tier reached and claimed on
  * the shared rules), and the Events entries for the Hall of Chiefs, the Frost Festival and the
  * Lucky Wheel (odds listed, the free spin landing on its segment), and the ITEMS tab (M10): a combat
- * boost bought with gems, used, its timer on the tab and its badge on the HUD.
+ * boost bought with gems, used, its timer on the tab and its badge on the HUD. The test build's shop
+ * (`?testshop`, the offline test APK) buys for free on this device's save.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -23,13 +24,13 @@ const thaw = <R>(page: Page, f: (t: Thaw) => R): Promise<R> =>
   page.evaluate(`(${f.toString()})(window.THAW)`) as Promise<R>;
 const sheet = (page: Page) => page.locator('#sheet');
 
-async function start(page: Page): Promise<string[]> {
+async function start(page: Page, query = ''): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.goto('/?seed=424242');
+  await page.goto(`/?seed=424242${query}`);
   await page.waitForFunction(
     () => (window as unknown as { __THAW_READY__?: boolean }).__THAW_READY__ === true,
   );
@@ -232,5 +233,43 @@ test('top-up local: Daily Deal, Growth Fund (claimed by furnace level), legendar
   await expect(s.locator('#fundProg')).toHaveText('700 / 5,000 gems claimed');
   await close(page);
   await expect(page.locator('#shopDot')).toBeHidden({ timeout: 5000 });
+  expect(errors).toEqual([]);
+});
+
+test('test shop (?testshop, the offline test APK): products bought free, kept in the save', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(new URL(r.url()).host));
+  const errors = await start(page, '&testshop');
+  const gems = await thaw(page, (t) => t.city.gems);
+  await page.locator('#btnShop').click();
+  const s = sheet(page);
+  await expect(s.locator('#shopNote')).toContainText('Test build: purchases are free');
+  await expect(s.locator('[data-buy="daily"]')).toBeEnabled();
+  await s.locator('[data-buy="daily"]').click();
+  await expect(s.locator('[data-buy="daily"]')).toBeDisabled();
+  await s.locator('[data-buy="bundle.phoenix"]').click();
+  await expect(s.locator('[data-buy="bundle.phoenix"]')).toBeDisabled();
+  await close(page);
+  const after = await thaw(page, (t) => ({
+    gems: t.city.gems,
+    first: t.city.live.firstTopUp,
+    items: t.city.army.items,
+  }));
+  expect(after.gems).toBe(gems + 120 + 1000);
+  expect(after.first).toBe(1);
+  expect(after.items).toMatchObject({ horn: 1, ward: 1, fury: 6, banner: 2 });
+  // the purchases live in this device's save
+  await page.reload();
+  await page.waitForFunction(
+    () => (window as unknown as { __THAW_READY__?: boolean }).__THAW_READY__ === true,
+  );
+  await page.locator('#btnBegin').click();
+  await page.waitForFunction(() => (window as unknown as { THAW: Thaw }).THAW.game.started);
+  expect(await thaw(page, (t) => t.city.gems)).toBe(after.gems);
+  // no server, no store: every request stays on the page's own host
+  expect(new Set(requests)).toEqual(new Set([new URL(page.url()).host]));
   expect(errors).toEqual([]);
 });

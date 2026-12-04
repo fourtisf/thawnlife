@@ -95,7 +95,8 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
     const fb = strip
       ? `<button class="fbstrip" id="fbOpen"><span class="fbs-t">${esc(t('shop.firstTopUp.strip'))}</span><span class="fbs-d">${esc(strip.desc)}</span><b>${esc(strip.btn)}</b></button>`
       : '';
-    const notes = [v.block, h.shop.testStore ? t('shop.testStore') : null].filter((x): x is string => !!x);
+    const test = h.shop.testStore ? t(h.shop.online ? 'shop.testStore' : 'shop.testLocal') : null;
+    const notes = [v.block, test].filter((x): x is string => !!x);
     const note = notes.map((n) => `<div class="note" id="shopNote">${esc(n)}</div>`).join('');
     const o = v.offer;
     const offer = o

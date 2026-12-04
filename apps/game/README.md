@@ -49,3 +49,20 @@ cd apps/game/android && ./gradlew assembleDebug       # debug APK without Androi
   committed. Without them the apps run and pushes stay off.
 - CI (`.github/workflows/native.yml`) builds the debug APK, an unsigned release bundle and an iOS
   simulator build when the client changes.
+
+## Offline test APK
+
+A debug APK that plays without any server or website: local play (the city saves on the device)
+with a test shop where every top-up product is granted for free on that save, on the same rules
+as the server (packs, bundles, outfits, boosts, the Growth Fund, the pass, the first top-up gift,
+offers). Nothing goes to a store or a server. Handy for testing the game and the shop on a phone.
+
+```bash
+ANDROID_HOME=/path/to/android-sdk pnpm --filter @thawline/game apk:test
+```
+
+The APK lands in `apps/game/build/thawline-test-<version>.apk` (debug-signed, so it installs
+from a file with "install unknown apps" allowed). It carries the store's app id: uninstall it
+before installing a store build. The same test shop runs in a browser with `?testshop`
+(local play only). The script leaves the test web build in the Android project: run `cap:sync`
+again before a store build.

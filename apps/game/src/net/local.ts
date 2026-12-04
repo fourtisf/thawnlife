@@ -42,6 +42,8 @@ export class LocalSource implements CitySource {
     private readonly repo: CityRepository,
     private readonly profile: PacingProfile,
     private readonly seed?: number,
+    /** A test build: the shop grants every product for free on this device (`VITE_TEST_SHOP`). */
+    private readonly testShop = false,
   ) {}
 
   open(fx: Presenter): Promise<CityBoot> {
@@ -93,8 +95,8 @@ export class LocalSource implements CitySource {
     return new LocalPvpPort(city, () => this.save(city));
   }
 
-  /** Nothing can be bought here; the live events run on the shared rules. */
+  /** Nothing can be bought here (a test build gives everything free); the live events run on the shared rules. */
   shopPort(city: City): ShopPort {
-    return new LocalShopPort(city, () => this.save(city));
+    return new LocalShopPort(city, () => this.save(city), this.testShop);
   }
 }

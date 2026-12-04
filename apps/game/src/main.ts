@@ -46,10 +46,13 @@ async function boot(): Promise<void> {
   } else {
     const profile = params.get('pacing') === 'demo' ? 'demo' : 'production';
     const seedParam = params.get('seed');
+    // a test build (or `?testshop`) grants purchases for free on this device: no store, no server
+    const testShop = import.meta.env.VITE_TEST_SHOP === '1' || params.get('testshop') !== null;
     source = new LocalSource(
       new LocalCityRepository(),
       profile,
       seedParam ? Number(seedParam) | 0 : undefined,
+      testShop,
     );
   }
   // M7: the device's store (online only: purchases are checked and granted by the server; `?iap=test`

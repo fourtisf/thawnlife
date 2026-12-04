@@ -403,6 +403,60 @@ describe('LocalShopPort', () => {
     expect(await port.claimPass('prem', 0)).toBeNull();
   });
 
+  it('a test build buys everything free on the shared rules, saved on this device only', async () => {
+    let saved = 0;
+    const c = new City(4242, { ...nullPresenter(), toast: () => undefined }, 'production');
+    c.now = () => NOW;
+    const port = new LocalShopPort(c, () => void saved++, true);
+    expect(port.buyBlock).toBeNull();
+    expect(port.testStore).toBe(true);
+    const gems = c.gems;
+    // the Welcome Pack: items, the perk, VIP points, the First Top-Up Gift unlocked
+    const r = await port.buy('starter');
+    expect(r).toMatchObject({ product: 'starter', reward: { g: 300 }, vipPts: 150, vip: 1, firstTopUp: 1 });
+    expect(c.gems).toBe(gems + 300);
+    expect(c.starter).toBe(true);
+    expect(c.live.firstTopUp).toBe(1);
+    expect(saved).toBe(1);
+    expect(localShopBody(c).products.find((p) => p.id === 'starter')!.owned).toBe(true);
+    // bought again: gems instead
+    expect((await port.buy('starter'))!.duplicateGems).toBe(Math.round(15000 * SHOP.duplicateGemsPerIdr));
+    // a legendary bundle: worn, boosts in the bag; the fund and the deal; the Pass
+    expect(await port.buy('bundle.winterking')).toMatchObject({ skin: 'winterking', boosts: { banner: 2 } });
+    expect(c.army.skin).toBe('winterking');
+    expect(c.army.items.bulwark).toBe(2);
+    await port.buy('fund');
+    expect(localShopBody(c).fund.on).toBe(true);
+    await port.buy('daily');
+    expect(localShopBody(c).products.find((p) => p.id === 'daily')!.owned).toBe(true);
+    await port.buy('pass');
+    expect((await port.pass())!.premium).toBe(true);
+    // the gift: outfit and pet, once
+    const g = await port.claimFirstTopUp();
+    expect(g).toMatchObject({ skin: 'ember', pet: 'hound' });
+    expect(c.army.skins).toContain('ember');
+    expect(c.army.pets.hound).toMatchObject({ lv: 1 });
+    expect(c.live.firstTopUp).toBe(2);
+    expect(await port.claimFirstTopUp()).toBeNull();
+    // offers show, paced, and leave the screen once bought
+    port.trigger('fire_out');
+    expect(port.offer()).toMatchObject({ id: 'coal' });
+    await port.buy('offer.coal');
+    expect(port.offer()).toBeNull();
+    // all of it survives a save and a load
+    const back = restore(
+      JSON.parse(JSON.stringify(snapshot(c))) as ReturnType<typeof snapshot>,
+      nullPresenter(),
+    ).city;
+    expect([back.vipPts, back.starter, back.passPrem, back.lfirst]).toEqual([c.vipPts, true, true, 2]);
+    expect(back.llive!.fund.on).toBe(true);
+    expect(back.army.skins).toContain('winterking');
+    // a normal local build still refuses
+    const plain = new LocalShopPort(city());
+    expect(await plain.buy('gems160')).toBeNull();
+    expect(await plain.claimFirstTopUp()).toBeNull();
+  });
+
   it('M10: the Growth Fund locally: refused until bought, then a milestone pays once; old saves load', async () => {
     const toasts: string[] = [];
     const c = new City(4242, { ...nullPresenter(), toast: (h) => void toasts.push(h) }, 'production');

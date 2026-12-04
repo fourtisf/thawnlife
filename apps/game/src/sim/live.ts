@@ -95,7 +95,7 @@ export function localLiveSync(c: City): LiveSync {
   for (let i = 0; i < tier; i++) if (!L.pass.free.includes(i)) passClaimable++;
   const pts = hallPoints(L, now, cs);
   return {
-    firstTopUp: 0,
+    firstTopUp: c.lfirst,
     offer: activeOffer(L, now, c.pacing),
     passXp: xp,
     passClaimable,

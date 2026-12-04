@@ -140,6 +140,7 @@ export const enShop = {
   'shop.needApp': 'Purchases are made in the THAWLINE app for iOS and Android.',
   'shop.needOnline': 'Purchases need the THAWLINE app and a connection to the game server.',
   'shop.testStore': 'Test store: purchases use test receipts and cost nothing.',
+  'shop.testLocal': 'Test build: purchases are free and only change the save on this device.',
   'shop.price': 'Rp {n}',
   'shop.ownedBtn': 'OWNED',
   'shop.activeBtn': 'ACTIVE',

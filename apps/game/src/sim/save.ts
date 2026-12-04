@@ -82,6 +82,15 @@ export interface CitySave {
   llive?: LiveData;
   /** The 7-day sign-in and, in local play, daily tasks and achievements (M9). */
   signin?: SigninState;
+  /** Purchases made in a local test build (`VITE_TEST_SHOP`): perks, VIP points, the gift. */
+  perks?: {
+    vipPts: number;
+    starter: boolean;
+    builder2: boolean;
+    passPrem: boolean;
+    monthlyUntil: number | null;
+    first: 0 | 1 | 2;
+  };
   lprog?: LocalProgress;
   day: number;
   bliz: { t: number; level: number };
@@ -180,6 +189,14 @@ export function snapshot(c: City): CitySave {
     lpvp: c.lpvp ? (JSON.parse(JSON.stringify(c.lpvp)) as LocalPvp) : undefined,
     llive: c.llive ? (JSON.parse(JSON.stringify(c.llive)) as LiveData) : undefined,
     signin: { ...c.signin },
+    perks: {
+      vipPts: c.vipPts,
+      starter: c.starter,
+      builder2: c.builder2,
+      passPrem: c.passPrem,
+      monthlyUntil: c.monthlyUntil,
+      first: c.lfirst,
+    },
     lprog: c.lprog ? (JSON.parse(JSON.stringify(c.lprog)) as LocalProgress) : undefined,
     day: c.day,
     bliz: { t: c.bliz.state === 'calm' ? c.bliz.t : 60, level: c.bliz.level },
@@ -376,6 +393,14 @@ function restoreWorld(c: City, o: CitySave): void {
     : null;
   // saves from before M9: no sign-in claimed, tasks start today
   c.signin = o.signin ? { day: o.signin.day ?? 0, last: o.signin.last ?? '' } : { day: 0, last: '' };
+  if (o.perks) {
+    c.vipPts = o.perks.vipPts ?? 0;
+    c.starter = !!o.perks.starter;
+    c.builder2 = !!o.perks.builder2;
+    c.passPrem = !!o.perks.passPrem;
+    c.monthlyUntil = o.perks.monthlyUntil ?? null;
+    c.lfirst = o.perks.first === 1 || o.perks.first === 2 ? o.perks.first : 0;
+  }
   c.lprog = o.lprog ? (JSON.parse(JSON.stringify(o.lprog)) as LocalProgress) : null;
 }
 

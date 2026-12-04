@@ -24,6 +24,12 @@ import {
 } from '@thawline/content';
 import {
   LiveError,
+  applyPurchase,
+  bannerHero,
+  claimFirstTopUp as claimFirstTopUpRule,
+  grantBoosts,
+  triggerOffer,
+  type PerkState,
   claimHall as claimHallRule,
   claimFund as claimFundRule,
   claimPass as claimPassRule,
@@ -206,20 +212,91 @@ const errText = (code: string): string => armyErrorText(code);
 
 // ------------------------------------------------------------------ local play
 
+/**
+ * Local play. Nothing can be bought, unless this is a test build (`VITE_TEST_SHOP=1`, or `?testshop`
+ * on the web): then every product is granted for free on the shared purchase rules, on this
+ * device's save only, so the whole shop (perks, outfits, boosts, the Growth Fund, the First Top-Up
+ * Gift, triggered offers) can be tried without a store or a server. Release builds never set it.
+ */
 export class LocalShopPort implements ShopPort {
   readonly online = false;
-  readonly buyBlock = 'offline';
-  readonly testStore = false;
+  readonly buyBlock: BuyBlock;
+  readonly testStore: boolean;
   readonly canRestore = false;
   readonly busy = false;
   readonly config: LiveConfig = { ...ALL_OPEN };
   private tickAt = -Infinity;
+  /** Offers bought while on screen (`id:until`), so they leave the screen. */
+  private readonly bought = new Set<string>();
 
   constructor(
     private readonly c: City,
     private readonly persist: () => void = () => undefined,
+    private readonly test = false,
   ) {
+    this.buyBlock = test ? null : 'offline';
+    this.testStore = test;
     c.live = localLiveSync(c);
+  }
+
+  /** The perks as the purchase rules see them (the Pass, fund and deal live in the local live data). */
+  private perks(): PerkState {
+    const c = this.c;
+    const { L } = localLive(c);
+    return {
+      starter: c.starter,
+      builder2: c.builder2,
+      passPrem: L.pass.premium,
+      monthlyUntil: c.monthlyUntil,
+      firstTopUp: c.lfirst,
+      fund: L.fund.on,
+      deal: L.deal,
+      skins: c.army.skins,
+    };
+  }
+
+  private setPerks(s: PerkState): void {
+    const c = this.c;
+    const { L } = localLive(c);
+    c.starter = s.starter;
+    c.builder2 = s.builder2;
+    c.passPrem = L.pass.premium = s.passPrem;
+    c.monthlyUntil = s.monthlyUntil;
+    c.lfirst = s.firstTopUp;
+    L.fund.on = s.fund;
+    L.deal = s.deal;
+  }
+
+  /** A test build's free purchase, granted like the server grants a store purchase. */
+  private testBuy(id: ProductId): PurchaseResultBody | null {
+    const c = this.c;
+    const p = productOf(id);
+    if (!p) return null;
+    const now = c.now();
+    const o = applyPurchase(p, this.perks(), now, bannerHero(now, c.pacing.bannerRotationSec));
+    this.setPerks(o.perks);
+    grantLive(c, o.reward);
+    if (o.skin) {
+      if (!c.army.skins.includes(o.skin)) c.army.skins.push(o.skin);
+      c.army.skin = o.skin;
+    }
+    grantBoosts(c.army, o.boosts);
+    c.vipPts += o.vipPts;
+    const on = c.live.offer;
+    if (p.kind === 'offer' && on && `offer.${on.id}` === id) this.bought.add(`${on.id}:${on.until}`);
+    c.live = localLiveSync(c);
+    this.persist();
+    return {
+      product: id,
+      reward: o.reward,
+      duplicateGems: o.duplicateGems,
+      vipPts: o.vipPts,
+      vip: vipLevel(c.vipPts),
+      firstTopUp: c.lfirst,
+      replay: false,
+      ...(o.skin ? { skin: o.skin } : {}),
+      ...(Object.keys(o.boosts).length ? { boosts: o.boosts } : {}),
+    };
   }
 
   loadConfig(): Promise<LiveConfig> {
@@ -231,7 +308,8 @@ export class LocalShopPort implements ShopPort {
   shop(): Promise<ShopBody | null> {
     return Promise.resolve(localShopBody(this.c));
   }
-  buy(): Promise<PurchaseResultBody | null> {
+  buy(id: ProductId): Promise<PurchaseResultBody | null> {
+    if (this.test) return Promise.resolve(this.testBuy(id));
     this.c.fx.toast(t('shop.needOnline'), 'bad');
     return Promise.resolve(null);
   }
@@ -239,7 +317,18 @@ export class LocalShopPort implements ShopPort {
     return Promise.resolve();
   }
   claimFirstTopUp(): Promise<FirstTopUpResultBody | null> {
-    return Promise.resolve(null);
+    if (!this.test) return Promise.resolve(null);
+    return this.run(() => {
+      const c = this.c;
+      const s = this.perks();
+      const g = claimFirstTopUpRule(s);
+      this.setPerks(s);
+      grantLive(c, g.reward);
+      if (!c.army.skins.includes(g.skin as never)) c.army.skins.push(g.skin as never);
+      const pet = g.pet as keyof typeof c.army.pets;
+      if (!c.army.pets[pet]) c.army.pets[pet] = { lv: 1, readyAt: 0 };
+      return g;
+    });
   }
   claimFund(i: number): Promise<ClaimResultBody<FundBody> | null> {
     return this.run(() => {
@@ -249,9 +338,20 @@ export class LocalShopPort implements ShopPort {
       return { reward, view: localFundBody(this.c) };
     });
   }
-  trigger(): void {}
+  /** Test builds show offers too, paced like the server paces them. */
+  trigger(tr: OfferTrigger): void {
+    if (!this.test) return;
+    const c = this.c;
+    const { L, now } = localLive(c);
+    if (triggerOffer(L, now, tr, c.pacing, { builder2: c.builder2 })) {
+      c.live = localLiveSync(c);
+      this.persist();
+    }
+  }
   offer(): ActiveOffer | null {
-    return null;
+    const o = this.c.live.offer;
+    if (!this.test || !o || o.until <= this.c.now() || this.bought.has(`${o.id}:${o.until}`)) return null;
+    return o;
   }
 
   private dots = { daily: 0, ach: 0 };

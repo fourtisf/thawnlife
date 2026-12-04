@@ -144,6 +144,7 @@ export const idShop: { [K in keyof typeof enShop]: string } = {
   'shop.needApp': 'Pembelian dilakukan di aplikasi THAWLINE untuk iOS dan Android.',
   'shop.needOnline': 'Pembelian butuh aplikasi THAWLINE dan koneksi ke server gim.',
   'shop.testStore': 'Toko uji: pembelian memakai struk uji dan tidak dikenai biaya.',
+  'shop.testLocal': 'Versi uji: pembelian gratis dan hanya mengubah simpanan di perangkat ini.',
   'shop.price': 'Rp {n}',
   'shop.ownedBtn': 'DIMILIKI',
   'shop.activeBtn': 'AKTIF',

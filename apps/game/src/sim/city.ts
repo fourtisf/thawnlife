@@ -217,6 +217,8 @@ export class City {
   starter = false;
   builder2 = false;
   passPrem = false;
+  /** Local test builds only: the First Top-Up Gift (0 never paid, 1 waiting, 2 claimed). */
+  lfirst: 0 | 1 | 2 = 0;
 
   bliz: Blizzard;
 

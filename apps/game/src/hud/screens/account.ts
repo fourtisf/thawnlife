@@ -3,7 +3,7 @@
  * 6-digit code the address gets) or Sign in with Apple / Google to keep the city on any device,
  * logging in to another account (its city opens here) and a new password with an emailed code,
  * blocked chiefs, the legal pages, signing out and deleting the account (typed confirmation, then a
- * last screen).
+ * last screen). On the web the start screen asks for an account before play (`startGate`).
  *
  * Local play has no account: the screen says so and keeps the legal links.
  */
@@ -29,6 +29,12 @@ const ui: {
 /** The new-password screen: the code went to this address. */
 let forgot: { email: string; resendAt: number } | null = null;
 
+/** Where the create-account form is: the Account screen, or the sign-up sheet over the start screen. */
+let formIn: 'account' | 'start' = 'account';
+
+/** The web start screen waits for an account: this lets the player in (with the new email). */
+let gateOpen: ((email: string) => void) | null = null;
+
 /** The server sends one code a minute to an address. */
 const RESEND_MS = 60_000;
 
@@ -39,6 +45,9 @@ const linkedNames = (info: AccountInfo): string[] => [
   ...PROVIDERS.filter((p) => info.linked[p]).map(providerName),
   ...(info.email ? [t('account.email.provider')] : []),
 ];
+
+/** The account can be opened on another device: it has an email, Apple or Google. */
+export const hasLogin = (info: AccountInfo): boolean => !!info.email || PROVIDERS.some((p) => info.linked[p]);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -152,6 +161,7 @@ export function accountRow(): string {
 
 export function openAccount(h: ScreenHost): void {
   ui.sureOut = false;
+  formIn = 'account';
   draw(h);
   if (!h.account.online) return;
   void Promise.all([h.account.info(), h.account.blocks()]).then(([info, blocks]) => {
@@ -173,13 +183,15 @@ function providerRows(h: ScreenHost, info: AccountInfo): string {
   return rows.length ? `<div class="list" id="acctLinks">${rows.join('')}</div>` : '';
 }
 
-/**
- * The account's email; or the code step of creating the account; or the form that creates it and
- * the way to log in to another.
- */
+/** The account's email, or the forms that create the account. */
 function emailBlock(info: AccountInfo): string {
   if (info.email)
     return `<div class="list" id="acctEmailRow"><div class="li"><div class="grow"><h4>${esc(t('account.email.title'))}</h4><p id="acctEmailNow">${esc(info.email)}</p></div><span class="pill2 good">${esc(t('account.linkedState'))}</span></div></div>`;
+  return createForms();
+}
+
+/** The code step of creating the account; or the form that creates it and the way to log in. */
+function createForms(): string {
   const p = ui.pending;
   if (p)
     return `<form class="acct-form" id="acctCodeForm" novalidate><h4>${esc(t('account.code.title'))}</h4><p class="sub" id="acctCodeSent">${esc(t('account.code.sent', { email: p.email }))}</p>${codeField('acctCode')}<p class="acct-err" id="acctErr" role="alert"></p><div class="row acct-end"><button class="btn ghost sm" id="acctChange" type="button">${esc(t('account.code.change'))}</button><button class="btn ghost sm" id="acctResend" type="button" disabled>${esc(t('account.code.again'))}</button><button class="btn ember" id="acctConfirm" type="submit"${ui.busy ? ' disabled' : ''}>${esc(t('account.code.confirm'))}</button></div></form>`;
@@ -197,12 +209,15 @@ function blockRows(): string {
     .join('')}</div>`;
 }
 
-/** Draw the Account screen again (fresh data, a step done), keeping what the player typed. */
+/**
+ * Draw the Account screen (or the sign-up sheet) again (fresh data, a step done), keeping what the
+ * player typed.
+ */
 function redraw(h: ScreenHost): void {
   const typed = h.modal.all('input[id]').map((el) => [el.id, (el as HTMLInputElement).value] as const);
   const active = document.activeElement;
   const focus = active instanceof HTMLElement && h.modal.root.contains(active) ? active.id : '';
-  h.modal.reopen(() => draw(h));
+  h.modal.reopen(() => (formIn === 'start' ? drawSignUp(h) : draw(h)));
   for (const [id, v] of typed) {
     const el = h.modal.$(id) as HTMLInputElement | null;
     if (el && !el.value) el.value = v;
@@ -238,11 +253,8 @@ function draw(h: ScreenHost): void {
   wire(h, info);
 }
 
-function wire(h: ScreenHost, info: AccountInfo): void {
-  const copy = h.modal.$('acctCopy');
-  if (copy) copy.onclick = () => void copyText(h, info.id, 'acctId');
-  for (const b of h.modal.all('[data-link]'))
-    b.onclick = () => void link(h, b.dataset.link as SignInProvider);
+/** The create-account form and its code step (the Account screen or the sign-up sheet). */
+function wireCreate(h: ScreenHost): void {
   const form = h.modal.$('acctEmailForm') as HTMLFormElement | null;
   if (form)
     form.onsubmit = (e) => {
@@ -258,13 +270,70 @@ function wire(h: ScreenHost, info: AccountInfo): void {
   const change = h.modal.$('acctChange');
   if (change)
     change.onclick = () => {
+      const mail = ui.pending?.email ?? '';
       ui.pending = null;
       redraw(h);
+      const el = h.modal.$('acctMail') as HTMLInputElement | null;
+      if (el) el.value = mail;
     };
   const resend = h.modal.$('acctResend');
   if (resend) resend.onclick = () => void resendSignUp(h);
   const login = h.modal.$('acctLogin');
-  if (login) login.onclick = () => openLogin(h, 'account');
+  if (login) login.onclick = () => openLogin(h, formIn);
+}
+
+/**
+ * The web asks for an account before play. `el` (on the start screen) says so and offers CREATE
+ * ACCOUNT and LOG IN until the account has a login; then `open` shows the play button. An account
+ * that already has one (the session stays on this device) goes straight to play.
+ */
+export function startGate(h: ScreenHost, el: HTMLElement, open: () => void): void {
+  el.innerHTML = `<p class="start-gate-msg">${esc(t('hud.start.gateWait'))}</p>`;
+  const pass = (email: string | null) => {
+    gateOpen = null;
+    el.innerHTML = email
+      ? `<p class="start-gate-msg" id="startAcct">${esc(t('account.profile.email', { email }))}</p>`
+      : '';
+    open();
+  };
+  void h.account.info().then((info) => {
+    // no answer from the server: let them play (the city stays on the server either way)
+    if (!info) return pass(null);
+    ui.info = info;
+    if (hasLogin(info)) return pass(info.email);
+    gateOpen = pass;
+    el.innerHTML = `<p class="start-gate-msg">${esc(t('hud.start.gate'))}</p><div class="row start-gate-btns"><button class="btn ember" id="gateCreate">${esc(t('account.email.create'))}</button><button class="btn ghost" id="gateLogin">${esc(t('account.email.login'))}</button></div>`;
+    el.querySelector<HTMLElement>('#gateCreate')!.onclick = () => openSignUp(h);
+    el.querySelector<HTMLElement>('#gateLogin')!.onclick = () => openLogin(h, 'start');
+  });
+}
+
+/** Create an account over the start screen (the city on this device becomes the account's). */
+export function openSignUp(h: ScreenHost): void {
+  formIn = 'start';
+  drawSignUp(h);
+}
+
+function drawSignUp(h: ScreenHost): void {
+  const tick = () => {
+    if (ui.pending) resendTick(h, 'acctResend', ui.pending.resendAt);
+  };
+  h.modal.open(
+    `<div id="signupScreen"><div class="m-kicker">THAWLINE</div><h2>${esc(t('account.signup.title'))}</h2><p class="sub">${esc(t('account.signup.sub'))}</p>${createForms()}</div>`,
+    null,
+    tick,
+  );
+  h.modal.raise();
+  tick();
+  wireCreate(h);
+}
+
+function wire(h: ScreenHost, info: AccountInfo): void {
+  const copy = h.modal.$('acctCopy');
+  if (copy) copy.onclick = () => void copyText(h, info.id, 'acctId');
+  for (const b of h.modal.all('[data-link]'))
+    b.onclick = () => void link(h, b.dataset.link as SignInProvider);
+  wireCreate(h);
   for (const b of h.modal.all('[data-unblock]'))
     b.onclick = () => {
       const id = b.dataset.unblock ?? '';
@@ -351,7 +420,7 @@ async function createAccount(h: ScreenHost): Promise<void> {
     return;
   }
   ui.pending = { email: mail, password: pass, resendAt: Date.now() + RESEND_MS };
-  if (!h.modal.$('acctScreen')) return;
+  if (!h.modal.$(formIn === 'start' ? 'signupScreen' : 'acctScreen')) return;
   redraw(h);
   h.modal.$('acctCode')?.focus();
 }
@@ -373,8 +442,15 @@ async function confirmCode(h: ScreenHost): Promise<void> {
   }
   ui.pending = null;
   h.sfx('done');
-  h.toast(esc(t('account.email.created', { email: p.email })), 'good');
   h.track('settings_change', { key: 'account.link', value: 'email' });
+  if (formIn === 'start') {
+    // the start screen lets the player in
+    if (ui.info) ui.info = { ...ui.info, email: p.email };
+    h.modal.close();
+    gateOpen?.(p.email);
+    return;
+  }
+  h.toast(esc(t('account.email.created', { email: p.email })), 'good');
   const fresh = await h.account.info();
   ui.info = fresh ?? (ui.info ? { ...ui.info, email: p.email } : null);
   if (h.modal.$('acctScreen')) redraw(h);
@@ -428,8 +504,13 @@ function noteWhenLoaded(h: ScreenHost, id: string): void {
  */
 export function openLogin(h: ScreenHost, from: 'start' | 'account', typed = ''): void {
   const note = loseNote(ui.info);
+  // the web's start screen: no account yet, so creating one is the other way in
+  const newHere =
+    from === 'start' && gateOpen
+      ? `<div class="acct-login" id="loginNewRow"><span>${esc(t('account.login.new'))}</span><button class="btn ghost sm" id="loginNew" type="button">${esc(t('account.email.create'))}</button></div>`
+      : '';
   h.modal.open(
-    `<div id="loginScreen"><div class="m-kicker">THAWLINE</div><h2>${esc(t('account.login.title'))}</h2><p class="sub">${esc(t('account.login.sub'))}</p><form class="acct-form" id="loginForm" novalidate>${credFields('login', 'current-password')}<p class="acct-err" id="loginErr" role="alert"></p><button class="acct-forgot" id="loginForgot" type="button">${esc(t('account.forgot.btn'))}</button><div class="note" id="loginNote"${note ? '' : ' hidden'}>${esc(note)}</div><div class="row acct-end"><button class="btn ghost" id="loginBack" type="button">${esc(t('account.back'))}</button><button class="btn ember" id="loginGo" type="submit">${esc(t('account.email.login'))}</button></div></form></div>`,
+    `<div id="loginScreen"><div class="m-kicker">THAWLINE</div><h2>${esc(t('account.login.title'))}</h2><p class="sub">${esc(t('account.login.sub'))}</p><form class="acct-form" id="loginForm" novalidate>${credFields('login', 'current-password')}<p class="acct-err" id="loginErr" role="alert"></p><button class="acct-forgot" id="loginForgot" type="button">${esc(t('account.forgot.btn'))}</button><div class="note" id="loginNote"${note ? '' : ' hidden'}>${esc(note)}</div><div class="row acct-end"><button class="btn ghost" id="loginBack" type="button">${esc(t('account.back'))}</button><button class="btn ember" id="loginGo" type="submit">${esc(t('account.email.login'))}</button></div></form>${newHere}</div>`,
   );
   lift(h, from);
   noteWhenLoaded(h, 'loginNote');
@@ -437,6 +518,8 @@ export function openLogin(h: ScreenHost, from: 'start' | 'account', typed = ''):
   mailIn.value = typed;
   h.modal.$('loginBack')!.onclick = () => (from === 'account' ? openAccount(h) : h.modal.close());
   h.modal.$('loginForgot')!.onclick = () => openForgot(h, from, mailIn.value.trim());
+  const signUp = h.modal.$('loginNew');
+  if (signUp) signUp.onclick = () => openSignUp(h);
   const go = h.modal.$('loginGo') as HTMLButtonElement;
   (h.modal.$('loginForm') as HTMLFormElement).onsubmit = (e) => {
     e.preventDefault();

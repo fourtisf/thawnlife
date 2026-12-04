@@ -5,8 +5,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLocale } from '@thawline/content';
-import type { AllianceEvent, ChatWire, SyncPayload } from '@thawline/shared';
-import { codeOf, credError, deleteWordOk } from '../src/hud/screens/account';
+import type { AccountInfo, AllianceEvent, ChatWire, SyncPayload } from '@thawline/shared';
+import { codeOf, credError, deleteWordOk, hasLogin } from '../src/hud/screens/account';
 import { termsHtml } from '../src/hud/markup';
 import { ServerAccountPort } from '../src/net/account-port';
 import { AllianceDedup, ServerAlliancePort } from '../src/net/alliance-port';
@@ -266,6 +266,20 @@ describe('account port', () => {
     expect(rs.headers.authorization).toBeUndefined();
     expect(store.get('thaw.refresh')).toBe('ref-p13');
     expect(h.reloads.n).toBe(1);
+  });
+
+  it('the web lets in an account with an email, Apple or Google; a guest is asked for one', () => {
+    const info = (email: string | null, apple = false, google = false): AccountInfo => ({
+      id: 'p1',
+      name: 'Chief',
+      linked: { apple, google },
+      email,
+      createdAt: NOW,
+    });
+    expect(hasLogin(info(null))).toBe(false);
+    expect(hasLogin(info('chief@gmail.com'))).toBe(true);
+    expect(hasLogin(info(null, true))).toBe(true);
+    expect(hasLogin(info(null, false, true))).toBe(true);
   });
 
   it('reads a typed code: six digits, spaces and dashes dropped', () => {

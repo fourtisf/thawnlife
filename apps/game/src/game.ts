@@ -52,6 +52,8 @@ export interface GameOptions {
   account?: (city: City) => AccountPort;
   /** Base URL of the privacy policy, terms and support pages (M8). */
   legalBase?: string;
+  /** The web asks for an account before play (online web build). */
+  requireAccount?: boolean;
   /** Graphics tier (M8; default: high). */
   quality?: QualityProfile;
 }
@@ -175,7 +177,7 @@ export class Game {
 
     opts.root.insertAdjacentHTML(
       'beforeend',
-      hudMarkup({ version: opts.version, legalBase: opts.legalBase ?? '' }),
+      hudMarkup({ version: opts.version, legalBase: opts.legalBase ?? '', online: !!opts.account }),
     );
     this.hud = new Hud(opts.root, {
       city,
@@ -195,6 +197,7 @@ export class Game {
       push: this.push,
       account: this.account,
       legalBase: opts.legalBase ?? '',
+      requireAccount: opts.requireAccount,
       quality: this.quality,
       track: (name, props) => opts.analytics?.track(name, props),
       mapView: this.mapView,

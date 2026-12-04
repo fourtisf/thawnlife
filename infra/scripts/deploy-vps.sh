@@ -27,7 +27,8 @@
 # Email accounts (sign-up and new-password codes) need a mailbox to send from. On any run, pass its
 # password as SMTP_PASS (read it with `read -rs SMTP_PASS && export SMTP_PASS`, so it stays out of
 # the shell history) and it is saved in .env; SMTP_USER (default support@DOMAIN), SMTP_HOST
-# (default smtp.hostinger.com) and SMTP_PORT (default 465) can change the rest.
+# (default smtp.hostinger.com) and SMTP_PORT (default 465) can change the rest. With a mailbox, the
+# web build asks for an account before play (VITE_ACCOUNT_REQUIRED=0 in .env keeps guest play).
 set -euo pipefail
 
 REPO="${REPO:-https://github.com/fourtisf/thawnlife.git}"
@@ -229,6 +230,11 @@ if [[ -n "${SMTP_PASS:-}" ]]; then
 fi
 [[ -n "$(envget SMTP_HOST)" ]] ||
   warn "no mailbox in .env: email accounts stay off until you run this again with SMTP_PASS (docs/DEPLOY.md §0)"
+# with a mailbox, the web asks for an account before play (VITE_ACCOUNT_REQUIRED=0 keeps guests)
+if [[ -z "$(envget VITE_ACCOUNT_REQUIRED)" && -n "$(envget SMTP_HOST)" ]]; then
+  envset VITE_ACCOUNT_REQUIRED 1
+  echo "The web now asks for an account before play (VITE_ACCOUNT_REQUIRED=0 in .env turns it off)"
+fi
 
 API_PORT="$(envget API_PORT)"
 API_PORT="${API_PORT:-4000}"

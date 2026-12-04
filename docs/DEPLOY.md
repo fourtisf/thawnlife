@@ -98,6 +98,12 @@ It saves `SMTP_HOST` (default `smtp.hostinger.com`), `SMTP_PORT` (465), `SMTP_US
 `.env`. Until then the account screen says email accounts are not ready, and guests keep playing as
 before.
 
+Once the mailbox is set, the script also turns on `VITE_ACCOUNT_REQUIRED=1`: the web build's start
+screen asks for an account (CREATE ACCOUNT or LOG IN) before play, and the browser keeps the session,
+so a returning player goes straight in. The city a guest already has on that browser becomes their
+account's. The phone apps keep guest play (App Store 5.1.1). Set `VITE_ACCOUNT_REQUIRED=0` in `.env`
+and run the script again to let guests play on the web too.
+
 ---
 
 ## 1. DNS

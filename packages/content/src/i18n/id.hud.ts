@@ -50,6 +50,7 @@ export const idHud: { [K in keyof typeof enHud]: string } = {
   'hud.start.chipMoveTouch': 'Gerak: sentuh dan seret di mana saja',
   'hud.start.continue': 'LANJUTKAN',
   'hud.start.footer': 'AKSES AWAL · v{version} · progres tersimpan di perangkat ini',
+  'hud.start.footerOnline': 'AKSES AWAL · v{version} · progres tersimpan di akunmu',
   'hud.start.logo': 'THAWLINE',
   'hud.start.newGame': 'Mulai permainan baru',
   'hud.start.tag': 'Dunia membeku. Tungkumu satu-satunya yang mendorong es mundur.',

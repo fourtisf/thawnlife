@@ -61,7 +61,7 @@ import {
   type Point,
 } from './model';
 import { openBuilding, openBuildMenu, openLaws, openResearch, openSurvivors } from './screens/city';
-import { openLogin } from './screens/account';
+import { openLogin, startGate } from './screens/account';
 import { openAlliance } from './screens/alliance';
 import { openBattle } from './screens/battle';
 import { openCamp } from './screens/camp';
@@ -116,6 +116,8 @@ export interface HudDeps {
   account: AccountPort;
   /** Base URL of the legal and support pages (M8; `''` hides the links). */
   legalBase?: string;
+  /** The web asks for an account (email + password) before play. */
+  requireAccount?: boolean;
   /** The graphics tier in use and the player's choice (M8 settings; default: high). */
   quality?: Pick<QualityProfile, 'tier' | 'pref'>;
   /** Client analytics (M7). */
@@ -274,7 +276,18 @@ export class Hud implements ScreenHost {
       this.$('btnBegin')!.textContent = t('hud.start.continue');
       if (allowNewGame) this.$('btnNew')!.classList.remove('hide');
     }
-    this.startSignIn();
+    if (this.deps.requireAccount && this.account.online) this.startGate();
+    else this.startSignIn();
+  }
+
+  /** The web: CREATE ACCOUNT / LOG IN in place of the play button until the account has a login. */
+  private startGate(): void {
+    const begin = this.$('btnBegin');
+    const box = this.$('startGate');
+    if (!begin || !box) return;
+    begin.classList.add('hide');
+    box.classList.remove('hide');
+    startGate(this, box, () => begin.classList.remove('hide'));
   }
 
   /**

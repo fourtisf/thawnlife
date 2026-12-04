@@ -73,6 +73,10 @@ async function boot(): Promise<void> {
     webOrigin: !isNative() && /^https?:$/.test(location.protocol) ? location.origin : undefined,
   });
   const signIn = s ? createSignIn() : undefined;
+  // the web build asks for an account before play (VITE_ACCOUNT_REQUIRED=1; `?gate` for tests); the
+  // phone apps keep guest play
+  const requireAccount =
+    !!s && !isNative() && (import.meta.env.VITE_ACCOUNT_REQUIRED === '1' || params.get('gate') !== null);
   // M8: graphics tier (Settings choice, else detected; `?quality=` for QA)
   const quality = chooseQuality(readQualityPref(browserStore, params.get('quality')));
   const game = await Game.create({
@@ -84,6 +88,7 @@ async function boot(): Promise<void> {
     analytics,
     push,
     legalBase: legal,
+    requireAccount,
     account: s ? (city) => new ServerAccountPort(city, { session: s, push, signIn }) : undefined,
   });
   hideSplash();

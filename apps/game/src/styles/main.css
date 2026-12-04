@@ -5509,6 +5509,24 @@ input[type='range']::-moz-range-thumb {
 #forgotSent {
   margin: 0;
 }
+/* the web start screen: create an account or log in before play */
+.start-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+.start-gate-msg {
+  margin: 0;
+  font-size: 14px;
+  color: rgba(232, 242, 250, 0.88);
+}
+.start-gate-btns {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .pf-id-btns {
   flex-wrap: wrap;
   justify-content: flex-end;

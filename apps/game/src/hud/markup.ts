@@ -17,6 +17,8 @@ export interface HudMarkupOptions {
   version?: string;
   /** Base URL of the legal pages (M8): the start screen links the Terms and the Privacy Policy. */
   legalBase?: string;
+  /** Online: progress is kept by the server (the footer says so). */
+  online?: boolean;
 }
 
 /** "By playing you accept the Terms and the Privacy Policy" (Play's UGC policy), with links. */
@@ -136,10 +138,11 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
     <span class="chip keys">${tx('hud.start.chipKeys')}</span>
   </div>
   <button class="btn ember" id="btnBegin">${tx('hud.start.begin')}</button>
+  <div class="start-gate hide" id="startGate"></div>
   <button class="lnk hide" id="btnNew">${tx('hud.start.newGame')}</button>
   <div class="start-signin hide" id="startSignIn"><span>${tx('hud.start.haveCity')}</span><span class="row" id="startSignBtns"></span></div>
   <p class="terms" id="startTerms">${termsHtml(opts.legalBase ?? '')}</p>
-  <div class="proto">${tx('hud.start.footer', { version: version })}</div>
+  <div class="proto">${tx(opts.online ? 'hud.start.footerOnline' : 'hud.start.footer', { version: version })}</div>
 </div>
 `;
 }

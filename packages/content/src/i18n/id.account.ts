@@ -4,6 +4,8 @@ import type { enAccount } from './en.account';
 export const idAccount: { [K in keyof typeof enAccount]: string } = {
   'hud.start.terms': 'Dengan bermain, kamu menyetujui {terms} dan {privacy}.',
   'hud.start.haveCity': 'Sudah punya kota?',
+  'hud.start.gate': 'Buat akun atau masuk untuk bermain.',
+  'hud.start.gateWait': 'Memeriksa akunmu…',
 
   'account.kicker': 'PENGATURAN',
   'account.title': 'Akun',
@@ -42,6 +44,9 @@ export const idAccount: { [K in keyof typeof enAccount]: string } = {
   'account.login.title': 'Masuk',
   'account.login.sub': 'Pakai email dan password akunmu. Kotanya akan terbuka di perangkat ini.',
   'account.login.empty': 'Masukkan email dan password',
+  'account.login.new': 'Baru di sini?',
+  'account.signup.title': 'Buat akun',
+  'account.signup.sub': 'Kotamu tersimpan di akunmu. Masuk dari perangkat mana pun untuk lanjut main.',
   'account.login.same': 'Kamu sudah memainkan akun ini',
   'account.code.title': 'Cek email kamu',
   'account.code.sent': 'Kami mengirim kode 6 angka ke {email}. Berlaku 10 menit. Tidak ada? Cek folder spam.',
@@ -67,7 +72,7 @@ export const idAccount: { [K in keyof typeof enAccount]: string } = {
   'account.inUse.title': 'Ganti kota?',
   'account.inUse.body': 'Akun {provider} ini sudah punya kota sendiri. Buka kota itu di perangkat ini?',
   'account.inUse.guest':
-    'Kota yang kamu mainkan sekarang belum tertaut ke akun mana pun: kamu tidak akan bisa kembali ke kota ini.',
+    'Kota di perangkat ini belum punya akun: setelah ini kamu tidak bisa kembali ke kota itu.',
   'account.inUse.linked':
     'Kamu bisa kembali ke kota yang kamu mainkan sekarang dengan masuk lewat {provider}.',
   'account.inUse.go': 'BUKA KOTA ITU',

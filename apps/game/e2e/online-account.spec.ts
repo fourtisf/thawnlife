@@ -5,7 +5,8 @@
  * Settings → Account → Blocked chiefs and unblocks; then A deletes the account with the typed word
  * and the next start is a new city. Also: the Chief profile shows the player id, an email + password
  * account is made on one device (with the emailed code) and logged in to from the start screen of
- * another, and a third device sets a new password with a code.
+ * another, and a third device sets a new password with a code. The web's account step: the start
+ * screen asks for an account before play, and the session stays on the device (no second log in).
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -281,5 +282,50 @@ test('online: the profile shows the player id; an email account made here opens 
   // the old password no longer works
   const old = await call<{ error: string }>('/auth/email/login', null, { email, password: 'snowfall-77' });
   expect(old.status).toBe(401);
+  expect(errors).toEqual([]);
+});
+
+test('online web: the start screen asks for an account first, then remembers it', async ({ page }) => {
+  test.skip(!SERVER_LOG, 'E2E_SERVER_LOG not set (the codes are read from the server log)');
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const open = async () => {
+    await page.goto(`/?api=${encodeURIComponent(API!)}&gate`);
+    await page.waitForFunction(
+      () => (window as unknown as { __THAW_READY__?: boolean }).__THAW_READY__ === true,
+    );
+  };
+  await open();
+  // no play button for a city without an account: CREATE ACCOUNT or LOG IN
+  await expect(page.locator('#gateCreate')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#gateLogin')).toBeVisible();
+  await expect(page.locator('#btnBegin')).toBeHidden();
+  await expect(page.locator('#startSignIn')).toBeHidden();
+
+  // LOG IN offers creating an account too
+  await page.locator('#gateLogin').click();
+  await page.locator('#sheet #loginNew').click();
+  const email = `gate.${randomUUID().slice(0, 8)}@gmail.com`;
+  await page.locator('#sheet #acctMail').fill(email);
+  await page.locator('#sheet #acctPass').fill('snowfall-77');
+  await page.locator('#sheet #acctCreate').click();
+  await expect(page.locator('#sheet #acctCodeSent')).toContainText(email, { timeout: 15_000 });
+  await page.locator('#sheet #acctCode').fill(await mailedCode(email, 1));
+  await page.locator('#sheet #acctConfirm').click();
+  // in: the play button, and who is logged in
+  await expect(page.locator('#modal')).toBeHidden({ timeout: 15_000 });
+  await expect(page.locator('#startAcct')).toHaveText(`Logged in: ${email}`);
+  await expect(page.locator('#btnBegin')).toBeVisible();
+  await page.locator('#btnBegin').click();
+  await page.waitForFunction(() => (window as unknown as { THAW: Thaw }).THAW.game.started);
+  const me = await thaw(page, (t) => t.session.api.playerId);
+
+  // the next visit goes straight to play, as the same account
+  await open();
+  await expect(page.locator('#startAcct')).toHaveText(`Logged in: ${email}`, { timeout: 15_000 });
+  await expect(page.locator('#btnBegin')).toBeVisible();
+  await expect(page.locator('#gateCreate')).toHaveCount(0);
+  expect(await thaw(page, (t) => t.session.api.playerId)).toBe(me);
   expect(errors).toEqual([]);
 });

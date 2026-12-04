@@ -3,6 +3,8 @@ export const enAccount = {
   // start screen
   'hud.start.terms': 'By playing you accept the {terms} and the {privacy}.',
   'hud.start.haveCity': 'Already have a city?',
+  'hud.start.gate': 'Create an account or log in to play.',
+  'hud.start.gateWait': 'Checking your account…',
 
   // Settings → Account
   'account.kicker': 'SETTINGS',
@@ -41,6 +43,9 @@ export const enAccount = {
   'account.login.title': 'Log in',
   'account.login.sub': 'Use the email and password of your account. Its city opens on this device.',
   'account.login.empty': 'Enter your email and password',
+  'account.login.new': 'New here?',
+  'account.signup.title': 'Create account',
+  'account.signup.sub': 'Your city is saved to your account. Log in on any device to keep playing.',
   'account.login.same': 'You are already playing this account',
   'account.code.title': 'Check your email',
   'account.code.sent': 'We sent a 6-digit code to {email}. It works for 10 minutes. Not there? Check spam.',
@@ -64,7 +69,7 @@ export const enAccount = {
   'account.profile.btn': 'ACCOUNT',
   'account.inUse.title': 'Switch city?',
   'account.inUse.body': 'This {provider} sign-in already has its own city. Open that city on this device?',
-  'account.inUse.guest': "The city you play now is not linked to a sign-in, so you can't come back to it.",
+  'account.inUse.guest': "The city on this device has no account yet: you can't come back to it after this.",
   'account.inUse.linked': 'To come back to the city you play now, sign in with {provider}.',
   'account.inUse.go': 'OPEN THAT CITY',
   'account.cancel': 'CANCEL',

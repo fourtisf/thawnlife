@@ -47,6 +47,7 @@ export const enHud = {
   'hud.start.chipMoveTouch': 'Move: touch and drag anywhere',
   'hud.start.continue': 'CONTINUE',
   'hud.start.footer': 'EARLY ACCESS · v{version} · progress saves on this device',
+  'hud.start.footerOnline': 'EARLY ACCESS · v{version} · progress saves to your account',
   'hud.start.logo': 'THAWLINE',
   'hud.start.newGame': 'Start a new game',
   'hud.start.tag': 'The world is frozen. Keep your Furnace burning to melt the ice.',

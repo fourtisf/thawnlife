@@ -16,3 +16,6 @@ apps/game/android/app/build/
 apps/game/ios/App/Pods/
 apps/game/ios/App/build/
 *.tsbuildinfo
+
+# Redis snapshots from local runs
+*.rdb

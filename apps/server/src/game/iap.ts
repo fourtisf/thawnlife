@@ -5,8 +5,16 @@
  * the perk, and the gems granted (never below zero); the rest is written to the audit.
  */
 import { Prisma } from '@prisma/client';
-import { SHOP, type ProductDef } from '@thawline/content';
-import { applyPurchase, bannerHero, passSeasonOf, vipLevel, type PurchaseResultBody } from '@thawline/shared';
+import { ARMY, SHOP, type BoostId, type ProductDef } from '@thawline/content';
+import {
+  applyPurchase,
+  BOOST_IDS,
+  bannerHero,
+  grantBoosts,
+  passSeasonOf,
+  vipLevel,
+  type PurchaseResultBody,
+} from '@thawline/shared';
 import type { Tx } from '../db';
 import { GameError } from '../errors';
 import type { VerifiedPurchase } from '../iap/verify';
@@ -37,6 +45,12 @@ export async function grantPurchase(
   const o = applyPurchase(p, perkState(a), now, bannerHero(now, pacing(a).bannerRotationSec));
   setPerks(a, o.perks);
   grant(a, o.reward, `iap.${p.id}`, v.txId);
+  // M10: a legendary outfit is added and worn; boost items go to the army's bag
+  if (o.skin) {
+    if (!a.army.skins.includes(o.skin)) a.army.skins.push(o.skin);
+    a.army.skin = o.skin;
+  }
+  grantBoosts(a.army, o.boosts);
   a.player.vipPts += o.vipPts;
   const result: PurchaseResultBody = {
     product: p.id,
@@ -46,6 +60,8 @@ export async function grantPurchase(
     vip: vipLevel(a.player.vipPts),
     firstTopUp: a.meta.firstTopUp,
     replay: false,
+    ...(o.skin ? { skin: o.skin } : {}),
+    ...(Object.keys(o.boosts).length ? { boosts: o.boosts } : {}),
   };
   await tx.purchase.create({
     data: {
@@ -67,7 +83,15 @@ export async function grantPurchase(
   a.audits.push({
     reason: 'iap.purchase',
     ref: v.txId,
-    delta: { product: p.id, env: v.env, idr: p.idr, vipPts: o.vipPts, duplicateGems: o.duplicateGems },
+    delta: {
+      product: p.id,
+      env: v.env,
+      idr: p.idr,
+      vipPts: o.vipPts,
+      duplicateGems: o.duplicateGems,
+      ...(o.skin ? { skin: o.skin } : {}),
+      ...(Object.keys(o.boosts).length ? { boosts: o.boosts } : {}),
+    },
   });
   await tx.analyticsEvent.create({
     data: {
@@ -96,8 +120,23 @@ export async function refundPurchase(tx: Tx, a: CityAgg, now: number, purchaseId
     if (row.productId === 'pass' && r.season === passSeasonOf(now)) s.passPrem = false;
     if (row.productId === 'monthly' && s.monthlyUntil !== null)
       s.monthlyUntil = Math.max(now, s.monthlyUntil - SHOP.monthlyDays * 86_400_000);
+    // M10: the fund stops paying (milestones already claimed stay claimed)
+    if (row.productId === 'fund') s.fund = false;
   }
   setPerks(a, s);
+  // M10: the bundle's outfit goes (back to the default outfit if worn) and unused boost items too
+  const taken: Partial<Record<BoostId, number>> = {};
+  if (r.skin && !r.duplicateGems) {
+    a.army.skins = a.army.skins.filter((x) => x !== r.skin);
+    if (a.army.skin === r.skin) a.army.skin = ARMY.skins.default;
+  }
+  for (const id of BOOST_IDS) {
+    const n = Math.min(r.boosts?.[id] ?? 0, a.army.items[id] ?? 0);
+    if (n <= 0) continue;
+    taken[id] = n;
+    a.army.items[id] = (a.army.items[id] ?? 0) - n;
+    if (!a.army.items[id]) delete a.army.items[id];
+  }
   await tx.purchase.update({
     where: { id: row.id },
     data: { status: 'refunded', refundedAt: new Date(now) },
@@ -105,7 +144,14 @@ export async function refundPurchase(tx: Tx, a: CityAgg, now: number, purchaseId
   a.audits.push({
     reason: 'iap.refund',
     ref: row.storeTxId,
-    delta: { product: row.productId, vipPts: -vip, g: -g, gemsShort: (r.reward.g ?? 0) - g },
+    delta: {
+      product: row.productId,
+      vipPts: -vip,
+      g: -g,
+      gemsShort: (r.reward.g ?? 0) - g,
+      ...(r.skin && !r.duplicateGems ? { skin: r.skin } : {}),
+      ...(Object.keys(taken).length ? { boosts: taken } : {}),
+    },
   });
   await tx.analyticsEvent.create({
     data: {

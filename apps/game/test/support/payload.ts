@@ -116,6 +116,7 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
       hallPoints: 0,
       hallClaimable: 0,
       wheelFree: true,
+      fundClaimable: 0,
     },
     events: [],
   };

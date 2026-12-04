@@ -8,9 +8,12 @@ import { z } from 'zod';
 import { OFFER_TRIGGERS, productOfStoreId, type OfferTrigger } from '@thawline/content';
 import {
   claimFirstTopUp,
+  claimFund,
   PET_IDS,
   triggerOffer,
+  type ClaimResultBody,
   type FirstTopUpResultBody,
+  type FundBody,
   type OfferResultBody,
   type PurchaseResultBody,
   type ShopBody,
@@ -19,7 +22,7 @@ import type { AppContext } from '../context';
 import { badRequest, GameError } from '../errors';
 import { busyBuilders, maxBuilders } from '../game/actions';
 import { consumable, grantPurchase, isUniqueViolation, refundPurchase } from '../game/iap';
-import { perkState, setPerks, shopBody } from '../game/live';
+import { fundBody, perkState, setPerks, shopBody } from '../game/live';
 import { pacing } from '../game/model';
 import { grant } from '../game/rewards';
 import { withCity } from '../game/service';
@@ -156,6 +159,20 @@ export async function shopRoutes(app: FastifyInstance, ctx: AppContext): Promise
         }),
       ),
     );
+
+    /** Growth Fund (M10): one milestone's gems, once the fund is bought and the furnace is there. */
+    auth.post('/fund/claim', async (req) => {
+      const b = z.object({ i: z.number().int().min(0).max(99) }).parse(req.body ?? {});
+      const key = req.headers['idempotency-key'];
+      if (typeof key !== 'string' || !key) throw badRequest('idempotency_required');
+      return cityIntent(ctx, req, (a, _now, tx) =>
+        idempotent(tx, req, 'fund/claim', (): ClaimResultBody<FundBody> => {
+          const reward = claimFund(a.live, a.city.furnaceLvl, b.i);
+          grant(a, reward, 'fund.claim', String(b.i));
+          return { reward, view: fundBody(a) };
+        }),
+      );
+    });
 
     /** A moment that may show an offer (the server checks it and paces offers). */
     auth.post('/offers/trigger', async (req) => {

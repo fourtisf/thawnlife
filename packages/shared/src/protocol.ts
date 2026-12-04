@@ -9,6 +9,7 @@ import type {
   AllianceTechId,
   AnalyticsEventName,
   ArtifactId,
+  BoostId,
   HallThemeId,
   OfferTrigger,
   ProductId,
@@ -20,6 +21,7 @@ import type {
   ReportKind,
   ReportReason,
   Reward,
+  SkinId,
 } from '@thawline/content';
 import type { ActiveOffer } from './live/rules';
 import type { ColossusFinish, TechLevels } from './alliance/rules';
@@ -811,6 +813,8 @@ export interface LiveSync {
   hallPoints: number;
   hallClaimable: number;
   wheelFree: boolean;
+  /** Growth Fund milestones waiting to be claimed (M10; the shop button's dot). */
+  fundClaimable: number;
 }
 
 export interface ProductWire {
@@ -832,6 +836,15 @@ export interface ShopBody {
   firstTopUpGift: { reward: Reward; skin: string; pet: string };
   monthlyUntil: number | null;
   offer: ActiveOffer | null;
+  /** Growth Fund (M10). */
+  fund: FundBody;
+}
+
+/** The Growth Fund (M10): bought, the milestones claimed, and the furnace level they count. */
+export interface FundBody {
+  on: boolean;
+  got: number[];
+  furnaceLvl: number;
 }
 
 /** `POST /iap/validate`: a store purchase to check and grant (idempotent per store transaction). */
@@ -852,6 +865,10 @@ export interface PurchaseResultBody {
   firstTopUp: 0 | 1 | 2;
   /** True when this store transaction had been granted before (a retry or a restore). */
   replay: boolean;
+  /** The outfit added and worn (legendary bundles, M10). */
+  skin?: SkinId | null;
+  /** Combat boost items added (M10). */
+  boosts?: Partial<Record<BoostId, number>>;
 }
 
 export interface FirstTopUpResultBody {

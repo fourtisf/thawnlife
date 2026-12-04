@@ -6026,3 +6026,207 @@ input[type='range']::-moz-range-thumb {
   flex: 1;
   min-width: 0;
 }
+
+/* Top-up offers: the Daily Deal, the Growth Fund and the legendary outfit bundles (M10) */
+.deal,
+.fund {
+  border-radius: 18px;
+  padding: 14px 16px;
+  margin: 14px 0 12px;
+  border: 1px solid rgba(255, 215, 106, 0.45);
+  background: linear-gradient(120deg, rgba(255, 196, 70, 0.22), rgba(40, 90, 150, 0.18) 75%);
+}
+.deal h3,
+.fund h3 {
+  font:
+    900 18px Cinzel,
+    Georgia,
+    serif;
+  margin: 2px 0 4px;
+}
+.deal .d,
+.fund .d {
+  color: #ffeccc;
+  font:
+    500 12.5px/1.35 Inter,
+    system-ui,
+    sans-serif;
+}
+.deal .items,
+.lgb .items {
+  margin: 10px 0;
+}
+.deal-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.deal-h .ftag {
+  font:
+    900 10px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #ffb020;
+  color: #2a1600;
+}
+.deal-h small {
+  color: var(--muted);
+  font:
+    700 11px Inter,
+    system-ui,
+    sans-serif;
+}
+.deal > .btn,
+.fund > .btn {
+  width: 100%;
+}
+.bstchip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.bstchip.b-atk {
+  color: #ffc49a;
+}
+.bstchip.b-hp {
+  color: #aee2ff;
+}
+.bstchip.b-chief {
+  color: #ffe08a;
+}
+.fund {
+  border-color: rgba(120, 220, 160, 0.45);
+  background: linear-gradient(120deg, rgba(70, 200, 130, 0.2), rgba(40, 90, 150, 0.18) 75%);
+}
+.fund-steps {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.fund-steps::-webkit-scrollbar {
+  display: none;
+}
+.fst {
+  flex: 1 0 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.22);
+  color: inherit;
+  text-align: center;
+  font:
+    700 10.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.fst b {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font:
+    800 12.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.fst b canvas {
+  width: 14px;
+  height: 14px;
+}
+.fst em {
+  font-style: normal;
+  font-weight: 900;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+.fst.off,
+.fst.locked {
+  opacity: 0.6;
+}
+.fst.got {
+  border-color: rgba(120, 220, 160, 0.5);
+  color: #9be8b8;
+}
+.fst.ready {
+  cursor: pointer;
+  border-color: #ffd76a;
+  background: rgba(255, 196, 70, 0.22);
+  animation: wig 2.6s infinite;
+}
+.fst.ready em {
+  color: #ffd76a;
+}
+.fund-prog {
+  text-align: center;
+  color: #9be8b8;
+  font:
+    800 12.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.lgb-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+.lgb {
+  --aura: #ffd76a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 10px;
+  border-radius: 18px;
+  text-align: center;
+  border: 1px solid color-mix(in srgb, var(--aura) 60%, transparent);
+  background: radial-gradient(
+    120% 80% at 50% 0%,
+    color-mix(in srgb, var(--aura) 30%, transparent),
+    rgba(10, 20, 35, 0.4) 70%
+  );
+  box-shadow: 0 0 22px color-mix(in srgb, var(--aura) 25%, transparent);
+}
+.lgb > canvas {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+}
+.lgb b {
+  font:
+    900 13.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.lgb small {
+  color: #ffeccc;
+  font:
+    600 11px/1.3 Inter,
+    system-ui,
+    sans-serif;
+}
+.lgb .items {
+  justify-content: center;
+  gap: 5px;
+}
+.lgb .it {
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.lgb > .btn {
+  width: 100%;
+  margin-top: auto;
+}
+.lgb.own {
+  opacity: 0.75;
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEMO_PACING,
   FESTIVAL,
+  FUND,
   GAME_DATA,
   HALL,
   PASS,
@@ -9,6 +10,7 @@ import {
   PRODUCTS,
   SHOP,
   WHEEL,
+  fundTotal,
   productOf,
   productOfStoreId,
   storeIdOf,
@@ -19,10 +21,12 @@ import {
   activeOffer,
   applyPurchase,
   claimFirstTopUp,
+  claimFund,
   claimHall,
   claimPass,
   dayOf,
   festBuy,
+  fundClaimable,
   hallPoints,
   hallTheme,
   liveOf,
@@ -242,6 +246,9 @@ describe('purchases', () => {
     passPrem: false,
     monthlyUntil: null,
     firstTopUp: 0,
+    fund: false,
+    deal: false,
+    skins: ['frost'],
   };
 
   it('the catalog has every prototype pack and offer with store ids that round-trip', () => {
@@ -292,5 +299,66 @@ describe('purchases', () => {
     expect(claimFirstTopUp(s)).toEqual({ reward: GAME_DATA.economy.firstTopUp, skin: 'ember', pet: 'hound' });
     expect(s.firstTopUp).toBe(2);
     expect(code(() => claimFirstTopUp(s))).toBe('already_claimed');
+  });
+
+  it('M10: a legendary bundle gives its outfit and boosts; owning the outfit makes it gems', () => {
+    const p = productOf('bundle.phoenix')!;
+    expect(storeIdOf(p.id)).toBe('thawline.bundle_phoenix');
+    expect(p.kind).toBe('once');
+    const o = applyPurchase(p, none, T0, 'sera');
+    expect(o).toMatchObject({ reward: { g: 1000 }, skin: 'phoenix', boosts: { fury: 5, banner: 2 } });
+    expect(o.perks.skins).toEqual(['frost', 'phoenix']);
+    const again = applyPurchase(p, o.perks, T0, 'sera');
+    expect(again).toMatchObject({
+      skin: null,
+      boosts: {},
+      duplicateGems: Math.round(149000 * SHOP.duplicateGemsPerIdr),
+    });
+    // the War Chest is a repeatable pack of boosts
+    const w = productOf('warchest')!;
+    expect(applyPurchase(w, none, T0, 'sera')).toMatchObject({
+      reward: { g: 300 },
+      skin: null,
+      duplicateGems: 0,
+    });
+    expect(Object.values(w.boosts!).reduce((a, n) => a + n, 0)).toBe(11);
+  });
+
+  it('M10: the Daily Deal sells once per UTC day', () => {
+    const L = newLive(T0, C());
+    const p = productOf('daily')!;
+    const o = applyPurchase(p, { ...none, deal: L.deal }, T0, 'sera');
+    expect(o).toMatchObject({ reward: { g: 120, s60: 1 }, boosts: { horn: 1, ward: 1, fury: 1 } });
+    L.deal = o.perks.deal;
+    expect(L.deal).toBe(true);
+    // a second one today (two devices racing) comes back as gems
+    expect(applyPurchase(p, { ...none, deal: L.deal }, T0, 'sera').duplicateGems).toBeGreaterThan(0);
+    rollLive(L, T0 + DAY, C());
+    expect(L.deal).toBe(false);
+    // old saves start without the deal or the fund
+    expect(liveOf({ day: dayOf(T0) }, T0, C())).toMatchObject({ deal: false, fund: { on: false, got: [] } });
+  });
+
+  it('M10: the Growth Fund pays each furnace milestone once, after it is bought', () => {
+    expect(fundTotal()).toBe(5000);
+    const L = newLive(T0, C());
+    expect(code(() => claimFund(L, 15, 0))).toBe('fund_locked');
+    expect(fundClaimable(L, 15)).toBe(0);
+    const o = applyPurchase(productOf('fund')!, none, T0, 'sera');
+    expect(o.reward).toEqual({});
+    L.fund.on = o.perks.fund;
+    expect(fundClaimable(L, 4)).toBe(1);
+    expect(claimFund(L, 4, 0)).toEqual({ g: FUND.milestones[0]!.g });
+    expect(code(() => claimFund(L, 4, 0))).toBe('already_claimed');
+    expect(code(() => claimFund(L, 4, 1))).toBe('fund_lv_locked');
+    expect(code(() => claimFund(L, 4, 99))).toBe('bad_request');
+    expect(code(() => claimFund(L, 4, 0.5))).toBe('bad_request');
+    expect(fundClaimable(L, 15)).toBe(FUND.milestones.length - 1);
+    // the fund survives every rollover
+    rollLive(L, T0 + 40 * DAY, C());
+    expect(L.fund).toEqual({ on: true, got: [0] });
+    expect(
+      applyPurchase(productOf('fund')!, { ...none, fund: true }, T0, 'sera').duplicateGems,
+    ).toBeGreaterThan(0);
   });
 });

@@ -10,6 +10,7 @@
 import { FESTIVAL, HALL, PASS, WHEEL, type Counters, type Reward } from '@thawline/content';
 import {
   activeOffer,
+  fundClaimable,
   giveReward,
   hallPoints,
   hallTheme,
@@ -43,6 +44,7 @@ export const noLiveSync = (): LiveSync => ({
   hallPoints: 0,
   hallClaimable: 0,
   wheelFree: false,
+  fundClaimable: 0,
 });
 
 /** The city's counters as the server counts them (every one only grows). */
@@ -100,6 +102,7 @@ export function localLiveSync(c: City): LiveSync {
     hallPoints: pts,
     hallClaimable: HALL.milestones.filter((m, i) => pts >= m.points && !L.hall.includes(i)).length,
     wheelFree: !L.wheelFree,
+    fundClaimable: fundClaimable(L, c.furnace.lvl),
   };
 }
 

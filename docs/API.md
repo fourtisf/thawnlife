@@ -453,28 +453,30 @@ of every city transaction, before the request changes anything.
 
 **`SyncPayload.live`** (`LiveSync`): `firstTopUp` (0 never paid, 1 gift waiting, 2 claimed), the
 `offer` on screen (`{ id, until }` or null), `passXp`, `passClaimable`, `hallPoints`,
-`hallClaimable` and `wheelFree`. `perks.passPrem` is Frost Pass Premium for the current season.
+`hallClaimable`, `wheelFree` and `fundClaimable` (Growth Fund milestones ready, M10). `perks.passPrem`
+is Frost Pass Premium for the current season.
 
-| Method | Path                 | Body                                                     | Result                                                                                                                                       |
-| ------ | -------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/shop`              | –                                                        | `ShopBody` `{ products, vip, firstTopUp, firstTopUpGift, monthlyUntil, offer }`: every product with its store id (`sku`) and `owned`.        |
-| POST   | `/iap/validate`      | `{ platform: 'apple' \| 'google', sku, receipt }`        | Intent `{ result: PurchaseResultBody, state }`: `{ product, reward, duplicateGems, vipPts, vip, firstTopUp, replay }`.                       |
-| POST   | `/firsttopup/claim`  | – + key                                                  | Intent `FirstTopUpResultBody` `{ reward, skin: 'ember', pet: 'hound' }`, once, after any purchase.                                           |
-| POST   | `/offers/trigger`    | `{ trigger }`                                            | Intent `OfferResultBody` `{ offer }`: `fire_out`, `storm_start`, `builders_busy`, `not_enough_gems`, `expedition_loss`; null when not shown. |
-| GET    | `/pass`              | –                                                        | `PassBody` `{ season, endsAt, xp, tier, xpPerTier, premium, free[], prem[] }` (each tier `{ reward, claimed }`).                             |
-| POST   | `/pass/claim`        | `{ track: 'free' \| 'prem', i }` + key                   | Intent `{ reward, view: PassBody }`.                                                                                                         |
-| GET    | `/hall`              | –                                                        | `HallBody` `{ theme, day, resetsAt, points, milestones[], top, me }`: today's leaders of my state.                                           |
-| POST   | `/hall/claim`        | `{ i }` + key                                            | Intent `{ reward, view }`.                                                                                                                   |
-| GET    | `/festival`          | –                                                        | `FestivalBody` `{ week, endsAt, tokens, items[] }` (each `{ id, cost, limit, bought, reward, skin, owned }`).                                |
-| POST   | `/festival/buy`      | `{ id }` + key                                           | Intent `{ reward, view }` (the outfit goes to `army.skins`).                                                                                 |
-| GET    | `/wheel`             | –                                                        | `WheelBody` `{ free, cost, paidLeft, segments[] }`: each segment's reward, colour and **odds**.                                              |
-| POST   | `/wheel/spin`        | – + key                                                  | Intent `WheelSpinResultBody` `{ i, reward, cost, wheel }`: the day's free spin, then 50 gems (30 paid spins a day).                          |
-| POST   | `/push/register`     | `{ platform, token, tzOffsetMin, locale, off[], quiet }` | `{ ok }`: this device's push token and switches (the latest account to register a token owns it).                                            |
-| POST   | `/push/unregister`   | `{ token }`                                              | `{ ok }` (sign-out).                                                                                                                         |
-| POST   | `/analytics/batch`   | `{ events: [{ name, at, props? }] }` (≤ 50)              | `{ accepted, dropped }`: names outside `ANALYTICS_EVENTS` are dropped; 600 a player an hour.                                                 |
-| POST   | `/iap/notify/apple`  | `{ signedPayload }` (no auth)                            | App Store Server Notifications v2: `REFUND` / `REVOKE` take the purchase back.                                                               |
-| POST   | `/iap/notify/google` | Pub/Sub push `?token=<GOOGLE_RTDN_TOKEN>` (no auth)      | Play real-time developer notifications: a voided purchase takes the purchase back.                                                           |
-| GET    | `/live/config`       | –                                                        | `{ offers, wheel, festival, hall, motd }`: the admin switches (booleans) and the message of the day (null when none or expired).             |
+| Method | Path                 | Body                                                     | Result                                                                                                                                                                                                   |
+| ------ | -------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/shop`              | –                                                        | `ShopBody` `{ products, vip, firstTopUp, firstTopUpGift, monthlyUntil, offer, fund }`: every product with its store id (`sku`) and `owned`; `fund` is the Growth Fund `{ on, got[], furnaceLvl }` (M10). |
+| POST   | `/iap/validate`      | `{ platform: 'apple' \| 'google', sku, receipt }`        | Intent `{ result: PurchaseResultBody, state }`: `{ product, reward, duplicateGems, vipPts, vip, firstTopUp, replay, skin?, boosts? }` (`skin` and `boosts`: what an M10 bundle added).                   |
+| POST   | `/firsttopup/claim`  | – + key                                                  | Intent `FirstTopUpResultBody` `{ reward, skin: 'ember', pet: 'hound' }`, once, after any purchase.                                                                                                       |
+| POST   | `/fund/claim`        | `{ i }` + key (**required**)                             | Intent `{ reward: { g }, view: FundBody }`: Growth Fund milestone `i` (`FUND.milestones`), once the fund is bought and the furnace has reached its level.                                                |
+| POST   | `/offers/trigger`    | `{ trigger }`                                            | Intent `OfferResultBody` `{ offer }`: `fire_out`, `storm_start`, `builders_busy`, `not_enough_gems`, `expedition_loss`; null when not shown.                                                             |
+| GET    | `/pass`              | –                                                        | `PassBody` `{ season, endsAt, xp, tier, xpPerTier, premium, free[], prem[] }` (each tier `{ reward, claimed }`).                                                                                         |
+| POST   | `/pass/claim`        | `{ track: 'free' \| 'prem', i }` + key                   | Intent `{ reward, view: PassBody }`.                                                                                                                                                                     |
+| GET    | `/hall`              | –                                                        | `HallBody` `{ theme, day, resetsAt, points, milestones[], top, me }`: today's leaders of my state.                                                                                                       |
+| POST   | `/hall/claim`        | `{ i }` + key                                            | Intent `{ reward, view }`.                                                                                                                                                                               |
+| GET    | `/festival`          | –                                                        | `FestivalBody` `{ week, endsAt, tokens, items[] }` (each `{ id, cost, limit, bought, reward, skin, owned }`).                                                                                            |
+| POST   | `/festival/buy`      | `{ id }` + key                                           | Intent `{ reward, view }` (the outfit goes to `army.skins`).                                                                                                                                             |
+| GET    | `/wheel`             | –                                                        | `WheelBody` `{ free, cost, paidLeft, segments[] }`: each segment's reward, colour and **odds**.                                                                                                          |
+| POST   | `/wheel/spin`        | – + key                                                  | Intent `WheelSpinResultBody` `{ i, reward, cost, wheel }`: the day's free spin, then 50 gems (30 paid spins a day).                                                                                      |
+| POST   | `/push/register`     | `{ platform, token, tzOffsetMin, locale, off[], quiet }` | `{ ok }`: this device's push token and switches (the latest account to register a token owns it).                                                                                                        |
+| POST   | `/push/unregister`   | `{ token }`                                              | `{ ok }` (sign-out).                                                                                                                                                                                     |
+| POST   | `/analytics/batch`   | `{ events: [{ name, at, props? }] }` (≤ 50)              | `{ accepted, dropped }`: names outside `ANALYTICS_EVENTS` are dropped; 600 a player an hour.                                                                                                             |
+| POST   | `/iap/notify/apple`  | `{ signedPayload }` (no auth)                            | App Store Server Notifications v2: `REFUND` / `REVOKE` take the purchase back.                                                                                                                           |
+| POST   | `/iap/notify/google` | Pub/Sub push `?token=<GOOGLE_RTDN_TOKEN>` (no auth)      | Play real-time developer notifications: a voided purchase takes the purchase back.                                                                                                                       |
+| GET    | `/live/config`       | –                                                        | `{ offers, wheel, festival, hall, motd }`: the admin switches (booleans) and the message of the day (null when none or expired).                                                                         |
 
 **Purchases.** The client buys through StoreKit 2 or Play Billing and sends the store's proof: on
 iOS the signed transaction (JWS), on Android the purchase token. The client should tie purchases
@@ -504,6 +506,23 @@ reference price, so every country earns the same. The first purchase makes the f
 claimable. A refund takes back the VIP points, the perk (Monthly Card: its 30 days) and the gems
 granted, as far as the balance allows; the rest is written to the audit (`gemsShort`).
 
+**M10 products.**
+
+- **Legendary outfit bundles** (`bundle.phoenix`, `bundle.winterking`, one-time): gems, combat
+  boost items, and the outfit, added to `army.skins` and worn. A bundle whose outfit is owned
+  already comes back as gems.
+- **War Chest** (`warchest`, repeatable): gems and 11 boost items.
+- **Daily Deal** (`daily`, consumable): once per UTC day (`LiveData.deal`, reset at the day's
+  rollover); a second one the same day comes back as gems.
+- **Growth Fund** (`fund`, one-time): grants nothing at once. It turns on `LiveData.fund`, after
+  which `/fund/claim` pays 300–1,400 gems at furnace Lv.3, 5, 7, 9, 11, 13 and 15 (5,000 in all).
+  The fund never rolls over.
+- **Boost items** granted by a purchase are capped at 99 held per item.
+- **Refunds:**
+  - a bundle's outfit is removed (the default outfit is worn if it was on);
+  - the boost items still held are taken back;
+  - a refunded fund stops paying.
+
 **Offers.** The client reports the moment; the server checks what it can (the furnace is out, a
 storm is on, every builder is busy) and paces offers: one on screen at a time, for
 `pacing.offerShowSec` (90 s demo, 30 min production), and the same offer again only after
@@ -529,7 +548,8 @@ device after 12 h away: the day's Hall theme and the free spin). Each device can
 off; quiet hours 22:00–08:00 on the device's clock hold everything but `raid`; 6 a day outside
 `raid`; one per category per 15 minutes. Tokens FCM reports as unregistered are deleted.
 
-Audit rows: `iap.<product>` (items), `iap.purchase`, `iap.refund`, `firsttopup`,
+Audit rows: `iap.<product>` (items), `iap.purchase` (with `skin` and `boosts` for M10 bundles),
+`iap.refund`, `fund.claim` (ref: the milestone), `firsttopup`,
 `firsttopup.gift`, `offer.shown`, `pass.free` / `pass.prem`, `hall.milestone`, `festival.buy`,
 `festival.item`, `festival.skin`, `wheel.spin` (gems), `wheel.prize`, `wheel.roll` (seed, segment).
 Analytics rows the server writes itself: `purchase_complete`, `refund`, `wheel_spin`, and
@@ -545,7 +565,7 @@ Shop errors: `unknown_product` (400), `receipt_invalid` (400), `receipt_pending`
 `receipt_other_account`,
 `store_unavailable` (503), `already_owned`, `nothing_to_claim`, `already_claimed`,
 `pass_tier_locked`, `premium_required`, `milestone_locked`, `sold_out`, `not_enough_tokens`,
-`not_enough_gems`, `wheel_limit`, `event_closed` (409 unless noted).
+`not_enough_gems`, `wheel_limit`, `event_closed`, `fund_locked`, `fund_lv_locked` (409 unless noted).
 
 ## Admin (M7)
 

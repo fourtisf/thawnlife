@@ -5,14 +5,15 @@
  * prototype's reference price; the stores set real prices per country. VIP points are awarded
  * from the reference price (1 point per IDR 100), so every country earns the same points.
  */
+import type { BoostId } from './army';
 import { GAME_DATA } from './generated/gameData';
 import type { ScoreTerm } from './live';
-import type { Reward } from './schema';
+import type { Reward, SkinId } from './schema';
 
 const E = GAME_DATA.economy;
 
 /** Perks a purchase switches on (all in `PlayerMeta`). */
-export type PerkId = 'starter' | 'builder2' | 'passPrem' | 'monthly';
+export type PerkId = 'starter' | 'builder2' | 'passPrem' | 'monthly' | 'fund';
 
 /**
  * - `gems`: a gem pack, any number of times.
@@ -21,11 +22,16 @@ export type PerkId = 'starter' | 'builder2' | 'passPrem' | 'monthly';
  * - `pass`: Frost Pass Premium for the current season.
  * - `pack`: a repeatable bundle.
  * - `offer`: a triggered offer (only while it is shown).
+ * - `daily`: the Daily Deal (M10), once per UTC day.
  */
-export type ProductKind = 'gems' | 'once' | 'card' | 'pass' | 'pack' | 'offer';
+export type ProductKind = 'gems' | 'once' | 'card' | 'pass' | 'pack' | 'offer' | 'daily';
 
 export type OfferId = 'coal' | 'storm' | 'hero' | 'builder' | 'gems';
 export const OFFER_IDS: readonly OfferId[] = ['coal', 'storm', 'hero', 'builder', 'gems'];
+
+/** Legendary outfits sold in top-up bundles (M10; `ARMY.skins.bundleOnly`). */
+export type BundleId = 'phoenix' | 'winterking';
+export const BUNDLE_IDS: readonly BundleId[] = ['phoenix', 'winterking'];
 
 export type ProductId =
   | 'starter'
@@ -38,6 +44,10 @@ export type ProductId =
   | 'gems980'
   | 'gems4000'
   | 'coal'
+  | 'daily'
+  | 'fund'
+  | 'warchest'
+  | `bundle.${BundleId}`
   | `offer.${OfferId}`;
 
 export interface ProductDef {
@@ -48,6 +58,10 @@ export interface ProductDef {
   /** Items granted. `shb` = shards of the banner hero at the time of purchase. */
   reward: Reward;
   perk?: PerkId;
+  /** An outfit granted and worn (legendary bundles). Owned already: the price comes back as gems. */
+  skin?: SkinId;
+  /** Combat boost items granted (M10). */
+  boosts?: Partial<Record<BoostId, number>>;
 }
 
 const offer = (id: OfferId): ProductDef => {
@@ -63,6 +77,9 @@ const offer = (id: OfferId): ProductDef => {
 };
 
 const P = E.shopPacksIDR;
+
+/** Reference prices of the M10 products (not in the prototype's data). */
+const P10 = { daily: 15_000, fund: 99_000, warchest: 79_000, bundle: 149_000 } as const;
 
 /** The catalog (prototype shop grid, offers last). */
 export const PRODUCTS: readonly ProductDef[] = [
@@ -83,6 +100,38 @@ export const PRODUCTS: readonly ProductDef[] = [
   { id: 'gems980', kind: 'gems', idr: P.gems980!, reward: { g: 980 } },
   { id: 'gems4000', kind: 'gems', idr: P.gems4000!, reward: { g: 4000 } },
   { id: 'coal', kind: 'pack', idr: P.coal!, reward: { c: 2000, m: 500 } },
+  // M10: the Daily Deal, the Growth Fund, the War Chest and the legendary outfit bundles
+  {
+    id: 'daily',
+    kind: 'daily',
+    idr: P10.daily,
+    reward: { g: 120, s60: 1 },
+    boosts: { horn: 1, ward: 1, fury: 1 },
+  },
+  { id: 'fund', kind: 'once', idr: P10.fund, reward: {}, perk: 'fund' },
+  {
+    id: 'warchest',
+    kind: 'pack',
+    idr: P10.warchest,
+    reward: { g: 300 },
+    boosts: { banner: 1, bulwark: 1, horn: 3, ward: 3, fury: 3 },
+  },
+  {
+    id: 'bundle.phoenix',
+    kind: 'once',
+    idr: P10.bundle,
+    reward: { g: 1000 },
+    skin: 'phoenix',
+    boosts: { fury: 5, banner: 2 },
+  },
+  {
+    id: 'bundle.winterking',
+    kind: 'once',
+    idr: P10.bundle,
+    reward: { g: 1000 },
+    skin: 'winterking',
+    boosts: { banner: 2, bulwark: 2 },
+  },
   ...OFFER_IDS.map(offer),
 ];
 
@@ -104,6 +153,24 @@ export const SHOP = {
   /** First top-up gift (prototype `FB_REW` plus the Ember Lord outfit and the Ember Hound pet). */
   firstTopUp: { reward: E.firstTopUp as Reward, skin: 'ember', pet: 'hound' },
 } as const;
+
+/**
+ * Growth Fund (M10): bought once, it pays gems at furnace levels, 5,000 in all. Each milestone is
+ * claimed once (`POST /fund/claim { i }`).
+ */
+export const FUND = {
+  milestones: [
+    { lv: 3, g: 300 },
+    { lv: 5, g: 400 },
+    { lv: 7, g: 500 },
+    { lv: 9, g: 600 },
+    { lv: 11, g: 800 },
+    { lv: 13, g: 1000 },
+    { lv: 15, g: 1400 },
+  ] as readonly { lv: number; g: number }[],
+} as const;
+
+export const fundTotal = (): number => FUND.milestones.reduce((a, m) => a + m.g, 0);
 
 export const storeIdOf = (id: ProductId): string => SHOP.storePrefix + id.replace('.', '_');
 export const productOfStoreId = (sku: string): ProductDef | undefined =>

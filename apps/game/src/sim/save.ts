@@ -366,7 +366,14 @@ function restoreWorld(c: City, o: CitySave): void {
   c.lpvp = o.lpvp ? { ...ensureLocalPvp(c), ...(JSON.parse(JSON.stringify(o.lpvp)) as LocalPvp) } : null;
   c.mailUnread = c.lw ? c.lw.mail.filter((m) => !m.read).length : 0;
   // saves from before M7 start the Pass, the Hall and the festival from now (sim/live rolls it)
-  c.llive = o.llive ? (JSON.parse(JSON.stringify(o.llive)) as LiveData) : null;
+  // saves before M10 have no Daily Deal or Growth Fund
+  c.llive = o.llive
+    ? ({
+        deal: false,
+        fund: { on: false, got: [] },
+        ...(JSON.parse(JSON.stringify(o.llive)) as Partial<LiveData>),
+      } as LiveData)
+    : null;
   // saves from before M9: no sign-in claimed, tasks start today
   c.signin = o.signin ? { day: o.signin.day ?? 0, last: o.signin.last ?? '' } : { day: 0, last: '' };
   c.lprog = o.lprog ? (JSON.parse(JSON.stringify(o.lprog)) as LocalProgress) : null;

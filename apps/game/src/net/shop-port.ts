@@ -25,6 +25,7 @@ import {
 import {
   LiveError,
   claimHall as claimHallRule,
+  claimFund as claimFundRule,
   claimPass as claimPassRule,
   festBuy,
   owns,
@@ -34,6 +35,7 @@ import {
   type ClaimResultBody,
   type FestivalBody,
   type FirstTopUpResultBody,
+  type FundBody,
   type HallBody,
   type IntentResponse,
   type OfferResultBody,
@@ -113,6 +115,8 @@ export interface ShopPort {
   buy(id: ProductId): Promise<PurchaseResultBody | null>;
   restore(): Promise<void>;
   claimFirstTopUp(): Promise<FirstTopUpResultBody | null>;
+  /** One Growth Fund milestone (M10). */
+  claimFund(i: number): Promise<ClaimResultBody<FundBody> | null>;
   /** A moment that may show an offer (fire and forget). */
   trigger(t: OfferTrigger): void;
   /** The offer on screen: shown by the server, not over, not bought here, offers switched on. */
@@ -160,6 +164,13 @@ export interface AchievementClaim {
   reward: Reward;
 }
 
+/** The Growth Fund as local play knows it (it can only be bought online). */
+export const localFundBody = (c: City): FundBody => ({
+  on: c.llive?.fund.on ?? false,
+  got: [...(c.llive?.fund.got ?? [])],
+  furnaceLvl: c.furnace.lvl,
+});
+
 /** The shop as the server would show it, for local play (nothing owned can be bought here). */
 export function localShopBody(c: City): ShopBody {
   const s = {
@@ -168,6 +179,9 @@ export function localShopBody(c: City): ShopBody {
     passPrem: c.passPrem,
     monthlyUntil: c.monthlyUntil,
     firstTopUp: c.live.firstTopUp,
+    fund: c.llive?.fund.on ?? false,
+    deal: c.llive?.deal ?? false,
+    skins: c.army.skins,
   };
   const lv = vipLevel(c.vipPts);
   return {
@@ -184,6 +198,7 @@ export function localShopBody(c: City): ShopBody {
     firstTopUpGift: SHOP.firstTopUp,
     monthlyUntil: c.monthlyUntil,
     offer: null,
+    fund: localFundBody(c),
   };
 }
 
@@ -225,6 +240,14 @@ export class LocalShopPort implements ShopPort {
   }
   claimFirstTopUp(): Promise<FirstTopUpResultBody | null> {
     return Promise.resolve(null);
+  }
+  claimFund(i: number): Promise<ClaimResultBody<FundBody> | null> {
+    return this.run(() => {
+      const { L } = localLive(this.c);
+      const reward = claimFundRule(L, this.c.furnace.lvl, i);
+      grantLive(this.c, reward);
+      return { reward, view: localFundBody(this.c) };
+    });
   }
   trigger(): void {}
   offer(): ActiveOffer | null {
@@ -538,6 +561,9 @@ export class ServerShopPort implements ShopPort {
 
   claimFirstTopUp(): Promise<FirstTopUpResultBody | null> {
     return this.req<FirstTopUpResultBody>('/firsttopup/claim', {}, newIdempotencyKey('firsttopup'));
+  }
+  claimFund(i: number): Promise<ClaimResultBody<FundBody> | null> {
+    return this.req('/fund/claim', { i }, newIdempotencyKey('fund'));
   }
 
   trigger(tr: OfferTrigger): void {

@@ -20,10 +20,13 @@ import type {
 } from '@thawline/shared';
 import { timerChips } from '../src/hud/model';
 import {
+  bundleViews,
+  dealView,
   festView,
   firstStrip,
   fmtIdr,
   fmtOdds,
+  fundView,
   hallView,
   liveDots,
   liveEventRows,
@@ -61,6 +64,7 @@ const live = (o: Partial<LiveSync> = {}): LiveSync => ({
   hallPoints: 0,
   hallClaimable: 0,
   wheelFree: false,
+  fundClaimable: 0,
   ...o,
 });
 
@@ -78,6 +82,7 @@ function shopBody(o: Partial<ShopBody> = {}, owned: string[] = []): ShopBody {
     firstTopUp: 0,
     firstTopUpGift: SHOP.firstTopUp,
     monthlyUntil: null,
+    fund: { on: false, got: [], furnaceLvl: 1 },
     offer: null,
     ...o,
   };
@@ -151,7 +156,55 @@ describe('shop view models', () => {
       'gems980',
       'gems4000',
       'coal',
+      'warchest',
     ]);
+  });
+
+  it('M10: the Daily Deal, the legendary bundles and the Growth Fund', () => {
+    const o = { now: NOW, block: null, price: () => null };
+    const deal = dealView(shopBody(), o);
+    expect(deal).toMatchObject({ btn: 'Rp 15.000', disabled: false, next: null });
+    expect(deal.items.map((x) => x.label)).toEqual([
+      '120',
+      '1× 1h',
+      '1× War Horn',
+      '1× Frost Ward',
+      "1× Chief's Fury",
+    ]);
+    expect(deal.items.map((x) => x.boost)).toEqual([null, null, 'atk', 'hp', 'chief']);
+    const bought = dealView(shopBody({}, ['daily']), o);
+    expect(bought).toMatchObject({ btn: 'BOUGHT TODAY', disabled: true });
+    expect(bought.next).toMatch(/\d/);
+
+    const b = bundleViews(shopBody({}, ['bundle.winterking']), { block: 'app', price: () => null });
+    expect(b.map((x) => [x.id, x.name, x.owned, x.disabled])).toEqual([
+      ['bundle.phoenix', 'Phoenix of the Thaw', false, true],
+      ['bundle.winterking', 'Winter King', true, true],
+    ]);
+    expect(b[0]!).toMatchObject({
+      btn: 'Rp 149.000',
+      aura: '#ff8a3a',
+      bonus: '+12% troop attack, +30% Chief damage',
+    });
+    expect(b[1]!.btn).toBe('OWNED');
+
+    const off = fundView(shopBody(), o);
+    expect(off).toMatchObject({ on: false, btn: 'Rp 99.000', progress: null });
+    expect(off.desc).toContain('5,000');
+    expect(off.steps.every((x) => x.state === 'off')).toBe(true);
+    const on = fundView(shopBody({ fund: { on: true, got: [0], furnaceLvl: 7 } }), o);
+    expect(on.btn).toBeNull();
+    expect(on.progress).toBe('300 / 5,000 gems claimed');
+    expect(on.steps.map((x) => x.state)).toEqual([
+      'got',
+      'ready',
+      'ready',
+      'locked',
+      'locked',
+      'locked',
+      'locked',
+    ]);
+    expect(on.steps[1]).toMatchObject({ lv: 'Furnace Lv.5', g: '400' });
   });
 
   it('an active Monthly Card shows its days left and can be renewed', () => {
@@ -279,13 +332,16 @@ describe('live view models', () => {
     expect(closed[0]!.btn).toBeNull();
     expect(closed[2]!).toMatchObject({ btn: null, desc: t('events.closed') });
 
-    expect(liveDots(live(), ALL_OPEN)).toEqual({ pass: false, events: false, first: 'idle' });
+    expect(liveDots(live(), ALL_OPEN)).toEqual({ shop: false, pass: false, events: false, first: 'idle' });
+    expect(liveDots(live({ fundClaimable: 1 }), ALL_OPEN).shop).toBe(true);
     expect(liveDots(live({ passClaimable: 2, wheelFree: true, firstTopUp: 1 }), ALL_OPEN)).toEqual({
+      shop: false,
       pass: true,
       events: true,
       first: 'ready',
     });
     expect(liveDots(live({ wheelFree: true, firstTopUp: 2 }), { ...ALL_OPEN, wheel: false })).toEqual({
+      shop: false,
       pass: false,
       events: false,
       first: 'hide',
@@ -345,6 +401,37 @@ describe('LocalShopPort', () => {
     expect(await port.claimPass('free', 0)).toBeNull();
     expect(await port.claimPass('free', 5)).toBeNull();
     expect(await port.claimPass('prem', 0)).toBeNull();
+  });
+
+  it('M10: the Growth Fund locally: refused until bought, then a milestone pays once; old saves load', async () => {
+    const toasts: string[] = [];
+    const c = new City(4242, { ...nullPresenter(), toast: (h) => void toasts.push(h) }, 'production');
+    c.now = () => NOW;
+    const port = new LocalShopPort(c);
+    expect(await port.claimFund(0)).toBeNull();
+    expect(toasts).toContain(t('net.error.fund_locked'));
+    expect(localShopBody(c).fund).toEqual({ on: false, got: [], furnaceLvl: c.furnace.lvl });
+    // a fund granted (online it comes with the purchase) and a furnace at Lv.3
+    c.llive!.fund.on = true;
+    c.furnace.lvl = 3;
+    port.tick();
+    expect(c.live.fundClaimable).toBe(1);
+    const g0 = c.gems;
+    const r = await port.claimFund(0);
+    expect(r).toEqual({ reward: { g: 300 }, view: { on: true, got: [0], furnaceLvl: 3 } });
+    expect(c.gems).toBe(g0 + 300);
+    expect(c.live.fundClaimable).toBe(0);
+    expect(await port.claimFund(0)).toBeNull();
+    expect(await port.claimFund(1)).toBeNull();
+    expect(toasts).toContain(t('net.error.fund_lv_locked'));
+    // a save from before M10 (no deal, no fund) loads with both off
+    const snap = JSON.parse(JSON.stringify(snapshot(c))) as ReturnType<typeof snapshot>;
+    const raw = snap.llive as unknown as Record<string, unknown>;
+    delete raw.fund;
+    delete raw.deal;
+    const back = restore(snap, nullPresenter()).city;
+    expect(back.llive).toMatchObject({ deal: false, fund: { on: false, got: [] } });
+    expect(localShopBody(back).fund.on).toBe(false);
   });
 
   it('the wheel rolls on the city seed and the day: the same city spins the same segment', async () => {

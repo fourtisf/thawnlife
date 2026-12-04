@@ -758,6 +758,7 @@ export class Hud implements ScreenHost {
     this.$('giftDot')?.classList.toggle('hide', prog.daily <= 0);
     this.$('profDot')?.classList.toggle('hide', prog.ach <= 0);
     this.$('passDot')?.classList.toggle('hide', !dots.pass);
+    this.$('shopDot')?.classList.toggle('hide', !dots.shop);
     this.$('evDot')?.classList.toggle('hide', !col && !dots.events);
     this.toggle('btnFirst', 'hide', dots.first === 'hide');
     this.toggle('btnFirst', 'ready', dots.first === 'ready');
@@ -795,6 +796,7 @@ export class Hud implements ScreenHost {
       ['btnBattle', 'batDot'],
       ['btnAlly', 'allyDot'],
       ['btnEvents', 'evDot'],
+      ['btnShop', 'shopDot'],
     ] as const)
       this.toggle(b, 'notify', !(this.$(dot)?.classList.contains('hide') ?? true));
 

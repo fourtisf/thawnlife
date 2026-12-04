@@ -5,19 +5,26 @@
  * tests check them.
  */
 import {
+  BUNDLE_IDS,
+  FUND,
   GAME_DATA,
   HALL,
   PASS,
   PRODUCTS,
   SHOP,
   dataText,
+  fundTotal,
   productOf,
   t,
+  type BoostId,
+  type BoostKind,
   type OfferId,
   type ProductId,
   type Reward,
 } from '@thawline/content';
 import {
+  boostDef,
+  nextDayAt,
   vipLevel,
   type ActiveOffer,
   type FestivalBody,
@@ -111,6 +118,7 @@ const GRID: readonly ProductId[] = [
   'gems980',
   'gems4000',
   'coal',
+  'warchest',
 ];
 
 export function blockText(b: BuyBlock): string | null {
@@ -475,6 +483,8 @@ export function liveEventRows(
 }
 
 export interface LiveDots {
+  /** Growth Fund milestones to claim (the shop button, M10). */
+  shop: boolean;
   pass: boolean;
   /** Hall milestones to claim or the free spin (the Events button). */
   events: boolean;
@@ -484,9 +494,120 @@ export interface LiveDots {
 
 export function liveDots(live: LiveSync, cfg: LiveConfig): LiveDots {
   return {
+    shop: (live.fundClaimable ?? 0) > 0,
     pass: live.passClaimable > 0,
     events: (cfg.hall && live.hallClaimable > 0) || (cfg.wheel && live.wheelFree),
     first: live.firstTopUp === 2 ? 'hide' : live.firstTopUp === 1 ? 'ready' : 'idle',
+  };
+}
+
+// ------------------------------------------------------------------ M10 offers
+
+/** One line of a pack's contents: a resource icon (`ic`) or a combat boost item. */
+export interface PackItem {
+  ic: string | null;
+  boost: BoostKind | null;
+  label: string;
+}
+
+/** What a product gives, as chips: its items, then its combat boosts. */
+export function packItems(id: ProductId): PackItem[] {
+  const p = productOf(id);
+  if (!p) return [];
+  const out: PackItem[] = [];
+  const r = p.reward;
+  if (r.g) out.push({ ic: 'gem', boost: null, label: fmtN(r.g) });
+  if (r.s60) out.push({ ic: 'speed', boost: null, label: `${r.s60}× ${fmtHours(1)}` });
+  if (r.s5) out.push({ ic: 'speed', boost: null, label: `${r.s5}× ${fmtMin(5)}` });
+  for (const [b, n] of Object.entries(p.boosts ?? {}) as [BoostId, number][])
+    if (n) out.push({ ic: null, boost: boostDef(b).kind, label: `${n}× ${t(`boost.${b}.name`)}` });
+  return out;
+}
+
+export interface DealView {
+  title: string;
+  desc: string;
+  items: PackItem[];
+  btn: string;
+  disabled: boolean;
+  /** Bought today: when the next deal comes ("5h 12m"), else null. */
+  next: string | null;
+}
+
+/** The Daily Deal (once per UTC day). */
+export function dealView(b: ShopBody, o: Pick<ShopViewOptions, 'now' | 'block' | 'price'>): DealView {
+  const bought = !!b.products.find((p) => p.id === 'daily')?.owned;
+  return {
+    title: productName('daily'),
+    desc: t('shop.product.daily.desc'),
+    items: packItems('daily'),
+    btn: bought ? t('shop.deal.bought') : priceOf('daily', o.price),
+    disabled: bought || o.block !== null,
+    next: bought ? fmtT((nextDayAt(o.now) - o.now) / 1000) : null,
+  };
+}
+
+export interface BundleView {
+  id: ProductId;
+  skin: string;
+  name: string;
+  bonus: string;
+  aura: string;
+  items: PackItem[];
+  btn: string;
+  disabled: boolean;
+  owned: boolean;
+}
+
+/** The legendary outfit bundles: the outfit, its bonus and what comes with it. */
+export function bundleViews(b: ShopBody, o: Pick<ShopViewOptions, 'block' | 'price'>): BundleView[] {
+  return BUNDLE_IDS.map((skin) => {
+    const id: ProductId = `bundle.${skin}`;
+    const owned = !!b.products.find((p) => p.id === id)?.owned;
+    return {
+      id,
+      skin,
+      name: dataText.skinName(skin),
+      bonus: dataText.skinBonus(skin),
+      aura: GAME_DATA.skins[skin].aura ?? '#ffd76a',
+      items: packItems(id),
+      btn: owned ? t('shop.ownedBtn') : priceOf(id, o.price),
+      disabled: owned || o.block !== null,
+      owned,
+    };
+  });
+}
+
+export type FundStep = 'got' | 'ready' | 'locked' | 'off';
+
+export interface FundView {
+  title: string;
+  desc: string;
+  on: boolean;
+  /** The price while not bought (null once bought). */
+  btn: string | null;
+  disabled: boolean;
+  /** "2,300 / 5,000 gems claimed" once bought. */
+  progress: string | null;
+  steps: { i: number; lv: string; g: string; state: FundStep }[];
+}
+
+export function fundView(b: ShopBody, o: Pick<ShopViewOptions, 'block' | 'price'>): FundView {
+  const f = b.fund;
+  const got = FUND.milestones.reduce((a, m, i) => a + (f.got.includes(i) ? m.g : 0), 0);
+  return {
+    title: productName('fund'),
+    desc: t('shop.fund.desc', { g: fmtN(fundTotal()) }),
+    on: f.on,
+    btn: f.on ? null : priceOf('fund', o.price),
+    disabled: o.block !== null,
+    progress: f.on ? t('shop.fund.progress', { n: fmtN(got), total: fmtN(fundTotal()) }) : null,
+    steps: FUND.milestones.map((m, i) => ({
+      i,
+      lv: t('shop.fund.lv', { lv: m.lv }),
+      g: fmtN(m.g),
+      state: !f.on ? 'off' : f.got.includes(i) ? 'got' : f.furnaceLvl >= m.lv ? 'ready' : 'locked',
+    })),
   };
 }
 

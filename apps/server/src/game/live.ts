@@ -6,6 +6,7 @@
 import { FESTIVAL, HALL, PASS, PRODUCTS, SHOP, WHEEL, storeIdOf } from '@thawline/content';
 import {
   activeOffer,
+  fundClaimable,
   hallPoints,
   hallTheme,
   nextDayAt,
@@ -18,6 +19,7 @@ import {
   weekEndAt,
   wheelOdds,
   type FestivalBody,
+  type FundBody,
   type HallBody,
   type LiveSync,
   type PassBody,
@@ -46,6 +48,9 @@ export const perkState = (a: CityAgg): PerkState => ({
   passPrem: a.live.pass.premium,
   monthlyUntil: a.meta.monthlyUntil,
   firstTopUp: a.meta.firstTopUp,
+  fund: a.live.fund.on,
+  deal: a.live.deal,
+  skins: a.army.skins,
 });
 
 export function setPerks(a: CityAgg, s: PerkState): void {
@@ -55,7 +60,15 @@ export function setPerks(a: CityAgg, s: PerkState): void {
   a.meta.passPrem = s.passPrem;
   a.meta.monthlyUntil = s.monthlyUntil;
   a.meta.firstTopUp = s.firstTopUp;
+  a.live.fund.on = s.fund;
+  a.live.deal = s.deal;
 }
+
+export const fundBody = (a: CityAgg): FundBody => ({
+  on: a.live.fund.on,
+  got: [...a.live.fund.got],
+  furnaceLvl: a.city.furnaceLvl,
+});
 
 export function vipBody(pts: number): ShopBody['vip'] {
   const lv = vipLevel(pts);
@@ -80,6 +93,7 @@ export function liveSync(a: CityAgg, now: number): LiveSync {
     hallPoints: pts,
     hallClaimable: HALL.milestones.filter((m, i) => pts >= m.points && !L.hall.includes(i)).length,
     wheelFree: !L.wheelFree,
+    fundClaimable: fundClaimable(L, a.city.furnaceLvl),
   };
 }
 
@@ -99,6 +113,7 @@ export function shopBody(a: CityAgg, now: number): ShopBody {
     firstTopUpGift: SHOP.firstTopUp,
     monthlyUntil: a.meta.monthlyUntil,
     offer: activeOffer(a.live, now, pacing(a)),
+    fund: fundBody(a),
   };
 }
 

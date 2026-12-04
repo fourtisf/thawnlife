@@ -10,11 +10,13 @@
 import {
   COUNTER_IDS,
   FESTIVAL,
+  FUND,
   HALL,
   OFFER_TRIGGERS,
   PASS,
   SHOP,
   WHEEL,
+  type BoostId,
   type Counters,
   type HallTheme,
   type OfferId,
@@ -23,6 +25,7 @@ import {
   type ProductDef,
   type Reward,
   type ScoreTerm,
+  type SkinId,
 } from '@thawline/content';
 import { weightedIndex, type Rng } from '../rng';
 
@@ -95,6 +98,15 @@ export interface LiveData {
   pass: PassData;
   /** When each offer was last shown (ms). */
   offers: Partial<Record<OfferId, number>>;
+  /** The Daily Deal was bought today (M10). */
+  deal: boolean;
+  /** Growth Fund (M10): bought, and the milestones claimed. Never rolls over. */
+  fund: FundData;
+}
+
+export interface FundData {
+  on: boolean;
+  got: number[];
 }
 
 export function newLive(now: number, c: Counters): LiveData {
@@ -108,6 +120,8 @@ export function newLive(now: number, c: Counters): LiveData {
     fest: {},
     pass: { season: passSeasonOf(now), base: snapCounters(c), free: [], prem: [], premium: false },
     offers: {},
+    deal: false,
+    fund: { on: false, got: [] },
   };
 }
 
@@ -126,6 +140,11 @@ export function liveOf(raw: unknown, now: number, c: Counters): LiveData {
     fest: r.fest ?? {},
     pass: r.pass ?? fresh.pass,
     offers: r.offers ?? {},
+    deal: !!r.deal,
+    fund:
+      r.fund && typeof r.fund === 'object'
+        ? { on: !!r.fund.on, got: Array.isArray(r.fund.got) ? r.fund.got : [] }
+        : { on: false, got: [] },
   };
 }
 
@@ -143,6 +162,7 @@ export function rollLive(L: LiveData, now: number, c: Counters): boolean {
     L.hall = [];
     L.wheelFree = false;
     L.wheelPaid = 0;
+    L.deal = false;
     changed = true;
   }
   const week = weekOf(now);
@@ -285,6 +305,12 @@ export interface PerkState {
   monthlyUntil: number | null;
   /** 0 never paid, 1 gift waiting, 2 gift claimed. */
   firstTopUp: 0 | 1 | 2;
+  /** Growth Fund bought (M10). */
+  fund: boolean;
+  /** The Daily Deal bought today (M10). */
+  deal: boolean;
+  /** Outfits owned: a bundle's outfit owned already makes the bundle a duplicate (M10). */
+  skins: readonly string[];
 }
 
 export interface PurchaseOutcome {
@@ -294,12 +320,19 @@ export interface PurchaseOutcome {
   vipPts: number;
   /** The product was already owned: its price came back as these gems instead. */
   duplicateGems: number;
+  /** An outfit to add and wear (legendary bundles), null otherwise. */
+  skin: SkinId | null;
+  /** Combat boost items to add (M10). */
+  boosts: Partial<Record<BoostId, number>>;
 }
 
 export const owns = (p: ProductDef, s: PerkState): boolean =>
   (p.perk === 'starter' && s.starter) ||
   (p.perk === 'builder2' && s.builder2) ||
-  (p.perk === 'passPrem' && s.passPrem);
+  (p.perk === 'passPrem' && s.passPrem) ||
+  (p.perk === 'fund' && s.fund) ||
+  (p.kind === 'daily' && s.deal) ||
+  (!!p.skin && s.skins.includes(p.skin));
 
 export const vipPtsOf = (p: ProductDef): number => Math.round(p.idr * SHOP.vipPerIdr);
 
@@ -309,7 +342,7 @@ export function applyPurchase(p: ProductDef, s: PerkState, now: number, bannerHe
   const vipPts = vipPtsOf(p);
   if (owns(p, s)) {
     const g = Math.round(p.idr * SHOP.duplicateGemsPerIdr);
-    return { reward: { g }, perks, vipPts, duplicateGems: g };
+    return { reward: { g }, perks, vipPts, duplicateGems: g, skin: null, boosts: {} };
   }
   const { shb, ...rest } = p.reward;
   const reward: Reward = { ...rest };
@@ -318,7 +351,26 @@ export function applyPurchase(p: ProductDef, s: PerkState, now: number, bannerHe
   if (p.perk === 'builder2') perks.builder2 = true;
   if (p.perk === 'passPrem') perks.passPrem = true;
   if (p.perk === 'monthly') perks.monthlyUntil = Math.max(now, s.monthlyUntil ?? 0) + SHOP.monthlyDays * DAY;
-  return { reward, perks, vipPts, duplicateGems: 0 };
+  if (p.perk === 'fund') perks.fund = true;
+  if (p.kind === 'daily') perks.deal = true;
+  if (p.skin) perks.skins = [...s.skins, p.skin];
+  return { reward, perks, vipPts, duplicateGems: 0, skin: p.skin ?? null, boosts: { ...(p.boosts ?? {}) } };
+}
+
+// ------------------------------------------------------------------ Growth Fund (M10)
+
+/** Milestones the fund can pay now (0 before it is bought). */
+export const fundClaimable = (L: Pick<LiveData, 'fund'>, furnaceLvl: number): number =>
+  L.fund.on ? FUND.milestones.filter((m, i) => furnaceLvl >= m.lv && !L.fund.got.includes(i)).length : 0;
+
+/** Claim milestone `i` of the Growth Fund. */
+export function claimFund(L: Pick<LiveData, 'fund'>, furnaceLvl: number, i: number): Reward {
+  const m = (Number.isInteger(i) && FUND.milestones[i]) || fail('bad_request');
+  if (!L.fund.on) fail('fund_locked');
+  if (L.fund.got.includes(i)) fail('already_claimed');
+  if (furnaceLvl < m.lv) fail('fund_lv_locked');
+  L.fund.got.push(i);
+  return { g: m.g };
 }
 
 /** The first top-up gift: items, the Ember Lord outfit and the Ember Hound. */

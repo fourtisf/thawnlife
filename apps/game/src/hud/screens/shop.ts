@@ -4,7 +4,7 @@
  * (`ShopPort.buy`): this screen only shows what the server granted. Where buying is not possible
  * (the web, local play) the buttons are off and a note says why.
  */
-import { SHOP, productOf, t, type ProductId } from '@thawline/content';
+import { SHOP, dataText, productOf, t, type ProductId } from '@thawline/content';
 import { bannerHero, type PurchaseResultBody } from '@thawline/shared';
 import { localShopBody } from '../../net/shop-port';
 import { esc, ic } from '../format';
@@ -20,6 +20,7 @@ import {
 import { lootHtml, tk } from '../world-model';
 import type { ScreenHost } from './host';
 import { itemsTab, itemsTick, wireItemsTab } from './items';
+import { bundlesHtml, dealHtml, dealNextText, fundHtml, wireFund } from './topup';
 
 /** The shop's tabs (M10): top-up products, and combat boosts for gems. */
 export type ShopTab = 'topup' | 'items';
@@ -51,6 +52,12 @@ export async function buyProduct(
   h.fly.reward(r.reward, from);
   h.toast(t('shop.vipGain', { name: esc(productName(r.product)), n: r.vipPts }), 'ember');
   if (r.duplicateGems) h.toast(esc(t('shop.duplicate', { g: r.duplicateGems })), '');
+  // M10: a legendary outfit is worn at once; boosts wait in ITEMS
+  if (r.skin) {
+    const name = dataText.skinName(r.skin);
+    h.banner(name, t('shop.gotSkin', { name }), ''); // the banner sets text, not HTML
+  }
+  if (r.boosts && Object.keys(r.boosts).length) h.toast(esc(t('shop.gotBoosts')), 'good');
   if (r.vip > vip0) h.banner(t('vip.title', { lv: r.vip }), tk(`vip.perk.${r.vip}`), '');
   if (first0 === 0 && r.firstTopUp >= 1)
     setTimeout(() => h.toast(t('shop.firstTopUp.unlocked'), 'ember'), 900);
@@ -109,7 +116,8 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
       .join('');
     const head = `<div id="shopScreen"><div class="m-kicker">${esc(v.kicker)}</div><h2>${esc(t('shop.title'))}</h2><div class="tabs">${tabs}</div>`;
     if (shopUi.tab === 'items') return `${head}${itemsTab(h)}</div>`;
-    return `${head}<p class="sub">${esc(t('shop.sub'))}</p>${note}${fb}${offer}${starter}
+    const busy = h.shop.busy;
+    return `${head}<p class="sub">${esc(t('shop.sub'))}</p>${note}${fb}${offer}${dealHtml(h, body, busy)}${starter}${fundHtml(h, body, busy)}${bundlesHtml(h, body, busy)}
       <div class="grid3">${v.grid.map((g) => cardHtml(g, h.shop.busy)).join('')}</div>
       <div class="note">${esc(t('shop.vipNote'))}</div>${restore}</div>`;
   };
@@ -124,6 +132,9 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
       h.modal.reopen(open);
       return;
     }
+    const dn = h.modal.$('dealNext');
+    const next = dn ? dealNextText(h, body) : null;
+    if (dn && next && dn.textContent !== next) dn.textContent = next;
     const o = h.shop.offer();
     const el = h.modal.$('shOfT');
     if (!!o !== !!el) {
@@ -143,6 +154,10 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
         h.modal.reopen(open);
       };
     wireItemsTab(h, () => h.modal.reopen(open));
+    wireFund(h, (f) => {
+      if (f) body = { ...body, fund: f };
+      if (h.modal.$('shopScreen')) h.modal.reopen(open);
+    });
     for (const b of h.modal.all('[data-buy]'))
       b.onclick = () => {
         const id = b.dataset.buy ?? '';

@@ -269,6 +269,7 @@ export class City {
     hallPoints: 0,
     hallClaimable: 0,
     wheelFree: false,
+    fundClaimable: 0,
   };
   /** Monthly Card end (ms), null when none. */
   monthlyUntil: number | null = null;

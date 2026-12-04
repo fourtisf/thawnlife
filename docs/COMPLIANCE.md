@@ -35,7 +35,8 @@ Not legal advice: have a lawyer for the launch countries review the policy texts
   validates the receipt (`/iap/validate`). Refunds and revocations come in by server notification
   and take the items back. There is no web shop, no link to outside payment, and no reward for
   watching ads (the game shows no ads).
-- `thawline.starter` and `thawline.builder` are non-consumable; the client has a **Restore
+- `thawline.starter`, `thawline.builder`, `thawline.fund` and the two outfit bundles
+  (`thawline.bundle_phoenix`, `thawline.bundle_winterking`) are non-consumable; the client has a **Restore
   purchases** button (Apple asks for one when there are non-consumables). The Monthly Card and the
   Frost Pass are consumables that grant 30 days or one season: no auto-renewing subscription, so
   no subscription terms are needed. If they become subscriptions, add the price, period and
@@ -197,6 +198,11 @@ in the Families policy (no chat with strangers, certified SDKs only), which the 
 | Gem Chest (offer)                            | `thawline.offer_gems`                        | 99,000  |
 | Frost Pass Premium                           | `thawline.pass`                              | 129,000 |
 | Vault of Gems (4000)                         | `thawline.gems4000`                          | 299,000 |
+| Daily Deal (M10, consumable)                 | `thawline.daily`                             | 15,000  |
+| War Chest (M10, consumable)                  | `thawline.warchest`                          | 79,000  |
+| Growth Fund (M10, one-time)                  | `thawline.fund`                              | 99,000  |
+| Phoenix Bundle (M10, one-time)               | `thawline.bundle_phoenix`                    | 149,000 |
+| Winter King Bundle (M10, one-time)           | `thawline.bundle_winterking`                 | 149,000 |
 
 The store's local price is what the player pays and what the shop shows. VIP points use the
 reference IDR price everywhere, so a purchase earns the same points in every country.

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FESTIVAL, GAME_DATA, PASS, PRODUCTS, SHOP, WHEEL, storeIdOf } from '@thawline/content';
+import { FESTIVAL, FUND, GAME_DATA, PASS, PRODUCTS, SHOP, WHEEL, storeIdOf } from '@thawline/content';
 import { bannerHero, hallTheme } from '@thawline/shared';
 import { loadConfig } from '../src/config';
 import type { IapVerifier } from '../src/iap/verify';
@@ -61,8 +61,9 @@ describe('shop', () => {
     expect(s.vip).toEqual({ pts: 0, lv: 0, next: 100 });
     expect(s.firstTopUp).toBe(0);
     expect(s.firstTopUpGift).toEqual(SHOP.firstTopUp);
+    expect(s.fund).toEqual({ on: false, got: [], furnaceLvl: 1 });
     const live = (await g.get('/me/sync')).body.live;
-    expect(live).toMatchObject({ firstTopUp: 0, offer: null, wheelFree: true, passXp: 0 });
+    expect(live).toMatchObject({ firstTopUp: 0, offer: null, wheelFree: true, passXp: 0, fundClaimable: 0 });
   });
 });
 
@@ -226,6 +227,105 @@ describe('purchases', () => {
     // a second notice changes nothing
     await h.call('POST', '/iap/notify/apple', undefined, { signedPayload: JSON.stringify({ txId: tx }) });
     expect(await h.db.auditLog.count({ where: { playerId: g.playerId, reason: 'iap.refund' } })).toBe(1);
+  });
+
+  it('M10: legendary bundles give the outfit (worn) and boosts; a refund takes them back', async () => {
+    const g = await h.guest();
+    const tx = 'tx-' + randomUUID();
+    const r = await buy(g, 'bundle.phoenix', tx);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.result).toMatchObject({
+      product: 'bundle.phoenix',
+      reward: { g: 1000 },
+      skin: 'phoenix',
+      boosts: { fury: 5, banner: 2 },
+      duplicateGems: 0,
+    });
+    expect(r.body.state.army.skins).toContain('phoenix');
+    expect(r.body.state.army.skin).toBe('phoenix');
+    expect(r.body.state.army.items).toMatchObject({ fury: 5, banner: 2 });
+    const shop = (await g.get('/shop')).body;
+    expect(shop.products.find((p: { id: string }) => p.id === 'bundle.phoenix').owned).toBe(true);
+    // the outfit owned: a second bundle comes back as gems
+    const dup = await buy(g, 'bundle.phoenix');
+    expect(dup.body.result.duplicateGems).toBe(Math.round(149000 * SHOP.duplicateGemsPerIdr));
+    expect(dup.body.result.skin).toBeUndefined();
+    // a refund: the outfit goes (back to the default outfit), unused boosts too
+    await g.post('/boosts/use', { id: 'fury' }, key());
+    await h.call('POST', '/iap/notify/apple', undefined, { signedPayload: JSON.stringify({ txId: tx }) });
+    const s = (await g.get('/me/sync')).body;
+    expect(s.army.skins).not.toContain('phoenix');
+    expect(s.army.skin).toBe('frost');
+    expect(s.army.items.fury ?? 0).toBe(0);
+    expect(s.army.items.banner ?? 0).toBe(0);
+    const audit = await h.db.auditLog.findFirstOrThrow({
+      where: { playerId: g.playerId, reason: 'iap.refund' },
+    });
+    expect(audit.delta).toMatchObject({ skin: 'phoenix', boosts: { fury: 4, banner: 2 } });
+  });
+
+  it('M10: the Daily Deal once a day, the War Chest any time', async () => {
+    const g = await h.guest();
+    const d = await buy(g, 'daily');
+    expect(d.body.result).toMatchObject({
+      reward: { g: 120, s60: 1 },
+      boosts: { horn: 1, ward: 1, fury: 1 },
+    });
+    expect(d.body.state.army.items).toMatchObject({ horn: 1, ward: 1, fury: 1 });
+    expect((await g.get('/shop')).body.products.find((p: { id: string }) => p.id === 'daily').owned).toBe(
+      true,
+    );
+    // a second one today (another device) comes back as gems
+    expect((await buy(g, 'daily')).body.result.duplicateGems).toBeGreaterThan(0);
+    // tomorrow it sells again (the clock goes back after: later tests read today's Hall theme)
+    h.clock.t += DAY;
+    try {
+      expect((await buy(g, 'daily')).body.result).toMatchObject({ duplicateGems: 0, boosts: { horn: 1 } });
+    } finally {
+      h.clock.t -= DAY;
+    }
+    const w1 = await buy(g, 'warchest');
+    const w2 = await buy(g, 'warchest');
+    expect(w2.body.result.duplicateGems).toBe(0);
+    expect(w1.body.result.reward).toEqual({ g: 300 });
+    expect(w2.body.state.army.items).toMatchObject({ banner: 2, bulwark: 2, horn: 8, ward: 8 });
+  });
+
+  it('M10: the Growth Fund pays furnace milestones once each, with an Idempotency-Key', async () => {
+    const g = await h.guest();
+    expect((await g.post('/fund/claim', { i: 0 })).body.error).toBe('idempotency_required');
+    expect((await g.post('/fund/claim', { i: 0 }, key())).body.error).toBe('fund_locked');
+    const b = await buy(g, 'fund');
+    expect(b.body.result).toMatchObject({ product: 'fund', reward: {}, duplicateGems: 0 });
+    expect(b.body.state.live.fundClaimable).toBe(0);
+    await setCity(g, { furnaceLvl: 5 });
+    const s = (await g.get('/shop')).body;
+    expect(s.fund).toEqual({ on: true, got: [], furnaceLvl: 5 });
+    expect(s.products.find((p: { id: string }) => p.id === 'fund').owned).toBe(true);
+    expect((await g.get('/me/sync')).body.live.fundClaimable).toBe(2);
+    const gems0 = (await g.get('/me/sync')).body.player.gems;
+    const k = key();
+    const c = await g.post('/fund/claim', { i: 1 }, k);
+    expect(c.status, JSON.stringify(c.body)).toBe(200);
+    expect(c.body.result).toEqual({
+      reward: { g: FUND.milestones[1]!.g },
+      view: { on: true, got: [1], furnaceLvl: 5 },
+    });
+    expect(c.body.state.player.gems).toBe(gems0 + FUND.milestones[1]!.g);
+    expect(c.body.state.live.fundClaimable).toBe(1);
+    // a retry replays; a second claim is refused; a level not reached waits
+    expect((await g.post('/fund/claim', { i: 1 }, k)).body.state.player.gems).toBe(
+      gems0 + FUND.milestones[1]!.g,
+    );
+    expect((await g.post('/fund/claim', { i: 1 }, key())).body.error).toBe('already_claimed');
+    expect((await g.post('/fund/claim', { i: 2 }, key())).body.error).toBe('fund_lv_locked');
+    expect((await g.post('/fund/claim', { i: 99 }, key())).status).toBe(400);
+    const audit = await h.db.auditLog.findFirstOrThrow({
+      where: { playerId: g.playerId, reason: 'fund.claim' },
+    });
+    expect(audit).toMatchObject({ ref: '1' });
+    // bought again (a restore on another account's device): gems
+    expect((await buy(g, 'fund')).body.result.duplicateGems).toBeGreaterThan(0);
   });
 
   it('Google: consumed after the grant; voided purchases arrive by Pub/Sub with a shared secret', async () => {

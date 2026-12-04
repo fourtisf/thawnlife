@@ -1,0 +1,30 @@
+/** Produk top-up M10: Promo Harian, Dana Pertumbuhan, Peti Perang, dan paket kostum. */
+import type { enTopup } from './en.topup';
+
+export const idTopup: { [K in keyof typeof enTopup]: string } = {
+  'shop.product.daily': 'Promo Harian',
+  'shop.product.daily.desc': 'Paket murah berisi permata, percepatan, dan penguat · sekali sehari',
+  'shop.product.fund': 'Dana Pertumbuhan',
+  'shop.product.fund.desc': 'Permata di setiap tahap level tungku · total 5.000',
+  'shop.product.warchest': 'Peti Perang',
+  'shop.product.warchest.desc': '300 permata dan 11 penguat tempur',
+  'shop.product.bundle.phoenix': 'Paket Phoenix',
+  'shop.product.bundle.phoenix.desc': 'Pakaian Phoenix of the Thaw, 1.000 permata, dan 7 penguat tempur',
+  'shop.product.bundle.winterking': 'Paket Winter King',
+  'shop.product.bundle.winterking.desc': 'Pakaian Winter King, 1.000 permata, dan 4 penguat tempur',
+  'shop.deal.kicker': 'HARI INI SAJA',
+  'shop.deal.bought': 'SUDAH DIBELI',
+  'shop.deal.next': 'Promo baru dalam {t}',
+  'shop.legend.kicker': 'PAKAIAN LEGENDARIS',
+  'shop.legend.sub': 'Hanya lewat paket. Langsung dipakai, dengan aura bercahaya.',
+  'shop.fund.desc': 'Beli sekali, lalu kumpulkan {g} permata seiring tungkumu naik level.',
+  'shop.fund.lv': 'Tungku Lv.{lv}',
+  'shop.fund.progress': '{n} / {total} permata sudah diklaim',
+  'shop.fund.claim': 'KLAIM',
+  'shop.fund.claimed': '+{g} permata dari Dana Pertumbuhan',
+  'shop.gotSkin': '{name} terbuka dan langsung dipakai!',
+  'shop.gotBoosts': 'Penguat tempur masuk ke ITEM',
+  'hud.aria.shopDot': 'Ada permata Dana Pertumbuhan untuk diklaim',
+  'net.error.fund_locked': 'Beli Dana Pertumbuhan dulu',
+  'net.error.fund_lv_locked': 'Naikkan level tungku dulu',
+};

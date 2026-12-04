@@ -186,3 +186,51 @@ test('items local: buy a combat boost with gems, use it, see its timer and the H
   await close(page);
   expect(errors).toEqual([]);
 });
+
+test('top-up local: Daily Deal, Growth Fund (claimed by furnace level), legendary bundles, War Chest', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  await expect(page.locator('#shopDot')).toBeHidden();
+  await page.locator('#btnShop').click();
+  const s = sheet(page);
+  // every new product is listed, its buy button off here (local play)
+  await expect(s.locator('#shDeal')).toContainText('Daily Deal');
+  await expect(s.locator('#shDeal')).toContainText("Chief's Fury");
+  await expect(s.locator('[data-buy="daily"]')).toBeDisabled();
+  await expect(s.locator('#shFund .fst')).toHaveCount(7);
+  await expect(s.locator('#shFund')).toContainText('5,000 gems');
+  await expect(s.locator('[data-buy="fund"]')).toBeDisabled();
+  await expect(s.locator('#shBundles .lgb')).toHaveCount(2);
+  await expect(s.locator('#shBundles')).toContainText('Phoenix of the Thaw');
+  await expect(s.locator('#shBundles')).toContainText('Winter King');
+  await expect(s.locator('[data-buy="bundle.phoenix"]')).toBeDisabled();
+  await expect(s.locator('[data-buy="warchest"]')).toBeDisabled();
+  await close(page);
+
+  // a fund owned (online it comes with the purchase) and the furnace at Lv.5: two milestones wait
+  await page.evaluate(() => {
+    const c = (
+      window as unknown as {
+        THAW: { city: { llive: { fund: { on: boolean } }; furnace: { lvl: number } } };
+      }
+    ).THAW.city;
+    c.llive.fund.on = true;
+    c.furnace.lvl = 5;
+  });
+  await expect(page.locator('#shopDot')).toBeVisible({ timeout: 5000 });
+  await page.locator('#btnShop').click();
+  await expect(s.locator('#shFund [data-fund]')).toHaveCount(2);
+  await expect(s.locator('#fundProg')).toHaveText('0 / 5,000 gems claimed');
+  const gems = await thaw(page, (t) => t.city.gems);
+  await s.locator('[data-fund="0"]').click();
+  await expect(s.locator('#fundProg')).toHaveText('300 / 5,000 gems claimed');
+  await expect(s.locator('#shFund [data-fund]')).toHaveCount(1);
+  expect(await thaw(page, (t) => t.city.gems)).toBe(gems + 300);
+  await s.locator('[data-fund="1"]').click();
+  await expect(s.locator('#fundProg')).toHaveText('700 / 5,000 gems claimed');
+  await close(page);
+  await expect(page.locator('#shopDot')).toBeHidden({ timeout: 5000 });
+  expect(errors).toEqual([]);
+});

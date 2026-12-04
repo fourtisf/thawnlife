@@ -2,7 +2,8 @@
  * Shop and live ops in local play (M7): the shop's catalogue with its buy buttons off and the note
  * saying why, the First Top-Up Gift and VIP screens, the Frost Pass (a tier reached and claimed on
  * the shared rules), and the Events entries for the Hall of Chiefs, the Frost Festival and the
- * Lucky Wheel (odds listed, the free spin landing on its segment).
+ * Lucky Wheel (odds listed, the free spin landing on its segment), and the ITEMS tab (M10): a combat
+ * boost bought with gems, used, its timer on the tab and its badge on the HUD.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -10,6 +11,7 @@ interface Thaw {
   city: {
     gems: number;
     tokens: number;
+    army: { items: Record<string, number>; boosts: Record<string, { v: number; until: number }> };
     st: { storms: number };
     live: { passXp: number; passClaimable: number; wheelFree: boolean; firstTopUp: number };
   };
@@ -128,6 +130,59 @@ test('live local: Frost Pass claim, Hall, Festival, Lucky Wheel odds and free sp
   await expect(sheet(page).locator('#whGo')).toContainText('SPIN');
   await expect(sheet(page).locator('#whGo')).not.toHaveText('FREE SPIN');
   expect(await thaw(page, (t) => t.city.live.wheelFree)).toBe(false);
+  await close(page);
+  expect(errors).toEqual([]);
+});
+
+test('items local: buy a combat boost with gems, use it, see its timer and the HUD badge', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  await thaw(page, (t) => {
+    t.city.gems = 1000;
+  });
+  await expect(page.locator('#bstBadges')).toBeHidden();
+
+  await page.locator('#btnShop').click();
+  await expect(sheet(page).locator('[data-shtab="topup"]')).toHaveClass(/on/);
+  await sheet(page).locator('[data-shtab="items"]').click();
+  await expect(sheet(page).locator('[data-shtab="items"]')).toHaveClass(/on/);
+  await expect(sheet(page).locator('.bst-card')).toHaveCount(5);
+  await expect(sheet(page).locator('#bstNone')).toBeVisible();
+  await expect(sheet(page).locator('[data-bstuse]')).toHaveCount(0);
+
+  // Battle Banner: 600 gems for troop attack +25% over 4 hours
+  const banner = sheet(page).locator('.bst-card', { hasText: 'Battle Banner' });
+  await expect(banner).toContainText('Troop attack +25% · 4h');
+  await banner.locator('[data-bstbuy="banner"]').click();
+  await expect(sheet(page).locator('.bst-card', { hasText: 'Battle Banner' })).toContainText('Owned: 1');
+  expect(await thaw(page, (t) => t.city.gems)).toBe(400);
+  // 400 gems left: a second banner is out of reach, a horn is not
+  await expect(sheet(page).locator('[data-bstbuy="banner"]')).toBeDisabled();
+  await expect(sheet(page).locator('[data-bstbuy="horn"]')).toBeEnabled();
+
+  await sheet(page).locator('[data-bstuse="banner"]').click();
+  await expect(sheet(page).locator('#bstRun [data-bst="atk"]')).toContainText('Troop attack +25%');
+  await expect(sheet(page).locator('#bstRun [data-bst="atk"]')).toContainText('left');
+  const army = await thaw(page, (t) => t.city.army);
+  expect(army.items.banner ?? 0).toBe(0);
+  expect(army.boosts.atk?.v).toBe(0.25);
+
+  // a weaker horn waits while the banner runs
+  await sheet(page).locator('[data-bstbuy="horn"]').click();
+  await expect(sheet(page).locator('[data-bstuse="horn"]')).toBeDisabled();
+  await close(page);
+
+  // the HUD shows the running boost, and tapping it opens ITEMS
+  await expect(page.locator('#bstBadges')).toBeVisible();
+  await expect(page.locator('#bstBadges')).toContainText('+25%');
+  await page.locator('#bstBadges').click();
+  await expect(sheet(page).locator('[data-shtab="items"]')).toHaveClass(/on/);
+  await close(page);
+  // the plain shop button opens on TOP-UP again
+  await page.locator('#btnShop').click();
+  await expect(sheet(page).locator('[data-shtab="topup"]')).toHaveClass(/on/);
   await close(page);
   expect(errors).toEqual([]);
 });

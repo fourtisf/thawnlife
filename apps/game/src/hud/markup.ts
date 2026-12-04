@@ -38,7 +38,7 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
   <div class="tl">
     <div class="glass chief">
       <div class="av"><canvas id="avC" width="112" height="112"></canvas><span class="lv" id="fLv">1</span><span class="dot hide" id="profDot"></span></div>
-      <div><div class="cn"><span class="cnt">${tx('hud.chief.title')}</span><button class="vipb" id="btnVip">${tx('hud.chief.vip', { lvl: 0 })}</button></div>
+      <div><div class="cn"><span class="cnt">${tx('hud.chief.title')}</span><button class="vipb" id="btnVip">${tx('hud.chief.vip', { lvl: 0 })}</button><button class="bst-badges hide" id="bstBadges" aria-label="${tx('hud.aria.boosts')}"></button></div>
         <div class="pw"><svg viewBox="0 0 24 24" fill="#ffb06a"><path d="M12 2l2.6 6.3 6.8.5-5.2 4.4 1.6 6.6L12 16.3 6.2 19.8l1.6-6.6L2.6 8.8l6.8-.5z"/></svg><b id="power">0</b></div>
         <div class="temp" id="tempLine">${tx('hud.chief.furnaceLv')}<span id="fLv2">1</span> · <b id="tempV">+6°C</b></div>
         <div class="cfuel"><svg viewBox="0 0 24 24" fill="#ffb06a"><path d="M12 2c1 3 4 4.5 4 8.5 0 1.2-.4 2.3-1 3.2.2-1.6-.6-3-1.8-3.9.2 2-1 3.4-2.2 3.4-1.6 0-2.4-1.3-2-3-2 1.3-3 3.3-3 5.3 0 3.4 2.7 6.5 6 6.5s6-3 6-6.7C18 9.6 13.6 6.6 12 2z"/></svg><div class="bar fuel" id="fuelBarW"><i id="fuelBar"></i></div><b id="fuelT">0/30</b><span class="hopei" title="${tx('hud.aria.hope')}">♥<b id="hopeV">60</b></span></div><div class="bar fhp hide" id="fHpW"><i id="fHp"></i></div></div>

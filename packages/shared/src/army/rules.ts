@@ -7,6 +7,9 @@
 import {
   ARMY,
   GAME_DATA,
+  type BoostDef,
+  type BoostId,
+  type BoostKind,
   type GearSlotId,
   type HeroId,
   type HeroRarity,
@@ -20,7 +23,7 @@ import type { Rng } from '../rng';
 
 // ------------------------------------------------------------------ heroes
 
-export type { HeroId, HeroRarity, TroopTypeId, GearSlotId, PetId, SkinId, SkinRarity };
+export type { BoostId, BoostKind, HeroId, HeroRarity, TroopTypeId, GearSlotId, PetId, SkinId, SkinRarity };
 
 export const HERO_IDS: readonly HeroId[] = ARMY.heroes.order;
 export const heroRarity = (id: HeroId): HeroRarity => GAME_DATA.heroes[id].rar;
@@ -486,3 +489,43 @@ export function skinBonus(worn: SkinId, owned: readonly SkinId[]): SkinBonus {
     chief: ARMY.skins.chiefDmg[worn] ?? 0,
   };
 }
+
+// ------------------------------------------------------------------ combat boosts (M10)
+
+export interface ActiveBoost {
+  v: number;
+  /** When it ends (ms). */
+  until: number;
+}
+
+/** Items held and the boosts running, kept with the army. */
+export interface BoostData {
+  items: Partial<Record<BoostId, number>>;
+  boosts: Partial<Record<BoostKind, ActiveBoost>>;
+}
+
+export const BOOST_IDS: readonly BoostId[] = ARMY.boosts.order;
+export const BOOST_KINDS: readonly BoostKind[] = ['atk', 'hp', 'chief'];
+export const isBoostId = (id: string): id is BoostId =>
+  Object.prototype.hasOwnProperty.call(ARMY.boosts.items, id);
+export const boostDef = (id: BoostId): BoostDef => ARMY.boosts.items[id];
+
+/** The bonus of each kind running at `now` (0 when none). */
+export function activeBoosts(A: Partial<BoostData>, now: number): Record<BoostKind, number> {
+  const out = { atk: 0, hp: 0, chief: 0 };
+  for (const k of BOOST_KINDS) {
+    const b = A.boosts?.[k];
+    if (b && b.until > now) out[k] = b.v;
+  }
+  return out;
+}
+
+/** The boosts still running at `now`, with their end time. */
+export const runningBoosts = (
+  A: Partial<BoostData>,
+  now: number,
+): { kind: BoostKind; v: number; until: number }[] =>
+  BOOST_KINDS.flatMap((kind) => {
+    const b = A.boosts?.[kind];
+    return b && b.until > now ? [{ kind, v: b.v, until: b.until }] : [];
+  });

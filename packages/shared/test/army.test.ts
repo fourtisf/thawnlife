@@ -378,7 +378,7 @@ describe('battle model', () => {
       P.S.warcry = A.warcry ? 1 : 0;
       P.S.hlv[h] = A.heroes[h]!.lvl;
       P.S.hstar[h] = A.heroes[h]!.stars;
-      const o = armyBonus(A, h);
+      const o = armyBonus(A, h, T0);
       const p = P.armyBon(h);
       expect(o.atk).toBeCloseTo(p.atk, 12);
       expect(o.hp).toBeCloseTo(p.hp, 12);
@@ -660,20 +660,20 @@ describe('Chief, gear, pets and skins', () => {
     expect(SKIN_IDS.map(skinRarity).filter((r) => r === 'legendary')).toEqual(['legendary', 'legendary']);
     const A = newArmy(T0);
     const W = wallet({ gems: 5000 });
-    const base = armyBonus(A, null);
+    const base = armyBonus(A, null, T0);
     expect(skinBonus(A.skin, A.skins)).toEqual({ atk: 0, hp: 0, chief: 0 });
     // Blizzard Warlord: +8% attack worn, +2% wardrobe (epic)
     buySkin(A, W, 'blizzard');
     expect(W.gems).toBe(5000 - 1880);
-    expect(armyBonus(A, null).atk - base.atk).toBeCloseTo(0.1, 12);
-    expect(armyBonus(A, null).hp - base.hp).toBeCloseTo(0.02, 12);
+    expect(armyBonus(A, null, T0).atk - base.atk).toBeCloseTo(0.1, 12);
+    expect(armyBonus(A, null, T0).hp - base.hp).toBeCloseTo(0.02, 12);
     // Wolfpelt Hunter worn: the Chief hits harder; the Warlord still counts in the wardrobe
     buySkin(A, W, 'hunter');
-    expect(chiefDamageMul(A)).toBeCloseTo(1.15, 12);
+    expect(chiefDamageMul(A, T0)).toBeCloseTo(1.15, 12);
     expect(wardrobeBonus(A.skins)).toBeCloseTo(0.03, 12);
-    expect(armyBonus(A, null).atk - base.atk).toBeCloseTo(0.03, 12);
+    expect(armyBonus(A, null, T0).atk - base.atk).toBeCloseTo(0.03, 12);
     wearSkin(A, 'blizzard');
-    expect(chiefDamageMul(A)).toBe(1);
+    expect(chiefDamageMul(A, T0)).toBe(1);
     // legendaries come only with their top-up bundle
     expect(code(() => buySkin(A, W, 'phoenix'))).toBe('skin_bundle_only');
     expect(code(() => buySkin(A, W, 'winterking'))).toBe('skin_bundle_only');

@@ -188,25 +188,27 @@ stage, energy and the AFK clock. Heroes stay in `Hero`. The leader, team, pity a
 in `PlayerMeta`. A player from before M3 gets an army on their next request, and its AFK clock
 starts then.
 
-| Method | Path                 | Body                                                  | Result                                                                                                                                                         |
-| ------ | -------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/heroes/recruit`    | `{ n: 1\|10 }` + `Idempotency-Key` (**required**)     | `RecruitResultBody` `{ ids, news, pity, banner }`. Gems are paid first. The first recruit ever gives an unowned SR/R hero. Duplicates become shards.           |
-| POST   | `/expedition/battle` | `{}` + `Idempotency-Key` (**required**)               | `ExpeditionResultBody` `{ stage, boss, team, teamPow, enemyPow, chance, win, reward, anim, levelUps }`. Costs 1 energy. A win advances the stage and pays out. |
-| POST   | `/heroes/levelup`    | `{ id }`                                              | `HeroState` `{ lvl, stars, shards }`. Costs tomes, capped by stars.                                                                                            |
-| POST   | `/heroes/starup`     | `{ id }`                                              | `HeroState`. Costs shards.                                                                                                                                     |
-| POST   | `/heroes/leader`     | `{ id }`                                              | `{ leader }`. The leader's passive applies to the city (Bram gathering, Oren burn, Dax builds, …).                                                             |
-| POST   | `/heroes/team`       | `{ ids: HeroId[] }` (≤ 3, owned, distinct)            | `{ team }`.                                                                                                                                                    |
-| POST   | `/troops/train`      | `{ k: 'shield'\|'lance'\|'bow', tier: 0–3, n }`       | `TrainQueue` `{ k, t, n, startAt, endAt, totalMs }`. Needs a War Camp. Tiers unlock with its level. `n` is clamped to the camp's batch size.                   |
-| POST   | `/troops/heal`       | `{}`                                                  | `HealQueue` `{ tr, n, startAt, endAt, totalMs }`. Heals every wounded troop the infirmary can take.                                                            |
-| POST   | `/afk/collect`       | `{}` + `Idempotency-Key`                              | `{ loot, hours }`. Loot since the last collect, capped at `pacing.afkMaxHours` (12 h in production).                                                           |
-| POST   | `/gear/upgrade`      | `{ slot }` + `Idempotency-Key`                        | `{ slot, lvl }`. Costs alloy and coal (the last level also costs gems).                                                                                        |
-| POST   | `/pets/feed`         | `{ id }`                                              | `{ id, lv }`. Costs pet food.                                                                                                                                  |
-| POST   | `/pets/adopt`        | `{ id }` + `Idempotency-Key`                          | `{ id }`. Gem price from content. The Frost Owl is not for sale: it arrives at Chief Lv.5.                                                                     |
-| POST   | `/pets/skill`        | `{ id }` + `Idempotency-Key`                          | `{ id, reward?, tailwind?, warcry? }`. Fox: Forage (wood and coal). Hound: Warcry for the next world battle. Owl: Tailwind (marches arrive in M4).             |
-| POST   | `/skins/buy`         | `{ id }` + `Idempotency-Key`                          | `{ id }`. Wears the skin. Gift-only skins (Ember Lord) answer `skin_gift_only`; legendary skins (bundles, M10) `skin_bundle_only`.                             |
-| POST   | `/skins/wear`        | `{ id }`                                              | `{ id }`. Pine adds the gathering bonus to harvest reports.                                                                                                    |
-| POST   | `/build/speedup`     | `{ slot: 'train'\|'heal', kind }` + `Idempotency-Key` | `{ ok }`. Same kinds and gem price as buildings. The queue then finishes in the same request when it reaches zero.                                             |
-| POST   | `/city/skill`        | `{ id: 'ult' }`                                       | `{ id, hero, until }`. The leader's ultimate (18 s cooldown): Oren refuels the furnace, Dax takes 60 s off every build and research, Lyra cures the sick.      |
+| Method | Path                 | Body                                                  | Result                                                                                                                                                                                                                                                                                              |
+| ------ | -------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/heroes/recruit`    | `{ n: 1\|10 }` + `Idempotency-Key` (**required**)     | `RecruitResultBody` `{ ids, news, pity, banner }`. Gems are paid first. The first recruit ever gives an unowned SR/R hero. Duplicates become shards.                                                                                                                                                |
+| POST   | `/expedition/battle` | `{}` + `Idempotency-Key` (**required**)               | `ExpeditionResultBody` `{ stage, boss, team, teamPow, enemyPow, chance, win, reward, anim, levelUps }`. Costs 1 energy. A win advances the stage and pays out.                                                                                                                                      |
+| POST   | `/heroes/levelup`    | `{ id }`                                              | `HeroState` `{ lvl, stars, shards }`. Costs tomes, capped by stars.                                                                                                                                                                                                                                 |
+| POST   | `/heroes/starup`     | `{ id }`                                              | `HeroState`. Costs shards.                                                                                                                                                                                                                                                                          |
+| POST   | `/heroes/leader`     | `{ id }`                                              | `{ leader }`. The leader's passive applies to the city (Bram gathering, Oren burn, Dax builds, …).                                                                                                                                                                                                  |
+| POST   | `/heroes/team`       | `{ ids: HeroId[] }` (≤ 3, owned, distinct)            | `{ team }`.                                                                                                                                                                                                                                                                                         |
+| POST   | `/troops/train`      | `{ k: 'shield'\|'lance'\|'bow', tier: 0–3, n }`       | `TrainQueue` `{ k, t, n, startAt, endAt, totalMs }`. Needs a War Camp. Tiers unlock with its level. `n` is clamped to the camp's batch size.                                                                                                                                                        |
+| POST   | `/troops/heal`       | `{}`                                                  | `HealQueue` `{ tr, n, startAt, endAt, totalMs }`. Heals every wounded troop the infirmary can take.                                                                                                                                                                                                 |
+| POST   | `/afk/collect`       | `{}` + `Idempotency-Key`                              | `{ loot, hours }`. Loot since the last collect, capped at `pacing.afkMaxHours` (12 h in production).                                                                                                                                                                                                |
+| POST   | `/gear/upgrade`      | `{ slot }` + `Idempotency-Key`                        | `{ slot, lvl }`. Costs alloy and coal (the last level also costs gems).                                                                                                                                                                                                                             |
+| POST   | `/pets/feed`         | `{ id }`                                              | `{ id, lv }`. Costs pet food.                                                                                                                                                                                                                                                                       |
+| POST   | `/pets/adopt`        | `{ id }` + `Idempotency-Key`                          | `{ id }`. Gem price from content. The Frost Owl is not for sale: it arrives at Chief Lv.5.                                                                                                                                                                                                          |
+| POST   | `/pets/skill`        | `{ id }` + `Idempotency-Key`                          | `{ id, reward?, tailwind?, warcry? }`. Fox: Forage (wood and coal). Hound: Warcry for the next world battle. Owl: Tailwind (marches arrive in M4).                                                                                                                                                  |
+| POST   | `/skins/buy`         | `{ id }` + `Idempotency-Key`                          | `{ id }`. Wears the skin. Gift-only skins (Ember Lord) answer `skin_gift_only`; legendary skins (bundles, M10) `skin_bundle_only`.                                                                                                                                                                  |
+| POST   | `/skins/wear`        | `{ id }`                                              | `{ id }`. Pine adds the gathering bonus to harvest reports.                                                                                                                                                                                                                                         |
+| POST   | `/boosts/buy`        | `{ id, n: 1–10 }` + `Idempotency-Key`                 | `{ id, held }`. Combat boost items (M10) for gems at the `ARMY.boosts` price. At most 99 of an item (`boost_full`).                                                                                                                                                                                 |
+| POST   | `/boosts/use`        | `{ id }` + `Idempotency-Key`                          | `{ id, kind, v, until }`. Starts the item's timed bonus (troop attack, troop health or Chief damage). One boost per kind: the same item adds time up to 24 h (`boost_max_time`), a stronger one replaces a weaker one, a weaker one waits (`boost_stronger_active`); `boost_none` without the item. |
+| POST   | `/build/speedup`     | `{ slot: 'train'\|'heal', kind }` + `Idempotency-Key` | `{ ok }`. Same kinds and gem price as buildings. The queue then finishes in the same request when it reaches zero.                                                                                                                                                                                  |
+| POST   | `/city/skill`        | `{ id: 'ult' }`                                       | `{ id, hero, until }`. The leader's ultimate (18 s cooldown): Oren refuels the furnace, Dax takes 60 s off every build and research, Lyra cures the sick.                                                                                                                                           |
 
 Rules:
 
@@ -217,7 +219,11 @@ Rules:
   answer 400 `idempotency_required`. A retry with the same key replays the stored result and never
   draws again.
 - **Idempotent intents:** the gem- and loot-spending intents (`ARMY_IDEMPOTENT`: AFK collect, gear,
-  pet adopt and skill, skin buy) store their result when an `Idempotency-Key` is sent.
+  pet adopt and skill, skin buy, boost buy and use) store their result when an `Idempotency-Key` is
+  sent.
+- **Combat boosts (M10)** count in every fight the moment it is fought: `armyBonus` adds the running
+  attack and health boosts (beasts, PvP raids and defence, rallies) and `chiefDamageMul` the Chief
+  one (city hits, and the Colossus damage cap at the fight's start and end).
 - **Queues:** training and healing end on server time inside the lazy tick. Each end emits
   `timer.done` (kind `train` / `heal`) and `army.trained` / `army.healed`. The BullMQ worker
   schedules a job at `endAt`, so the push arrives without a request.
@@ -234,7 +240,8 @@ Rules:
 
 `SyncPayload.army` is an `ArmyWire`: `ArmyData` without the XP bookkeeping, plus `banner`,
 `bannerEndsAt`, `energyCap` and the `power` breakdown (`chiefPower`). `heroes` and `leaderHeroId`
-are derived from it.
+are derived from it. `items` (boost items held) and `boosts` (the running boost per kind,
+`{ v, until }`) arrived in M10.
 
 Army errors answer **409** with the shared `ArmyError` code. A malformed request (`bad_request`)
 answers 400.
@@ -629,7 +636,8 @@ Codes by area:
   `not_enough_tomes`, `not_enough_shards`, `bad_team`, `no_team`, `no_energy`, `camp_required`,
   `tier_locked`, `train_busy`, `heal_busy`, `nothing_to_heal`, `nothing_to_collect`, `gear_max`,
   `not_enough_alloy`, `not_enough_pet_food`, `pet_locked`, `pet_owned`, `pet_not_owned`,
-  `pet_max_level`, `skin_owned`, `skin_not_owned`, `skin_gift_only`, `skin_bundle_only`; `idempotency_required` (400).
+  `pet_max_level`, `skin_owned`, `skin_not_owned`, `skin_gift_only`, `skin_bundle_only`, `boost_none`,
+  `boost_full`, `boost_stronger_active`, `boost_max_time`; `idempotency_required` (400).
 - **World (409):** see [World map](#world-map-m4).
 - **Alliance (409):** see [Alliance](#alliance-m5).
 - **PvP (409):** see [PvP and rankings](#pvp-and-rankings-m6).

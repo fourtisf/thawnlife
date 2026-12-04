@@ -19,6 +19,11 @@ import {
 } from '../shop-model';
 import { lootHtml, tk } from '../world-model';
 import type { ScreenHost } from './host';
+import { itemsTab, itemsTick, wireItemsTab } from './items';
+
+/** The shop's tabs (M10): top-up products, and combat boosts for gems. */
+export type ShopTab = 'topup' | 'items';
+const shopUi = { tab: 'topup' as ShopTab };
 
 const heroOf = (h: ScreenHost): string => bannerHero(h.city.now(), h.city.pacing.bannerRotationSec);
 
@@ -62,7 +67,9 @@ function cardHtml(v: ShopCardView, busy: boolean): string {
 const offerItems = (items: [string, string][]): string =>
   items.map(([icon, s]) => `<span class="it">${icon ? ic(icon) + ' ' : ''}${esc(s)}</span>`).join('');
 
-export function openShop(h: ScreenHost): void {
+/** Opens on TOP-UP unless a tab is named (the HUD boost badges open ITEMS). */
+export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
+  shopUi.tab = tab;
   const c = h.city;
   let body = localShopBody(c);
   /** The First Top-Up state the screen shows (a purchase's state can land after the redraw). */
@@ -94,12 +101,25 @@ export function openShop(h: ScreenHost): void {
     const restore = h.shop.canRestore
       ? `<div class="row" style="margin-top:10px"><button class="btn ghost sm" id="shopRestore">${esc(t('shop.restore'))}</button></div>`
       : '';
-    return `<div id="shopScreen"><div class="m-kicker">${esc(v.kicker)}</div><h2>${esc(t('shop.title'))}</h2><p class="sub">${esc(t('shop.sub'))}</p>${note}${fb}${offer}${starter}
+    const tabs = (['topup', 'items'] as const)
+      .map(
+        (k) =>
+          `<button class="tab ${shopUi.tab === k ? 'on' : ''}" data-shtab="${k}">${esc(t(k === 'topup' ? 'shop.tab.topup' : 'shop.tab.items'))}</button>`,
+      )
+      .join('');
+    const head = `<div id="shopScreen"><div class="m-kicker">${esc(v.kicker)}</div><h2>${esc(t('shop.title'))}</h2><div class="tabs">${tabs}</div>`;
+    if (shopUi.tab === 'items') return `${head}${itemsTab(h)}</div>`;
+    return `${head}<p class="sub">${esc(t('shop.sub'))}</p>${note}${fb}${offer}${starter}
       <div class="grid3">${v.grid.map((g) => cardHtml(g, h.shop.busy)).join('')}</div>
       <div class="note">${esc(t('shop.vipNote'))}</div>${restore}</div>`;
   };
+  const boostTick = itemsTick(h, () => h.modal.reopen(open));
   const tick = () => {
     if (!h.modal.$('shopScreen')) return;
+    if (shopUi.tab === 'items') {
+      boostTick();
+      return;
+    }
     if (c.live.firstTopUp !== shownFirst) {
       h.modal.reopen(open);
       return;
@@ -115,6 +135,14 @@ export function openShop(h: ScreenHost): void {
   };
   const open = () => {
     h.modal.open(draw(), null, tick);
+    for (const b of h.modal.all('[data-shtab]'))
+      b.onclick = () => {
+        shopUi.tab = b.dataset.shtab as ShopTab;
+        h.sfx('ui');
+        if (shopUi.tab === 'items') h.track('screen_view', { screen: 'items' });
+        h.modal.reopen(open);
+      };
+    wireItemsTab(h, () => h.modal.reopen(open));
     for (const b of h.modal.all('[data-buy]'))
       b.onclick = () => {
         const id = b.dataset.buy ?? '';

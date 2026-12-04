@@ -286,7 +286,7 @@ export function landNpcRaid(c: City, raid: IncomingRaid): void {
   const A = c.army;
   const at = raid.ta;
   const hero = A.leader ?? null;
-  const base = worldBonus({ ironLv: c.allyTech().iron }, A, c.world, hero);
+  const base = worldBonus({ ironLv: c.allyTech().iron, now: at }, A, c.world, hero);
   const towers = towerLevels(c);
   const stock = { w: Math.floor(c.wood), c: Math.floor(c.coal), m: Math.floor(c.meat) };
   const res = npcRaid(r, cityPower(c), at, cloneTroops(A.troops), base, towers, stock, hero);

@@ -18,6 +18,7 @@ import type { Replay } from '@thawline/shared';
 import type { AnalyticsEventName } from '@thawline/content';
 import type { ProfileTab } from './profile';
 import type { DailyTab } from './daily';
+import type { ShopTab } from './shop';
 
 export interface ScreenHost {
   readonly city: City;
@@ -71,7 +72,7 @@ export interface ScreenHost {
   /** Rankings (profile RANKINGS button, K key). */
   openRank(): void;
   /** The shop (SHOP button, the + next to the gems). */
-  openShop(): void;
+  openShop(tab?: ShopTab): void;
   openVip(): void;
   openFirstBuy(): void;
   /** The offer on screen (its timer chip). */

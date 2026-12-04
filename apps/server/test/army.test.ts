@@ -377,6 +377,44 @@ describe('gear, pets, skins', () => {
   });
 });
 
+describe('combat boosts (M10)', () => {
+  it('buys with gems, uses one, adds time, and refuses a weaker one; a replay charges once', async () => {
+    const g = await h.guest();
+    await h.db.player.update({ where: { id: g.playerId }, data: { gems: 1000 } });
+    const k = key();
+    const b = await g.post('/boosts/buy', { id: 'horn', n: 2 }, k);
+    expect(b.body.result).toEqual({ id: 'horn', held: 2 });
+    expect(b.body.state.player.gems).toBe(700);
+    // the same Idempotency-Key answers the same and charges nothing more
+    const again = await g.post('/boosts/buy', { id: 'horn', n: 2 }, k);
+    expect(again.body.result).toEqual({ id: 'horn', held: 2 });
+    expect((await g.get('/me/sync')).body.player.gems).toBe(700);
+    expect((await g.post('/boosts/buy', { id: 'horn', n: 11 }, key())).status).toBe(400);
+    expect((await g.post('/boosts/buy', { id: 'nope', n: 1 }, key())).status).toBe(400);
+    expect((await g.post('/boosts/buy', { id: 'banner', n: 2 }, key())).body.error).toBe('not_enough_gems');
+    const u = await g.post('/boosts/use', { id: 'horn' }, key());
+    expect(u.body.result).toMatchObject({ id: 'horn', kind: 'atk', v: 0.1 });
+    const until = u.body.result.until as number;
+    expect(u.body.state.army.items).toEqual({ horn: 1 });
+    expect(u.body.state.army.boosts.atk).toEqual({ v: 0.1, until });
+    const u2 = await g.post('/boosts/use', { id: 'horn' }, key());
+    expect(u2.body.result.until).toBe(until + 3_600_000);
+    expect(u2.body.state.army.items).toEqual({});
+    expect((await g.post('/boosts/use', { id: 'horn' }, key())).body.error).toBe('boost_none');
+    // kept across requests
+    expect((await g.get('/me/sync')).body.army.boosts.atk.until).toBe(until + 3_600_000);
+  });
+
+  it("Chief's Fury raises the Colossus cap while it runs", async () => {
+    const g = await h.guest();
+    await h.db.player.update({ where: { id: g.playerId }, data: { gems: 500 } });
+    const cap0 = (await g.get('/me/sync')).body.alliance.colossus.cap as number;
+    await g.post('/boosts/buy', { id: 'fury', n: 1 }, key());
+    const u = await g.post('/boosts/use', { id: 'fury' }, key());
+    expect(u.body.state.alliance.colossus.cap).toBeGreaterThan(cap0 * 1.3);
+  });
+});
+
 describe('leader ultimate', () => {
   it('needs a leader, refuels with Oren and enforces the cooldown on the server', async () => {
     const g = await h.guest();

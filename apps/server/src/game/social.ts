@@ -135,8 +135,11 @@ export async function allyCounts(tx: Tx, a: CityAgg, now: number): Promise<AllyC
   return { gifts, helpable: Number(helpable[0]?.n ?? 0), myHelps };
 }
 
-/** The Colossus damage cap for this city: leader hero, torch and arrow research, watchtowers, outfit. */
-export function colossusCap(a: CityAgg): number {
+/**
+ * The Colossus damage cap for this city: leader hero, torch and arrow research, watchtowers, and the
+ * Chief damage of the outfit and of Chief's Fury, running at the fight's start or now (M10).
+ */
+export function colossusCap(a: CityAgg, now: number): number {
   const hero = a.army.leader;
   const h = hero ? a.army.heroes[hero] : undefined;
   const towers = [...a.buildings.values()].filter((b) => b.kind === 'tower' && b.built).map((b) => b.lvl);
@@ -146,7 +149,7 @@ export function colossusCap(a: CityAgg): number {
     towers,
     hero: h && h.stars > 0 ? hero : null,
     heroMul: h && h.stars > 0 ? heroMul(h.lvl, h.stars) : 1,
-    chiefMul: chiefDamageMul(a.army),
+    chiefMul: Math.max(chiefDamageMul(a.army, now), chiefDamageMul(a.army, a.social.col.at ?? now)),
   });
 }
 
@@ -172,6 +175,6 @@ export function allianceSync(a: CityAgg, now: number): AllianceSync {
     myHelps: c.myHelps,
     rallies: { today: day.n, limit: left === null ? null : pacing(a).titanRalliesPerDay },
     joinedOnce: s.joinedOnce,
-    colossus: { n: s.col.n, at: s.col.at, best: s.col.best, cap: colossusCap(a) },
+    colossus: { n: s.col.n, at: s.col.at, best: s.col.best, cap: colossusCap(a, now) },
   };
 }

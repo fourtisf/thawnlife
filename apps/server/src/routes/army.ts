@@ -7,11 +7,13 @@
 import { randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { ARMY } from '@thawline/content';
 import {
   applyArmyIntent,
   armyIntentPath,
   ARMY_IDEMPOTENT,
   ARMY_INTENT_TYPES,
+  BOOST_IDS,
   expeditionBattle,
   GEAR_SLOTS,
   HERO_IDS,
@@ -58,6 +60,8 @@ const BODIES: Record<ArmyIntentType, z.ZodTypeAny> = {
   'pets.skill': z.object({ id: Pet }),
   'skins.buy': z.object({ id: Skin }),
   'skins.wear': z.object({ id: Skin }),
+  'boosts.buy': z.object({ id: enumOf(BOOST_IDS), n: z.number().int().min(1).max(ARMY.boosts.maxBuy) }),
+  'boosts.use': z.object({ id: enumOf(BOOST_IDS) }),
 };
 
 /** Seeded draws must be replayable from the audit log, and a retry must not draw again. */

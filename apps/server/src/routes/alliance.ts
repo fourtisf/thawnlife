@@ -230,7 +230,7 @@ export async function allianceRoutes(app: FastifyInstance, ctx: AppContext): Pro
           b.n,
           b.dmg,
           now,
-          colossusCap(a),
+          colossusCap(a, now),
           P,
           bannerHero(now, P.bannerRotationSec),
         );

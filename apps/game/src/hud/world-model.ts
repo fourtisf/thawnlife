@@ -585,7 +585,7 @@ export function defaultHero(c: City, last: string | null): HeroId | null {
 
 /** Power of the march as picked, with the hero's and sets' bonuses (prototype dialog `mPow`). */
 export function marchPower(c: City, tr: Troops, hero: HeroId | null): number {
-  const b = worldBonus({ ironLv: c.allyTech().iron }, c.army, c.world, hero);
+  const b = worldBonus({ ironLv: c.allyTech().iron, now: c.now() }, c.army, c.world, hero);
   return Math.round((armyPower(tr) * (b.atk + b.hp)) / 2);
 }
 

@@ -70,7 +70,9 @@ import { openEvents, showColossusResult } from './screens/events';
 import { openFest, openHall, openWheel } from './screens/live';
 import { openDaily, type DailyTab } from './screens/daily';
 import { openPass } from './screens/pass';
-import { openFirstBuy, openOffer, openShop, openVip } from './screens/shop';
+import { openFirstBuy, openOffer, openShop, openVip, type ShopTab } from './screens/shop';
+import { boostIcon } from './screens/items';
+import { runningBoostViews } from './boost-model';
 import { liveDots, passTierOf } from './shop-model';
 import { openFishing } from './screens/fishing';
 import { openMail } from './screens/mail';
@@ -414,8 +416,8 @@ export class Hud implements ScreenHost {
   openRank(): void {
     if (this.started) openRank(this);
   }
-  openShop(): void {
-    if (this.started) openShop(this);
+  openShop(tab?: ShopTab): void {
+    if (this.started) openShop(this, tab);
   }
   openVip(): void {
     if (this.started) openVip(this);
@@ -646,6 +648,7 @@ export class Hud implements ScreenHost {
     this.text('fLv', String(c.furnace.lvl));
     this.text('fLv2', String(c.furnace.lvl));
     this.text('btnVip', t('hud.chief.vip', { lvl: c.vipLv() }));
+    this.paintBoosts();
     const storm = c.bliz.state === 'storm';
     const temp = temperature(c);
     this.text('tempV', `${temp > 0 ? '+' : ''}${temp}°C`);
@@ -852,7 +855,7 @@ export class Hud implements ScreenHost {
     on('skOver', () => this.skill('over'));
     on('skUlt', () => this.skill('ult'));
     on('btnShop', () => this.openShop());
-    on('gemPlus', () => this.openShop());
+    on('gemPlus', () => this.openShop('topup'));
     on('btnGift', () => this.openDaily());
     on('btnHeroes', () => this.openHeroes());
     on('btnEvents', () => this.openEvents());
@@ -860,12 +863,13 @@ export class Hud implements ScreenHost {
     on('btnBattle', () => this.openBattle());
     on('btnAlly', () => this.openAlliance());
     on('btnVip', () => this.openVip());
+    on('bstBadges', () => this.openShop('items'));
     on('btnWorld', () => this.toggleMap());
     on('btnTroops', () => this.openCamp());
     on('btnMail', () => this.openMail());
     on('btnFirst', () => this.openFirstBuy());
     this.root.querySelector<HTMLElement>('.chief')?.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('#btnVip')) return;
+      if ((e.target as HTMLElement).closest('#btnVip, #bstBadges')) return;
       this.openProfile();
     });
     this.$('trow')?.addEventListener('click', (e) => {
@@ -886,6 +890,22 @@ export class Hud implements ScreenHost {
   }
 
   /** The Chief's outfit: HUD avatar and the Chief in the city. */
+  /** Running combat boosts (M10) as badges beside VIP; the title lists each with its time left. */
+  private paintBoosts(): void {
+    const el = this.$('bstBadges');
+    if (!el) return;
+    const run = runningBoostViews(this.city.army, this.city.now());
+    const key = run.map((b) => b.kind + b.short).join(',');
+    el.classList.toggle('hide', run.length === 0);
+    el.title = run.map((b) => b.line).join('\n');
+    if (key === this.shownBoosts) return;
+    this.shownBoosts = key;
+    el.innerHTML = run
+      .map((b) => `<i class="bstb b-${b.kind}">${boostIcon(b.kind)}<b>${b.short}</b></i>`)
+      .join('');
+  }
+  private shownBoosts = '';
+
   private paintSkin(): void {
     const skin = this.city.army.skin;
     this.shownSkin = skin;

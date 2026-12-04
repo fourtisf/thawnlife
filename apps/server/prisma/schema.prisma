@@ -230,6 +230,9 @@ model Army {
   warcry       Boolean  @default(false)
   firstRecruit Boolean  @default(false)
   ultCdUntil   DateTime @default(now())
+  /// Combat boost items held and the boosts running (M10).
+  items        Json     @default("{}")
+  boosts       Json     @default("{}")
   player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 }
 

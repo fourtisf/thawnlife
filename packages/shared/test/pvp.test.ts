@@ -255,7 +255,7 @@ describe('prototype rivals (local play) match the prototype', () => {
         POW,
         t,
         A.troops,
-        armyBonus(A, null),
+        armyBonus(A, null, T0),
         towers,
         { w: 5000, c: 3000, m: 2000 },
         null,

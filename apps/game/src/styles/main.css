@@ -5880,3 +5880,149 @@ input[type='range']::-moz-range-thumb {
 .skc small {
   text-align: center;
 }
+
+/* Combat boosts: the shop's ITEMS tab and the HUD badges (M10) */
+.bst-run {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.bst-run .note {
+  margin-top: 0;
+}
+.bst-run-i {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font:
+    700 12.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.bst-run-i svg,
+.bst-ic svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.bst-list {
+  margin-top: 14px;
+}
+.bst-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+}
+.bst-card h4 {
+  margin: 0;
+  font:
+    800 14px Inter,
+    system-ui,
+    sans-serif;
+}
+.bst-card p {
+  margin: 3px 0 2px;
+  color: #ffe0c4;
+  font:
+    600 12px Inter,
+    system-ui,
+    sans-serif;
+}
+.bst-card small {
+  color: var(--muted);
+  font:
+    600 11px Inter,
+    system-ui,
+    sans-serif;
+}
+.bst-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.bst-ic svg {
+  width: 24px;
+  height: 24px;
+}
+.bst-card.b-atk .bst-ic,
+.bst-run-i.b-atk,
+.bstb.b-atk {
+  color: #ffb27a;
+}
+.bst-card.b-atk .bst-ic {
+  background: rgba(255, 120, 60, 0.18);
+}
+.bst-card.b-hp .bst-ic,
+.bst-run-i.b-hp,
+.bstb.b-hp {
+  color: #8fd8ff;
+}
+.bst-card.b-hp .bst-ic {
+  background: rgba(90, 180, 255, 0.18);
+}
+.bst-card.b-chief .bst-ic,
+.bst-run-i.b-chief,
+.bstb.b-chief {
+  color: #ffd76a;
+}
+.bst-card.b-chief .bst-ic {
+  background: rgba(255, 200, 80, 0.18);
+}
+.bst-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  flex: none;
+}
+.bst-badges {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.bst-badges.hide {
+  display: none;
+}
+.bstb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px 1px 3px;
+  border-radius: 8px;
+  font-style: normal;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid currentColor;
+  box-shadow: 0 0 8px rgba(255, 170, 90, 0.25);
+}
+.bstb svg {
+  width: 11px;
+  height: 11px;
+}
+.bstb b {
+  font:
+    900 9px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+}
+.bst-card > .grow {
+  flex: 1;
+  min-width: 0;
+}

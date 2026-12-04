@@ -469,6 +469,8 @@ function armyFromRows(
     A.afkAt = r.afkAt.getTime();
     A.warcry = r.warcry;
     A.firstRecruit = r.firstRecruit;
+    A.items = j(r.items, {});
+    A.boosts = j(r.boosts, {});
   }
   for (const h of p.heroes)
     if (isHeroId(h.heroId)) A.heroes[h.heroId] = { lvl: h.lvl, stars: h.stars, shards: h.shards };
@@ -492,6 +494,8 @@ async function saveArmy(tx: Tx, a: CityAgg): Promise<void> {
     pets: json(A.pets),
     skins: json(A.skins),
     skin: A.skin,
+    items: json(A.items),
+    boosts: json(A.boosts),
     xpBase: nul(A.xpBase),
     counts: json(A.counts),
     stage: A.stage,

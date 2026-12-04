@@ -317,7 +317,7 @@ describe('army sim effects', () => {
     expect(port.act({ t: 'skins.buy', id: 'blizzard' })).not.toBeNull();
     expect(c.gems).toBe(120);
     expect(c.army.skin).toBe('blizzard');
-    expect(armyBonus(c.army, null).atk).toBeCloseTo(1 + 0.08 + 0.02, 12);
+    expect(armyBonus(c.army, null, c.now()).atk).toBeCloseTo(1 + 0.08 + 0.02, 12);
   });
 
   it('a duplicate hero from the pod becomes shards', () => {

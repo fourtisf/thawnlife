@@ -372,8 +372,17 @@ export const speedOf = (ctx: Pick<WorldCtx, 'roadsLv'>, A: ArmyData, D: WorldDat
   });
 
 /** Troop bonuses for a world battle, artifact sets included (prototype `armyBon`). */
-export const worldBonus = (ctx: Pick<WorldCtx, 'ironLv'>, A: ArmyData, D: WorldData, hero: HeroId | null) =>
-  armyBonus(A, hero, { fauna: setDone(D.arts, 'fauna'), star: setDone(D.arts, 'star'), ironLv: ctx.ironLv });
+export const worldBonus = (
+  ctx: Pick<WorldCtx, 'ironLv' | 'now'>,
+  A: ArmyData,
+  D: WorldData,
+  hero: HeroId | null,
+) =>
+  armyBonus(A, hero, ctx.now, {
+    fauna: setDone(D.arts, 'fauna'),
+    star: setDone(D.arts, 'star'),
+    ironLv: ctx.ironLv,
+  });
 
 export const slotsOf = (ctx: Pick<WorldCtx, 'vip'>): number => marchSlots(ctx.vip);
 
@@ -711,7 +720,7 @@ export function sendRaidMarch(
 
 /** The attacker's bonus for a raid, sent with it (the server fights it later in the defender's city). */
 export const raidBonus = (
-  ctx: Pick<WorldCtx, 'ironLv'>,
+  ctx: Pick<WorldCtx, 'ironLv' | 'now'>,
   A: ArmyData,
   D: WorldData,
   hero: HeroId | null,

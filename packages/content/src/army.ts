@@ -6,6 +6,20 @@
  */
 import type { HeroId, PetId, SkinId, SkinRarity } from './schema';
 
+/** Combat boost items (M10). */
+export type BoostId = 'horn' | 'banner' | 'ward' | 'bulwark' | 'fury';
+/** What a boost raises: troop attack, troop health, or the Chief's own hits in the city. */
+export type BoostKind = 'atk' | 'hp' | 'chief';
+export interface BoostDef {
+  kind: BoostKind;
+  /** Bonus as a fraction (+0.25 = +25%). */
+  v: number;
+  /** Seconds it lasts. */
+  sec: number;
+  /** Gem price of one item. */
+  gems: number;
+}
+
 export const ARMY = {
   heroes: {
     /** Order of the roster (prototype `Object.keys(HEROES)`). Random picks index into it. */
@@ -122,6 +136,26 @@ export const ARMY = {
     chiefDmg: { hunter: 0.15, solstice: 0.25, phoenix: 0.3 } as Partial<Record<SkinId, number>>,
     /** Wardrobe: every outfit owned adds troop attack and health, worn or not (M10). */
     collection: { common: 0, rare: 0.01, epic: 0.02, legendary: 0.03 } as Record<SkinRarity, number>,
+  },
+  /**
+   * Combat boosts (M10): items bought with gems or in top-up packs, used for a timed bonus. One boost
+   * per kind runs at a time: the same item adds its time (up to `maxSec`), a stronger one replaces a
+   * weaker one, and a weaker one waits.
+   */
+  boosts: {
+    items: {
+      horn: { kind: 'atk', v: 0.1, sec: 3600, gems: 150 },
+      banner: { kind: 'atk', v: 0.25, sec: 4 * 3600, gems: 600 },
+      ward: { kind: 'hp', v: 0.1, sec: 3600, gems: 150 },
+      bulwark: { kind: 'hp', v: 0.25, sec: 4 * 3600, gems: 600 },
+      fury: { kind: 'chief', v: 0.5, sec: 1800, gems: 120 },
+    } as Record<BoostId, BoostDef>,
+    /** The shop's order. */
+    order: ['horn', 'banner', 'ward', 'bulwark', 'fury'] as BoostId[],
+    maxSec: 24 * 3600,
+    /** Most of one item held, and most bought at once. */
+    maxHeld: 99,
+    maxBuy: 10,
   },
   /** Chief power (prototype `power`). */
   power: {

@@ -202,7 +202,7 @@ describe('Titan rally', () => {
       P.updMarches();
 
       const A = newArmy(T0);
-      const bonus = armyBonus(A, null);
+      const bonus = armyBonus(A, null, T0);
       expect(bonus).toEqual(P.armyBon(null));
       const b = rallyBattle([tr, allies], bonus, { lv: 1, hp: hp || titanMaxHp(1) }, pm.ta);
       const { acoin, ...rest } = b.result.reward;
@@ -317,7 +317,12 @@ describe('Titan rally', () => {
     expect(m.st).toBe('out');
 
     const allies = makeArmy(Math.round(P.powT(starterTroops()) * 2.1), { shield: 1, lance: 1, bow: 1 }, 2);
-    const b = rallyBattle([starterTroops(), allies], armyBonus(r.A, null), { lv: 1, hp: titanMaxHp(1) }, ta);
+    const b = rallyBattle(
+      [starterTroops(), allies],
+      armyBonus(r.A, null, ta),
+      { lv: 1, hp: titanMaxHp(1) },
+      ta,
+    );
     view = { id: 'R1', status: 'done', result: b.result };
     const out = settleAt(r, ta + 50);
     expect(out.reports).toHaveLength(1);

@@ -7,6 +7,7 @@
 import { ARMY, GAME_DATA, type Pacing } from '@thawline/content';
 import type { Rng } from '../rng';
 import {
+  activeBoosts,
   addTroops,
   afkLoot,
   batchMax,
@@ -47,7 +48,10 @@ import {
   woundedShare,
   xpNeed,
   XP_SOURCES,
+  type ActiveBoost,
   type Bonus,
+  type BoostId,
+  type BoostKind,
   type Cost3,
   type Gear,
   type GearSlotId,
@@ -124,6 +128,9 @@ export interface ArmyData {
   skin: SkinId;
   /** Counters for tasks and achievements. */
   counts: { recruits: number; trained: number; healed: number; expWins: number };
+  /** Combat boost items held and the boosts running (M10). */
+  items: Partial<Record<BoostId, number>>;
+  boosts: Partial<Record<BoostKind, ActiveBoost>>;
 }
 
 /** The currencies army actions spend and grant. Server and client adapt their own storage to it. */
@@ -178,6 +185,8 @@ export function newArmy(now: number): ArmyData {
     skins: [ARMY.skins.default],
     skin: ARMY.skins.default,
     counts: { recruits: 0, trained: 0, healed: 0, expWins: 0 },
+    items: {},
+    boosts: {},
   };
 }
 
@@ -588,6 +597,8 @@ export const petLv = (A: ArmyData, id: PetId): number => A.pets[id]?.lv ?? 0;
 export function armyBonus(
   A: ArmyData,
   hero: HeroId | null,
+  /** The fight's moment: the combat boosts running then count (M10). */
+  now: number,
   extra: { fauna?: boolean; star?: boolean; ironLv?: number } = {},
 ): Bonus {
   const h =
@@ -595,6 +606,7 @@ export function armyBonus(
       ? leaderBonus(hero, A.heroes[hero]!.lvl, A.heroes[hero]!.stars)
       : { atk: 0, hp: 0 };
   const sk = skinBonus(A.skin, A.skins);
+  const bo = activeBoosts(A, now);
   return {
     atk:
       1 +
@@ -602,16 +614,19 @@ export function armyBonus(
       petBonus('hound', petLv(A, 'hound')) +
       h.atk +
       sk.atk +
+      bo.atk +
       (A.warcry ? ARMY.battle.warcryAtk : 0) +
       (extra.fauna ? 0.05 : 0) +
       0.03 * (extra.ironLv ?? 0),
-    hp: 1 + gearStat(A.gear, 'hp') + gearStat(A.gear, 'def') + h.hp + sk.hp + (extra.star ? 0.05 : 0),
+    hp: 1 + gearStat(A.gear, 'hp') + gearStat(A.gear, 'def') + h.hp + sk.hp + bo.hp + (extra.star ? 0.05 : 0),
   };
 }
 
-/** The Chief's own hits in the city (torch, Flare, hero skill): the outfit worn (M10). */
-export const chiefDamageMul = (A: Pick<ArmyData, 'skin' | 'skins'>): number =>
-  1 + skinBonus(A.skin, A.skins).chief;
+/** The Chief's own hits in the city (torch, Flare, hero skill): the outfit worn and Chief's Fury (M10). */
+export const chiefDamageMul = (
+  A: Pick<ArmyData, 'skin' | 'skins'> & Partial<Pick<ArmyData, 'boosts'>>,
+  now: number,
+): number => 1 + skinBonus(A.skin, A.skins).chief + activeBoosts(A, now).chief;
 
 export interface PowerInputs {
   furnaceLvl: number;

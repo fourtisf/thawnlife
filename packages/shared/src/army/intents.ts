@@ -3,7 +3,8 @@
  * server and local mode both run. Recruiting and expedition battles use RNG and have their own
  * routes (`/heroes/recruit`, `/expedition/battle`).
  */
-import type { GearSlotId, HeroId, PetId, SkinId, TroopType } from './rules';
+import { buyBoost, useBoost } from './boosts';
+import type { BoostId, GearSlotId, HeroId, PetId, SkinId, TroopType } from './rules';
 import {
   adoptPet,
   buySkin,
@@ -36,7 +37,9 @@ export type ArmyIntent =
   | { t: 'pets.adopt'; id: PetId }
   | { t: 'pets.skill'; id: PetId }
   | { t: 'skins.buy'; id: SkinId }
-  | { t: 'skins.wear'; id: SkinId };
+  | { t: 'skins.wear'; id: SkinId }
+  | { t: 'boosts.buy'; id: BoostId; n: number }
+  | { t: 'boosts.use'; id: BoostId };
 
 export type ArmyIntentType = ArmyIntent['t'];
 
@@ -54,6 +57,8 @@ export const ARMY_INTENT_TYPES: readonly ArmyIntentType[] = [
   'pets.skill',
   'skins.buy',
   'skins.wear',
+  'boosts.buy',
+  'boosts.use',
 ];
 
 /** `heroes.levelup` → `/heroes/levelup`. */
@@ -72,6 +77,8 @@ export const ARMY_IDEMPOTENT: ReadonlySet<ArmyIntentType> = new Set([
   'pets.skill',
   'skins.buy',
   'afk.collect',
+  'boosts.buy',
+  'boosts.use',
 ]);
 
 /** Apply one intent. Throws `ArmyError` when it is not allowed. */
@@ -108,5 +115,9 @@ export function applyArmyIntent(ctx: ArmyCtx, A: ArmyData, W: Wallet, i: ArmyInt
     case 'skins.wear':
       wearSkin(A, i.id);
       return { id: i.id };
+    case 'boosts.buy':
+      return { id: i.id, held: buyBoost(A, W, i.id, i.n) };
+    case 'boosts.use':
+      return useBoost(A, i.id, ctx.now);
   }
 }

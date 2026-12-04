@@ -13,6 +13,69 @@ All commands below run on the VPS. Replace `thawline.example` with the real doma
 
 ---
 
+## 0. One command (`infra/scripts/deploy-vps.sh`)
+
+`deploy-vps.sh` does §2–§5 and §6 in one go, and it is safe on a VPS that already hosts other sites.
+With it, the game is served at the domain itself rather than at `play.`:
+
+| Host               | Serves                                     |
+| ------------------ | ------------------------------------------ |
+| `<domain>`, `www.` | the web build at `/`, the legal pages      |
+| `api.<domain>`     | the API (REST + `/ws`)                     |
+| `admin.<domain>`   | the dashboard (basic auth + its own login) |
+
+DNS first: an A record for `@`, `api` and `admin` (and `www` as an A or a CNAME to `@`) with the
+VPS's IP. Then, as root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/fourtisf/thawnlife/HEAD/infra/scripts/deploy-vps.sh -o deploy-thawline.sh
+```
+
+```bash
+DOMAIN=thawline.example LE_EMAIL=you@example.com bash deploy-thawline.sh
+```
+
+What it does, and what it leaves alone:
+
+- It installs only the packages that are missing (git, Nginx, certbot, PostgreSQL, Redis). It
+  never upgrades or removes anything.
+- It uses the system Node when it is 22 or newer. Otherwise it puts Node 22 in
+  `/opt/thawline-node` and leaves the system Node alone. pnpm and PM2 are installed in the
+  `deploy` user's home.
+- It runs the API, the worker and the dashboard as `deploy`, under that user's own PM2 (systemd
+  unit `pm2-thawline`). Another PM2 on the server is not touched.
+- It picks free ports for the API and the dashboard: 4000 and 3000 when free, the next free ones
+  otherwise. The ports are kept in `.env` as `API_PORT` / `ADMIN_PORT`, and
+  `infra/ecosystem.config.cjs` reads them.
+- On the first run it creates:
+  - the `thawline` database role and database (a random password);
+  - `.env` with fresh JWT and admin secrets, Redis db 7, and the URLs and CORS origins for the
+    domain;
+  - a dashboard login, `ops` with a random password, saved in `/root/thawline-admin.txt` (the
+    same password for the basic auth and the dashboard).
+- It adds `thawline-site.conf`, `thawline-api.conf` and `thawline-admin.conf` (from
+  `infra/nginx/`). Every map and upstream name in them is prefixed `thawline_`. If `nginx -t` fails
+  with them, it removes them again, so the other sites keep working.
+- It asks Let's Encrypt for the hosts that already point at the server, and warns about the
+  others.
+- It adds the nightly backup and PM2 log rotation (§5.7, §5.9).
+
+Run the same command again to update: it pulls, then builds, migrates and reloads (no downtime). It
+keeps `.env` and the Nginx files certbot edited. After filling `LEGAL_*` in `.env` (§5.8), run it
+again to publish the privacy and terms pages. To check on the processes and read their logs:
+
+```bash
+thawline-pm2 status
+```
+
+```bash
+thawline-pm2 logs --lines 100
+```
+
+The build needs about 2 GB of free memory: on a smaller VPS, add swap first.
+
+---
+
 ## 1. DNS
 
 At your DNS provider, create **A records** pointing to the VPS IP for `play`, `api` and `admin`

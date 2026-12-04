@@ -66,3 +66,12 @@ from a file with "install unknown apps" allowed). It carries the store's app id:
 before installing a store build. The same test shop runs in a browser with `?testshop`
 (local play only). The script leaves the test web build in the Android project: run `cap:sync`
 again before a store build.
+
+The same test build for a PC or laptop is one HTML file that opens from disk (double-click, no
+server, no install; Chrome or Edge), with the code, styles, fonts and icon inside it. The save
+stays in that browser. Keys: WASD or arrows to walk, Space / 1–3 skills, E act, B build, P shop,
+M map, Esc close.
+
+```bash
+pnpm --filter @thawline/game pc:test     # build/thawline-test-<version>.html
+```

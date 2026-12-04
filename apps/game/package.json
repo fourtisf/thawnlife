@@ -16,6 +16,7 @@
     "cap:android": "vite build && cap sync android && cap open android",
     "cap:ios": "vite build && cap sync ios && cap open ios",
     "apk:test": "bash scripts/build-test-apk.sh",
+    "pc:test": "node scripts/build-test-pc.mjs",
     "cap:assets": "node scripts/resources.mjs",
     "perf": "node scripts/perf.mjs",
     "screenshots": "node scripts/screenshots.mjs"

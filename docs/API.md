@@ -203,7 +203,7 @@ starts then.
 | POST   | `/pets/feed`         | `{ id }`                                              | `{ id, lv }`. Costs pet food.                                                                                                                                  |
 | POST   | `/pets/adopt`        | `{ id }` + `Idempotency-Key`                          | `{ id }`. Gem price from content. The Frost Owl is not for sale: it arrives at Chief Lv.5.                                                                     |
 | POST   | `/pets/skill`        | `{ id }` + `Idempotency-Key`                          | `{ id, reward?, tailwind?, warcry? }`. Fox: Forage (wood and coal). Hound: Warcry for the next world battle. Owl: Tailwind (marches arrive in M4).             |
-| POST   | `/skins/buy`         | `{ id }` + `Idempotency-Key`                          | `{ id }`. Wears the skin. Gift-only skins (Ember Lord) answer `skin_gift_only`.                                                                                |
+| POST   | `/skins/buy`         | `{ id }` + `Idempotency-Key`                          | `{ id }`. Wears the skin. Gift-only skins (Ember Lord) answer `skin_gift_only`; legendary skins (bundles, M10) `skin_bundle_only`.                             |
 | POST   | `/skins/wear`        | `{ id }`                                              | `{ id }`. Pine adds the gathering bonus to harvest reports.                                                                                                    |
 | POST   | `/build/speedup`     | `{ slot: 'train'\|'heal', kind }` + `Idempotency-Key` | `{ ok }`. Same kinds and gem price as buildings. The queue then finishes in the same request when it reaches zero.                                             |
 | POST   | `/city/skill`        | `{ id: 'ult' }`                                       | `{ id, hero, until }`. The leader's ultimate (18 s cooldown): Oren refuels the furnace, Dax takes 60 s off every build and research, Lyra cures the sick.      |
@@ -629,7 +629,7 @@ Codes by area:
   `not_enough_tomes`, `not_enough_shards`, `bad_team`, `no_team`, `no_energy`, `camp_required`,
   `tier_locked`, `train_busy`, `heal_busy`, `nothing_to_heal`, `nothing_to_collect`, `gear_max`,
   `not_enough_alloy`, `not_enough_pet_food`, `pet_locked`, `pet_owned`, `pet_not_owned`,
-  `pet_max_level`, `skin_owned`, `skin_not_owned`, `skin_gift_only`; `idempotency_required` (400).
+  `pet_max_level`, `skin_owned`, `skin_not_owned`, `skin_gift_only`, `skin_bundle_only`; `idempotency_required` (400).
 - **World (409):** see [World map](#world-map-m4).
 - **Alliance (409):** see [Alliance](#alliance-m5).
 - **PvP (409):** see [PvP and rankings](#pvp-and-rankings-m6).

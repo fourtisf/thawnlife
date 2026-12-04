@@ -2784,7 +2784,8 @@
    "a2": "#2f6688",
    "scarf": "#ff7a3a",
    "bonus": "Default outfit",
-   "price": 0
+   "price": 0,
+   "rarity": "common"
   },
   "pine": {
    "name": "Pine Ranger",
@@ -2798,7 +2799,8 @@
    "a2": "#3d6638",
    "scarf": "#e8c15a",
    "bonus": "+3% chop & mine speed",
-   "price": 480
+   "price": 480,
+   "rarity": "rare"
   },
   "aurora": {
    "name": "Aurora Seer",
@@ -2812,7 +2814,8 @@
    "a2": "#55409e",
    "scarf": "#5ff2d6",
    "bonus": "+5% march speed",
-   "price": 880
+   "price": 880,
+   "rarity": "rare"
   },
   "ember": {
    "name": "Ember Lord",
@@ -2827,7 +2830,130 @@
    "scarf": "#ffd27a",
    "bonus": "+5% troop attack",
    "price": 0,
-   "first": true
+   "first": true,
+   "rarity": "epic"
+  },
+  "glacier": {
+   "name": "Glacier Guard",
+   "coat": [
+    "#3e6a84",
+    "#6fa3c0",
+    "#a9d4e8"
+   ],
+   "hood": "#5a8fac",
+   "a1": "#4a7a96",
+   "a2": "#6fa3c0",
+   "scarf": "#e8f6ff",
+   "bonus": "+5% troop health",
+   "price": 680,
+   "rarity": "rare"
+  },
+  "hunter": {
+   "name": "Wolfpelt Hunter",
+   "coat": [
+    "#3b3229",
+    "#5e5044",
+    "#857262"
+   ],
+   "hood": "#6b6158",
+   "a1": "#463b31",
+   "a2": "#5e5044",
+   "scarf": "#c9b79c",
+   "bonus": "+15% Chief damage",
+   "price": 780,
+   "rarity": "rare"
+  },
+  "raven": {
+   "name": "Night Raven",
+   "coat": [
+    "#15151f",
+    "#262636",
+    "#3c3c55"
+   ],
+   "hood": "#1e1e2c",
+   "a1": "#1a1a26",
+   "a2": "#262636",
+   "scarf": "#b33a5a",
+   "bonus": "+4% troop attack & health",
+   "price": 980,
+   "rarity": "rare"
+  },
+  "blizzard": {
+   "name": "Blizzard Warlord",
+   "coat": [
+    "#2c3640",
+    "#4b5a68",
+    "#7a8b9a"
+   ],
+   "hood": "#e6eef4",
+   "a1": "#36424e",
+   "a2": "#4b5a68",
+   "scarf": "#5fc8ff",
+   "bonus": "+8% troop attack",
+   "price": 1880,
+   "rarity": "epic"
+  },
+  "bastion": {
+   "name": "Iron Bastion",
+   "coat": [
+    "#2a2a2e",
+    "#45454c",
+    "#66666f"
+   ],
+   "hood": "#8a6a3a",
+   "a1": "#333338",
+   "a2": "#45454c",
+   "scarf": "#d9a441",
+   "bonus": "+8% troop health, +3% troop attack",
+   "price": 1880,
+   "rarity": "epic"
+  },
+  "solstice": {
+   "name": "Solstice Blade",
+   "coat": [
+    "#6a5420",
+    "#a8862f",
+    "#e0c060"
+   ],
+   "hood": "#f2ead2",
+   "a1": "#7a6226",
+   "a2": "#a8862f",
+   "scarf": "#ff6a3a",
+   "bonus": "+25% Chief damage, +4% troop attack",
+   "price": 2280,
+   "rarity": "epic"
+  },
+  "phoenix": {
+   "name": "Phoenix of the Thaw",
+   "coat": [
+    "#7a1010",
+    "#c0301a",
+    "#ff7a2a"
+   ],
+   "hood": "#ffb43a",
+   "a1": "#8a1a12",
+   "a2": "#c0301a",
+   "scarf": "#fff0a0",
+   "bonus": "+12% troop attack, +30% Chief damage",
+   "price": 0,
+   "rarity": "legendary",
+   "aura": "#ff8a3a"
+  },
+  "winterking": {
+   "name": "Winter King",
+   "coat": [
+    "#0f2348",
+    "#1f3f7a",
+    "#3a66b8"
+   ],
+   "hood": "#dfe9f7",
+   "a1": "#16306a",
+   "a2": "#1f3f7a",
+   "scarf": "#9fe6ff",
+   "bonus": "+10% troop attack & health",
+   "price": 0,
+   "rarity": "legendary",
+   "aura": "#8fdcff"
   }
  },
  "achievements": [

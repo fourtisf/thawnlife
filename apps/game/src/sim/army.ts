@@ -6,6 +6,7 @@
 import { CITY, dataText, t as tr } from '@thawline/content';
 import {
   addChiefXp,
+  chiefDamageMul,
   cityXp,
   formula,
   freeFinishSec,
@@ -92,6 +93,9 @@ export function leaderMul(c: City): number {
   const h = id ? c.army.heroes[id] : undefined;
   return h && h.stars > 0 ? heroMul(h.lvl, h.stars) : 1;
 }
+
+/** The Chief's own hits in the city (torch, Flare, hero skill): the outfit worn (M10). */
+export const chiefMul = (c: City): number => chiefDamageMul(c.army);
 
 /** Sum of built building levels, furnace included (prototype `bLvls`). */
 export const buildingLevels = (c: City): number =>

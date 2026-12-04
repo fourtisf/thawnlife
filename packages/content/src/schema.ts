@@ -104,6 +104,10 @@ const SkinDef = z.object({
   bonus: z.string(),
   price: z.number(),
   first: z.boolean().optional(),
+  /** Rarity tier (M10): sets the collection bonus and the card's frame. */
+  rarity: z.enum(['common', 'rare', 'epic', 'legendary']),
+  /** Legendary outfits glow in this colour. */
+  aura: z.string().optional(),
 });
 
 const PetDef = z.object({
@@ -271,7 +275,20 @@ export const GameDataSchema = z
     }),
     pets: z.object({ fox: PetDef, owl: PetDef, hound: PetDef }),
     petRules: z.string(),
-    skins: z.object({ frost: SkinDef, pine: SkinDef, aurora: SkinDef, ember: SkinDef }),
+    skins: z.object({
+      frost: SkinDef,
+      pine: SkinDef,
+      aurora: SkinDef,
+      ember: SkinDef,
+      glacier: SkinDef,
+      hunter: SkinDef,
+      raven: SkinDef,
+      blizzard: SkinDef,
+      bastion: SkinDef,
+      solstice: SkinDef,
+      phoenix: SkinDef,
+      winterking: SkinDef,
+    }),
     achievements: z.array(
       z.object({
         id: z.string(),
@@ -394,6 +411,7 @@ export type TroopTypeId = z.infer<typeof TroopType>;
 export type GearSlotId = z.infer<typeof GearSlot>;
 export type PetId = keyof GameData['pets'];
 export type SkinId = keyof GameData['skins'];
+export type SkinRarity = GameData['skins'][SkinId]['rarity'];
 export type ArtifactSetId = keyof GameData['artifacts'];
 export type BeastKind = keyof GameData['world']['beasts'];
 export type NodeKind = keyof GameData['world']['nodes'];

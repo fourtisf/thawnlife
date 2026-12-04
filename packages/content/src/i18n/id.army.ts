@@ -149,7 +149,16 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.pets.useSkill': 'PAKAI SKILL',
   'army.pets.adopt': 'ADOPSI',
 
-  'army.skins.sub': 'Pakaian mengubah tampilan Chief-mu di kota dan memberi sedikit bonus.',
+  'army.skins.sub':
+    'Pakaian mengubah tampilan Chief dan memperkuat pasukanmu. Setiap pakaian yang kamu miliki menambah bonus lemari, dipakai atau tidak.',
+  'army.skins.collection': 'Lemari {n} / {max}',
+  'army.skins.collectionBonus': '+{pct}% serangan & nyawa pasukan',
+  'army.skins.wardrobe': 'Lemari +{pct}%',
+  'army.skins.rarity.common': 'BIASA',
+  'army.skins.rarity.rare': 'LANGKA',
+  'army.skins.rarity.epic': 'EPIK',
+  'army.skins.rarity.legendary': 'LEGENDARIS',
+  'army.skins.bundle': 'PAKET TOP-UP',
   'army.skins.wearing': 'DIPAKAI',
   'army.skins.wear': 'PAKAI',
   'army.skins.firstTopUp': 'HADIAH TOP-UP 1',

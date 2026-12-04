@@ -59,6 +59,7 @@ export const idNet: { [K in keyof typeof enNet]: string } = {
   'net.error.skin_owned': 'Kamu sudah punya pakaian ini',
   'net.error.skin_not_owned': 'Beli pakaian ini dulu',
   'net.error.skin_gift_only': 'Didapat dari top-up pertamamu',
+  'net.error.skin_bundle_only': 'Didapat dari paket top-up-nya di toko',
   'net.error.idempotency_required': 'Silakan coba lagi',
   'net.error.march_slots_full': 'Semua slot barisan sedang dipakai',
   'net.error.already_there': 'Pasukanmu sudah menuju ke sana',

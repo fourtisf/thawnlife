@@ -363,6 +363,18 @@ describe('gear, pets, skins', () => {
     expect((await g.post('/skins/wear', { id: 'aurora' })).body.error).toBe('skin_not_owned');
     expect((await g.post('/skins/wear', { id: 'frost' })).body.state.army.skin).toBe('frost');
   });
+
+  it('M10 outfits: a new epic for gems, legendaries only in their bundle, the Colossus cap', async () => {
+    const g = await h.guest();
+    await h.db.player.update({ where: { id: g.playerId }, data: { gems: 3000 } });
+    const cap0 = (await g.get('/me/sync')).body.alliance.colossus.cap as number;
+    expect((await g.post('/skins/buy', { id: 'phoenix' }, key())).body.error).toBe('skin_bundle_only');
+    const b = await g.post('/skins/buy', { id: 'solstice' }, key());
+    expect(b.body.state.army).toMatchObject({ skin: 'solstice', skins: ['frost', 'solstice'] });
+    expect(b.body.state.player.gems).toBe(3000 - 2280);
+    // Solstice Blade: +25% Chief damage raises the Colossus cap
+    expect((await g.get('/me/sync')).body.alliance.colossus.cap).toBeGreaterThan(cap0);
+  });
 });
 
 describe('leader ultimate', () => {

@@ -6,6 +6,7 @@
  */
 import { ALLIANCE, ALLIANCE_TECH_IDS, type AllianceRank, type AllianceTechId } from '@thawline/content';
 import {
+  chiefDamageMul,
   colossusDamageCap,
   dayKey,
   heroMul,
@@ -134,7 +135,7 @@ export async function allyCounts(tx: Tx, a: CityAgg, now: number): Promise<AllyC
   return { gifts, helpable: Number(helpable[0]?.n ?? 0), myHelps };
 }
 
-/** The Colossus damage cap for this city: leader hero, torch and arrow research, watchtowers. */
+/** The Colossus damage cap for this city: leader hero, torch and arrow research, watchtowers, outfit. */
 export function colossusCap(a: CityAgg): number {
   const hero = a.army.leader;
   const h = hero ? a.army.heroes[hero] : undefined;
@@ -145,6 +146,7 @@ export function colossusCap(a: CityAgg): number {
     towers,
     hero: h && h.stars > 0 ? hero : null,
     heroMul: h && h.stars > 0 ? heroMul(h.lvl, h.stars) : 1,
+    chiefMul: chiefDamageMul(a.army),
   });
 }
 

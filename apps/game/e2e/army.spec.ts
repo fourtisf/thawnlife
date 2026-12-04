@@ -133,7 +133,8 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   await sheet(page).locator('[data-pt="pets"]').click();
   await expect(sheet(page).locator('.petc')).toHaveCount(3);
   await sheet(page).locator('[data-pt="skins"]').click();
-  await expect(sheet(page).locator('.skc')).toHaveCount(4);
+  await expect(sheet(page).locator('.skc')).toHaveCount(12);
+  await expect(sheet(page).locator('#skWard')).toContainText('Wardrobe 1 / 12');
   // the gift-only outfit points to the First Top-Up Gift (M7)
   await expect(sheet(page).locator('[data-fb]')).toHaveText('1ST TOP-UP GIFT');
   await sheet(page).locator('[data-fb]').click();
@@ -149,5 +150,13 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   await expect(sheet(page).locator('.skc.on')).toContainText('Pine');
   const skin = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.army.skin);
   expect(skin).toBe('pine');
+  // M10: an epic outfit for gems adds to the wardrobe; legendaries point to their bundle
+  await sheet(page).locator('[data-buysk="blizzard"]').click();
+  await expect(sheet(page).locator('.skc.on')).toContainText('Blizzard Warlord');
+  await expect(sheet(page).locator('#skWard')).toContainText('Wardrobe 3 / 12');
+  await expect(sheet(page).locator('#skWard')).toContainText('+3.0% troop attack & health');
+  await expect(sheet(page).locator('.skc.legendary')).toHaveCount(2);
+  await sheet(page).locator('[data-skshop="phoenix"]').click();
+  await expect(sheet(page).locator('#shopScreen')).toBeVisible();
   expect(errors).toEqual([]);
 });

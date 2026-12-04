@@ -19,6 +19,8 @@ export interface SkinPalette {
   a1: string;
   a2: string;
   scarf: string;
+  /** Legendary glow as "r,g,b" (M10); absent or null for the rest. */
+  aura?: string | null;
 }
 
 export type ResourceItem = 'wood' | 'coal';

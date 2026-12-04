@@ -34,7 +34,7 @@ import {
   type RallyWire,
   type TypeCounts,
 } from '@thawline/shared';
-import { leaderMul } from '../sim/army';
+import { chiefMul, leaderMul } from '../sim/army';
 import type { City } from '../sim/city';
 import { localColossusCap, type ColossusEnd } from '../sim/colossus';
 import { ApiError, newIdempotencyKey } from './api';
@@ -223,7 +223,7 @@ export class LocalAlliancePort implements AlliancePort {
         e.n,
         e.dmg,
         now,
-        localColossusCap(c, leaderMul(c)),
+        localColossusCap(c, leaderMul(c), chiefMul(c)),
         c.pacing,
         bannerHero(now, c.pacing.bannerRotationSec),
       );

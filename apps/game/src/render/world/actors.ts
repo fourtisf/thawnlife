@@ -788,7 +788,15 @@ export function drawChief(g: Surface, P: ChiefView, f: FrameInfo): void {
   g.beginPath();
   g.ellipse(0, 1, 13 * shw, 4.5 * shw, 0, 0, TAU);
   g.fill();
-  g.strokeStyle = 'rgba(255,170,90,0.6)';
+  if (SK.aura) {
+    // legendary outfits glow (M10)
+    const p = 0.5 + 0.5 * Math.sin(t * 3);
+    g.fillStyle = `rgba(${SK.aura},${0.16 + 0.12 * p})`;
+    g.beginPath();
+    g.ellipse(0, 1, 25 + 3 * p, 9.5 + p, 0, 0, TAU);
+    g.fill();
+  }
+  g.strokeStyle = SK.aura ? `rgba(${SK.aura},0.9)` : 'rgba(255,170,90,0.6)';
   g.lineWidth = 2;
   g.beginPath();
   g.ellipse(0, 1, 17, 6, 0, 0, TAU);

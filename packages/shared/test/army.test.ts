@@ -16,6 +16,8 @@ import {
   bannerHero,
   batchMax,
   buySkin,
+  chiefDamageMul,
+  colossusDamageCap,
   chiefPower,
   cityXp,
   collectAfk,
@@ -24,6 +26,10 @@ import {
   energyCap,
   expeditionBattle,
   feedPet,
+  skinBonus,
+  skinRarity,
+  SKIN_IDS,
+  wardrobeBonus,
   fight,
   GACHA_ODDS,
   gearCost,
@@ -647,6 +653,41 @@ describe('Chief, gear, pets and skins', () => {
     wearSkin(A, 'frost');
     expect(A.skin).toBe('frost');
     expect(code(() => wearSkin(A, 'aurora'))).toBe('skin_not_owned');
+  });
+
+  it('M10 outfits: rarities, bonuses of the outfit worn, the wardrobe and bundle-only legendaries', () => {
+    expect(SKIN_IDS).toHaveLength(Object.keys(GAME_DATA.skins).length);
+    expect(SKIN_IDS.map(skinRarity).filter((r) => r === 'legendary')).toEqual(['legendary', 'legendary']);
+    const A = newArmy(T0);
+    const W = wallet({ gems: 5000 });
+    const base = armyBonus(A, null);
+    expect(skinBonus(A.skin, A.skins)).toEqual({ atk: 0, hp: 0, chief: 0 });
+    // Blizzard Warlord: +8% attack worn, +2% wardrobe (epic)
+    buySkin(A, W, 'blizzard');
+    expect(W.gems).toBe(5000 - 1880);
+    expect(armyBonus(A, null).atk - base.atk).toBeCloseTo(0.1, 12);
+    expect(armyBonus(A, null).hp - base.hp).toBeCloseTo(0.02, 12);
+    // Wolfpelt Hunter worn: the Chief hits harder; the Warlord still counts in the wardrobe
+    buySkin(A, W, 'hunter');
+    expect(chiefDamageMul(A)).toBeCloseTo(1.15, 12);
+    expect(wardrobeBonus(A.skins)).toBeCloseTo(0.03, 12);
+    expect(armyBonus(A, null).atk - base.atk).toBeCloseTo(0.03, 12);
+    wearSkin(A, 'blizzard');
+    expect(chiefDamageMul(A)).toBe(1);
+    // legendaries come only with their top-up bundle
+    expect(code(() => buySkin(A, W, 'phoenix'))).toBe('skin_bundle_only');
+    expect(code(() => buySkin(A, W, 'winterking'))).toBe('skin_bundle_only');
+    // a full wardrobe: 5 rare, 4 epic, 2 legendary
+    expect(wardrobeBonus(SKIN_IDS)).toBeCloseTo(0.05 + 0.08 + 0.06, 12);
+    expect(skinBonus('phoenix', SKIN_IDS)).toEqual({ atk: 0.12 + 0.19, hp: 0.19, chief: 0.3 });
+    // an unknown id in an old save counts nothing
+    expect(wardrobeBonus(['frost', 'nope' as never, 'pine', 'pine'])).toBeCloseTo(0.01, 12);
+  });
+
+  it('the Colossus cap grows with the Chief damage of the outfit', () => {
+    const i = { torchLv: 3, arrowsLv: 2, towers: [], hero: null, heroMul: 1 };
+    expect(colossusDamageCap({ ...i, chiefMul: 1.3 })).toBeGreaterThan(colossusDamageCap(i) * 1.29);
+    expect(colossusDamageCap({ ...i, chiefMul: 1 })).toBe(colossusDamageCap(i));
   });
 
   it('adds up Chief power like the prototype power()', () => {

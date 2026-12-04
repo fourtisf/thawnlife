@@ -201,6 +201,27 @@ export function skinPortrait(cv: HTMLCanvasElement, id: string): void {
   bg.addColorStop(1, '#0e1a28');
   g.fillStyle = bg;
   g.fillRect(0, 0, 100, 100);
+  if (k.aura) {
+    // legendary outfits glow (M10)
+    const ag = g.createRadialGradient(50, 58, 6, 50, 58, 50);
+    ag.addColorStop(0, k.aura);
+    ag.addColorStop(0.45, `${k.aura}66`);
+    ag.addColorStop(1, `${k.aura}00`);
+    g.fillStyle = ag;
+    g.fillRect(0, 0, 100, 100);
+    g.fillStyle = '#fff6d8';
+    for (const [x, y, r] of [
+      [18, 26, 1.6],
+      [82, 20, 1.3],
+      [86, 62, 1.8],
+      [14, 70, 1.2],
+      [70, 10, 1],
+    ] as const) {
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+    }
+  }
   const cg = g.createLinearGradient(26, 0, 74, 0);
   cg.addColorStop(0, k.coat[0]);
   cg.addColorStop(0.55, k.coat[1]);

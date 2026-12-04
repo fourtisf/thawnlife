@@ -25,7 +25,7 @@ import {
   type BuildingKind,
   type Cost,
 } from '@thawline/shared';
-import { leaderMul } from './army';
+import { chiefMul, leaderMul } from './army';
 import type { City } from './city';
 import { isColossus, targets } from './colossus';
 import { applyResearch, hitEnemy, startFirst, updBuilds } from './systems';
@@ -278,7 +278,7 @@ export function useSkill(c: City, k: SkillId): boolean {
     c.fx.fx.embers(P.x, P.y - 30, 40, 300);
     for (const e of alive)
       if (D2(P.x, P.y, e.x, e.y) < (isColossus(e) ? F.radius + 80 : F.radius) ** 2) {
-        hitEnemy(c, e, F.dmg + c.res.torch, P.x, P.y);
+        hitEnemy(c, e, (F.dmg + c.res.torch) * chiefMul(c), P.x, P.y);
         e.stun = Math.max(e.stun, F.stun);
       }
     c.fx.sfx('flare');
@@ -304,7 +304,7 @@ export function useSkill(c: City, k: SkillId): boolean {
     const id = c.hero!;
     c.fx.sfx('ult');
     c.shake = Math.min(1, c.shake + 0.3);
-    const m = leaderMul(c);
+    const m = leaderMul(c) * chiefMul(c);
     // ultimates with an economic effect are applied by the server too (it checks the cooldown)
     if (id === 'oren' || id === 'dax' || id === 'lyra') c.onAction?.({ t: 'skill', id: 'ult' });
     if (id === 'bram') {

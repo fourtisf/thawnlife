@@ -145,7 +145,16 @@ export const enArmy = {
   'army.pets.useSkill': 'USE SKILL',
   'army.pets.adopt': 'ADOPT',
 
-  'army.skins.sub': 'Outfits change how your Chief looks in the city and add a small bonus.',
+  'army.skins.sub':
+    'Outfits change how your Chief looks and power up your troops. Every outfit you own adds to the wardrobe bonus, worn or not.',
+  'army.skins.collection': 'Wardrobe {n} / {max}',
+  'army.skins.collectionBonus': '+{pct}% troop attack & health',
+  'army.skins.wardrobe': 'Wardrobe +{pct}%',
+  'army.skins.rarity.common': 'COMMON',
+  'army.skins.rarity.rare': 'RARE',
+  'army.skins.rarity.epic': 'EPIC',
+  'army.skins.rarity.legendary': 'LEGENDARY',
+  'army.skins.bundle': 'TOP-UP BUNDLE',
   'army.skins.wearing': 'WEARING',
   'army.skins.wear': 'WEAR',
   'army.skins.firstTopUp': '1ST TOP-UP GIFT',

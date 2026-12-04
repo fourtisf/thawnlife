@@ -94,7 +94,7 @@ export const colossusLeft = (c: City): number =>
  * Local play: the most damage a fight can score with this city's torch, towers and leader (shared
  * `colossusDamageCap`, as the server computes it). Online the server sends its cap.
  */
-export function localColossusCap(c: City, heroMul: number): number {
+export function localColossusCap(c: City, heroMul: number, chiefMul = 1): number {
   return colossusDamageCap({
     torchLv: c.res.torch,
     arrowsLv: c.res.arrows,
@@ -104,6 +104,7 @@ export function localColossusCap(c: City, heroMul: number): number {
       .map((b) => b.lvl),
     hero: (c.hero as HeroId | null) ?? null,
     heroMul: c.hero ? heroMul : 1,
+    chiefMul,
   });
 }
 

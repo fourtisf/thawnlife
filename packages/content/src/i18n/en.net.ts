@@ -57,6 +57,7 @@ export const enNet = {
   'net.error.skin_owned': 'You already own this outfit',
   'net.error.skin_not_owned': 'Buy this outfit first',
   'net.error.skin_gift_only': 'Comes with your first top-up',
+  'net.error.skin_bundle_only': 'Comes with its top-up bundle in the shop',
   'net.error.idempotency_required': 'Please try again',
   'net.error.march_slots_full': 'All march slots are busy',
   'net.error.already_there': 'Your troops are already heading there',

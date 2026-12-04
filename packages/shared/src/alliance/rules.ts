@@ -264,6 +264,8 @@ export interface ColossusCapInput {
   hero: HeroId | null;
   /** Leader hero multiplier (`heroMul(lvl, stars)`), 1 without a hero. */
   heroMul: number;
+  /** The Chief's own hits (torch, Flare, hero skill): `chiefDamageMul` (M10); 1 by default. */
+  chiefMul?: number;
 }
 
 /** Ultimate damage units that land on a lone Colossus (prototype `useSkill('ult')`). */
@@ -282,12 +284,13 @@ export function colossusDamageCap(i: ColossusCapInput): number {
   const h = i.hero ? (GAME_DATA.heroes[i.hero] as { dmg: number; rate: number }) : null;
   const torchCd = h ? Math.min(T.maxCd, h.rate + 0.1) : T.noHeroCd;
   const torch = T.baseDmg + i.torchLv + (h ? h.dmg * i.heroMul * T.heroDmgFrac : 0);
-  let units = (torch / torchCd) * dur;
+  const cm = i.chiefMul ?? 1;
+  let units = (torch / torchCd) * dur * cm;
   for (const lv of i.towers)
     units += ((TW.dmgBase + lv + i.arrowsLv) / Math.max(TW.cdMin, TW.cdBase - TW.cdPerLvl * lv)) * dur;
-  units += (S.flare.dmg + i.torchLv) * (1 + Math.floor(dur / S.flare.cd));
+  units += (S.flare.dmg + i.torchLv) * (1 + Math.floor(dur / S.flare.cd)) * cm;
   const ult = i.hero ? (ULT_UNITS[i.hero] ?? 0) * i.heroMul : 0;
-  units += ult * (1 + Math.floor(dur / S.ult.cd));
+  units += ult * (1 + Math.floor(dur / S.ult.cd)) * cm;
   return Math.ceil(units * COL.damagePerHit * (1 + COL.hitJitter) * 1.25);
 }
 

@@ -33,7 +33,7 @@ import {
   thawStep,
   type HeroId,
 } from '@thawline/shared';
-import { leaderMul, updArmy } from './army';
+import { chiefMul, leaderMul, updArmy } from './army';
 import { isColossus, scoreColossus, targets, updColossus } from './colossus';
 import { updRaids } from './pvp';
 import { updWorld, worldPerks } from './world';
@@ -485,7 +485,7 @@ function updHeroPower(c: City, dt: number): void {
     x: P.x + dir * 13,
     y: P.y - 50,
     tgt: best,
-    dmg: T.baseDmg + c.res.torch + (h?.dmg ? h.dmg * leaderMul(c) * T.heroDmgFrac : 0),
+    dmg: (T.baseDmg + c.res.torch + (h?.dmg ? h.dmg * leaderMul(c) * T.heroDmgFrac : 0)) * chiefMul(c),
     col: h?.proj ? hexToRgb(h.proj) : '255,170,90',
     spd: T.boltSpeed,
     l: 1.4,

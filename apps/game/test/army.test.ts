@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CITY, GAME_DATA, t } from '@thawline/content';
-import { grantHero as armyGrantHero, heroMul, mulberry32, starUpShards } from '@thawline/shared';
+import { armyBonus, grantHero as armyGrantHero, heroMul, mulberry32, starUpShards } from '@thawline/shared';
 import {
   BATTLE_TICKS,
   afkView,
@@ -21,11 +21,12 @@ import { powerBreakdown } from '../src/hud/model';
 import { LocalArmyPort } from '../src/net/army-port';
 import { applyServerState } from '../src/net/reconcile';
 import { useSkill } from '../src/sim/actions';
-import { leaderMul, updArmy } from '../src/sim/army';
+import { chiefMul, leaderMul, updArmy } from '../src/sim/army';
 import { City } from '../src/sim/city';
+import { localColossusCap } from '../src/sim/colossus';
 import { nullPresenter, type Presenter } from '../src/sim/presenter';
 import { restore, snapshot } from '../src/sim/save';
-import { grantHero } from '../src/sim/systems';
+import { grantHero, spawnWolf } from '../src/sim/systems';
 import type { CityAction } from '../src/sim/types';
 import { payloadOf } from './support/payload';
 
@@ -281,6 +282,42 @@ describe('army sim effects', () => {
     grantHero(c2, 'sera', false);
     useSkill(c2, 'ult');
     expect(sent2).toHaveLength(0);
+  });
+
+  it('M10 outfits: the Chief damage of the outfit scales the Flare and the Colossus cap', () => {
+    const flareHit = (skin: 'frost' | 'solstice'): number => {
+      const { c } = setup();
+      c.army.skins.push(skin);
+      c.army.skin = skin;
+      spawnWolf(c, c.dens[0]!);
+      const e = c.enemies.at(-1)!;
+      e.x = c.P.x + 20;
+      e.y = c.P.y;
+      e.hp = e.maxhp = 1000;
+      expect(useSkill(c, 'flare')).not.toBe(false);
+      return 1000 - e.hp;
+    };
+    expect(flareHit('frost')).toBe(CITY.skills.flare.dmg);
+    expect(flareHit('solstice')).toBeCloseTo(CITY.skills.flare.dmg * 1.25, 9);
+    const { c } = setup();
+    expect(chiefMul(c)).toBe(1);
+    const cap = localColossusCap(c, 1, chiefMul(c));
+    c.army.skins.push('phoenix');
+    c.army.skin = 'phoenix';
+    expect(chiefMul(c)).toBeCloseTo(1.3, 12);
+    expect(localColossusCap(c, 1, chiefMul(c))).toBeGreaterThan(cap);
+  });
+
+  it('M10 outfits: a legendary is refused with a toast; an epic is bought and counts in the wardrobe', () => {
+    const { c, toasts } = setup();
+    const port = new LocalArmyPort(c, () => undefined, mulberry32(1));
+    c.gems = 2000;
+    expect(port.act({ t: 'skins.buy', id: 'winterking' })).toBeNull();
+    expect(toasts.at(-1)).toBe(t('net.error.skin_bundle_only'));
+    expect(port.act({ t: 'skins.buy', id: 'blizzard' })).not.toBeNull();
+    expect(c.gems).toBe(120);
+    expect(c.army.skin).toBe('blizzard');
+    expect(armyBonus(c.army, null).atk).toBeCloseTo(1 + 0.08 + 0.02, 12);
   });
 
   it('a duplicate hero from the pod becomes shards', () => {

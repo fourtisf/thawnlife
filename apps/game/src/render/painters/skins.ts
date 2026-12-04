@@ -13,7 +13,15 @@ export interface SkinPalette {
   /** Front arm sleeve. */
   a2: string;
   scarf: string;
+  /** Legendary glow as "r,g,b" (M10), or null. */
+  aura: string | null;
 }
+
+/** "#rrggbb" → "r,g,b". */
+export const rgbOf = (hex: string): string => {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+};
 
 export const DEFAULT_SKIN: SkinId = 'frost';
 
@@ -21,5 +29,12 @@ const isSkinId = (id: string): id is SkinId => Object.prototype.hasOwnProperty.c
 
 export function skinPalette(id: string | null | undefined): SkinPalette {
   const s = GAME_DATA.skins[id && isSkinId(id) ? id : DEFAULT_SKIN];
-  return { coat: s.coat, hood: s.hood, a1: s.a1, a2: s.a2, scarf: s.scarf };
+  return {
+    coat: s.coat,
+    hood: s.hood,
+    a1: s.a1,
+    a2: s.a2,
+    scarf: s.scarf,
+    aura: s.aura ? rgbOf(s.aura) : null,
+  };
 }

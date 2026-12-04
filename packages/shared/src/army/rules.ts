@@ -12,6 +12,7 @@ import {
   type HeroRarity,
   type PetId,
   type SkinId,
+  type SkinRarity,
   type TroopTypeId,
 } from '@thawline/content';
 import { clamp } from '../math';
@@ -19,7 +20,7 @@ import type { Rng } from '../rng';
 
 // ------------------------------------------------------------------ heroes
 
-export type { HeroId, HeroRarity, TroopTypeId, GearSlotId, PetId, SkinId };
+export type { HeroId, HeroRarity, TroopTypeId, GearSlotId, PetId, SkinId, SkinRarity };
 
 export const HERO_IDS: readonly HeroId[] = ARMY.heroes.order;
 export const heroRarity = (id: HeroId): HeroRarity => GAME_DATA.heroes[id].rar;
@@ -437,9 +438,51 @@ export const gearPow = (gear: Gear): number =>
 // ------------------------------------------------------------------ pets & skins
 
 export const PET_IDS: readonly PetId[] = ['fox', 'owl', 'hound'];
-export const SKIN_IDS: readonly SkinId[] = ['frost', 'pine', 'aurora', 'ember'];
+/** Every outfit, common to legendary (the wardrobe's order). */
+export const SKIN_IDS: readonly SkinId[] = [
+  'frost',
+  'pine',
+  'aurora',
+  'glacier',
+  'hunter',
+  'raven',
+  'ember',
+  'blizzard',
+  'bastion',
+  'solstice',
+  'phoenix',
+  'winterking',
+];
 export const petFeedCost = (lv: number): number => ARMY.pets.feed.perLevel * lv + ARMY.pets.feed.base;
 /** Passive bonus as a fraction (prototype `petBon`). */
 export const petBonus = (id: PetId, lv: number): number => (lv * GAME_DATA.pets[id].per) / 100;
 export const petCooldownMs = (id: PetId): number => GAME_DATA.pets[id].cd * 1000;
 export const skinPrice = (id: SkinId): number => GAME_DATA.skins[id].price;
+export const skinRarity = (id: SkinId): SkinRarity => GAME_DATA.skins[id].rarity;
+
+export interface SkinBonus {
+  /** Troop attack and health, as fractions (+0.05 = +5%). */
+  atk: number;
+  hp: number;
+  /** The Chief's own hits in the city (torch, Flare, hero skill). */
+  chief: number;
+}
+
+/** Wardrobe (M10): every outfit owned adds troop attack and health by its rarity, worn or not. */
+export const wardrobeBonus = (owned: readonly SkinId[]): number =>
+  Math.round(
+    [...new Set(owned)].reduce(
+      (a, id) => a + (id in GAME_DATA.skins ? ARMY.skins.collection[skinRarity(id)] : 0),
+      0,
+    ) * 1e4,
+  ) / 1e4;
+
+/** The outfit worn plus the wardrobe. */
+export function skinBonus(worn: SkinId, owned: readonly SkinId[]): SkinBonus {
+  const w = wardrobeBonus(owned);
+  return {
+    atk: (ARMY.skins.troopAtk[worn] ?? 0) + w,
+    hp: (ARMY.skins.troopHp[worn] ?? 0) + w,
+    chief: ARMY.skins.chiefDmg[worn] ?? 0,
+  };
+}

@@ -32,6 +32,7 @@ import {
   petFeedCost,
   recruitCost,
   rollHero,
+  skinBonus,
   skinPrice,
   stagePow,
   starterTroops,
@@ -568,6 +569,7 @@ export function buySkin(A: ArmyData, W: Wallet, id: SkinId): void {
   if (!(id in GAME_DATA.skins)) fail('bad_request');
   if (A.skins.includes(id)) fail('skin_owned');
   if (ARMY.skins.giftOnly.includes(id)) fail('skin_gift_only');
+  if (ARMY.skins.bundleOnly.includes(id)) fail('skin_bundle_only');
   payGems(W, skinPrice(id));
   A.skins.push(id);
   A.skin = id;
@@ -592,19 +594,24 @@ export function armyBonus(
     hero && A.heroes[hero]
       ? leaderBonus(hero, A.heroes[hero]!.lvl, A.heroes[hero]!.stars)
       : { atk: 0, hp: 0 };
+  const sk = skinBonus(A.skin, A.skins);
   return {
     atk:
       1 +
       gearStat(A.gear, 'atk') +
       petBonus('hound', petLv(A, 'hound')) +
       h.atk +
-      (ARMY.skins.troopAtk[A.skin] ?? 0) +
+      sk.atk +
       (A.warcry ? ARMY.battle.warcryAtk : 0) +
       (extra.fauna ? 0.05 : 0) +
       0.03 * (extra.ironLv ?? 0),
-    hp: 1 + gearStat(A.gear, 'hp') + gearStat(A.gear, 'def') + h.hp + (extra.star ? 0.05 : 0),
+    hp: 1 + gearStat(A.gear, 'hp') + gearStat(A.gear, 'def') + h.hp + sk.hp + (extra.star ? 0.05 : 0),
   };
 }
+
+/** The Chief's own hits in the city (torch, Flare, hero skill): the outfit worn (M10). */
+export const chiefDamageMul = (A: Pick<ArmyData, 'skin' | 'skins'>): number =>
+  1 + skinBonus(A.skin, A.skins).chief;
 
 export interface PowerInputs {
   furnaceLvl: number;

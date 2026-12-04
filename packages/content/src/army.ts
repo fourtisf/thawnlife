@@ -4,7 +4,7 @@
  * coefficients the prototype hard-coded live here, so live-ops can tune them in one place.
  * `@thawline/shared/army` reads every value below; none is duplicated in game code.
  */
-import type { HeroId, PetId, SkinId } from './schema';
+import type { HeroId, PetId, SkinId, SkinRarity } from './schema';
 
 export const ARMY = {
   heroes: {
@@ -54,7 +54,6 @@ export const ARMY = {
     winnerLossFactor: 0.5,
     attackerLoserLoss: 0.75,
     warcryAtk: 0.2,
-    emberSkinAtk: 0.05,
   },
   expedition: {
     /** Stage power = round(base × growth^(stage − 1)). */
@@ -102,10 +101,27 @@ export const ARMY = {
     default: 'frost' as SkinId,
     /** Ember Lord comes only with the first top-up (M7). */
     giftOnly: ['ember'] as SkinId[],
-    /** Gameplay bonuses (GAME_DATA keeps only the text). */
+    /** Legendary outfits come only with their top-up bundle (M10). */
+    bundleOnly: ['phoenix', 'winterking'] as SkinId[],
+    /** Gameplay bonuses of the outfit worn (GAME_DATA keeps only the text). */
     chopMine: { pine: 0.03 } as Partial<Record<SkinId, number>>,
     marchSpeed: { aurora: 0.05 } as Partial<Record<SkinId, number>>,
-    troopAtk: { ember: 0.05 } as Partial<Record<SkinId, number>>,
+    troopAtk: {
+      ember: 0.05,
+      raven: 0.04,
+      blizzard: 0.08,
+      bastion: 0.03,
+      solstice: 0.04,
+      phoenix: 0.12,
+      winterking: 0.1,
+    } as Partial<Record<SkinId, number>>,
+    troopHp: { glacier: 0.05, raven: 0.04, bastion: 0.08, winterking: 0.1 } as Partial<
+      Record<SkinId, number>
+    >,
+    /** The Chief's own hits in the city: torch, Flare and the hero skill (not the watchtowers). */
+    chiefDmg: { hunter: 0.15, solstice: 0.25, phoenix: 0.3 } as Partial<Record<SkinId, number>>,
+    /** Wardrobe: every outfit owned adds troop attack and health, worn or not (M10). */
+    collection: { common: 0, rare: 0.01, epic: 0.02, legendary: 0.03 } as Record<SkinRarity, number>,
   },
   /** Chief power (prototype `power`). */
   power: {

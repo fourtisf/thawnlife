@@ -22,6 +22,8 @@ import {
   gearQuality,
   petFeedCost,
   skinPrice,
+  skinRarity,
+  wardrobeBonus,
   xpNeed,
   type GearSlotId,
   type PetId,
@@ -169,21 +171,32 @@ function petsTab(h: ScreenHost): string {
   return `<p class="sub">${esc(t('army.pets.sub', { n: fmtN(c.petFood) }))}</p><div class="pet-grid">${cards}</div>`;
 }
 
+/** Outfits (M10): rarity, the bonus worn, the wardrobe bonus of owning it; legendaries in bundles. */
 function skinsTab(h: ScreenHost): string {
   const A = h.city.army;
+  const pct = (f: number): string => fmtDec(f * 100, 1);
   const cards = SKIN_IDS.map((id) => {
     const own = A.skins.includes(id);
     const on = A.skin === id;
+    const rar = skinRarity(id);
     const btn = on
       ? `<span class="pill2 good">${esc(t('army.skins.wearing'))}</span>`
       : own
         ? `<button class="btn ice sm" data-wear="${id}">${esc(t('army.skins.wear'))}</button>`
         : ARMY.skins.giftOnly.includes(id)
           ? `<button class="btn ember sm" data-fb="1">${esc(t('army.skins.firstTopUp'))}</button>`
-          : `<button class="btn ember sm" data-buysk="${id}">${icI('gem')} ${skinPrice(id)}</button>`;
-    return `<div class="skc ${on ? 'on' : ''}"><canvas data-skin="${id}" width="160" height="160"></canvas><b>${esc(dataText.skinName(id))}</b><small>${esc(dataText.skinBonus(id))}</small>${btn}</div>`;
+          : ARMY.skins.bundleOnly.includes(id)
+            ? `<button class="btn ember sm" data-skshop="${id}">${esc(t('army.skins.bundle'))}</button>`
+            : `<button class="btn ember sm" data-buysk="${id}">${icI('gem')} ${skinPrice(id)}</button>`;
+    const ward = ARMY.skins.collection[rar];
+    const wardLine = ward
+      ? `<small class="sk-ward ${own ? 'own' : ''}">${esc(t('army.skins.wardrobe', { pct: pct(ward) }))}</small>`
+      : '';
+    return `<div class="skc ${rar} ${on ? 'on' : ''} ${own ? '' : 'lock'}"><span class="sk-rar ${rar}">${esc(t(`army.skins.rarity.${rar}`))}</span><canvas data-skin="${id}" width="160" height="160"></canvas><b>${esc(dataText.skinName(id))}</b><small>${esc(dataText.skinBonus(id))}</small>${wardLine}${btn}</div>`;
   }).join('');
-  return `<p class="sub">${esc(t('army.skins.sub'))}</p><div class="skin-grid">${cards}</div>`;
+  const owned = SKIN_IDS.filter((id) => A.skins.includes(id)).length;
+  const w = wardrobeBonus(A.skins);
+  return `<p class="sub">${esc(t('army.skins.sub'))}</p><div class="sk-ward-sum" id="skWard"><b>${esc(t('army.skins.collection', { n: owned, max: SKIN_IDS.length }))}</b><span class="pill2 ${w > 0 ? 'good' : ''}">${esc(t('army.skins.collectionBonus', { pct: pct(w) }))}</span></div><div class="skin-grid">${cards}</div>`;
 }
 
 /** Achievements (prototype `openProfile('ach')`): three tiers each, the next tier's reward. */
@@ -365,6 +378,11 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
         h.sfx('done');
         reopen();
       }
+    };
+  for (const b of h.modal.all('[data-skshop]'))
+    b.onclick = () => {
+      h.sfx('ui');
+      h.openShop();
     };
   for (const b of h.modal.all('[data-buysk]'))
     b.onclick = () => {

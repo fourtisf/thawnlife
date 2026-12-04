@@ -305,7 +305,7 @@ test('online web: the start screen asks for an account first, then remembers it'
 
   // LOG IN offers creating an account too
   await page.locator('#gateLogin').click();
-  await page.locator('#sheet #loginNew').click();
+  await page.locator('#sheet #tabSignup').click();
   const email = `gate.${randomUUID().slice(0, 8)}@gmail.com`;
   await page.locator('#sheet #acctMail').fill(email);
   await page.locator('#sheet #acctPass').fill('snowfall-77');

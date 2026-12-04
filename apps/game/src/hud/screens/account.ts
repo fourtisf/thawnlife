@@ -12,6 +12,7 @@ import type { AccountInfo, BlockWire, SignInProvider } from '@thawline/shared';
 import type { IdentityToken } from '../../net/signin';
 import { legalUrl, type LegalPage } from '../../net/legal';
 import { esc } from '../format';
+import { termsHtml } from '../markup';
 import type { ScreenHost } from './host';
 
 const PROVIDERS: readonly SignInProvider[] = ['apple', 'google'];
@@ -59,10 +60,108 @@ export function credError(email: string, password: string, fresh: boolean): I18n
   return null;
 }
 
-/** Email + password inputs (`pre`Mail / `pre`Pass) that password managers recognize. */
-function credFields(pre: string, kind: 'new-password' | 'current-password'): string {
-  const fresh = kind === 'new-password';
-  return `<label class="acct-field"><span>${esc(t('account.email.label'))}</span><input id="${pre}Mail" type="email" inputmode="email" autocomplete="${fresh ? 'email' : 'username'}" autocapitalize="off" spellcheck="false" maxlength="254"></label><label class="acct-field"><span>${esc(t('account.email.password'))}</span><input id="${pre}Pass" type="password" autocomplete="${kind}" maxlength="128"${fresh ? ` placeholder="${esc(t('account.email.hint'))}"` : ''}></label>`;
+const svg = (paths: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const ICON = {
+  mail: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>'),
+  lock: svg('<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/>'),
+  eye: svg(
+    '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  ),
+  eyeOff: svg(
+    '<path d="m3 3 18 18"/><path d="M10.6 5.6a9.8 9.8 0 0 1 1.4-.1c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.9M6.5 6.9C4 8.6 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.6-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  ),
+  key: svg('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-5-1 2 2"/>'),
+};
+
+type FieldKind = 'email' | 'username' | 'current-password' | 'new-password' | 'code';
+
+/**
+ * A labeled input with its icon (passwords get a show/hide eye, a new one its rule), set up for
+ * password managers and the phone's code suggestions. `side`: a link right of the label.
+ */
+function field(id: string, kind: FieldKind, label: string, side = ''): string {
+  const pass = kind === 'current-password' || kind === 'new-password';
+  const attrs =
+    kind === 'code'
+      ? 'class="acct-code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="9" placeholder="······"'
+      : pass
+        ? `type="password" autocomplete="${kind}" maxlength="128"`
+        : `type="email" inputmode="email" autocomplete="${kind}" autocapitalize="off" spellcheck="false" maxlength="254"`;
+  const icon = kind === 'code' ? '' : pass ? ICON.lock : ICON.mail;
+  const eye = pass
+    ? `<button class="auth-eye" type="button" data-eye="${id}" aria-label="${esc(t('account.pass.show'))}" aria-pressed="false">${ICON.eye}</button>`
+    : '';
+  const hint = kind === 'new-password' ? `<p class="auth-hint">${esc(t('account.email.hint'))}</p>` : '';
+  return `<div class="auth-field"><div class="auth-label"><label for="${id}">${esc(label)}</label>${side}</div><div class="auth-input${kind === 'code' ? ' code' : ''}">${icon}<input id="${id}" ${attrs}>${eye}</div>${hint}</div>`;
+}
+
+/** Email + password inputs (`pre`Mail / `pre`Pass). */
+const credFields = (pre: string, kind: 'new-password' | 'current-password', side = ''): string =>
+  field(`${pre}Mail`, kind === 'new-password' ? 'email' : 'username', t('account.email.label')) +
+  field(`${pre}Pass`, kind, t('account.email.password'), side);
+
+/** A form's message line (an error, or `ok`). */
+const msgLine = (id: string): string => `<p class="auth-msg" id="${id}" role="alert"></p>`;
+
+const goButton = (id: string, key: I18nKey): string =>
+  `<button class="btn ember auth-go" id="${id}" type="submit"${ui.busy ? ' disabled aria-busy="true"' : ''}>${esc(t(key))}</button>`;
+
+const linkButton = (id: string, text: string, disabled = false): string =>
+  `<button class="auth-link" id="${id}" type="button"${disabled ? ' disabled' : ''}>${esc(text)}</button>`;
+
+/** "We sent a code to <b>address</b>…" */
+const sentHtml = (key: I18nKey, email: string): string =>
+  esc(t(key, { email })).replace(esc(email), `<b>${esc(email)}</b>`);
+
+/**
+ * The log in / create account / new password card: the brand, the LOG IN · CREATE ACCOUNT tabs (on
+ * the web's start screen), an icon, the title and the body.
+ */
+function authCard(o: {
+  id: string;
+  tabs?: 'login' | 'signup';
+  icon?: string;
+  title: string;
+  /** HTML */
+  sub: string;
+  subId?: string;
+  body: string;
+  foot?: string;
+}): string {
+  const tab = (id: string, on: boolean, key: I18nKey) =>
+    `<button type="button" role="tab" id="${id}" aria-selected="${on}">${esc(t(key))}</button>`;
+  const tabs = o.tabs
+    ? `<div class="auth-tabs" role="tablist">${tab('tabLogin', o.tabs === 'login', 'account.email.login')}${tab('tabSignup', o.tabs === 'signup', 'account.email.create')}</div>`
+    : '';
+  return `<div class="auth" id="${o.id}"><div class="auth-brand">THAWLINE</div>${tabs}${o.icon ? `<div class="auth-icon">${o.icon}</div>` : ''}<h2 class="auth-title">${esc(o.title)}</h2><p class="auth-sub"${o.subId ? ` id="${o.subId}"` : ''}>${o.sub}</p>${o.body}${o.foot ? `<div class="auth-foot">${o.foot}</div>` : ''}</div>`;
+}
+
+/** The tabs and the show-password eyes of the open card. */
+function wireAuth(h: ScreenHost): void {
+  const login = h.modal.$('tabLogin');
+  if (login)
+    login.onclick = () => (login.getAttribute('aria-selected') === 'true' ? null : openLogin(h, 'start'));
+  const signUp = h.modal.$('tabSignup');
+  if (signUp) signUp.onclick = () => (signUp.getAttribute('aria-selected') === 'true' ? null : openSignUp(h));
+  for (const b of h.modal.all('[data-eye]'))
+    b.onclick = () => {
+      const inp = h.modal.$(b.dataset.eye ?? '') as HTMLInputElement | null;
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      b.setAttribute('aria-pressed', String(show));
+      b.setAttribute('aria-label', t(show ? 'account.pass.hide' : 'account.pass.show'));
+      b.innerHTML = show ? ICON.eyeOff : ICON.eye;
+      inp.focus();
+    };
+}
+
+/** A submit button waiting on the server (a spinner, no second tap), or done. */
+function busy(b: HTMLButtonElement | null, on: boolean): void {
+  if (!b) return;
+  b.disabled = on;
+  if (on) b.setAttribute('aria-busy', 'true');
+  else b.removeAttribute('aria-busy');
 }
 
 /** The 6 digits of a typed code (spaces and dashes dropped), else null. */
@@ -70,10 +169,6 @@ export function codeOf(typed: string): string | null {
   const c = typed.replace(/[\s-]/g, '');
   return /^\d{6}$/.test(c) ? c : null;
 }
-
-/** The emailed code's input (phones offer the code from the mail app). */
-const codeField = (id: string): string =>
-  `<label class="acct-field"><span>${esc(t('account.code.label'))}</span><input id="${id}" class="acct-code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="9"></label>`;
 
 /** The SEND AGAIN button (`id`) with the seconds left until the next code. */
 function resendTick(h: ScreenHost, id: string, at: number): void {
@@ -87,10 +182,8 @@ function resendTick(h: ScreenHost, id: string, at: number): void {
 const inputValue = (h: ScreenHost, id: string): string =>
   (h.modal.$(id) as HTMLInputElement | null)?.value ?? '';
 
-const button = (h: ScreenHost, id: string, disabled: boolean): void => {
-  const b = h.modal.$(id) as HTMLButtonElement | null;
-  if (b) b.disabled = disabled;
-};
+const button = (h: ScreenHost, id: string, disabled: boolean): void =>
+  busy(h.modal.$(id) as HTMLButtonElement | null, disabled);
 
 /** A form's message line (`good`: not an error). */
 function say(h: ScreenHost, id: string, text: string, good = false): void {
@@ -187,15 +280,28 @@ function providerRows(h: ScreenHost, info: AccountInfo): string {
 function emailBlock(info: AccountInfo): string {
   if (info.email)
     return `<div class="list" id="acctEmailRow"><div class="li"><div class="grow"><h4>${esc(t('account.email.title'))}</h4><p id="acctEmailNow">${esc(info.email)}</p></div><span class="pill2 good">${esc(t('account.linkedState'))}</span></div></div>`;
-  return createForms();
+  return createForms('account', '');
 }
 
-/** The code step of creating the account; or the form that creates it and the way to log in. */
-function createForms(): string {
+/**
+ * The code step of creating the account; or the form that creates it. In the Account screen they
+ * carry their own heading and the way to log in; on the sign-up card the card has them. `legal`: the
+ * Terms line under the button.
+ */
+function createForms(ctx: 'account' | 'start', legal: string): string {
   const p = ui.pending;
-  if (p)
-    return `<form class="acct-form" id="acctCodeForm" novalidate><h4>${esc(t('account.code.title'))}</h4><p class="sub" id="acctCodeSent">${esc(t('account.code.sent', { email: p.email }))}</p>${codeField('acctCode')}<p class="acct-err" id="acctErr" role="alert"></p><div class="row acct-end"><button class="btn ghost sm" id="acctChange" type="button">${esc(t('account.code.change'))}</button><button class="btn ghost sm" id="acctResend" type="button" disabled>${esc(t('account.code.again'))}</button><button class="btn ember" id="acctConfirm" type="submit"${ui.busy ? ' disabled' : ''}>${esc(t('account.code.confirm'))}</button></div></form>`;
-  return `<form class="acct-form" id="acctEmailForm" novalidate>${credFields('acct', 'new-password')}<p class="acct-err" id="acctErr" role="alert"></p><div class="row acct-end"><button class="btn ember" id="acctCreate" type="submit"${ui.busy ? ' disabled' : ''}>${esc(t('account.email.create'))}</button></div></form><div class="acct-login" id="acctLoginRow"><span>${esc(t('account.email.have'))}</span><button class="btn ghost sm" id="acctLogin" type="button">${esc(t('account.email.login'))}</button></div>`;
+  if (p) {
+    const head =
+      ctx === 'account'
+        ? `<h4 class="auth-step">${esc(t('account.code.title'))}</h4><p class="auth-sub" id="acctCodeSent">${sentHtml('account.code.sent', p.email)}</p>`
+        : '';
+    return `<form class="auth-form" id="acctCodeForm" novalidate>${head}${field('acctCode', 'code', t('account.code.label'))}${msgLine('acctErr')}${goButton('acctConfirm', 'account.code.confirm')}<div class="auth-row"><span>${esc(t('account.code.didnt'))}</span>${linkButton('acctResend', t('account.code.again'), true)}</div><div class="auth-row">${linkButton('acctChange', t('account.code.change'))}</div></form>`;
+  }
+  const login =
+    ctx === 'account'
+      ? `<div class="auth-row" id="acctLoginRow"><span>${esc(t('account.email.have'))}</span>${linkButton('acctLogin', t('account.login.link'))}</div>`
+      : '';
+  return `<form class="auth-form" id="acctEmailForm" novalidate>${credFields('acct', 'new-password')}${msgLine('acctErr')}${goButton('acctCreate', 'account.email.create')}${legal}</form>${login}`;
 }
 
 function blockRows(): string {
@@ -280,6 +386,7 @@ function wireCreate(h: ScreenHost): void {
   if (resend) resend.onclick = () => void resendSignUp(h);
   const login = h.modal.$('acctLogin');
   if (login) login.onclick = () => openLogin(h, formIn);
+  wireAuth(h);
 }
 
 /**
@@ -315,11 +422,28 @@ export function openSignUp(h: ScreenHost): void {
 }
 
 function drawSignUp(h: ScreenHost): void {
+  const p = ui.pending;
   const tick = () => {
     if (ui.pending) resendTick(h, 'acctResend', ui.pending.resendAt);
   };
+  const legal = h.legalBase ? `<p class="auth-legal">${termsHtml(h.legalBase)}</p>` : '';
   h.modal.open(
-    `<div id="signupScreen"><div class="m-kicker">THAWLINE</div><h2>${esc(t('account.signup.title'))}</h2><p class="sub">${esc(t('account.signup.sub'))}</p>${createForms()}</div>`,
+    p
+      ? authCard({
+          id: 'signupScreen',
+          icon: ICON.mail,
+          title: t('account.code.title'),
+          sub: sentHtml('account.code.sent', p.email),
+          subId: 'acctCodeSent',
+          body: createForms('start', ''),
+        })
+      : authCard({
+          id: 'signupScreen',
+          tabs: gateOpen ? 'signup' : undefined,
+          title: t('account.signup.title'),
+          sub: esc(t('account.signup.sub')),
+          body: createForms('start', legal),
+        }),
     null,
     tick,
   );
@@ -484,13 +608,22 @@ function lift(h: ScreenHost, from: 'start' | 'account'): void {
   if (from === 'start') h.modal.raise();
 }
 
+/**
+ * What logging in to another account costs here: said only when the city on screen has progress (a
+ * new visitor's fresh city is nothing to lose).
+ */
+const leaveNote = (h: ScreenHost): string => (h.city.quest > 0 ? loseNote(ui.info) : '');
+
+const noteBox = (id: string, note: string): string =>
+  `<div class="auth-note" id="${id}"${note ? '' : ' hidden'}>${esc(note)}</div>`;
+
 /** The start screen has not loaded the account yet: show what is lost when it arrives. */
 function noteWhenLoaded(h: ScreenHost, id: string): void {
   if (ui.info || !h.account.online) return;
   void h.account.info().then((info) => {
     ui.info = info ?? ui.info;
     const n = h.modal.$(id);
-    const text = loseNote(ui.info);
+    const text = leaveNote(h);
     if (n && text) {
       n.textContent = text;
       n.hidden = false;
@@ -503,23 +636,26 @@ function noteWhenLoaded(h: ScreenHost, id: string): void {
  * opens on this device.
  */
 export function openLogin(h: ScreenHost, from: 'start' | 'account', typed = ''): void {
-  const note = loseNote(ui.info);
-  // the web's start screen: no account yet, so creating one is the other way in
-  const newHere =
-    from === 'start' && gateOpen
-      ? `<div class="acct-login" id="loginNewRow"><span>${esc(t('account.login.new'))}</span><button class="btn ghost sm" id="loginNew" type="button">${esc(t('account.email.create'))}</button></div>`
-      : '';
+  const forgotLink = linkButton('loginForgot', t('account.forgot.btn'));
   h.modal.open(
-    `<div id="loginScreen"><div class="m-kicker">THAWLINE</div><h2>${esc(t('account.login.title'))}</h2><p class="sub">${esc(t('account.login.sub'))}</p><form class="acct-form" id="loginForm" novalidate>${credFields('login', 'current-password')}<p class="acct-err" id="loginErr" role="alert"></p><button class="acct-forgot" id="loginForgot" type="button">${esc(t('account.forgot.btn'))}</button><div class="note" id="loginNote"${note ? '' : ' hidden'}>${esc(note)}</div><div class="row acct-end"><button class="btn ghost" id="loginBack" type="button">${esc(t('account.back'))}</button><button class="btn ember" id="loginGo" type="submit">${esc(t('account.email.login'))}</button></div></form>${newHere}</div>`,
+    authCard({
+      id: 'loginScreen',
+      // the web's start screen: no account yet, so creating one is the other way in
+      tabs: from === 'start' && gateOpen ? 'login' : undefined,
+      title: t('account.login.welcome'),
+      sub: esc(t('account.login.sub')),
+      body: `<form class="auth-form" id="loginForm" novalidate>${credFields('login', 'current-password', forgotLink)}${msgLine('loginErr')}${noteBox('loginNote', leaveNote(h))}${goButton('loginGo', 'account.email.login')}<p class="auth-fine">${esc(t('account.login.stay'))}</p></form>`,
+      foot: from === 'account' ? linkButton('loginBack', t('account.backLink')) : undefined,
+    }),
   );
   lift(h, from);
+  wireAuth(h);
   noteWhenLoaded(h, 'loginNote');
   const mailIn = h.modal.$('loginMail') as HTMLInputElement;
   mailIn.value = typed;
-  h.modal.$('loginBack')!.onclick = () => (from === 'account' ? openAccount(h) : h.modal.close());
+  const back = h.modal.$('loginBack');
+  if (back) back.onclick = () => openAccount(h);
   h.modal.$('loginForgot')!.onclick = () => openForgot(h, from, mailIn.value.trim());
-  const signUp = h.modal.$('loginNew');
-  if (signUp) signUp.onclick = () => openSignUp(h);
   const go = h.modal.$('loginGo') as HTMLButtonElement;
   (h.modal.$('loginForm') as HTMLFormElement).onsubmit = (e) => {
     e.preventDefault();
@@ -528,11 +664,11 @@ export function openLogin(h: ScreenHost, from: 'start' | 'account', typed = ''):
     const err = credError(mail, pass, false);
     say(h, 'loginErr', err ? t(err) : '');
     if (err || go.disabled) return;
-    go.disabled = true;
+    busy(go, true);
     void h.account.logInEmail(mail.toLowerCase(), pass).then((fail) => {
       // null: the game reloads into that account
       if (fail === null) return;
-      go.disabled = false;
+      busy(go, false);
       say(h, 'loginErr', fail);
     });
   };
@@ -548,11 +684,17 @@ export function openForgot(h: ScreenHost, from: 'start' | 'account', typed = '')
 }
 
 function drawForgot(h: ScreenHost, from: 'start' | 'account', typed: string): void {
-  const head = `<div class="m-kicker">THAWLINE</div><h2>${esc(t('account.forgot.title'))}</h2>`;
   const f = forgot;
   if (!f) {
     h.modal.open(
-      `<div id="forgotScreen">${head}<p class="sub">${esc(t('account.forgot.sub'))}</p><form class="acct-form" id="forgotForm" novalidate><label class="acct-field"><span>${esc(t('account.email.label'))}</span><input id="forgotMail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="254"></label><p class="acct-err" id="forgotErr" role="alert"></p><div class="row acct-end"><button class="btn ghost" id="forgotBack" type="button">${esc(t('account.back'))}</button><button class="btn ember" id="forgotSend" type="submit">${esc(t('account.forgot.send'))}</button></div></form></div>`,
+      authCard({
+        id: 'forgotScreen',
+        icon: ICON.key,
+        title: t('account.forgot.title'),
+        sub: esc(t('account.forgot.sub')),
+        body: `<form class="auth-form" id="forgotForm" novalidate>${field('forgotMail', 'username', t('account.email.label'))}${msgLine('forgotErr')}${goButton('forgotSend', 'account.forgot.send')}</form>`,
+        foot: linkButton('forgotBack', t('account.login.backTo')),
+      }),
     );
     lift(h, from);
     const mailIn = h.modal.$('forgotMail') as HTMLInputElement;
@@ -569,10 +711,10 @@ function drawForgot(h: ScreenHost, from: 'start' | 'account', typed: string): vo
           : 'account.email.bad';
       say(h, 'forgotErr', err ? t(err) : '');
       if (err || send.disabled) return;
-      send.disabled = true;
+      busy(send, true);
       void h.account.forgotPassword(mail).then((fail) => {
         if (fail) {
-          send.disabled = false;
+          busy(send, false);
           say(h, 'forgotErr', fail);
           return;
         }
@@ -582,14 +724,22 @@ function drawForgot(h: ScreenHost, from: 'start' | 'account', typed: string): vo
     };
     return;
   }
-  const note = loseNote(ui.info);
   const tick = () => resendTick(h, 'forgotResend', f.resendAt);
   h.modal.open(
-    `<div id="forgotScreen">${head}<p class="sub" id="forgotSent">${esc(t('account.forgot.sent', { email: f.email }))}</p><form class="acct-form" id="forgotForm" novalidate><input id="forgotUser" type="email" autocomplete="username" hidden readonly>${codeField('forgotCode')}<label class="acct-field"><span>${esc(t('account.forgot.newPass'))}</span><input id="forgotPass" type="password" autocomplete="new-password" maxlength="128" placeholder="${esc(t('account.email.hint'))}"></label><p class="acct-err" id="forgotErr" role="alert"></p><div class="note" id="forgotNote"${note ? '' : ' hidden'}>${esc(note)}</div><div class="row acct-end"><button class="btn ghost sm" id="forgotBack" type="button">${esc(t('account.code.change'))}</button><button class="btn ghost sm" id="forgotResend" type="button" disabled>${esc(t('account.code.again'))}</button><button class="btn ember" id="forgotGo" type="submit">${esc(t('account.forgot.go'))}</button></div></form></div>`,
+    authCard({
+      id: 'forgotScreen',
+      icon: ICON.mail,
+      title: t('account.code.title'),
+      sub: sentHtml('account.forgot.sent', f.email),
+      subId: 'forgotSent',
+      body: `<form class="auth-form" id="forgotForm" novalidate><input id="forgotUser" type="email" autocomplete="username" hidden readonly>${field('forgotCode', 'code', t('account.code.label'))}${field('forgotPass', 'new-password', t('account.forgot.newPass'))}${msgLine('forgotErr')}${noteBox('forgotNote', leaveNote(h))}${goButton('forgotGo', 'account.forgot.go')}<div class="auth-row"><span>${esc(t('account.code.didnt'))}</span>${linkButton('forgotResend', t('account.code.again'), true)}</div></form>`,
+      foot: linkButton('forgotBack', t('account.code.change')),
+    }),
     null,
     tick,
   );
   lift(h, from);
+  wireAuth(h);
   tick();
   noteWhenLoaded(h, 'forgotNote');
   (h.modal.$('forgotUser') as HTMLInputElement).value = f.email;
@@ -616,11 +766,11 @@ function drawForgot(h: ScreenHost, from: 'start' | 'account', typed: string): vo
     const err: I18nKey | null = !code ? 'account.code.bad' : pass.length < 8 ? 'account.email.short' : null;
     say(h, 'forgotErr', err ? t(err) : '');
     if (err || !code || go.disabled) return;
-    go.disabled = true;
+    busy(go, true);
     void h.account.resetPassword(f.email, code, pass).then((fail) => {
       // null: the game reloads into that account
       if (fail === null) return;
-      go.disabled = false;
+      busy(go, false);
       say(h, 'forgotErr', fail);
     });
   };

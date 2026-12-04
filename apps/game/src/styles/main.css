@@ -5420,7 +5420,6 @@ input[type='range']::-moz-range-thumb {
   color: var(--muted);
 }
 .del-word input,
-.acct-field input,
 #repNote {
   width: 100%;
   background: rgba(255, 255, 255, 0.06);
@@ -5443,71 +5442,405 @@ input[type='range']::-moz-range-thumb {
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-/* Email + password: create an account / log in */
-.acct-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
+/* Log in / create account / new password: a narrow card (the bottom sheet on phones) */
+.sheet:has(> .auth) {
+  width: min(440px, 100%);
 }
-.acct-field {
+.auth {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 12.5px;
+  padding: 4px 6px 2px;
+}
+.auth-brand {
+  align-self: center;
+  margin-bottom: 18px;
+  font:
+    900 19px/1 Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #fff 10%, #bfe9ff 48%, #ffb06a 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 22px;
+  border-radius: 14px;
+  background: rgba(2, 8, 16, 0.45);
+  border: 1px solid var(--line);
+}
+.auth-tabs button {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 6px;
+  background: transparent;
   color: var(--muted);
+  font:
+    800 12.5px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
-.acct-field input:focus {
-  outline: none;
-  border-color: rgba(140, 210, 255, 0.7);
+.auth-tabs button:hover {
+  color: #fff;
 }
-.acct-err {
-  min-height: 1em;
+.auth-tabs button[aria-selected='true'] {
+  background: rgba(143, 227, 255, 0.14);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(143, 227, 255, 0.32);
+}
+.auth-icon {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, rgba(255, 161, 85, 0.3), rgba(255, 161, 85, 0.07));
+  border: 1px solid rgba(255, 161, 85, 0.38);
+  color: #ffc48f;
+}
+.auth-icon svg {
+  width: 26px;
+  height: 26px;
+}
+.auth-input svg,
+.auth-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sheet .auth h2.auth-title {
+  margin: 0 0 6px;
+  padding: 0;
+  text-align: center;
+  font:
+    800 23px/1.2 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.auth-sub {
+  margin: 0 0 22px;
+  text-align: center;
+  color: var(--muted);
+  font:
+    500 14px/1.5 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+}
+.auth-sub b {
+  color: #fff;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth-step {
   margin: 0;
-  font-size: 12.5px;
-  color: #ffb3a6;
 }
-.acct-err:empty {
-  display: none;
+.auth-form .auth-sub {
+  margin: -8px 0 0;
+  text-align: left;
 }
-.acct-form .row.acct-end {
-  margin-top: 4px;
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
-.acct-login {
+.auth-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font:
+    600 13px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  color: #d3e6f4;
+}
+.auth-input {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  margin-top: 12px;
-  font-size: 12.5px;
+}
+.auth-input > svg {
+  position: absolute;
+  left: 14px;
+  width: 18px;
+  height: 18px;
   color: var(--muted);
+  pointer-events: none;
+  transition: color 0.15s;
 }
-.acct-err.ok {
-  color: #9fe8b8;
+.auth-input input {
+  width: 100%;
+  height: 48px;
+  padding: 0 46px 0 43px;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 215, 255, 0.2);
+  background: rgba(2, 9, 18, 0.55);
+  color: #fff;
+  font:
+    500 15px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
-.acct-forgot {
-  align-self: flex-end;
-  margin: -2px 0 0;
-  padding: 4px 2px;
-  border: 0;
-  background: none;
-  color: #8fd3ff;
-  font: inherit;
-  font-size: 12.5px;
-  text-decoration: underline;
-  cursor: pointer;
+.auth-input input::placeholder {
+  color: rgba(154, 179, 199, 0.55);
 }
-.acct-code {
-  letter-spacing: 0.3em;
+.auth-input input:hover {
+  border-color: rgba(150, 215, 255, 0.32);
+}
+.auth-input input:focus {
+  outline: none;
+  border-color: rgba(143, 227, 255, 0.7);
+  box-shadow: 0 0 0 3px rgba(143, 227, 255, 0.16);
+}
+.auth-input:focus-within > svg {
+  color: var(--ice);
+}
+.auth-input.code input {
+  height: 60px;
+  padding: 0 12px;
+  text-align: center;
+  text-indent: 0.42em;
+  letter-spacing: 0.42em;
+  font:
+    700 27px/1 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
   font-variant-numeric: tabular-nums;
 }
-#acctCodeForm h4 {
-  margin: 0;
+.auth-eye {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
 }
-#acctCodeSent,
-#forgotSent {
+.auth-eye:hover,
+.auth-eye[aria-pressed='true'] {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+}
+.auth-eye svg {
+  width: 19px;
+  height: 19px;
+}
+.auth-hint {
   margin: 0;
+  font:
+    500 12px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  color: var(--muted);
+}
+.auth-msg {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 110, 90, 0.32);
+  background: rgba(255, 80, 60, 0.1);
+  color: #ffc4ba;
+  font:
+    600 13px/1.4 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+}
+.auth-msg.ok {
+  border-color: rgba(100, 220, 150, 0.32);
+  background: rgba(80, 220, 140, 0.1);
+  color: #baf3d0;
+}
+.auth-msg:empty {
+  display: none;
+}
+.auth-note {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 161, 85, 0.26);
+  background: rgba(255, 161, 85, 0.08);
+  color: #ffd8aa;
+  font:
+    500 12.5px/1.45 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+}
+.auth-note[hidden] {
+  display: none;
+}
+.btn.auth-go {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 4px;
+  font-size: 15px;
+}
+.btn.auth-go[disabled] {
+  cursor: default;
+  filter: saturate(0.85);
+}
+.btn.auth-go[aria-busy='true'] {
+  color: transparent;
+}
+.btn.auth-go[aria-busy='true']::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(58, 18, 4, 0.25);
+  border-top-color: #3a1204;
+  animation: authSpin 0.7s linear infinite;
+}
+@keyframes authSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.auth-fine,
+.auth-legal {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font:
+    500 12px/1.5 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+}
+.auth-legal a {
+  color: #d3e6f4;
+}
+.auth-row {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  color: var(--muted);
+  font:
+    500 13px/1.5 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+}
+.auth-link {
+  border: 0;
+  padding: 2px 0;
+  background: none;
+  color: var(--ice);
+  font:
+    700 13px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  cursor: pointer;
+}
+.auth-link:hover:not([disabled]) {
+  text-decoration: underline;
+}
+.auth-link[disabled] {
+  color: var(--muted);
+  font-weight: 600;
+  cursor: default;
+}
+.auth-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+/* the Account screen's own create form keeps the screen's width */
+#acctScreen .auth-form {
+  margin-top: 10px;
+}
+#acctScreen .btn.auth-go {
+  width: auto;
+  align-self: flex-end;
+  padding: 0 26px;
+}
+#acctScreen .auth-row {
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+#acctScreen .auth-form .auth-row {
+  justify-content: center;
+  margin-top: 0;
 }
 /* the web start screen: create an account or log in before play */
 .start-gate {
@@ -5523,9 +5856,10 @@ input[type='range']::-moz-range-thumb {
   color: rgba(232, 242, 250, 0.88);
 }
 .start-gate-btns {
-  justify-content: center;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
   gap: 10px;
+  width: min(300px, 82vw);
 }
 .pf-id-btns {
   flex-wrap: wrap;

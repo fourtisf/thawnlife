@@ -1,6 +1,6 @@
 import './styles/main.css';
 import { getLocale, t } from '@thawline/content';
-import { applyLocale, chooseLocale, deviceLanguages } from './core/locale';
+import { applyLocale, chooseLocale } from './core/locale';
 import { Game } from './game';
 import { ServerAccountPort } from './net/account-port';
 import { Analytics } from './net/analytics';
@@ -21,8 +21,8 @@ import { LocalCityRepository } from './sim/save';
 declare const __APP_VERSION__: string;
 
 async function boot(): Promise<void> {
-  // M8: the language before any text renders (Settings choice, else the device's languages)
-  applyLocale(chooseLocale(browserStore, deviceLanguages()));
+  // M8: the language before any text renders (Settings choice, else English)
+  applyLocale(chooseLocale(browserStore));
   const root = document.getElementById('app')!;
   const params = new URLSearchParams(location.search);
   // Online when an API URL is configured (build env or ?api= for testing); local play otherwise.

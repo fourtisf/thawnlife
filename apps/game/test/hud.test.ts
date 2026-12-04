@@ -167,9 +167,9 @@ describe('hud values', () => {
   });
   it('building effect strings', () => {
     const c = city();
-    expect(buildingEffect(c, 'furnace', 1)).toMatch(/^Heat radius \d+px · Heat power 1 · Fuel tank \d+$/);
+    expect(buildingEffect(c, 'furnace', 1)).toMatch(/^Heat range \d+ · Heat Lv\.1 · Coal tank \d+$/);
     expect(buildingEffect(c, 'shelter', 2)).toBe('+8 beds for survivors');
-    expect(buildingEffect(c, 'infirmary', 0)).toBe('Sick survivors recover in 45s');
+    expect(buildingEffect(c, 'infirmary', 0)).toBe('Sick survivors get better in 45s');
     expect(buildingEffect(c, 'unknown', 1)).toBe('');
   });
   it('timer chips list upgrades and research but not first builds', () => {

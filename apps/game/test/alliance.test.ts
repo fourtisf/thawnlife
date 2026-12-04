@@ -221,12 +221,12 @@ describe('alliance port (online)', () => {
     expect(h.toasts).toContain('No donations left — one comes back every 6 minutes');
     // chat is not an intent: its refusal is toasted by the port
     expect(await h.port.send('hello')).toBe(false);
-    expect(h.toasts).toContain('Slow down — wait a moment before sending more');
+    expect(h.toasts).toContain('Slow down — wait a bit before sending more');
     expect(await h.port.send('   ')).toBe(false);
     expect(h.toasts).toContain('Type a message first');
     const h2 = await online({ reject: { '/alliance/list': 'weird_code' } });
     expect(await h2.port.list('ice')).toBeNull();
-    expect(h2.toasts).toContain('That did not go through — try again');
+    expect(h2.toasts).toContain('Something went wrong — try again');
   });
 
   it('sends chat over the socket when it is open and falls back to POST /alliance/chat', async () => {
@@ -295,7 +295,7 @@ describe('alliance events', () => {
       'alliance.gift',
     ]);
     h.session.onPush({ type: 'error', code: 'chat_rate' } as never);
-    expect(h.toasts).toContain('Slow down — wait a moment before sending more');
+    expect(h.toasts).toContain('Slow down — wait a bit before sending more');
   });
 
   it('de-duplicates: chat by id, rallies by state, helps and gifts within a short window', async () => {
@@ -401,7 +401,7 @@ describe('alliance view models', () => {
       key: 'ally.sys.tech',
       params: { tech: 'roads', lv: 2 },
     });
-    expect(chatLine(tech, 'p1', rs, [], T0).text).toBe('Swift Roads reached Lv.2');
+    expect(chatLine(tech, 'p1', rs, [], T0).text).toBe('Fast Roads reached Lv.2');
     const rank = chat('m4', {
       from: null,
       text: null,
@@ -425,14 +425,14 @@ describe('alliance view models', () => {
       cost: 600,
       need: 220,
       canDonate: true,
-      title: 'Shared Hearth · Lv.2/5',
+      title: 'Shared Fire · Lv.2/5',
     });
     expect(tr[1]).toMatchObject({ maxed: true, canDonate: false });
     expect(techRows(null, noTech(), 0)[0]!.canDonate).toBe(false);
     const shop = shopRows(50);
     expect(shop).toHaveLength(6);
     expect(shop.find((i) => i.id === 'bt')).toMatchObject({ afford: true, cost: 40, reward: { bait: 5 } });
-    expect(shop.find((i) => i.id === 'sh')).toMatchObject({ afford: false, desc: 'Blocks rival raids' });
+    expect(shop.find((i) => i.id === 'sh')).toMatchObject({ afford: false, desc: 'Stops enemy raids' });
     expect(allyDotOn(null)).toBe(false);
     expect(allyDotOn(allySync())).toBe(false);
     expect(allyDotOn(allySync({ gifts: 1 }))).toBe(true);

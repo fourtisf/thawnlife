@@ -48,15 +48,14 @@ describe('formatters by locale', () => {
 });
 
 describe('locale choice', () => {
-  it('uses a valid saved choice, else the device languages', () => {
+  it('uses a valid saved choice, else English (whatever the device language)', () => {
     const store = memoryStore();
-    expect(chooseLocale(store, ['id-ID', 'en'])).toBe('id');
-    expect(chooseLocale(store, ['fr-FR'])).toBe('en');
-    saveLocale(store, 'en');
-    expect(store.get(LOCALE_KEY)).toBe('en');
-    expect(chooseLocale(store, ['id-ID'])).toBe('en');
+    expect(chooseLocale(store)).toBe('en');
+    saveLocale(store, 'id');
+    expect(store.get(LOCALE_KEY)).toBe('id');
+    expect(chooseLocale(store)).toBe('id');
     store.set(LOCALE_KEY, 'xx');
-    expect(chooseLocale(store, ['in'])).toBe('id');
+    expect(chooseLocale(store)).toBe('en');
   });
 });
 
@@ -64,7 +63,8 @@ describe('game data text', () => {
   it('survivor trait texts match GAME_DATA in English', () => {
     const traits = GAME_DATA.survivors.traits as Record<string, string>;
     for (const [id, desc] of Object.entries(traits)) {
-      expect(en[`city.surv.trait.${id}` as I18nKey]).toBe(id);
+      // the trait id stays (rules use it); the shown name may be simpler (Frugal → Saver)
+      expect(en[`city.surv.trait.${id}` as I18nKey]).toBeTruthy();
       expect(en[`city.surv.trait.${id}.desc` as I18nKey]).toBe(desc);
     }
   });

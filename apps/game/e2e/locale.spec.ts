@@ -1,6 +1,6 @@
 /**
- * Language (M8), local play: a device set to Indonesian boots into Indonesian, and an English
- * player switches to Indonesian from the Chief profile's Settings (the page reloads into it).
+ * Language (M8), local play: every player starts in English, even on a device set to Indonesian,
+ * and switches to Indonesian from the Chief profile's Settings (the page reloads into it).
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -31,13 +31,12 @@ async function begin(page: Page): Promise<void> {
 test.describe('Indonesian device', () => {
   test.use({ locale: 'id-ID' });
 
-  test('boots into Indonesian', async ({ page }) => {
+  test('still starts in English', async ({ page }) => {
     const errors = await boot(page);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
-    await expect(page.locator('#btnBegin')).toHaveText('NYALAKAN TUNGKU');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#btnBegin')).toHaveText('LIGHT THE FURNACE');
     await begin(page);
-    await expect(page.locator('#btnBuild .nl')).toHaveText('KOTA');
-    await expect(page.locator('#qText')).toHaveText(/^Tebang 8 kayu/);
+    await expect(page.locator('#btnBuild .nl')).toHaveText('CITY');
     expect(errors).toEqual([]);
   });
 });
@@ -62,6 +61,7 @@ test.describe('English device', () => {
     await expect(page.locator('#btnBegin')).toHaveText('LANJUTKAN');
     await begin(page);
     await expect(page.locator('#btnBuild .nl')).toHaveText('KOTA');
+    await expect(page.locator('#qText')).toHaveText(/^Tebang 8 kayu/);
     await page.locator('.chief .av').click();
     await expect(page.locator('#sheet #pfLang [data-lang="id"]')).toHaveAttribute('aria-pressed', 'true');
     expect(errors).toEqual([]);

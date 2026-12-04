@@ -35,9 +35,7 @@ test('local: the ALLIANCE screen opens greyed out with the offline note', async 
   const errors = await start(page);
   await page.locator('#btnAlly').click();
   await expect(page.locator('#sheet #allyScreen')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('#sheet #allyOffline')).toHaveText(
-    'Alliances need a connection to the game server',
-  );
+  await expect(page.locator('#sheet #allyOffline')).toHaveText('Alliances need a connection to the server');
   await expect(page.locator('#sheet .ally-off')).toBeVisible();
   await expect(page.locator('#sheet #aCreate')).toBeDisabled();
   await page.locator('#sheet #mClose').click();

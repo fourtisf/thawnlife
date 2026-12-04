@@ -36,7 +36,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 40,
     unlockQ: 4,
     name: 'Sawmill',
-    desc: 'Produces wood on its own',
+    desc: 'Makes wood by itself',
   },
   {
     id: 'pylonA',
@@ -47,8 +47,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fw: 40,
     fh: 22,
     unlockQ: 5,
-    name: 'Heat Pylon',
-    desc: 'Sends furnace heat north',
+    name: 'Heater',
+    desc: 'Sends Furnace heat to the north',
   },
   {
     id: 'hunter',
@@ -59,8 +59,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fw: 110,
     fh: 36,
     unlockQ: 7,
-    name: "Hunter's Lodge",
-    desc: 'Hunts meat — survivors need food',
+    name: 'Hunting Hut',
+    desc: 'Hunts for meat — survivors need food',
   },
   {
     id: 'tower1',
@@ -72,7 +72,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 26,
     unlockQ: 8,
     name: 'Watchtower',
-    desc: 'Fires burning arrows at beasts',
+    desc: 'Shoots fire arrows at monsters',
   },
   {
     id: 'shelter',
@@ -131,7 +131,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fw: 120,
     fh: 36,
     unlockQ: 16,
-    name: 'Infirmary',
+    name: 'Hospital',
     desc: 'Heals sick survivors',
   },
   {
@@ -144,7 +144,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 30,
     unlockQ: 17,
     name: 'Coal Drill',
-    desc: 'Mines coal from the vein below',
+    desc: 'Mines coal from the coal spot below',
   },
   {
     id: 'tower2',
@@ -156,7 +156,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 26,
     unlockQ: 20,
     name: 'Watchtower II',
-    desc: 'More arrows against the blizzard',
+    desc: 'More arrows for the storm',
   },
 ];
 

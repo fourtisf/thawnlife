@@ -155,7 +155,7 @@ test('online: found an alliance, chat, donate, shop and rally on the Ice Titan',
   await sheet(page).locator('#chatSend').click();
   await expect(sheet(page).locator('#chatBox .msg.me')).toContainText(line, { timeout: 30_000 });
 
-  // ---- donate three times (15 coins each) to Shared Hearth
+  // ---- donate three times (15 coins each) to Shared Fire
   await sheet(page).locator('[data-at="tech"]').click();
   for (let i = 0; i < 3; i++) {
     const don = await thaw(page, (t) => t.city.ally?.don ?? 0);

@@ -35,7 +35,7 @@ test('local play: Terms and Privacy on the start screen, and the Account screen 
   await page.locator('.chief .av').click();
   await page.locator('#sheet #pfAccount').click();
   const acct = page.locator('#sheet #acctScreen');
-  await expect(acct).toContainText('saved on this device only');
+  await expect(acct).toContainText('saved only on this device');
   await expect(acct.locator('#acctLegal a')).toHaveText(['Privacy Policy', 'Terms of Service', 'Support']);
   await expect(acct.locator('#acctDel')).toHaveCount(0);
   expect(errors).toEqual([]);

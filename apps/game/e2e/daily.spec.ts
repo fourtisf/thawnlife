@@ -1,6 +1,6 @@
 /**
  * The Daily screen in local play (M9): the DAILY dot, two tasks claimed for their points, today's
- * first chest opened into the city, the Seven Nights of Fire sign-in claimed once a day, the Events
+ * first chest opened into the city, the 7-Day Rewards sign-in claimed once a day, the Events
  * row for it, and an achievement tier claimed from the profile. Runs on desktop and on the phone.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -79,11 +79,11 @@ test('daily local: tasks, a chest, the sign-in, the Events row and an achievemen
   await expect(sheet(page).locator('[data-dt="sign"]')).toHaveText('SIGN-IN · 1');
   await close(page);
 
-  // Events: the sign-in row's CLAIM opens Seven Nights of Fire
+  // Events: the sign-in row's CLAIM opens 7-Day Rewards
   await page.locator('#btnEvents').click();
   await sheet(page).locator('[data-ev="signin"]').click();
   await expect(sheet(page).locator('#dailyScreen')).toBeVisible();
-  await expect(sheet(page)).toContainText('Seven Nights of Fire');
+  await expect(sheet(page)).toContainText('7-Day Rewards');
   await expect(sheet(page).locator('.day.d7')).toBeVisible();
   // day 1 now, then tomorrow
   const claim = sheet(page).locator('#claimDaily');

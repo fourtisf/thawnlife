@@ -16,7 +16,7 @@ export const enApp = {
 
   // Settings → Graphics (M8)
   'settings.gfx': 'Graphics',
-  'settings.gfx.note': 'Low draws fewer pixels and less snow: smoother on older phones.',
+  'settings.gfx.note': 'Low shows less detail and snow: runs smoother on older phones.',
   'settings.gfx.auto': 'Auto',
   'settings.gfx.autoIs': 'Auto ({tier})',
   'settings.gfx.high': 'High',
@@ -24,14 +24,14 @@ export const enApp = {
   'settings.gfx.changed': 'Graphics changed — reloading…',
 
   // survivor traits (GAME_DATA.survivors.traits; the save keeps the English trait id)
-  'city.surv.trait.Hardy': 'Hardy',
+  'city.surv.trait.Hardy': 'Tough',
   'city.surv.trait.Hardy.desc': 'Rarely gets sick',
-  'city.surv.trait.Swift': 'Swift',
+  'city.surv.trait.Swift': 'Fast',
   'city.surv.trait.Swift.desc': 'Walks 25% faster',
   'city.surv.trait.Strong': 'Strong',
   'city.surv.trait.Strong.desc': 'Carries 4 instead of 3',
-  'city.surv.trait.Frugal': 'Frugal',
+  'city.surv.trait.Frugal': 'Saver',
   'city.surv.trait.Frugal.desc': 'Eats half as much',
-  'city.surv.trait.Cheerful': 'Cheerful',
+  'city.surv.trait.Cheerful': 'Happy',
   'city.surv.trait.Cheerful.desc': '+2 Hope for the whole city',
 } as const;

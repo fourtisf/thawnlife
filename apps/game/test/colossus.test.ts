@@ -99,7 +99,7 @@ describe('Frost Colossus schedule', () => {
     tick(1);
     expect(c.colossus.at).toBeNull();
     expect(colossusIn(c)).toBeNull();
-    expect(eventRows(c)[0]!.desc).toBe('Unlocks after you join an alliance');
+    expect(eventRows(c)[0]!.desc).toBe('Join an alliance to unlock');
     c.quest = COL.startQuest;
     tick(1 / 30);
     expect(c.colossus.at).toBe(clock.t + COL.firstDelaySec * 1000);

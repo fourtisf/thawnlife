@@ -184,14 +184,14 @@ test('PvP local: an NPC raid warns (chip, banner, WORLD badge) and lands with a 
   // it lands: the banner tells the outcome, the report waits in Mail
   await W(page)(() => (window as unknown as { THAW: Thaw }).THAW.pvpQA.land());
   await expect.poll(() => thaw(page, (t) => t.city.pvp.incoming.length), { timeout: 15_000 }).toBe(0);
-  await expect(page.locator('#banner')).toContainText(/CITY RAIDED|RAID REPELLED/);
+  await expect(page.locator('#banner')).toContainText(/CITY RAIDED|RAID STOPPED/);
   expect(await thaw(page, (t) => t.city.lw?.mail[0]?.report?.kind)).toBe('def');
   await expect(page.locator('#wbadge')).not.toHaveClass(/raid/);
   await page.keyboard.press('KeyJ');
   await sheet(page).locator('[data-mt2="report"]').click();
   const row = sheet(page).locator('[data-mid]').first();
-  // either outcome: 'Your city was raided' or 'Raid repelled!'
-  await expect(row).toContainText(/raided|repelled/i, { timeout: 15_000 });
+  // either outcome: 'Your city was raided' or 'Raid stopped!'
+  await expect(row).toContainText(/raided|stopped/i, { timeout: 15_000 });
   await row.click();
   await expect(sheet(page).locator('.rep')).toBeVisible();
   expect(errors).toEqual([]);

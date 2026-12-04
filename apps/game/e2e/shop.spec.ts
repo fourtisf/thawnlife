@@ -110,7 +110,7 @@ test('live local: Frost Pass claim, Hall, Festival, Lucky Wheel odds and free sp
 
   await sheet(page).locator('[data-ev="hall"]').click();
   await expect(sheet(page).locator('#hallScreen .hocm')).toHaveCount(5);
-  await expect(sheet(page).locator('#hallScreen')).toContainText('need a connection');
+  await expect(sheet(page).locator('#hallScreen')).toContainText('Go online');
   await close(page);
 
   await page.locator('#btnEvents').click();

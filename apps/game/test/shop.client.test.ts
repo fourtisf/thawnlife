@@ -168,7 +168,7 @@ describe('shop view models', () => {
       '120',
       '1× 1h',
       '1× War Horn',
-      '1× Frost Ward',
+      '1× Frost Guard',
       "1× Chief's Fury",
     ]);
     expect(deal.items.map((x) => x.boost)).toEqual([null, null, 'atk', 'hp', 'chief']);

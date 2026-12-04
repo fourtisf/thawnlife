@@ -151,7 +151,7 @@ describe('the titan card', () => {
     const open = cardView(ctx([r]), titan);
     expect(open.actions.map((a) => [a.a, a.label])).toEqual([['rallyJoin', 'JOIN RALLY']]);
     expect(open.rallyId).toBe('r1');
-    expect(open.info).toBe('Rally gathering · 1 joined · sets off in 0:30');
+    expect(open.info).toBe('Rally open · 1 joined · marches in 0:30');
     // a rally that set off can no longer be joined
     expect(rallyOn([r], titan.id, T0 + 31_000)).toBeNull();
     expect(cardView(ctx([rally(titan.id, { status: 'march' })]), titan).actions[0]!.a).toBe('rally');
@@ -168,7 +168,7 @@ describe('the titan card', () => {
     const start = marchDialog({ c, info: c.worldInfo, k: 'rally', o: titan.o, n, hero: null, now: T0 });
     expect(start.kind).toBe('Rally');
     expect(start.title).toBe(`Ice Titan Lv.${titan.o.lv}`);
-    expect(start.travel).toMatch(/ \+ 1:00 rally$/);
+    expect(start.travel).toMatch(/ \+ 1:00 wait$/);
     expect(Number(start.side.replace(/\D/g, ''))).toBeGreaterThan(0);
     expect(start.threat).not.toBeNull();
     const r = rally(titan.id);
@@ -184,7 +184,7 @@ describe('the titan card', () => {
     });
     expect(join.kind).toBe('Join rally');
     expect(join.title).toBe('Ice Titan Lv.4');
-    expect(join.travel).toMatch(/ \+ 0:30 rally$/);
+    expect(join.travel).toMatch(/ \+ 0:30 wait$/);
   });
 });
 
@@ -222,11 +222,11 @@ describe('the rally report', () => {
     };
   };
 
-  it('heads RALLY COMPLETE with damage, allies, tier and the titan’s HP left', () => {
+  it('heads RALLY DONE with damage, allies, tier and the titan’s HP left', () => {
     const v = reportView(report(false));
     expect(v).toMatchObject({
       win: true,
-      head: 'RALLY COMPLETE',
+      head: 'RALLY DONE',
       sub: 'Ice Titan Lv.3 · 120K damage · 3 allies joined',
       tier: 'TIER 2',
       kill: null,
@@ -237,11 +237,11 @@ describe('the rally report', () => {
     ]);
   });
 
-  it('shows the kill banner when the rally shattered the titan', () => {
+  it('shows the kill banner when the rally beat the titan', () => {
     const v = reportView(report(true));
     expect(v.kill).toEqual({
       title: 'ICE TITAN DEFEATED',
-      sub: 'Your alliance shattered it — bonus rewards sent.',
+      sub: 'Your alliance beat it — bonus rewards sent!',
     });
     expect(v.lose).toBeNull();
   });

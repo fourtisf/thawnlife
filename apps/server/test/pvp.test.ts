@@ -182,7 +182,7 @@ describe('raids', () => {
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const pushed = h.pushes.sent.filter((x) => x.token === tok);
     expect(pushed.map((x) => x.msg.category)).toEqual(['raid']);
-    expect(pushed[0]!.msg.body).toContain('is marching on your city');
+    expect(pushed[0]!.msg.body).toContain('is attacking your city');
     const m = r.body.result.march;
     const id = r.body.result.raidId as string;
     expect(m.k).toBe('pvp');

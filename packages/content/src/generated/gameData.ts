@@ -325,7 +325,7 @@ export const GAME_DATA: GameData = {
         ]
       },
       "hunter": {
-        "name": "Hunter's Lodge",
+        "name": "Hunting Hut",
         "base": {
           "w": 60,
           "c": 10
@@ -1189,7 +1189,7 @@ export const GAME_DATA: GameData = {
         ]
       },
       "pylon": {
-        "name": "Heat Pylon",
+        "name": "Heater",
         "base": {
           "w": 40,
           "c": 15
@@ -1477,7 +1477,7 @@ export const GAME_DATA: GameData = {
         ]
       },
       "infirmary": {
-        "name": "Infirmary",
+        "name": "Hospital",
         "base": {
           "w": 120,
           "c": 40
@@ -1632,7 +1632,7 @@ export const GAME_DATA: GameData = {
   },
   "research": {
     "axes": {
-      "name": "Keen Axes",
+      "name": "Sharp Axes",
       "branch": "Economy",
       "max": 5,
       "levels": [
@@ -1689,7 +1689,7 @@ export const GAME_DATA: GameData = {
       ]
     },
     "pack": {
-      "name": "Sturdy Packs",
+      "name": "Bigger Bags",
       "branch": "Economy",
       "max": 5,
       "levels": [
@@ -1752,7 +1752,7 @@ export const GAME_DATA: GameData = {
       "levels": [
         {
           "lvl": 1,
-          "effect": "Sawmill, Drill & Lodge +15%",
+          "effect": "Sawmill, Drill & Hunting Hut +15%",
           "cost": {
             "w": 70,
             "c": 30,
@@ -1762,7 +1762,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 2,
-          "effect": "Sawmill, Drill & Lodge +30%",
+          "effect": "Sawmill, Drill & Hunting Hut +30%",
           "cost": {
             "w": 280,
             "c": 120,
@@ -1772,7 +1772,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 3,
-          "effect": "Sawmill, Drill & Lodge +45%",
+          "effect": "Sawmill, Drill & Hunting Hut +45%",
           "cost": {
             "w": 630,
             "c": 270,
@@ -1782,7 +1782,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 4,
-          "effect": "Sawmill, Drill & Lodge +60%",
+          "effect": "Sawmill, Drill & Hunting Hut +60%",
           "cost": {
             "w": 1120,
             "c": 480,
@@ -1792,7 +1792,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 5,
-          "effect": "Sawmill, Drill & Lodge +75%",
+          "effect": "Sawmill, Drill & Hunting Hut +75%",
           "cost": {
             "w": 1750,
             "c": 750,
@@ -1803,13 +1803,13 @@ export const GAME_DATA: GameData = {
       ]
     },
     "pipes": {
-      "name": "Insulated Pipes",
+      "name": "Warm Pipes",
       "branch": "Survival",
       "max": 5,
       "levels": [
         {
           "lvl": 1,
-          "effect": "Pylon radius +19px",
+          "effect": "Heater range +19px",
           "cost": {
             "w": 70,
             "c": 30,
@@ -1819,7 +1819,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 2,
-          "effect": "Pylon radius +38px",
+          "effect": "Heater range +38px",
           "cost": {
             "w": 280,
             "c": 120,
@@ -1829,7 +1829,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 3,
-          "effect": "Pylon radius +58px",
+          "effect": "Heater range +58px",
           "cost": {
             "w": 630,
             "c": 270,
@@ -1839,7 +1839,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 4,
-          "effect": "Pylon radius +77px",
+          "effect": "Heater range +77px",
           "cost": {
             "w": 1120,
             "c": 480,
@@ -1849,7 +1849,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 5,
-          "effect": "Pylon radius +96px",
+          "effect": "Heater range +96px",
           "cost": {
             "w": 1750,
             "c": 750,
@@ -1860,7 +1860,7 @@ export const GAME_DATA: GameData = {
       ]
     },
     "alloy": {
-      "name": "Furnace Alloys",
+      "name": "Furnace Steel",
       "branch": "Survival",
       "max": 5,
       "levels": [
@@ -1917,13 +1917,13 @@ export const GAME_DATA: GameData = {
       ]
     },
     "medic": {
-      "name": "Field Medicine",
+      "name": "First Aid",
       "branch": "Survival",
       "max": 3,
       "levels": [
         {
           "lvl": 1,
-          "effect": "Sickness chance −25%",
+          "effect": "Chance to get sick −25%",
           "cost": {
             "w": 70,
             "c": 30,
@@ -1933,7 +1933,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 2,
-          "effect": "Sickness chance −50%",
+          "effect": "Chance to get sick −50%",
           "cost": {
             "w": 280,
             "c": 120,
@@ -1943,7 +1943,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "lvl": 3,
-          "effect": "Sickness chance −75%",
+          "effect": "Chance to get sick −75%",
           "cost": {
             "w": 630,
             "c": 270,
@@ -2011,7 +2011,7 @@ export const GAME_DATA: GameData = {
       ]
     },
     "torch": {
-      "name": "Torch Mastery",
+      "name": "Stronger Torch",
       "branch": "Defense",
       "max": 5,
       "levels": [
@@ -2068,7 +2068,7 @@ export const GAME_DATA: GameData = {
       ]
     },
     "hardy": {
-      "name": "Hardy Chiefs",
+      "name": "Tough Chief",
       "branch": "Defense",
       "max": 5,
       "levels": [
@@ -2129,11 +2129,11 @@ export const GAME_DATA: GameData = {
     "sera": {
       "name": "Sera Emberveil",
       "rar": "SSR",
-      "role": "Pyromancer",
+      "role": "Fire Mage",
       "col": "#ff8a4a",
       "col2": "#5a1a10",
       "hair": "#ff5a2a",
-      "desc": "Hurls fire bolts. Ult — Firestorm: huge blast that melts the ice around her for 20s.",
+      "desc": "Shoots fireballs. Ult — Firestorm: a big blast that melts the ice around her for 20s.",
       "range": 180,
       "dmg": 3,
       "rate": 0.7,
@@ -2143,16 +2143,16 @@ export const GAME_DATA: GameData = {
     "kaia": {
       "name": "Kaia Stormwarden",
       "rar": "SSR",
-      "role": "Storm Ranger",
+      "role": "Storm Archer",
       "col": "#b48cff",
       "col2": "#24124a",
       "hair": "#efe6ff",
-      "desc": "Lightning arrows. Ult — Thunderfall: lightning strikes every foe nearby.",
+      "desc": "Shoots lightning arrows. Ult — Thunder: lightning hits every enemy nearby.",
       "range": 240,
       "dmg": 3,
       "rate": 0.6,
       "proj": "#d9c8ff",
-      "ult": "THUNDERFALL"
+      "ult": "THUNDER"
     },
     "bram": {
       "name": "Bram Ironhide",
@@ -2161,12 +2161,12 @@ export const GAME_DATA: GameData = {
       "col": "#6fa8ff",
       "col2": "#16305a",
       "hair": "#8a5a3a",
-      "desc": "Chop & mine 20% faster. Ult — Shieldquake: stuns and damages every foe nearby.",
+      "desc": "Chop & mine 20% faster. Ult — Shield Slam: hits and stuns every enemy nearby.",
       "range": 80,
       "dmg": 2,
       "rate": 0.8,
       "proj": "#cfe2ff",
-      "ult": "SHIELDQUAKE"
+      "ult": "SHIELD SLAM"
     },
     "nika": {
       "name": "Nika Frostrunner",
@@ -2175,26 +2175,26 @@ export const GAME_DATA: GameData = {
       "col": "#7ef0c8",
       "col2": "#0f3d33",
       "hair": "#f2f2f2",
-      "desc": "You move 15% faster. Long-range arrows. Ult — Volley: ten arrows at once.",
+      "desc": "You move 15% faster. Shoots far. Ult — Arrows: shoots 10 arrows at once.",
       "range": 230,
       "dmg": 2,
       "rate": 0.55,
       "proj": "#dafff0",
-      "ult": "VOLLEY"
+      "ult": "ARROWS"
     },
     "lyra": {
       "name": "Lyra Dawnsong",
       "rar": "SR",
-      "role": "Medic",
+      "role": "Healer",
       "col": "#ffd27a",
       "col2": "#4a3410",
       "hair": "#ffe8b0",
-      "desc": "Sick survivors recover 2× faster. Ult — Dawnlight: heals you fully and cures every survivor.",
+      "desc": "Sick survivors get better 2× faster. Ult — Heal All: heals you fully and cures every survivor.",
       "range": 150,
       "dmg": 1,
       "rate": 0.7,
       "proj": "#fff0c4",
-      "ult": "DAWNLIGHT"
+      "ult": "HEAL ALL"
     },
     "oren": {
       "name": "Oren Coalheart",
@@ -2203,12 +2203,12 @@ export const GAME_DATA: GameData = {
       "col": "#e0b88c",
       "col2": "#4a3220",
       "hair": "#3a2a20",
-      "desc": "Furnace burns 25% slower. Ult — Stoke: instantly refuels the furnace.",
+      "desc": "Furnace burns 25% slower. Ult — Fuel: refuels the Furnace right away.",
       "range": 120,
       "dmg": 1,
       "rate": 0.7,
       "proj": "#ffd9a0",
-      "ult": "STOKE"
+      "ult": "FUEL"
     },
     "dax": {
       "name": "Dax Ironbrew",
@@ -2217,12 +2217,12 @@ export const GAME_DATA: GameData = {
       "col": "#9fb6cc",
       "col2": "#24313e",
       "hair": "#c27a42",
-      "desc": "Construction 15% faster. Ult — Rush Job: cuts 60s off every construction & research.",
+      "desc": "Builds 15% faster. Ult — Speed Up: −60s on every build & research.",
       "range": 90,
       "dmg": 1,
       "rate": 0.8,
       "proj": "#e6eef6",
-      "ult": "RUSH JOB"
+      "ult": "SPEED UP"
     }
   },
   "heroRules": {
@@ -2265,14 +2265,14 @@ export const GAME_DATA: GameData = {
         "role": "Cavalry",
         "col": "#ffae5c",
         "beats": "bow",
-        "desc": "Charge the back line. Strong against Crossbows."
+        "desc": "Hit the back line. Strong against Crossbows."
       },
       "bow": {
         "name": "Crossbows",
         "role": "Ranged",
         "col": "#8ee6a8",
         "beats": "shield",
-        "desc": "Shoot over the wall. Strong against Shieldwall."
+        "desc": "Shoot from the back. Strong against Shieldwall."
       }
     },
     "beatenBy": {
@@ -2328,7 +2328,7 @@ export const GAME_DATA: GameData = {
       },
       {
         "tier": 4,
-        "name": "Warden",
+        "name": "Champion",
         "atk": 42,
         "hp": 123,
         "power": 24,
@@ -2394,7 +2394,7 @@ export const GAME_DATA: GameData = {
     "beastRewards": "wood 110L, coal 60L, meat 80L, alloy 6L+4, xp 14L, pet food ceil(L/2) from L2, gems 5(L-4) from L5, 6% artifact from L5",
     "nodes": {
       "wood": {
-        "name": "Pine Grove",
+        "name": "Pine Forest",
         "ic": "wood",
         "amt": [
           1400,
@@ -2405,7 +2405,7 @@ export const GAME_DATA: GameData = {
         ]
       },
       "coal": {
-        "name": "Coal Seam",
+        "name": "Coal Mine",
         "ic": "coal",
         "amt": [
           900,
@@ -2416,7 +2416,7 @@ export const GAME_DATA: GameData = {
         ]
       },
       "meat": {
-        "name": "Hunting Grounds",
+        "name": "Hunting Field",
         "ic": "meat",
         "amt": [
           1100,
@@ -2427,7 +2427,7 @@ export const GAME_DATA: GameData = {
         ]
       },
       "alloy": {
-        "name": "Alloy Vein",
+        "name": "Steel Mine",
         "ic": "alloy",
         "amt": [
           60,
@@ -2499,11 +2499,11 @@ export const GAME_DATA: GameData = {
         "stat": "hp"
       },
       "coat": {
-        "name": "Ember Coat",
+        "name": "Fire Coat",
         "stat": "hp"
       },
       "gloves": {
-        "name": "Iron Gauntlets",
+        "name": "Iron Gloves",
         "stat": "atk"
       },
       "charm": {
@@ -2511,11 +2511,11 @@ export const GAME_DATA: GameData = {
         "stat": "atk"
       },
       "boots": {
-        "name": "Trail Boots",
+        "name": "Snow Boots",
         "stat": "spd"
       },
       "belt": {
-        "name": "Warden Belt",
+        "name": "Guard Belt",
         "stat": "def"
       }
     },
@@ -2751,16 +2751,16 @@ export const GAME_DATA: GameData = {
       "passive": "Gathering speed",
       "per": 2,
       "skill": "Forage",
-      "sd": "Instantly brings home 250 × level wood and coal",
+      "sd": "Brings home 250 × level wood and coal at once",
       "cd": 600,
-      "unlock": "Starter companion"
+      "unlock": "Starter pet"
     },
     "owl": {
       "name": "Frost Owl",
       "passive": "March speed",
       "per": 2,
       "skill": "Tailwind",
-      "sd": "Every march arrives or returns instantly",
+      "sd": "All marches arrive or come back at once",
       "cd": 900,
       "unlock": "Chief Lv.5 · or 300 gems"
     },
@@ -2963,7 +2963,7 @@ export const GAME_DATA: GameData = {
   "achievements": [
     {
       "id": "chop",
-      "name": "Lumberjack",
+      "name": "Woodcutter",
       "desc": "Chop logs",
       "tiers": [
         50,
@@ -2973,7 +2973,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "mine",
-      "name": "Coal Heart",
+      "name": "Coal Miner",
       "desc": "Mine coal",
       "tiers": [
         30,
@@ -2983,8 +2983,8 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "save",
-      "name": "Lifeline",
-      "desc": "Rescue frozen survivors",
+      "name": "Lifesaver",
+      "desc": "Save frozen survivors",
       "tiers": [
         3,
         10,
@@ -2993,8 +2993,8 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "hunt",
-      "name": "Wolfbane",
-      "desc": "Defeat beasts around your city",
+      "name": "Wolf Hunter",
+      "desc": "Defeat monsters around your town",
       "tiers": [
         10,
         60,
@@ -3003,7 +3003,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "train",
-      "name": "Drillmaster",
+      "name": "Troop Trainer",
       "desc": "Train troops",
       "tiers": [
         50,
@@ -3013,8 +3013,8 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "beast",
-      "name": "Beast Hunter",
-      "desc": "Clear beast camps on the world map",
+      "name": "Monster Hunter",
+      "desc": "Clear monster camps on the World map",
       "tiers": [
         1,
         10,
@@ -3023,8 +3023,8 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "gath",
-      "name": "Provider",
-      "desc": "Gather resources on the world map",
+      "name": "Gatherer",
+      "desc": "Gather resources on the World map",
       "tiers": [
         2000,
         20000,
@@ -3033,8 +3033,8 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "pvp",
-      "name": "Conqueror",
-      "desc": "Win raids against rival chiefs",
+      "name": "Raider",
+      "desc": "Win raids against other Chiefs",
       "tiers": [
         1,
         5,
@@ -3053,7 +3053,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "furn",
-      "name": "Keeper of the Flame",
+      "name": "Fire Keeper",
       "desc": "Reach Furnace level",
       "tiers": [
         3,
@@ -3063,7 +3063,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "hero",
-      "name": "Recruiter",
+      "name": "Hero Collector",
       "desc": "Own heroes",
       "tiers": [
         2,
@@ -3084,7 +3084,7 @@ export const GAME_DATA: GameData = {
     {
       "id": "gear",
       "name": "Blacksmith",
-      "desc": "Total Chief gear levels",
+      "desc": "Level up your Chief gear",
       "tiers": [
         6,
         30,
@@ -3093,7 +3093,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "sch",
-      "name": "Scholar",
+      "name": "Researcher",
       "desc": "Finish research",
       "tiers": [
         1,
@@ -3131,7 +3131,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "feed",
-      "n": "Feed the furnace",
+      "n": "Refuel the Furnace",
       "g": 20,
       "p": 10
     },
@@ -3143,7 +3143,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "beast",
-      "n": "Clear beast camps on the World map",
+      "n": "Clear monster camps on the World map",
       "g": 2,
       "p": 15
     },
@@ -3265,15 +3265,15 @@ export const GAME_DATA: GameData = {
         "scoring": "Upgrade buildings (300) and finish research (400)"
       },
       {
-        "name": "War Drills",
+        "name": "Training Day",
         "scoring": "Train troops (3 each) and heal the wounded (1 each)"
       },
       {
-        "name": "Beast Hunt",
+        "name": "Monster Hunt",
         "scoring": "Clear beast camps (120) and defeat beasts around the city (15)"
       },
       {
-        "name": "Provider",
+        "name": "Gather Day",
         "scoring": "Gather (1 per 10), chop (2) and mine (3)"
       },
       {
@@ -3333,7 +3333,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "al",
-      "n": "Alloy ×50",
+      "n": "Steel ×50",
       "r": {
         "a": 50
       },
@@ -3483,7 +3483,7 @@ export const GAME_DATA: GameData = {
   "laws": [
     {
       "id": "shifts",
-      "n": "Extended Shifts",
+      "n": "Long Shifts",
       "d": "+20% production, −8 Hope",
       "hope": -8,
       "x": "festival",
@@ -3491,7 +3491,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "festival",
-      "n": "Festival Nights",
+      "n": "Party Nights",
       "d": "+12 Hope, −8% production",
       "hope": 12,
       "x": "shifts",
@@ -3499,7 +3499,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "soup",
-      "n": "Thin Soup",
+      "n": "Small Meals",
       "d": "Survivors eat 30% less, sickness +20%, −5 Hope",
       "hope": -5,
       "x": "ration",
@@ -3507,7 +3507,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "ration",
-      "n": "Fair Rations",
+      "n": "Fair Meals",
       "d": "+5 Hope",
       "hope": 5,
       "x": "soup",
@@ -3515,28 +3515,28 @@ export const GAME_DATA: GameData = {
     },
     {
       "id": "triage",
-      "n": "Medical Triage",
-      "d": "Sick survivors heal twice as fast, −4 Hope",
+      "n": "Fast Healing",
+      "d": "Sick survivors heal 2× faster, −4 Hope",
       "hope": -4,
       "ic": "✚"
     },
     {
       "id": "tents",
-      "n": "Communal Tents",
+      "n": "Shared Tents",
       "d": "+2 survivor beds, −2 Hope",
       "hope": -2,
       "ic": "⛺"
     },
     {
       "id": "hearth",
-      "n": "Hearth Watch",
+      "n": "Fire Watch",
       "d": "Furnace burns 15% slower, +3 Hope",
       "hope": 3,
       "ic": "🔥"
     },
     {
       "id": "drills",
-      "n": "Militia Drills",
+      "n": "Army Training",
       "d": "Troops train 15% faster, −3 Hope",
       "hope": -3,
       "ic": "⚔"
@@ -3622,7 +3622,7 @@ export const GAME_DATA: GameData = {
       "choices": [
         {
           "title": "Salvage the machines",
-          "effect": "+120 alloy"
+          "effect": "+120 steel"
         },
         {
           "title": "Restart the old pump",
@@ -3664,7 +3664,7 @@ export const GAME_DATA: GameData = {
         },
         {
           "title": "Take the brass instruments",
-          "effect": "+80 festival tokens and 60 alloy"
+          "effect": "+80 festival tokens and 60 steel"
         }
       ]
     },
@@ -3818,7 +3818,7 @@ export const GAME_DATA: GameData = {
       },
       {
         "id": "al",
-        "n": "Alloy ×40",
+        "n": "Steel ×40",
         "r": {
           "a": 40
         },
@@ -3887,7 +3887,7 @@ export const GAME_DATA: GameData = {
       "+10% production",
       "Free speed-up under 3 min",
       "2nd builder",
-      "+5 expedition energy cap",
+      "+5 Trip energy cap",
       "Offline earnings 12h at 100%",
       "+20% production · daily 50 gems"
     ],
@@ -3902,7 +3902,7 @@ export const GAME_DATA: GameData = {
         "rp": 15000
       },
       "storm": {
-        "title": "Blizzard Survival Pack",
+        "title": "Storm Survival Pack",
         "desc": "Everything you need to outlast the storm.",
         "items": {
           "c": 800,
@@ -4092,7 +4092,7 @@ export const GAME_DATA: GameData = {
   "quests": [
     {
       "n": 1,
-      "text": "Chop 8 logs from the thawed pines",
+      "text": "Chop 8 logs from the trees",
       "target": 8,
       "reward": {
         "c": 10,
@@ -4102,13 +4102,13 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 2,
-      "text": "Mine coal and drop it at the furnace",
+      "text": "Mine coal and bring it to the Furnace",
       "target": 6,
       "reward": {
         "w": 20,
         "g": 10
       },
-      "hint": "Glowing zone in front"
+      "hint": "Drop it in the glowing zone"
     },
     {
       "n": 3,
@@ -4117,11 +4117,11 @@ export const GAME_DATA: GameData = {
       "reward": {
         "g": 30
       },
-      "hint": "Walk to it, press UPGRADE"
+      "hint": "Walk to it, tap UPGRADE"
     },
     {
       "n": 4,
-      "text": "Rescue 2 frozen survivors",
+      "text": "Save 2 frozen survivors",
       "target": 2,
       "reward": {
         "w": 30,
@@ -4140,26 +4140,26 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 6,
-      "text": "Build a Heat Pylon to thaw the north",
+      "text": "Build a Heater to melt the north",
       "target": 1,
       "reward": {
         "g": 20
       },
-      "hint": "Heat spreads from it"
+      "hint": "It melts the ice around it"
     },
     {
       "n": 7,
-      "text": "Free the hero sealed in the ice",
+      "text": "Free the hero stuck in the ice",
       "target": 1,
       "reward": {
         "g": 30,
         "t": 40
       },
-      "hint": "Keep the pylon fueled"
+      "hint": "Keep fuel in the Heater"
     },
     {
       "n": 8,
-      "text": "Build a Hunter's Lodge — survivors need food",
+      "text": "Build a Hunting Hut — survivors need food",
       "target": 1,
       "reward": {
         "m": 40
@@ -4177,12 +4177,12 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 10,
-      "text": "Survive the Blizzard",
+      "text": "Survive the storm",
       "target": 1,
       "reward": {
         "g": 50
       },
-      "hint": "Keep the furnace fed"
+      "hint": "Keep fuel in the Furnace"
     },
     {
       "n": 11,
@@ -4214,7 +4214,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 14,
-      "text": "Clear Expedition stage 3",
+      "text": "Clear Trip stage 3",
       "target": 3,
       "reward": {
         "t": 80
@@ -4232,7 +4232,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 16,
-      "text": "Finish a research",
+      "text": "Finish 1 research",
       "target": 1,
       "reward": {
         "g": 40
@@ -4241,7 +4241,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 17,
-      "text": "Build an Infirmary",
+      "text": "Build a Hospital",
       "target": 1,
       "reward": {
         "m": 60
@@ -4259,7 +4259,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 19,
-      "text": "Place a Heat Pylon anywhere",
+      "text": "Place a Heater anywhere",
       "target": 1,
       "reward": {
         "g": 60
@@ -4277,7 +4277,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 21,
-      "text": "Own 3 heroes",
+      "text": "Get 3 heroes",
       "target": 3,
       "reward": {
         "w": 150
@@ -4286,7 +4286,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 22,
-      "text": "Raise any hero to 2★",
+      "text": "Get any hero to 2★",
       "target": 2,
       "reward": {
         "g": 80
@@ -4301,7 +4301,7 @@ export const GAME_DATA: GameData = {
         "g": 100,
         "t": 100
       },
-      "hint": "Watch EVENTS"
+      "hint": "Check EVENTS"
     },
     {
       "n": 24,
@@ -4315,16 +4315,16 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 25,
-      "text": "Melt a Deep Ice zone",
+      "text": "Melt a thick ice zone",
       "target": 1,
       "reward": {
         "g": 120
       },
-      "hint": "Needs heat power 4"
+      "hint": "Needs Heat Lv.4"
     },
     {
       "n": 26,
-      "text": "Rescue 12 survivors",
+      "text": "Save 12 survivors",
       "target": 12,
       "reward": {
         "g": 100
@@ -4342,7 +4342,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 28,
-      "text": "Thaw 35% of the valley",
+      "text": "Melt 35% of the valley",
       "target": 35,
       "reward": {
         "g": 150
@@ -4351,7 +4351,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 29,
-      "text": "Survive 5 Blizzards",
+      "text": "Survive 5 storms",
       "target": 5,
       "reward": {
         "g": 150
@@ -4415,7 +4415,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 36,
-      "text": "Thaw 60% of the valley",
+      "text": "Melt 60% of the valley",
       "target": 60,
       "reward": {
         "g": 500
@@ -4442,7 +4442,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 39,
-      "text": "Clear a beast camp on the World map",
+      "text": "Clear a monster camp on the World map",
       "target": 1,
       "reward": {
         "g": 60
@@ -4451,7 +4451,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 40,
-      "text": "Forge a piece of Chief gear",
+      "text": "Forge any Chief gear",
       "target": 1,
       "reward": {
         "a": 30
@@ -4478,7 +4478,7 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 43,
-      "text": "Explore a frontier site",
+      "text": "Explore a story site",
       "target": 1,
       "reward": {
         "a": 40

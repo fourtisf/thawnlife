@@ -402,6 +402,135 @@ PvP errors answer **409** (`bad_board` 400, `target_not_found` 404): `cannot_att
 `same_alliance`, `target_protected`, `other_state`, `raid_arrived`, `no_tickets`, `bad_opponent`,
 `refresh_cooldown`, `no_team`.
 
+## Shop and live ops (M7)
+
+Rules live in `packages/shared/src/live` (purchases and perks, first top-up, offers, Frost Pass,
+Hall of Chiefs, Frost Festival, Lucky Wheel) and the content in `packages/content/src/shop.ts` and
+`live.ts`. The server side is `apps/server/src/game/live.ts` (views, perks), `game/iap.ts` (grant
+and refund), `iap/verify.ts` (Apple and Google), `push/push.ts`, `routes/shop.ts` and
+`routes/live.ts`. The player's live progress is the `PlayerMeta.live` JSON (`LiveData`), rolled
+over to the current UTC day, week (Monday) and Pass season (28 days from 2026-01-05) at the start
+of every city transaction, before the request changes anything.
+
+**`SyncPayload.live`** (`LiveSync`): `firstTopUp` (0 never paid, 1 gift waiting, 2 claimed), the
+`offer` on screen (`{ id, until }` or null), `passXp`, `passClaimable`, `hallPoints`,
+`hallClaimable` and `wheelFree`. `perks.passPrem` is Frost Pass Premium for the current season.
+
+| Method | Path                 | Body                                                     | Result                                                                                                                                       |
+| ------ | -------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/shop`              | –                                                        | `ShopBody` `{ products, vip, firstTopUp, firstTopUpGift, monthlyUntil, offer }`: every product with its store id (`sku`) and `owned`.        |
+| POST   | `/iap/validate`      | `{ platform: 'apple' \| 'google', sku, receipt }`        | Intent `{ result: PurchaseResultBody, state }`: `{ product, reward, duplicateGems, vipPts, vip, firstTopUp, replay }`.                       |
+| POST   | `/firsttopup/claim`  | – + key                                                  | Intent `FirstTopUpResultBody` `{ reward, skin: 'ember', pet: 'hound' }`, once, after any purchase.                                           |
+| POST   | `/offers/trigger`    | `{ trigger }`                                            | Intent `OfferResultBody` `{ offer }`: `fire_out`, `storm_start`, `builders_busy`, `not_enough_gems`, `expedition_loss`; null when not shown. |
+| GET    | `/pass`              | –                                                        | `PassBody` `{ season, endsAt, xp, tier, xpPerTier, premium, free[], prem[] }` (each tier `{ reward, claimed }`).                             |
+| POST   | `/pass/claim`        | `{ track: 'free' \| 'prem', i }` + key                   | Intent `{ reward, view: PassBody }`.                                                                                                         |
+| GET    | `/hall`              | –                                                        | `HallBody` `{ theme, day, resetsAt, points, milestones[], top, me }`: today's leaders of my state.                                           |
+| POST   | `/hall/claim`        | `{ i }` + key                                            | Intent `{ reward, view }`.                                                                                                                   |
+| GET    | `/festival`          | –                                                        | `FestivalBody` `{ week, endsAt, tokens, items[] }` (each `{ id, cost, limit, bought, reward, skin, owned }`).                                |
+| POST   | `/festival/buy`      | `{ id }` + key                                           | Intent `{ reward, view }` (the outfit goes to `army.skins`).                                                                                 |
+| GET    | `/wheel`             | –                                                        | `WheelBody` `{ free, cost, paidLeft, segments[] }`: each segment's reward, colour and **odds**.                                              |
+| POST   | `/wheel/spin`        | – + key                                                  | Intent `WheelSpinResultBody` `{ i, reward, cost, wheel }`: the day's free spin, then 50 gems (30 paid spins a day).                          |
+| POST   | `/push/register`     | `{ platform, token, tzOffsetMin, locale, off[], quiet }` | `{ ok }`: this device's push token and switches (the latest account to register a token owns it).                                            |
+| POST   | `/push/unregister`   | `{ token }`                                              | `{ ok }` (sign-out).                                                                                                                         |
+| POST   | `/analytics/batch`   | `{ events: [{ name, at, props? }] }` (≤ 50)              | `{ accepted, dropped }`: names outside `ANALYTICS_EVENTS` are dropped; 600 a player an hour.                                                 |
+| POST   | `/iap/notify/apple`  | `{ signedPayload }` (no auth)                            | App Store Server Notifications v2: `REFUND` / `REVOKE` take the purchase back.                                                               |
+| POST   | `/iap/notify/google` | Pub/Sub push `?token=<GOOGLE_RTDN_TOKEN>` (no auth)      | Play real-time developer notifications: a voided purchase takes the purchase back.                                                           |
+| GET    | `/live/config`       | –                                                        | `{ offers, wheel, festival, hall, motd }`: the admin switches (booleans) and the message of the day (null when none or expired).             |
+
+**Purchases.** The client buys through StoreKit 2 or Play Billing and sends the store's proof: on
+iOS the signed transaction (JWS), on Android the purchase token. The client should tie purchases
+to the account: StoreKit `appAccountToken` = the player id; Play `obfuscatedAccountId` = SHA-256
+hex of the player id. A proof tied to another account answers `receipt_used`. The server checks
+the proof with the store before it grants anything:
+
+- Apple: the JWS `x5c` chain must end in Apple Root CA - G3 (pinned by SHA-256,
+  `APPLE_ROOT_CA_SHA256`), with Apple's marker extensions on the intermediate and leaf; the ES256
+  signature, bundle id, product id and revocation are checked.
+- Google: the token is looked up with the Play Developer API (`purchaseState` 0; 2 answers
+  `receipt_pending`). After the grant commits the purchase is consumed, or acknowledged for
+  one-time products. The worker retries unfinished ones every hour; Play refunds purchases left
+  unfinished for three days.
+- Store sandbox purchases (TestFlight, App Review, Play license testers) are accepted with
+  `IAP_ALLOW_SANDBOX=1` and stored with `env: 'sandbox'`. `IAP_TEST_MODE=1` (never in production)
+  accepts `test:<id>` receipts.
+
+One `Purchase` row per store transaction (`platform` + `storeTxId`) makes the grant idempotent: a
+retry, a second device or a restore replays the first result with `replay: true`. A product
+already owned (Welcome Pack, Second Builder, this season's Pass) is never lost: its reference price
+comes back as gems at the Chest of Gems rate (`duplicateGems`). VIP points: 1 per IDR 100 of the
+reference price, so every country earns the same. The first purchase makes the first top-up gift
+claimable. A refund takes back the VIP points, the perk (Monthly Card: its 30 days) and the gems
+granted, as far as the balance allows; the rest is written to the audit (`gemsShort`).
+
+**Offers.** The client reports the moment; the server checks what it can (the furnace is out, a
+storm is on, every builder is busy) and paces offers: one on screen at a time, for
+`pacing.offerShowSec` (90 s demo, 30 min production), and the same offer again only after
+`pacing.offerCooldownSec` (240 s demo, 24 h production). The Second Builder offer never shows to
+a player who owns it. Buying an offer after it left the screen still grants it.
+
+**Frost Pass.** 20 tiers of 100 XP, a free and a premium track. XP is counted from the city's
+counters since the season started (`PASS.xp`: build 5, research 30, kill 2, rescue 10, storm 120,
+Colossus 100, quest 60, expedition win 25, arena win 15, 1 per 10 troops trained).
+
+**Hall of Chiefs.** One theme a UTC day (the prototype's rotation), scored from the day's first
+request: City Builder, War Drills, Beast Hunt, Provider, Hero Day. Five milestones a day. The day's
+board per state is the Redis set `lb:hall:<state>:<day>` (two days), written after each commit.
+
+**Frost Festival and Lucky Wheel.** Festival stock resets every Monday 00:00 UTC; prices are in
+festival tokens. The wheel's odds come from the GAME_DATA weights and are returned by `GET /wheel`;
+every roll is audited with its seed.
+
+**Push.** FCM HTTP v1 (iOS through FCM's APNs bridge). Categories `raid` (a raid set off for my
+city), `storm` (the storm warning when the furnace is under a quarter full), `timers` (a building
+or research finished while away), `alliance` (a Titan rally started), `events` (18:00 on the
+device after 12 h away: the day's Hall theme and the free spin). Each device can switch categories
+off; quiet hours 22:00–08:00 on the device's clock hold everything but `raid`; 6 a day outside
+`raid`; one per category per 15 minutes. Tokens FCM reports as unregistered are deleted.
+
+Audit rows: `iap.<product>` (items), `iap.purchase`, `iap.refund`, `firsttopup`,
+`firsttopup.gift`, `offer.shown`, `pass.free` / `pass.prem`, `hall.milestone`, `festival.buy`,
+`festival.item`, `festival.skin`, `wheel.spin` (gems), `wheel.prize`, `wheel.roll` (seed, segment).
+Analytics rows the server writes itself: `purchase_complete`, `refund`, `wheel_spin`, and
+`day_active` (at account creation and on each later UTC day's first city request: the DAU and
+retention source).
+
+**Admin switches.** While an event is switched off in the dashboard, `/wheel/spin`,
+`/festival/buy` and `/hall/claim` answer `event_closed` (409); the views still answer and Hall
+points keep counting. With offers off, `/offers/trigger` answers `{ offer: null }`. Each API
+process reads the switches at most 30 s late.
+
+Shop errors: `unknown_product` (400), `receipt_invalid` (400), `receipt_pending`, `receipt_used`,
+`store_unavailable` (503), `already_owned`, `nothing_to_claim`, `already_claimed`,
+`pass_tier_locked`, `premium_required`, `milestone_locked`, `sold_out`, `not_enough_tokens`,
+`not_enough_gems`, `wheel_limit`, `event_closed` (409 unless noted).
+
+## Admin (M7)
+
+For the live-ops dashboard (`apps/admin`), which calls these from its own server. Admins are
+configured in `ADMIN_USERS` (scrypt hashes). The admin token is separate from player tokens
+(`ADMIN_JWT_SECRET`, audience `thawline-admin`, 12 hours): neither works in place of the other,
+and an admin removed from `ADMIN_USERS` is refused at once. Every change writes an `AdminAudit`
+row (`admin`, `action`, `target`, `params`).
+
+| Method | Path                      | Body / query                                                        | Result                                                                                                                                               |
+| ------ | ------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/admin/login`            | `{ name, password }` (rate limited per IP)                          | `{ token, name }`; `admin_login_failed` (401). Audited as `login`.                                                                                   |
+| GET    | `/admin/kpi`              | `?days=1..90` (14), `&sandbox=true` to count store-tester purchases | `{ days[], topSpenders[], questFunnel[] }`. Each day (UTC, newest first): `dau`, `installs`, `revenueIdr`, `payers`, `purchases`, `d1`, `d7`, `d30`. |
+| GET    | `/admin/players`          | `?q=` name (contains), player id or device id                       | `{ players[] }` (25 at most, last seen first).                                                                                                       |
+| GET    | `/admin/players/:id`      | –                                                                   | `{ player, purchases[], audits[], adminActions[] }` (store tokens left out; sign-ins as booleans).                                                   |
+| POST   | `/admin/players/:id/ban`  | `{ banned, reason }`                                                | `{ ok }`. A ban deletes every refresh token (access tokens run out within `JWT_ACCESS_TTL`); sign-in answers `banned`.                               |
+| POST   | `/admin/players/:id/mail` | `{ title, body, reward \| null }`                                   | `{ mailId }`: a mail with attachments (`w c m g a t s5 s60 pf tok bait`, each bounded).                                                              |
+| POST   | `/admin/broadcast`        | `{ title, body, reward \| null, stateId \| null, ttlDays }`         | `{ sent, key }`: one mail per player (of one state, or all), in batches of 1,000.                                                                    |
+| GET    | `/admin/purchases`        | `?limit=1..200`                                                     | `{ purchases[] }`, newest first.                                                                                                                     |
+| GET    | `/admin/config`           | –                                                                   | `{ values }`: `offers`, `wheel`, `festival`, `hall` (`{ enabled }`), `motd` (`{ text, until }`).                                                     |
+| PUT    | `/admin/config/:key`      | `{ value }`                                                         | `{ values }` after the change.                                                                                                                       |
+| GET    | `/admin/audit`            | `?limit=1..200`                                                     | `{ actions[] }`, newest first.                                                                                                                       |
+
+Retention `dN` is the share of that day's installs with a `day_active` event N days later; it is
+null until that day has passed. Revenue sums the reference IDR prices of granted purchases
+(`env = production`, plus `sandbox` and `test` with `sandbox=true`). Errors: `admin_token_invalid`
+(401), `player_not_found` (404), `bad_request` (400).
+
 ## WebSocket `/ws?token=<accessToken>`
 
 Browsers cannot set headers on a WebSocket, so the access token goes in the query. A bad token
@@ -459,4 +588,7 @@ Codes by area:
   `pet_max_level`, `skin_owned`, `skin_not_owned`, `skin_gift_only`; `idempotency_required` (400).
 - **World (409):** see [World map](#world-map-m4).
 - **Alliance (409):** see [Alliance](#alliance-m5).
+- **PvP (409):** see [PvP and rankings](#pvp-and-rankings-m6).
+- **Shop and live ops:** see [Shop and live ops](#shop-and-live-ops-m7).
+- **Admin:** see [Admin](#admin-m7).
 - **Generic:** `bad_request`, `rate_limited`, `internal`.

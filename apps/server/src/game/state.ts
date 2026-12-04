@@ -19,7 +19,9 @@ import {
   questBase,
   recomputeHeat,
   unpackWarm,
+  liveOf,
 } from '@thawline/shared';
+import { counters } from './counters';
 import { Prisma } from '@prisma/client';
 import type { Tx } from '../db';
 import { notFound } from '../errors';
@@ -177,6 +179,7 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
       passPrem: m.passPrem,
       signinDay: m.signinDay,
       signinLast: m.signinLast,
+      firstTopUp: m.firstTopUp === 1 || m.firstTopUp === 2 ? m.firstTopUp : 0,
     },
     city: {
       furnaceLvl: c.furnaceLvl,
@@ -249,6 +252,9 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     raids: new Map(),
     defend: [],
     incoming: [],
+    // set below, once the counters can be read
+    live: null as unknown as CityAgg['live'],
+    hallScore: null,
     savedPower: null,
     fanout: [],
     pokes: [],
@@ -262,6 +268,7 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     events: [],
   };
   a.timersAtLoad = runningTimers(a);
+  a.live = liveOf(m.live, a.city.lastTickAt, counters(a));
   return a;
 }
 
@@ -335,6 +342,8 @@ export async function saveCity(tx: Tx, a: CityAgg): Promise<void> {
       passPrem: M.passPrem,
       signinDay: M.signinDay,
       signinLast: M.signinLast,
+      firstTopUp: M.firstTopUp,
+      live: json(a.live),
       chiefXp: a.army.chiefXp,
       chiefLv: a.army.chiefLv,
       pity: a.army.pity,

@@ -11,3 +11,4 @@ export * from './army/index';
 export * from './world/index';
 export * from './alliance/index';
 export * from './pvp/index';
+export * from './live/index';

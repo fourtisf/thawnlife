@@ -42,6 +42,10 @@ export interface Pacing {
   treeRegrowSec: number;
   /** Arena ticket regeneration, seconds per ticket (prototype 120 s). */
   arenaTicketRegenSec: number;
+  /** How long a triggered offer stays up, seconds (prototype 90 s). */
+  offerShowSec: number;
+  /** Before the same offer can show again, seconds from when it was shown (prototype 240 s). */
+  offerCooldownSec: number;
 }
 
 /** Prototype v0.7 demo speeds, kept for side-by-side parity checks and local playtests. */
@@ -65,6 +69,8 @@ export const DEMO_PACING: Pacing = {
   energyRegenSec: 90,
   treeRegrowSec: 28,
   arenaTicketRegenSec: 120,
+  offerShowSec: 90,
+  offerCooldownSec: 240,
 };
 
 /**
@@ -91,6 +97,8 @@ export const PRODUCTION_PACING: Pacing = {
   energyRegenSec: 90,
   treeRegrowSec: 28,
   arenaTicketRegenSec: 2 * 3600,
+  offerShowSec: 30 * 60,
+  offerCooldownSec: 24 * 3600,
 };
 
 export type PacingProfile = 'demo' | 'production';

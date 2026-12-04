@@ -167,9 +167,22 @@ describe('raids', () => {
     await troops(a, [200, 0, 0, 0], [200, 0, 0, 0], [200, 0, 0, 0]);
     await troops(b, [10, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]);
     await stock(b, 20000, 10000, 8000);
+    // the defender's phone is told even in quiet hours (M7 push)
+    const tok = 'push-' + b.playerId;
+    await b.post('/push/register', {
+      platform: 'android',
+      token: tok,
+      tzOffsetMin: 13 * 60,
+      locale: 'en',
+      off: [],
+      quiet: true,
+    });
     const k = key();
     const r = await a.post('/raid/send', { playerId: b.playerId, n: { shield: 20, lance: 20, bow: 10 } }, k);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const pushed = h.pushes.sent.filter((x) => x.token === tok);
+    expect(pushed.map((x) => x.msg.category)).toEqual(['raid']);
+    expect(pushed[0]!.msg.body).toContain('is marching on your city');
     const m = r.body.result.march;
     const id = r.body.result.raidId as string;
     expect(m.k).toBe('pvp');

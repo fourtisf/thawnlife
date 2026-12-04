@@ -1,11 +1,13 @@
 /** Transaction helper and the sync payload sent to clients. */
 import { GAME_DATA, QUEST_BINDINGS } from '@thawline/content';
-import { packWarm, settleColossus, type SyncPayload } from '@thawline/shared';
+import { hallPoints, packWarm, settleColossus, type SyncPayload } from '@thawline/shared';
 
 export type { SyncPayload } from '@thawline/shared';
 import type { Db, Tx } from '../db';
 import { applyHelps, requestHelps } from './alliance';
 import { armyWire, heroRows, progressXp } from './army';
+import { counters } from './counters';
+import { liveSync, rollCityLive } from './live';
 import { sendMail, unreadMails } from './mail';
 import { fuelMaxOf, pacing, rates, vipLv, warmPct } from './model';
 import { defendRaids, loadRaids, pvpSync } from './pvp';
@@ -66,6 +68,9 @@ async function cityTx<T>(
       await lockCity(tx, playerId);
       const a = await loadCity(tx, playerId);
       const now = clock();
+      // a new day, week or Pass season counts from the counters before anything happens
+      if (rollCityLive(a, now))
+        await tx.analyticsEvent.create({ data: { playerId, name: 'day_active', at: new Date(now) } });
       await ensureWorld(tx, a, now);
       await loadMarchObjects(tx, a);
       // members' helps cut running timers before the tick finishes them
@@ -95,6 +100,7 @@ async function cityTx<T>(
       a.mailUnread = await unreadMails(tx, playerId, now);
       a.allyCounts = await allyCounts(tx, a, now);
       a.player.lastSeenAt = now;
+      a.hallScore = hallPoints(a.live, now, counters(a));
       const events = a.events;
       await saveCity(tx, a);
       return { out, agg: a, now, events };
@@ -173,6 +179,7 @@ export function syncPayload(a: CityAgg, now: number, events: GameEvent[] = []): 
     army: armyWire(a, now),
     world: worldWire(a, now),
     mail: { unread: a.mailUnread },
+    live: liveSync(a, now),
     alliance: allianceSync(a, now),
     pvp: pvpSync(a, now),
     signin: { day: a.meta.signinDay, last: a.meta.signinLast },

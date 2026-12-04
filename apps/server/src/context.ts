@@ -6,6 +6,9 @@ import type { Hub } from './realtime/hub';
 import type { TimerScheduler } from './jobs/timers';
 import type { ViewCache } from './game/viewcache';
 import type { RankStore } from './game/ranks';
+import type { LiveConfigReader } from './game/liveconfig';
+import type { IapVerifier } from './iap/verify';
+import type { Push } from './push/push';
 
 /** Everything route handlers need; tests swap the clock, identity verifier and Redis-backed parts. */
 export interface AppContext {
@@ -20,4 +23,10 @@ export interface AppContext {
   cache: ViewCache;
   /** Leaderboards on Redis sorted sets (M6). */
   ranks: RankStore;
+  /** Store receipt checks (M7). */
+  iap: IapVerifier;
+  /** Push notifications (M7). */
+  push: Push;
+  /** Live-ops switches from the admin dashboard (M7). */
+  live: LiveConfigReader;
 }

@@ -6,4 +6,6 @@ export * from './army';
 export * from './world';
 export * from './alliance';
 export * from './pvp';
+export * from './shop';
+export * from './live';
 export * from './i18n/index';

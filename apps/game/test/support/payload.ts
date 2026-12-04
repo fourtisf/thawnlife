@@ -108,6 +108,15 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
     alliance: allianceOf(c),
     signin: { day: 0, last: '' },
     pvp: structuredClone(c.pvp),
+    live: {
+      firstTopUp: 0,
+      offer: null,
+      passXp: 0,
+      passClaimable: 0,
+      hallPoints: 0,
+      hallClaimable: 0,
+      wheelFree: true,
+    },
     events: [],
   };
 }

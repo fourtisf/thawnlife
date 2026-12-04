@@ -1,7 +1,8 @@
 /**
  * Leaderboards (M6) on Redis sorted sets: chief power per state (`lb:power:<state>`, written after
  * every commit), alliance power per state (`lb:alliance:<state>`, rebuilt from SQL at most once a
- * minute) and arena points across states (`lb:arena:<season>`). The database stays the source of
+ * minute), arena points across states (`lb:arena:<season>`) and the day's Hall of Chiefs points per
+ * state (`lb:hall:<state>:<day>`, M7: written after commits, not rebuilt). The database stays the source of
  * truth: an empty set is rebuilt from it, so losing Redis only costs one query per board.
  * Without Redis (tests, a single dev process) the same sorted sets live in memory.
  */
@@ -13,8 +14,8 @@ export interface RankEntry {
 }
 
 export interface RankStore {
-  /** Set one member's score. */
-  set(key: string, id: string, score: number): Promise<void>;
+  /** Set one member's score (the set expires `ttlSec` after this write when given). */
+  set(key: string, id: string, score: number, ttlSec?: number): Promise<void>;
   remove(key: string, id: string): Promise<void>;
   /** Replace a whole board, expiring after `ttlSec` when given. */
   replace(key: string, rows: RankEntry[], ttlSec?: number): Promise<void>;
@@ -32,6 +33,9 @@ export interface RankStore {
 export const powerKey = (stateId: number): string => `lb:power:${stateId}`;
 export const allianceKey = (stateId: number): string => `lb:alliance:${stateId}`;
 export const arenaKey = (season: number): string => `lb:arena:${season}`;
+/** Today's Hall of Chiefs points per state (M7), kept two days. */
+export const hallKey = (stateId: number, day: string): string => `lb:hall:${stateId}:${day}`;
+export const HALL_TTL_SEC = 2 * 86_400;
 
 /** Order like ZREVRANGE: score descending, then member descending. */
 const cmp = (a: RankEntry, b: RankEntry): number =>
@@ -51,7 +55,11 @@ export function createRankStore(redisUrl: string, clock: () => number = Date.now
     }
   };
   return {
-    set: (k, id, score) => safe(async () => void (await r.zadd(k, score, id)), undefined),
+    set: (k, id, score, ttl) =>
+      safe(async () => {
+        if (!ttl) return void (await r.zadd(k, score, id));
+        await r.multi().zadd(k, score, id).expire(k, ttl).exec();
+      }, undefined),
     remove: (k, id) => safe(async () => void (await r.zrem(k, id)), undefined),
     replace: (k, rows, ttl) =>
       safe(async () => {
@@ -99,10 +107,11 @@ function memoryRanks(clock: () => number): RankStore {
     [...(live(k) ?? new Map()).entries()].map(([id, score]) => ({ id, score })).sort(cmp);
   const flags = new Map<string, number>();
   return {
-    async set(k, id, score) {
+    async set(k, id, score, ttl) {
       let s = live(k);
       if (!s) sets.set(k, (s = new Map()));
       s.set(id, score);
+      if (ttl) until.set(k, clock() + ttl * 1000);
     },
     async remove(k, id) {
       live(k)?.delete(id);

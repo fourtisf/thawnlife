@@ -138,9 +138,42 @@ Edit `.env`:
 - `VITE_API_URL=https://api.YOURDOMAIN.com`. The web build reads it from this file, which puts
   it in online mode; leave it empty for a local single-player build.
 - `CORS_ORIGINS=https://play.YOURDOMAIN.com,capacitor://localhost,https://localhost`
-- `ADMIN_API_TOKEN`
 - `APPLE_CLIENT_IDS` (iOS bundle id / Services ID) and `GOOGLE_CLIENT_IDS` (OAuth client ids)
-  for Sign in with Apple / Google, then the RevenueCat/FCM keys once you have them.
+  for Sign in with Apple / Google.
+- In-app purchases (M7):
+  - `APPLE_BUNDLE_ID` (the iOS bundle id). Purchases are checked against Apple Root CA - G3,
+    pinned in `APPLE_ROOT_CA_SHA256`. To check the pin, download
+    `https://www.apple.com/certificateauthority/AppleRootCA-G3.cer` and compare
+    `openssl x509 -inform der -in AppleRootCA-G3.cer -noout -fingerprint -sha256` with the
+    default in `apps/server/src/config.ts`.
+  - `GOOGLE_PACKAGE_NAME` and `GOOGLE_SERVICE_ACCOUNT`: the path of a service-account key file
+    (`chmod 600`, owned by `deploy`). In Play Console, grant the account "View financial data" and
+    "Manage orders and subscriptions".
+  - `GOOGLE_RTDN_TOKEN` (`openssl rand -hex 24`): the Pub/Sub push subscription for Play
+    real-time developer notifications points at
+    `https://api.YOURDOMAIN.com/iap/notify/google?token=<GOOGLE_RTDN_TOKEN>`.
+  - App Store Connect → App Information → App Store Server Notifications (Version 2), production
+    and sandbox URL: `https://api.YOURDOMAIN.com/iap/notify/apple`.
+  - `IAP_ALLOW_SANDBOX=1` keeps TestFlight, App Review and Play license-tester purchases working
+    (stored as `env = sandbox`, left out of revenue). Never set `IAP_TEST_MODE` in production; the
+    API refuses to start with it.
+  - Create the products in both stores with the ids from `GET /shop` (`thawline.<id>`, dots as
+    underscores: `thawline.offer_coal`). `thawline.starter` and `thawline.builder` are
+    non-consumable; everything else is consumable.
+- Push (M7): `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT` (a key file of a service account with the
+  "Firebase Cloud Messaging API Admin" role). Upload the APNs auth key in the Firebase console so
+  iOS devices get pushes through FCM. Without these the server only keeps pushes in memory.
+- Admin dashboard (M7): `ADMIN_USERS`, comma-separated `name:scrypt:<salt>:<hash>` entries, and
+  `ADMIN_JWT_SECRET` (`openssl rand -hex 48`; the API refuses to start in production with admins
+  and the dev default). Make an entry without the password reaching the shell history:
+
+  ```bash
+  read -rs PW; printf '%s' "$PW" | pnpm --filter @thawline/server admin:hash ops; unset PW
+  ```
+
+  Remove a line from `ADMIN_USERS` and restart the API to lock that admin out (their token stops
+  working at once). The dashboard reads `ADMIN_API_URL` (default `http://127.0.0.1:4000`) and calls
+  the API from its own server process; the browser only holds an httpOnly session cookie.
 
 Keep `TRUST_PROXY=loopback`. PM2 binds the API to `127.0.0.1`, so only Nginx reaches it, and
 Fastify takes the client IP from the address Nginx appends to `X-Forwarded-For` (rate limits
@@ -178,14 +211,19 @@ PM2 runs three processes:
   at their end time, resolves each world-map march stage (arrival, battle, work, return) on time,
   and pushes the events to connected clients. It also resolves raids at their arrival in the
   defender's city (M6), and every 10 minutes closes the previous PvP season on every board
-  (`thaw-seasons` queue). Closing is idempotent, so a second worker is safe.
-- `thawline-admin`: the admin dashboard.
+  (`thaw-seasons` queue). Closing is idempotent, so a second worker is safe. It sends the pushes
+  for finished buildings and research, storm warnings (M7), and every hour (`thaw-live` queue)
+  finishes Google purchases the API could not, deletes analytics older than 90 days and sends the
+  18:00 nudge.
+- `thawline-admin`: the admin dashboard (Next.js on `127.0.0.1:3000`). It signs in against the
+  API (`POST /admin/login`) and keeps the 12-hour admin token in an httpOnly cookie. Nginx basic
+  auth stays in front of it as a second lock.
 
 The API stays correct without the worker, because every request runs the lazy tick first (marches
 included). Without the worker, pushes are lost and a finished march holds its node until its owner
 next makes a request. Redis also caches world-map sector views for 15 s (`wv:*` keys) and holds the leaderboards
 (`lb:*` sorted sets, M6); losing either only costs database reads, since boards are rebuilt from
-PostgreSQL. Arena requests close a finished season themselves when the worker has not yet. Logs: `sudo -u deploy pm2 logs thawline-api --lines 100`.
+PostgreSQL (the day's Hall of Chiefs board, `lb:hall:*`, refills as players play). Arena requests close a finished season themselves when the worker has not yet. Logs: `sudo -u deploy pm2 logs thawline-api --lines 100`.
 
 ### 5.5 Nginx for api and admin
 
@@ -194,7 +232,7 @@ for s in api admin; do sed 's/thawline\.example/YOURDOMAIN.com/g' /srv/thawline/
 ```
 
 ```bash
-htpasswd -c /etc/nginx/.thawline_admin alfa
+htpasswd -c /etc/nginx/.thawline_admin ops
 ```
 
 ```bash

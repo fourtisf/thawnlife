@@ -36,6 +36,11 @@ model Player {
   idempotency   IdempotencyRecord[]
   member        AllianceMember?
   arena         ArenaPlayer?
+  purchases     Purchase[]
+  pushTokens    PushToken[]
+
+  /// installs per day (admin KPIs)
+  @@index([createdAt])
 }
 
 model RefreshToken {
@@ -190,6 +195,10 @@ model PlayerMeta {
   signinLast   String    @default("")
   chiefXp      Int       @default(0)
   chiefLv      Int       @default(1)
+  /// Live-ops progress (M7, shared `LiveData`): daily counters, Hall, wheel, festival, Frost Pass, offers.
+  live         Json      @default("{}")
+  /// 0 never paid, 1 first top-up gift waiting, 2 claimed.
+  firstTopUp   Int       @default(0)
   player       Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
 }
 
@@ -509,4 +518,92 @@ model LeaderboardSnapshot {
   createdAt DateTime @default(now())
 
   @@unique([stateId, board, period])
+}
+
+/// A validated store purchase (M7). One row per store transaction: a retry or a restore replays it.
+model Purchase {
+  id         String    @id @default(uuid()) @db.Uuid
+  playerId   String    @db.Uuid
+  platform   String
+  /// Apple transactionId / Google orderId (the purchase token's hash when Google gives no order id).
+  storeTxId  String
+  sku        String
+  productId  String
+  /// production, sandbox (store testers, App Review) or test (IAP_TEST_MODE, never in production).
+  env        String
+  idr        Int
+  vipPts     Int
+  /// What was granted (shared `PurchaseOutcome` without the perks) and the store's own fields.
+  result     Json
+  store      Json
+  /// granted, refunded
+  status     String    @default("granted")
+  /// Google: consumed or acknowledged at the store (unfinished purchases are refunded after 3 days).
+  finishedAt DateTime?
+  /// Google purchase token (needed to finish it).
+  token      String?
+  createdAt  DateTime  @default(now())
+  refundedAt DateTime?
+  player     Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([platform, storeTxId])
+  @@index([playerId, createdAt])
+  @@index([createdAt])
+}
+
+/// A device that takes push notifications (M7), with its own preferences.
+model PushToken {
+  token       String   @id
+  playerId    String   @db.Uuid
+  platform    String
+  tzOffsetMin Int      @default(0)
+  locale      String   @default("en")
+  /// Categories switched off.
+  off         Json     @default("[]")
+  quiet       Boolean  @default(true)
+  /// Pushes sent on `day` (UTC) and when each category last went out (collapse window).
+  day         String   @default("")
+  sent        Int      @default(0)
+  lastAt      Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId])
+}
+
+/// Product analytics (M7): client funnels and the server's own purchase, claim and spin events.
+model AnalyticsEvent {
+  id        BigInt   @id @default(autoincrement())
+  playerId  String?  @db.Uuid
+  name      String
+  at        DateTime
+  props     Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([name, at])
+  @@index([at])
+  /// a player's day_active events (retention)
+  @@index([playerId, name, at])
+}
+
+/// Live-ops switches the admin dashboard edits (M7): key → JSON value.
+model LiveConfig {
+  key       String   @id
+  value     Json
+  updatedBy String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
+/// Every admin dashboard action (M7): who, what, on whom, with which parameters.
+model AdminAudit {
+  id        BigInt   @id @default(autoincrement())
+  admin     String
+  action    String
+  target    String?
+  params    Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([target, createdAt])
 }

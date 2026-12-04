@@ -7,6 +7,7 @@ import { ownedHeroes } from '@thawline/shared';
 import { GameError, badRequest } from '../errors';
 import { vipLv } from './model';
 import { grant, type Reward } from './rewards';
+import { counters } from './counters';
 import type { CityAgg } from './types';
 
 export const dayKey = (now: number): string => new Date(now).toISOString().slice(0, 10);
@@ -15,25 +16,7 @@ export const weekKey = (now: number): string => String(Math.floor((now / 8640000
 export const nextUtcMidnight = (now: number): number => (Math.floor(now / 86400000) + 1) * 86400000;
 
 /** Counters behind daily tasks (prototype `CNT`). */
-export function counters(a: CityAgg): Record<string, number> {
-  const s2 = a.stats.st2 ?? {};
-  const lvls = [...a.buildings.values()].reduce((n, b) => n + (b.built ? b.lvl : 0), 0);
-  return {
-    chop: a.stats.wood,
-    mine: a.stats.mined,
-    feed: a.stats.fed,
-    train: s2.trained ?? 0,
-    beast: s2.beasts ?? 0,
-    gath: s2.gathered ?? 0,
-    fish: s2.fish ?? 0,
-    build: lvls,
-    speed: s2.speeds ?? 0,
-    hero: s2.recruits ?? 0,
-    help: s2.helps ?? 0,
-    res: a.stats.research,
-    kills: a.stats.kills,
-  };
-}
+export { counters };
 
 export interface DailyState {
   day: string;
@@ -52,7 +35,9 @@ export function newDay(a: CityAgg, now: number, prev: DailyState | null): DailyS
   const sameWeek = !!prev && prev.week === wk;
   return {
     day: dayKey(now),
-    base: counters(a),
+    // counted from the day's first request (the city's live data snapshots it), as the prototype
+    // counted from the day's first load
+    base: { ...counters(a), ...(a.live.day === dayKey(now) ? a.live.base : {}) },
     done: {},
     points: 0,
     chests: GAME_DATA.dailyChests.map(() => 0),
@@ -63,7 +48,7 @@ export function newDay(a: CityAgg, now: number, prev: DailyState | null): DailyS
 }
 
 export const taskProgress = (a: CityAgg, d: DailyState, id: string): number =>
-  Math.max(0, (counters(a)[id] ?? 0) - (d.base[id] ?? 0));
+  Math.max(0, ((counters(a) as Record<string, number>)[id] ?? 0) - (d.base[id] ?? 0));
 
 export function claimTask(a: CityAgg, d: DailyState, id: string): number {
   const t = GAME_DATA.dailyTasks.find((x) => x.id === id);

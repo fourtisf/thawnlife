@@ -7,11 +7,19 @@ import type {
   AllianceRank,
   AllianceShopId,
   AllianceTechId,
+  AnalyticsEventName,
   ArtifactId,
+  HallThemeId,
+  OfferTrigger,
+  ProductId,
+  ProductKind,
+  PushCategory,
   QuestMetric,
   RankBoard,
   RankReward,
+  Reward,
 } from '@thawline/content';
+import type { ActiveOffer } from './live/rules';
 import type { ColossusFinish, TechLevels } from './alliance/rules';
 import type { Rates } from './city/economy';
 import type { HeroId, Replay, TroopType, Troops } from './army/rules';
@@ -328,6 +336,8 @@ export interface SyncPayload {
   alliance: AllianceSync;
   /** Peace Shield, newbie protection, raids on the way and recent scouts (M6). */
   pvp: PvpSync;
+  /** Badges for the shop and the events (M7). */
+  live: LiveSync;
   signin: { day: number; last: string };
   events: GameEvent[];
 }
@@ -756,3 +766,156 @@ export type PvpEvent =
   | { type: 'raid.incoming'; raid: IncomingRaid }
   | { type: 'raid.cancelled'; id: string }
   | { type: 'city.scouted'; by: { name: string; tag: string | null } };
+
+// ------------------------------------------------------------------ M7: shop and live ops
+
+/** What the HUD needs without opening a screen. */
+export interface LiveSync {
+  /** 0 never paid, 1 gift waiting, 2 claimed. */
+  firstTopUp: 0 | 1 | 2;
+  offer: ActiveOffer | null;
+  /** Frost Pass XP, tier and rewards waiting to be claimed. */
+  passXp: number;
+  passClaimable: number;
+  hallPoints: number;
+  hallClaimable: number;
+  wheelFree: boolean;
+}
+
+export interface ProductWire {
+  id: ProductId;
+  kind: ProductKind;
+  /** Store product id (`thawline.gems980`). */
+  sku: string;
+  /** Reference price in IDR; the store shows the real local price. */
+  idr: number;
+  reward: Reward;
+  owned: boolean;
+}
+
+/** `GET /shop`. */
+export interface ShopBody {
+  products: ProductWire[];
+  vip: { pts: number; lv: number; next: number | null };
+  firstTopUp: 0 | 1 | 2;
+  firstTopUpGift: { reward: Reward; skin: string; pet: string };
+  monthlyUntil: number | null;
+  offer: ActiveOffer | null;
+}
+
+/** `POST /iap/validate`: a store purchase to check and grant (idempotent per store transaction). */
+export interface IapValidateBody {
+  platform: 'apple' | 'google';
+  sku: string;
+  /** Apple: the signed transaction (JWS). Google: the purchase token. */
+  receipt: string;
+}
+
+export interface PurchaseResultBody {
+  product: ProductId;
+  reward: Reward;
+  /** Gems given instead of an item already owned (0 otherwise). */
+  duplicateGems: number;
+  vipPts: number;
+  vip: number;
+  firstTopUp: 0 | 1 | 2;
+  /** True when this store transaction had been granted before (a retry or a restore). */
+  replay: boolean;
+}
+
+export interface FirstTopUpResultBody {
+  reward: Reward;
+  skin: string;
+  pet: string;
+}
+
+/** `POST /offers/trigger`. */
+export interface OfferTriggerBody {
+  trigger: OfferTrigger;
+}
+
+export interface OfferResultBody {
+  offer: ActiveOffer | null;
+}
+
+/** `GET /pass`. */
+export interface PassBody {
+  season: number;
+  endsAt: number;
+  xp: number;
+  tier: number;
+  xpPerTier: number;
+  premium: boolean;
+  free: { reward: Reward; claimed: boolean }[];
+  prem: { reward: Reward; claimed: boolean }[];
+}
+
+export interface PassClaimBody {
+  track: 'free' | 'prem';
+  i: number;
+}
+
+export interface ClaimResultBody<T> {
+  reward: Reward;
+  view: T;
+}
+
+/** `GET /hall`. */
+export interface HallBody {
+  theme: HallThemeId;
+  day: string;
+  resetsAt: number;
+  points: number;
+  milestones: { points: number; reward: Reward; claimed: boolean }[];
+  /** Today's leaders in my state (real players). */
+  top: RankRow[];
+  me: RankRow | null;
+}
+
+/** `GET /festival`. */
+export interface FestivalBody {
+  week: number;
+  endsAt: number;
+  tokens: number;
+  items: {
+    id: string;
+    cost: number;
+    limit: number;
+    bought: number;
+    reward: Reward | null;
+    skin: string | null;
+    owned: boolean;
+  }[];
+}
+
+/** `GET /wheel`. */
+export interface WheelBody {
+  free: boolean;
+  cost: number;
+  paidLeft: number;
+  segments: { reward: Reward; color: string; odds: number }[];
+}
+
+export interface WheelSpinResultBody {
+  i: number;
+  reward: Reward;
+  cost: number;
+  wheel: WheelBody;
+}
+
+/** `POST /push/register`. */
+export interface PushRegisterBody {
+  platform: 'ios' | 'android';
+  token: string;
+  /** Minutes east of UTC (quiet hours are the device's local time). */
+  tzOffsetMin: number;
+  locale: string;
+  /** Categories switched off. */
+  off: PushCategory[];
+  quiet: boolean;
+}
+
+/** `POST /analytics/batch`. */
+export interface AnalyticsBatchBody {
+  events: { name: AnalyticsEventName; at: number; props?: Record<string, string | number | boolean> }[];
+}

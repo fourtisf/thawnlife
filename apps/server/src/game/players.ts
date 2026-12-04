@@ -29,6 +29,8 @@ export async function createPlayer(
         },
       });
       await createCity(tx, p.id, randomInt(1, 2 ** 31 - 1), profile, now);
+      // the install day counts as active (later days: the first request, in `cityTx`)
+      await tx.analyticsEvent.create({ data: { playerId: p.id, name: 'day_active', at: new Date(now) } });
       await sendMail(tx, p.id, now, {
         cat: 'system',
         title: 'mail.welcome.title',

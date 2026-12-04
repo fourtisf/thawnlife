@@ -65,16 +65,17 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
       const signIn = async (): Promise<[string, boolean]> => {
         const existing = await db.player.findUnique({ where: { [field]: sub } as { appleSub: string } });
         if (existing) return [existing.id, false];
-        if (body.deviceId) {
-          const guest = await db.player.findUnique({ where: { deviceId: body.deviceId } });
-          if (guest && !guest[field]) {
-            await db.player.update({ where: { id: guest.id }, data: { [field]: sub } });
-            return [guest.id, false];
-          }
+        const guest = body.deviceId
+          ? await db.player.findUnique({ where: { deviceId: body.deviceId } })
+          : null;
+        if (guest && !guest[field]) {
+          await db.player.update({ where: { id: guest.id }, data: { [field]: sub } });
+          return [guest.id, false];
         }
+        // the device id stays with the account that already has it (one account per device id)
         const id = await createPlayer(
           db,
-          { [field]: sub, deviceId: body.deviceId },
+          { [field]: sub, deviceId: guest ? undefined : body.deviceId },
           ctx.config.PACING_PROFILE,
           ctx.clock(),
         );

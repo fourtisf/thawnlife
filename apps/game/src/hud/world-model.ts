@@ -274,7 +274,8 @@ export interface CardAction {
     | 'rallyJoin'
     | 'shield'
     | 'scout'
-    | 'raid';
+    | 'raid'
+    | 'report';
   label: string;
   cls: 'ember' | 'ghost' | 'ice';
   disabled?: boolean;

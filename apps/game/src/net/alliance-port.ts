@@ -49,6 +49,7 @@ const ALLIANCE_EVENTS: ReadonlySet<string> = new Set([
   'alliance.updated',
   'alliance.gift',
   'rally.updated',
+  'alliance.chat.deleted',
 ]);
 
 export const isAllianceEvent = (m: { type: string }): m is AllianceEvent => ALLIANCE_EVENTS.has(m.type);
@@ -61,6 +62,8 @@ export function allianceEventKey(e: AllianceEvent): { key: string; window: boole
   switch (e.type) {
     case 'alliance.chat':
       return { key: `ac:${e.message.id}`, window: false };
+    case 'alliance.chat.deleted':
+      return { key: `ad:${e.id}`, window: false };
     case 'rally.updated':
       return { key: `ru:${e.rally.id}:${e.rally.status}:${e.rally.members.length}`, window: false };
     case 'alliance.help':
@@ -129,6 +132,8 @@ export interface AlliancePort {
   finishColossus(e: ColossusEnd): Promise<ColossusFinish | null>;
   /** A pushed event: updates the store; false when it is a duplicate. */
   onEvent(e: AllianceEvent): boolean;
+  /** Hide a blocked chief's lines now (M8; the server leaves them out of later pages). */
+  hideFrom(playerId: string): void;
 }
 
 /** Local play: no alliances; the Colossus finishes on the save. */
@@ -155,6 +160,7 @@ export class LocalAlliancePort implements AlliancePort {
     return [];
   }
   tick(): void {}
+  hideFrom(): void {}
   list(): Promise<AllianceSummary[] | null> {
     return Promise.resolve(null);
   }
@@ -478,11 +484,20 @@ export class ServerAlliancePort implements AlliancePort {
     );
   }
 
+  hideFrom(playerId: string): void {
+    this.lines = this.lines.filter((l) => l.from?.id !== playerId);
+    this.bump();
+  }
+
   onEvent(e: AllianceEvent): boolean {
     if (!this.dedup.fresh(e)) return false;
     switch (e.type) {
       case 'alliance.chat':
         this.lines = mergeChat(this.lines, [e.message]);
+        this.bump();
+        break;
+      case 'alliance.chat.deleted':
+        this.lines = this.lines.filter((l) => l.id !== e.id);
         this.bump();
         break;
       case 'rally.updated':

@@ -18,6 +18,7 @@ import { patchHtml } from './morph';
 import { power } from './model';
 import { nextRaid, raidEnemyPower, whoName } from './pvp-model';
 import { openMarchDialog, openRaidDialog, openRallyDialog, openRallyJoin, sendScouts } from './screens/march';
+import { openReport } from './screens/report';
 import type { ScreenHost } from './screens/host';
 import {
   cardView,
@@ -297,6 +298,9 @@ export class WorldMap {
     );
     this.target = v.target ?? null;
     this.rallyId = v.rallyId ?? null;
+    // another chief's city: their name can be reported (M8)
+    if (o.k === 'city' && !o.tile.me && this.h.account.online)
+      v.actions.push({ a: 'report', label: t('report.btn'), cls: 'ghost' });
     const html = cardHtml(v);
     if (html === this.cardKey) return;
     // same card, new text (a countdown, a status): patch it so a tap on a button is never lost
@@ -346,6 +350,10 @@ export class WorldMap {
       return;
     }
     if (a === 'read' && o.k === 'site') return h.openScene(o.ch);
+    if (a === 'report' && o.k === 'city') {
+      const tile = o.tile;
+      return openReport(h, { kind: 'player', targetId: tile.id, name: whoName(tile) }, () => h.modal.close());
+    }
     if (a === 'explore' && o.k === 'site') {
       void sendScouts(h, 'explore', siteId(o.ch)).then((ok) => ok && this.select(null));
       return;

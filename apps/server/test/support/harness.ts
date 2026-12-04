@@ -112,7 +112,11 @@ export async function makeApp(
       headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
       ...(body !== undefined ? { payload: body as object } : {}),
     });
-    return { status: res.statusCode, body: res.json() as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    return {
+      status: res.statusCode,
+      body: (res.body ? res.json() : null) as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+      headers: res.headers,
+    };
   };
 
   /** Create a guest and return a small authenticated client. */

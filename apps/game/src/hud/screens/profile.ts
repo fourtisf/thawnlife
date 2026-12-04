@@ -34,6 +34,7 @@ import { gearIcon } from '../../render/painters';
 import { powerParts } from '../army-model';
 import { esc, fmtDec, fmtN, fmtT, ic, icI, itemsHtml } from '../format';
 import { powerBreakdown } from '../model';
+import { accountRow, openAccount } from './account';
 import type { ScreenHost } from './host';
 import { codexTab, storyTab, wireStoryTab } from './story';
 
@@ -87,7 +88,7 @@ function meTab(h: ScreenHost): string {
       ${settingsHtml(h)}`;
 }
 
-/** Settings: the language (M8) and the notification switches (M7, sent with the push token). */
+/** Settings: the language (M8), the notification switches (M7, sent with the push token), Account (M8). */
 function settingsHtml(h: ScreenHost): string {
   const p = h.push.prefs();
   const row = (key: PushCategory | 'quiet', on: boolean) => {
@@ -102,7 +103,7 @@ function settingsHtml(h: ScreenHost): string {
       `<button class="${l === cur ? 'on' : ''}" data-lang="${l}" aria-pressed="${l === cur}">${esc(t(`settings.lang.${l}`))}</button>`,
   ).join('');
   const lang = `<div class="list" id="pfLang"><div class="li"><div class="grow"><h4>${esc(t('settings.lang'))}</h4></div><div class="seg" role="group" aria-label="${esc(t('settings.lang'))}">${langs}</div></div></div>`;
-  return `<div class="sec">${esc(t('settings.title'))}</div>${lang}<div class="sec">${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}`;
+  return `<div class="sec">${esc(t('settings.title'))}</div>${lang}<div class="sec">${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}${accountRow()}`;
 }
 
 function gearTab(h: ScreenHost): string {
@@ -198,6 +199,8 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
   if (cur === 'story') wireStoryTab(h);
   const rk = h.modal.$('pfRank');
   if (rk) rk.onclick = () => h.openRank();
+  const ac = h.modal.$('pfAccount');
+  if (ac) ac.onclick = () => openAccount(h);
   for (const b of h.modal.all('[data-push]'))
     b.onclick = () => {
       const key = b.dataset.push as PushCategory | 'quiet';

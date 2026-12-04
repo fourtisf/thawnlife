@@ -77,6 +77,8 @@ export async function buildApp(
   await app.register(cors, {
     origin: config.CORS_ORIGINS.length ? config.CORS_ORIGINS : true,
     credentials: false,
+    // the plugin's default is GET, HEAD and POST; unblocking is `DELETE /blocks/:id`
+    methods: ['GET', 'HEAD', 'POST', 'DELETE'],
   });
   // Shared counters across PM2 instances when Redis is configured.
   const limiterRedis = config.REDIS_URL

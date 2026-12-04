@@ -1,4 +1,5 @@
 import { enAlliance } from './en.alliance';
+import { enAccount } from './en.account';
 import { enApp } from './en.app';
 import { enArmy } from './en.army';
 import { enCity } from './en.city';
@@ -25,6 +26,7 @@ export const en = {
   ...enPvp,
   ...enShop,
   ...enApp,
+  ...enAccount,
   ...enData,
 } as const;
 

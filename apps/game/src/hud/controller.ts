@@ -16,6 +16,7 @@ import {
   type GameEvent,
   type PvpEvent,
   type Replay,
+  type SignInProvider,
 } from '@thawline/shared';
 import { Snd } from '../core/audio';
 import {
@@ -35,6 +36,7 @@ import type { Building, Reward } from '../sim/types';
 import type { AllianceEvent, AlliancePort } from '../net/alliance-port';
 import type { AnalyticsProps } from '../net/analytics';
 import type { ArmyPort } from '../net/army-port';
+import type { AccountPort } from '../net/account-port';
 import { TUTORIAL_QUESTS, type PushService } from '../net/push';
 import type { PvpPort } from '../net/pvp-port';
 import type { ShopPort } from '../net/shop-port';
@@ -105,6 +107,10 @@ export interface HudDeps {
   shop: ShopPort;
   /** Push notification switches and the post-tutorial permission prompt (M7). */
   push: PushService;
+  /** Account, sign-in, deletion, reports and blocks (M8). */
+  account: AccountPort;
+  /** Base URL of the legal and support pages (M8; `''` hides the links). */
+  legalBase?: string;
   /** Client analytics (M7). */
   track?(name: AnalyticsEventName, props?: AnalyticsProps): void;
   /** The Pixi world map renderer. */
@@ -134,6 +140,8 @@ export class Hud implements ScreenHost {
   readonly pvp: PvpPort;
   readonly shop: ShopPort;
   readonly push: PushService;
+  readonly account: AccountPort;
+  readonly legalBase: string;
   readonly worldMap: WorldMap;
   private readonly root: HTMLElement;
   private readonly deps: HudDeps;
@@ -162,6 +170,8 @@ export class Hud implements ScreenHost {
     this.pvp = deps.pvp;
     this.shop = deps.shop;
     this.push = deps.push;
+    this.account = deps.account;
+    this.legalBase = deps.legalBase ?? '';
     this.modal = new Modal(root, deps.atlas);
     this.fly = new FlyLayer(root, deps.atlas);
     this.worldMap = new WorldMap({
@@ -255,6 +265,29 @@ export class Hud implements ScreenHost {
       this.$('btnBegin')!.textContent = t('hud.start.continue');
       if (allowNewGame) this.$('btnNew')!.classList.remove('hide');
     }
+    this.startSignIn();
+  }
+
+  /** "Already have a city? Sign in with Apple / Google" (M8): restores a linked account here. */
+  private startSignIn(): void {
+    const box = this.$('startSignIn');
+    const btns = this.$('startSignBtns');
+    const ps = this.account.online ? this.account.providers : [];
+    if (!box || !btns || !ps.length) return;
+    btns.innerHTML = ps
+      .map(
+        (p) =>
+          `<button class="btn ghost sm sign-${p}" data-signin="${p}">${esc(t('account.signInWith', { provider: t(`account.provider.${p}`) }))}</button>`,
+      )
+      .join('');
+    box.classList.remove('hide');
+    for (const b of Array.from(btns.querySelectorAll<HTMLButtonElement>('[data-signin]')))
+      b.onclick = () => {
+        b.disabled = true;
+        void this.account.signIn(b.dataset.signin as SignInProvider).then((moved) => {
+          if (!moved) b.disabled = false;
+        });
+      };
   }
 
   /** Fade out the start screen and reveal the HUD (the Begin button calls this, then onBegin). */
@@ -572,10 +605,11 @@ export class Hud implements ScreenHost {
       if (mc instanceof HTMLCanvasElement) this.deps.drawMinimap(mc);
     }
     this.hudT -= dt;
+    // real time, not a count of renders: one render a frame on a slow device would stretch it
+    this.trowT -= dt;
     if (this.hudT > 0) return;
     this.hudT = HUD_TICK;
     this.render();
-    this.trowT -= HUD_TICK;
     if (this.trowT <= 0) {
       this.trowT = TROW_TICK;
       this.renderTrow();

@@ -18,6 +18,18 @@ describe('health', () => {
   });
 });
 
+describe('CORS', () => {
+  it('lets the browser and app WebViews send every method the API uses', async () => {
+    const r = await h.call('OPTIONS', '/blocks/00000000-0000-4000-8000-000000000000', undefined, undefined, {
+      origin: 'capacitor://localhost',
+      'access-control-request-method': 'DELETE',
+      'access-control-request-headers': 'authorization,x-client',
+    });
+    expect(r.status).toBe(204);
+    expect(String(r.headers['access-control-allow-methods'])).toContain('DELETE');
+  });
+});
+
 describe('POST /auth/guest', () => {
   it('creates a guest with a city, and the same device logs back into it', async () => {
     const a = await h.call('POST', '/auth/guest', undefined, { deviceId: `device-abc-123-${RUN}` });
@@ -150,6 +162,23 @@ describe('Sign in with Apple / Google', () => {
     expect(r.body.playerId).toBe(g.playerId);
   });
 
+  it('a second identity on a device whose guest is linked gets its own account', async () => {
+    const dev = `device-shared-01-${RUN}`;
+    const g = await h.guest(dev);
+    await g.post('/auth/link', { provider: 'google', idToken: await idToken('google', `shared-a-${RUN}`) });
+    const b = await h.call('POST', '/auth/google', undefined, {
+      idToken: await idToken('google', `shared-b-${RUN}`),
+      deviceId: dev,
+    });
+    expect(b.status).toBe(200);
+    expect(b.body.isNew).toBe(true);
+    expect(b.body.playerId).not.toBe(g.playerId);
+    // the device's guest login still opens the first account
+    expect((await h.call('POST', '/auth/guest', undefined, { deviceId: dev })).body.playerId).toBe(
+      g.playerId,
+    );
+  });
+
   it('refuses to link an identity used by another account', async () => {
     await h.call('POST', '/auth/apple', undefined, { idToken: await idToken('apple', `apple-taken-${RUN}`) });
     const g = await h.guest();
@@ -163,6 +192,17 @@ describe('Sign in with Apple / Google', () => {
 });
 
 describe('account', () => {
+  it('shows the player id and which sign-ins are linked', async () => {
+    const g = await h.guest();
+    expect((await h.call('GET', '/account')).status).toBe(401);
+    const a = await g.get('/account');
+    expect(a.status).toBe(200);
+    expect(a.body).toMatchObject({ id: g.playerId, linked: { apple: false, google: false } });
+    expect(typeof a.body.createdAt).toBe('number');
+    await g.post('/auth/link', { provider: 'google', idToken: await idToken('google', `acct-g-${RUN}`) });
+    expect((await g.get('/account')).body.linked).toEqual({ apple: false, google: true });
+  });
+
   it('renames with validation', async () => {
     const g = await h.guest();
     expect((await g.post('/account/name', { name: 'A' })).status).toBe(400);
@@ -178,6 +218,10 @@ describe('account', () => {
     expect(events).toBeGreaterThan(0); // at least the install day's `day_active`
     const total = await h.db.analyticsEvent.count();
     expect((await g.post('/account/delete', { confirm: 'DELETE' })).status).toBe(200);
+    // the access token is still within its lifetime: the account is gone all the same
+    const gone = await g.get('/account');
+    expect(gone.status).toBe(401);
+    expect(gone.body.error).toBe('account_gone');
     expect(await h.db.player.findUnique({ where: { id: g.playerId } })).toBeNull();
     // analytics keep the event, not the player
     expect(await h.db.analyticsEvent.count({ where: { playerId: g.playerId } })).toBe(0);

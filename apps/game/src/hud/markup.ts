@@ -5,7 +5,8 @@
  *
  * The game canvas itself is not part of this markup: Pixi creates and owns it.
  */
-import { t, type I18nKey } from '@thawline/content';
+import { getLocale, t, type I18nKey } from '@thawline/content';
+import { legalUrl, type LegalPage } from '../net/legal';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ESC[c]!);
@@ -14,6 +15,20 @@ const tx = (key: I18nKey, vars?: Record<string, string | number>): string => esc
 export interface HudMarkupOptions {
   /** Shown in the start-screen footer. */
   version?: string;
+  /** Base URL of the legal pages (M8): the start screen links the Terms and the Privacy Policy. */
+  legalBase?: string;
+}
+
+/** "By playing you accept the Terms and the Privacy Policy" (Play's UGC policy), with links. */
+export function termsHtml(base: string): string {
+  const name = { terms: t('account.terms'), privacy: t('account.privacy') };
+  const a = (p: LegalPage & keyof typeof name) =>
+    base
+      ? `<a href="${esc(legalUrl(base, p, getLocale()))}" target="_blank" rel="noopener">${esc(name[p])}</a>`
+      : esc(name[p]);
+  return esc(t('hud.start.terms', { terms: '\u0001', privacy: '\u0002' }))
+    .replace('\u0001', a('terms'))
+    .replace('\u0002', a('privacy'));
 }
 
 export function hudMarkup(opts: HudMarkupOptions = {}): string {
@@ -121,6 +136,8 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
   </div>
   <button class="btn ember" id="btnBegin">${tx('hud.start.begin')}</button>
   <button class="lnk hide" id="btnNew">${tx('hud.start.newGame')}</button>
+  <div class="start-signin hide" id="startSignIn"><span>${tx('hud.start.haveCity')}</span><span class="row" id="startSignBtns"></span></div>
+  <p class="terms" id="startTerms">${termsHtml(opts.legalBase ?? '')}</p>
   <div class="proto">${tx('hud.start.footer', { version: version })}</div>
 </div>
 `;

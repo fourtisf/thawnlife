@@ -138,8 +138,8 @@ Edit `.env`:
 - `VITE_API_URL=https://api.YOURDOMAIN.com`. The web build reads it from this file, which puts
   it in online mode; leave it empty for a local single-player build.
 - `CORS_ORIGINS=https://play.YOURDOMAIN.com,capacitor://localhost,https://localhost`
-- `APPLE_CLIENT_IDS` (iOS bundle id / Services ID) and `GOOGLE_CLIENT_IDS` (OAuth client ids)
-  for Sign in with Apple / Google.
+- `APPLE_CLIENT_IDS` (iOS bundle id / Services ID) and `GOOGLE_CLIENT_IDS` (the web and iOS
+  OAuth client ids, §7.5) for Sign in with Apple / Google.
 - Sign in with Apple token revocation (Apple requires it for account deletion):
   - In the Apple Developer account, Keys → + → enable **Sign in with Apple** for the app's
     primary App ID, and download `AuthKey_<KEYID>.p8` (it downloads only once).
@@ -443,3 +443,31 @@ billing and FCM's own; the store listing, Data safety and content rating answers
    the archive's privacy report (Organizer → right-click the archive → Generate Privacy Report)
    and check that it matches `COMPLIANCE.md`.
 6. Test through TestFlight (sandbox purchases need `IAP_ALLOW_SANDBOX=1` on the API, §5.2).
+
+### 7.5 Sign-in, legal links and the update screen (client build)
+
+The app builds bundle these from `.env` on the build machine (`.env.example`):
+
+- **Sign in with Google** (Settings → Account → LINK, and the start screen's "Sign in with
+  Google"). In the Google Cloud project, create:
+  - a **Web** OAuth client: its id is `VITE_GOOGLE_WEB_CLIENT_ID`;
+  - an **Android** OAuth client for `com.fourtis.thawline` with the SHA-1 of the Play App Signing
+    key (Play Console → Test and release → App integrity), and another with the upload key's SHA-1
+    (`keytool -list -v -keystore ~/keys/thawline-upload.jks -alias upload`) for builds you sideload;
+  - the **iOS** client of §7.4: its id is `VITE_GOOGLE_IOS_CLIENT_ID`.
+
+  Add the web and iOS client ids to the API's `GOOGLE_CLIENT_IDS` (Android's identity tokens are
+  issued to the web client). With `VITE_GOOGLE_WEB_CLIENT_ID` empty the game shows no Google
+  button.
+
+- **Sign in with Apple** needs no client setting: iOS only, the App ID capability (§7.4) and
+  `APPLE_CLIENT_IDS=com.fourtis.thawline` on the API. Android offers Google only (Apple's Android
+  flow needs a web redirect the game does not run).
+- **Legal links** (start screen, Settings → Account): `VITE_LEGAL_URL=https://play.YOURDOMAIN.com`.
+  Left empty, the build uses `VITE_API_URL` with `api.` swapped for `play.`.
+- **Update screen**: `VITE_APP_STORE_URL` is the App Store page (`https://apps.apple.com/app/id…`,
+  from App Store Connect → App Information → Apple ID) the iOS build opens on a 426; Android opens
+  the Play listing of `com.fourtis.thawline`; the web build reloads.
+
+Check on a device before each store submission: link Google (and Apple on iOS) in Settings →
+Account, reinstall, then "Sign in with …" on the start screen brings the city back.

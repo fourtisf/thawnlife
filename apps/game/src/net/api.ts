@@ -2,8 +2,8 @@
  * HTTP client for the game server: guest login by device id, rotating refresh tokens, one
  * automatic re-auth on 401, request timeouts, idempotency keys and server-clock sampling.
  */
-import type { ApiErrorBody, AuthTokens } from '@thawline/shared';
-import { deviceId, randomId, type KeyValueStore } from './storage';
+import type { ApiErrorBody, AuthTokens, SignInProvider } from '@thawline/shared';
+import { deviceId, randomId, resetDeviceId, type KeyValueStore } from './storage';
 
 export class ApiError extends Error {
   constructor(
@@ -31,6 +31,12 @@ export interface ApiOptions {
   client?: string;
 }
 
+/** What Sign in with Apple / Google hands the server (M8). */
+export interface ProviderSignIn {
+  idToken: string;
+  authorizationCode?: string;
+}
+
 export interface RequestOptions {
   /** Send `Idempotency-Key` (claims, purchases, speed-ups). */
   idempotencyKey?: string;
@@ -50,6 +56,8 @@ export class ApiClient {
   private access: string | null = null;
   private authing: Promise<AuthTokens> | null = null;
   playerId: string | null = null;
+  /** The server answered 426 `update_required`: this build is below the live minimum (M8). */
+  onUpdateRequired: (() => void) | null = null;
   /** serverNow − localNow, from the lowest-latency sample seen. */
   clockOffset = 0;
   private bestRtt = Infinity;
@@ -118,11 +126,32 @@ export class ApiClient {
     return { ...t, isNew: fromGuestLogin && !!t.isNew };
   }
 
+  /**
+   * Sign in with Apple / Google (M8): the account that has this identity, else this device's guest
+   * when it has none of that provider yet, else a new account. The tokens replace the session's.
+   */
+  async signInWith(provider: SignInProvider, t: ProviderSignIn): Promise<AuthTokens> {
+    const body = { idToken: t.idToken, deviceId: this.deviceId, authorizationCode: t.authorizationCode };
+    return this.adopt(
+      await this.raw<AuthTokens>('POST', `/auth/${provider}`, body, { anonymous: true }),
+      false,
+    );
+  }
+
   /** Forget the session (logout / account deletion). */
   forget(): void {
     this.access = null;
     this.playerId = null;
     this.store.remove(REFRESH_KEY);
+  }
+
+  /**
+   * Forget the device's guest id too (sign-out of a linked account, account deletion): the next
+   * guest login starts a new city instead of reopening the account the old id belongs to.
+   */
+  forgetDevice(): void {
+    this.forget();
+    resetDeviceId(this.store);
   }
 
   get accessToken(): string | null {
@@ -135,6 +164,10 @@ export class ApiClient {
 
   post<T>(path: string, body: unknown = {}, o: RequestOptions = {}): Promise<T> {
     return this.request<T>('POST', path, body, o);
+  }
+
+  del<T>(path: string): Promise<T> {
+    return this.request<T>('DELETE', path);
   }
 
   async request<T>(method: string, path: string, body?: unknown, o: RequestOptions = {}): Promise<T> {
@@ -185,6 +218,7 @@ export class ApiClient {
     }
     if (!res.ok) {
       const b = (data ?? {}) as Partial<ApiErrorBody>;
+      if (res.status === 426) this.onUpdateRequired?.();
       throw new ApiError(b.error ?? 'http_' + res.status, res.status, b.message);
     }
     const sn = serverNowOf(data);

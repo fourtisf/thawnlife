@@ -23,6 +23,7 @@ import type { ArmyPort } from './net/army-port';
 import type { PvpPort } from './net/pvp-port';
 import type { Analytics } from './net/analytics';
 import { NoStore, type IapStore } from './net/iap';
+import { LocalAccountPort, type AccountPort } from './net/account-port';
 import { PushService, TUTORIAL_QUESTS } from './net/push';
 import type { ShopPort } from './net/shop-port';
 import { memoryStore } from './net/storage';
@@ -46,6 +47,10 @@ export interface GameOptions {
   analytics?: Analytics | null;
   /** Push notifications and their switches (M7). */
   push?: PushService;
+  /** The account screen's way to the server (M8; none: local play, no account). */
+  account?: (city: City) => AccountPort;
+  /** Base URL of the privacy policy, terms and support pages (M8). */
+  legalBase?: string;
 }
 
 const SAVE_EVERY_SEC = 10;
@@ -119,6 +124,7 @@ export class Game {
   readonly pvp: PvpPort;
   readonly shop: ShopPort;
   readonly push: PushService;
+  readonly account: AccountPort;
   readonly mapView: MapView;
   started = false;
   private readonly dedup = new EventDedup();
@@ -153,12 +159,16 @@ export class Game {
     this.pvp = opts.source.pvpPort(city);
     this.shop = opts.source.shopPort(city, opts.iap ?? new NoStore(), opts.analytics ?? null);
     this.push = opts.push ?? new PushService({ post: null, transport: null, store: memoryStore() });
+    this.account = opts.account?.(city) ?? new LocalAccountPort(city);
     // the prototype's `trigOffer` moments: the server decides whether an offer shows
     city.onOffer = (tr) => this.shop.trigger(tr);
     city.onWorldEvents = (e) => this.onServerEvents(e);
     city.onPvpEvent = (e) => this.onPvp(e);
 
-    opts.root.insertAdjacentHTML('beforeend', hudMarkup({ version: opts.version }));
+    opts.root.insertAdjacentHTML(
+      'beforeend',
+      hudMarkup({ version: opts.version, legalBase: opts.legalBase ?? '' }),
+    );
     this.hud = new Hud(opts.root, {
       city,
       atlas,
@@ -175,6 +185,8 @@ export class Game {
       pvp: this.pvp,
       shop: this.shop,
       push: this.push,
+      account: this.account,
+      legalBase: opts.legalBase ?? '',
       track: (name, props) => opts.analytics?.track(name, props),
       mapView: this.mapView,
       onMapToggle: (open) => {
@@ -374,6 +386,7 @@ export class Game {
       pvpQA: this.pvpQA(),
       shop: this.shop,
       push: this.push,
+      account: this.account,
       iap: this.opts.iap ?? null,
       analytics: this.opts.analytics ?? null,
       actions,

@@ -17,6 +17,8 @@ import type {
   QuestMetric,
   RankBoard,
   RankReward,
+  ReportKind,
+  ReportReason,
   Reward,
 } from '@thawline/content';
 import type { ActiveOffer } from './live/rules';
@@ -378,6 +380,33 @@ export interface AuthTokens {
   expiresIn: number;
 }
 
+/** Sign in with Apple / Google (`POST /auth/{provider}`, `POST /auth/link`). */
+export type SignInProvider = 'apple' | 'google';
+
+/** `GET /account` (M8): the player id support asks for, and the sign-ins that can restore it. */
+export interface AccountInfo {
+  id: string;
+  name: string;
+  linked: Record<SignInProvider, boolean>;
+  createdAt: number;
+}
+
+/** `POST /report` (M8): a chat line (`ref` = its id, `targetId` = its author), a chief or an alliance. */
+export interface ReportBody {
+  kind: ReportKind;
+  targetId: string;
+  ref?: string;
+  reason: ReportReason;
+  note?: string;
+}
+
+/** A row of `GET /blocks` (and of the answers to `POST /blocks`, `DELETE /blocks/:id`). */
+export interface BlockWire {
+  id: string;
+  name: string;
+  at: number;
+}
+
 /** Error body for any non-2xx answer. */
 export interface ApiErrorBody {
   error: string;
@@ -611,6 +640,7 @@ export type ColossusFinishResultBody = ColossusFinish;
  * - `alliance.updated` `{ reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' }`
  * - `alliance.gift` `{ n: number }`
  * - `rally.updated` `{ rally: RallyWire }`
+ * - `alliance.chat.deleted` `{ id: string }`: a moderator removed that line (M8)
  *
  * Client → server over the socket: `{ "type": "chat", "text": "…" }` (same rules as `POST /alliance/chat`).
  */
@@ -619,7 +649,8 @@ export type AllianceEvent =
   | { type: 'alliance.help'; from: string; n: number }
   | { type: 'alliance.updated'; reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' }
   | { type: 'alliance.gift'; n: number }
-  | { type: 'rally.updated'; rally: RallyWire };
+  | { type: 'rally.updated'; rally: RallyWire }
+  | { type: 'alliance.chat.deleted'; id: string };
 
 // ------------------------------------------------------------------ PvP and rankings (M6)
 

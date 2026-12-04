@@ -108,6 +108,12 @@ export class ServerSession {
    */
   private retryMs = 0;
   private retryPending = false;
+  /**
+   * Refusals in a row with no state applied in between. The first one reads the state again at
+   * once (an intent the server turned down); a second means the read itself fails (a server error),
+   * so the next read waits like after a network error instead of looping.
+   */
+  private refusals = 0;
   private ws: WebSocketLike | null = null;
   private wsOpen = false;
   private wsBackoff = 1000;
@@ -250,13 +256,15 @@ export class ServerSession {
   }
 
   private enqueue(run: () => Promise<void>): void {
+    // signed out, deleted, or this build is too old: nothing more goes to the server
+    if (this.closed) return;
     this.queued++;
     this.chain = this.chain
       .then(run)
       .catch((e: unknown) => this.fail(e))
       .finally(() => {
         this.queued--;
-        if (this.queued) return;
+        if (this.queued || this.closed) return;
         if (this.needResync !== 'none') {
           const full = this.needResync === 'full';
           this.needResync = 'none';
@@ -272,6 +280,7 @@ export class ServerSession {
   private adopt(state: SyncPayload, full = false): void {
     const c = this.city;
     if (!c) return;
+    this.refusals = 0;
     if (this.queued > 1 && !full) {
       this.skipped = true;
       this.skippedEvents.push(...state.events);
@@ -293,12 +302,18 @@ export class ServerSession {
         this.retryLater();
         return;
       }
+      // this build is below the live minimum (M8): the update screen takes over, nothing more is sent
+      if (e.code === 'update_required') {
+        this.close();
+        return;
+      }
       this.setStatus('online');
       const key = 'net.error.' + e.code;
       this.toast(key in en ? (key as I18nKey) : 'net.error.generic');
       // a moment the shop may answer with an offer (M7; the server decides)
       if (e.code === 'not_enough_gems' || e.code === 'builders_busy') this.city?.onOffer?.(e.code);
-      this.needResync = 'full';
+      if (++this.refusals > 1) this.retryLater();
+      else this.needResync = 'full';
       return;
     }
     console.error(e);
@@ -329,7 +344,8 @@ export class ServerSession {
     this.hooks.status?.(s);
   }
 
-  private requestSync(kind: 'soft' | 'full'): void {
+  /** Read the state again once the queue is idle (`full`: take everything from the server). */
+  requestSync(kind: 'soft' | 'full'): void {
     if (this.queued) {
       if (kind === 'full' || this.needResync === 'none') this.needResync = kind;
       return;
@@ -572,8 +588,8 @@ export class ServerSession {
   onPush(m: PushMessage | AllianceEvent | PvpEvent): void {
     if (isAllianceEvent(m)) {
       this.hooks.alliance?.(m);
-      // chat changes nothing in the city; helps, gifts, rallies and membership do
-      if (m.type !== 'alliance.chat') this.debouncedSync();
+      // chat (and a moderator removing a line) changes nothing in the city; helps, gifts, rallies and membership do
+      if (m.type !== 'alliance.chat' && m.type !== 'alliance.chat.deleted') this.debouncedSync();
       return;
     }
     if (isPvpEvent(m)) {

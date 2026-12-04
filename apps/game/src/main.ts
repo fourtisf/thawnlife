@@ -2,15 +2,19 @@ import './styles/main.css';
 import { getLocale, t } from '@thawline/content';
 import { applyLocale, chooseLocale, deviceLanguages } from './core/locale';
 import { Game } from './game';
+import { ServerAccountPort } from './net/account-port';
 import { Analytics } from './net/analytics';
 import { ApiClient } from './net/api';
 import { NoStore, createIapStore } from './net/iap';
 import { PushService, createPushTransport } from './net/push';
 import { connectWithRetry } from './net/connect-screen';
-import { clientPlatform, hideSplash } from './net/native';
+import { legalBase } from './net/legal';
+import { clientPlatform, hideSplash, isNative } from './net/native';
 import { LocalSource, type CitySource } from './net/local';
 import { ServerSession } from './net/session';
+import { createSignIn } from './net/signin';
 import { browserStore } from './net/storage';
+import { showUpdateRequired, storeUrl } from './net/update-screen';
 import { LocalCityRepository } from './sim/save';
 
 declare const __APP_VERSION__: string;
@@ -25,8 +29,16 @@ async function boot(): Promise<void> {
   let source: CitySource;
   let session: ServerSession | null = null;
   if (apiUrl && params.get('local') === null) {
-    const client = `${clientPlatform()}/${__APP_VERSION__}`;
-    session = new ServerSession(new ApiClient({ baseUrl: apiUrl, store: browserStore, client }));
+    const platform = clientPlatform();
+    const client = `${platform}/${__APP_VERSION__}`;
+    const api = new ApiClient({ baseUrl: apiUrl, store: browserStore, client });
+    // M8: a build below the live minimum gets the update screen (at boot or mid-game)
+    const store = storeUrl(platform, import.meta.env.VITE_APP_STORE_URL as string | undefined);
+    api.onUpdateRequired = () => {
+      hideSplash();
+      showUpdateRequired(root, store);
+    };
+    session = new ServerSession(api);
     const s = session;
     await connectWithRetry(root, () => s.prepare(), hideSplash);
     source = s;
@@ -51,7 +63,22 @@ async function boot(): Promise<void> {
     track: (name, props) => analytics.track(name, props),
     locale: () => getLocale(),
   });
-  const game = await Game.create({ root, version: __APP_VERSION__, source, iap, analytics, push });
+  const legal = legalBase({
+    legalUrl: import.meta.env.VITE_LEGAL_URL as string | undefined,
+    apiUrl,
+    webOrigin: !isNative() && /^https?:$/.test(location.protocol) ? location.origin : undefined,
+  });
+  const signIn = s ? createSignIn() : undefined;
+  const game = await Game.create({
+    root,
+    version: __APP_VERSION__,
+    source,
+    iap,
+    analytics,
+    push,
+    legalBase: legal,
+    account: s ? (city) => new ServerAccountPort(city, { session: s, push, signIn }) : undefined,
+  });
   hideSplash();
   analytics.attach();
   if (session) {
@@ -64,9 +91,7 @@ async function boot(): Promise<void> {
         game.hud.toast(t(s === 'online' ? 'net.back' : 'net.offline'), s === 'online' ? 'good' : 'bad'),
     };
   }
-  // sign-out (no screen offers it yet): this device stops getting the account's pushes first
-  const signOut = s ? () => s.signOut(() => push.unregister()) : null;
-  (window as unknown as { THAW: unknown }).THAW = { ...game.debugHandle(), session, signOut };
+  (window as unknown as { THAW: unknown }).THAW = { ...game.debugHandle(), session };
 }
 
 void boot();

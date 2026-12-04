@@ -10,24 +10,24 @@ Not legal advice: have a lawyer for the launch countries review the policy texts
 
 ## Checklist
 
-| Requirement                                                   | Server                                                         | Client                                                 | Ops                                                    |
-| ------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
-| Digital goods only through IAP (Apple 3.1.1, Play Payments)   | Done (M7): receipts validated, refunds revoke                  | Done (M7 part 3): store sheet only, Restore button     | Create the products (DEPLOY §5.2)                      |
-| Random item odds shown before spending                        | Odds from content                                              | Done: recruit, Lucky Wheel, ice fishing                | –                                                      |
-| Account deletion in the app (Apple 5.1.1(v), Play)            | Done: `/account/delete`                                        | **To do**: Settings → Account → Delete account         | –                                                      |
-| Account deletion without the app (Play)                       | Done: admin delete for web and email requests                  | –                                                      | Publish `/delete-account` (DEPLOY §5.8)                |
-| Sign in with Apple when Google sign-in is offered (Apple 4.8) | Done: Apple and Google id tokens                               | **To do**: native buttons, link from a guest           | Apple: enable the capability; Google: OAuth client ids |
-| Revoke Apple tokens on deletion (Apple deletion guidance)     | Done (M8 part 2): code exchange, sealed token, revoke (below)  | **To do**: send the authorization code                 | Sign in with Apple key in `.env`                       |
-| User-generated content (Apple 1.2, Play UGC)                  | Done: word filter, reports, blocks, admin queue, chat delete   | **To do**: Report / Block on names and chat lines      | Review the report queue every day                      |
-| Terms accepted before posting (Play UGC)                      | –                                                              | **To do**: terms and privacy links on the first screen | –                                                      |
-| Privacy policy URL, in the app and the listings               | –                                                              | **To do**: links in Settings                           | Publish `/privacy`, enter it in both consoles          |
-| App Privacy labels / Data safety form                         | –                                                              | –                                                      | Answers below                                          |
-| Age rating questionnaires                                     | –                                                              | –                                                      | Answers below                                          |
-| Push prompt only after the tutorial; quiet hours              | Done (M7): quiet 22–08 local, daily cap, categories            | Done (M7 part 3): asked once after the tutorial        | –                                                      |
-| Indonesia: PSE registration                                   | –                                                              | –                                                      | **Before** the Indonesian launch (below)               |
-| Local currency pricing                                        | Prices from the store; VIP points from the reference IDR price | Store-formatted prices                                 | Price points below                                     |
-| Encryption export                                             | HTTPS only                                                     | `ITSAppUsesNonExemptEncryption = NO` in `Info.plist`   | Answer "standard encryption only" in App Store Connect |
-| Target SDK levels                                             | –                                                              | **Check** in M8 part 3 (below)                         | –                                                      |
+| Requirement                                                   | Server                                                         | Client                                                                                                     | Ops                                                    |
+| ------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Digital goods only through IAP (Apple 3.1.1, Play Payments)   | Done (M7): receipts validated, refunds revoke                  | Done (M7 part 3): store sheet only, Restore button                                                         | Create the products (DEPLOY §5.2)                      |
+| Random item odds shown before spending                        | Odds from content                                              | Done: recruit, Lucky Wheel, ice fishing                                                                    | –                                                      |
+| Account deletion in the app (Apple 5.1.1(v), Play)            | Done: `/account/delete`                                        | Done (M8 part 3): Settings → Account → Delete account, typed word                                          | –                                                      |
+| Account deletion without the app (Play)                       | Done: admin delete for web and email requests                  | –                                                                                                          | Publish `/delete-account` (DEPLOY §5.8)                |
+| Sign in with Apple when Google sign-in is offered (Apple 4.8) | Done: Apple and Google id tokens                               | Done (M8 part 3): Apple + Google on iOS, Google on Android; link from a guest, restore on the start screen | Apple: enable the capability; Google: OAuth client ids |
+| Revoke Apple tokens on deletion (Apple deletion guidance)     | Done (M8 part 2): code exchange, sealed token, revoke (below)  | Done (M8 part 3): sent on link and sign-in                                                                 | Sign in with Apple key in `.env`                       |
+| User-generated content (Apple 1.2, Play UGC)                  | Done: word filter, reports, blocks, admin queue, chat delete   | Done (M8 part 3): ⋯ on chat lines, members, alliances; Report on map cities; blocks in Settings            | Review the report queue every day                      |
+| Terms accepted before posting (Play UGC)                      | –                                                              | Done (M8 part 3): start screen links Terms and Privacy                                                     | –                                                      |
+| Privacy policy URL, in the app and the listings               | –                                                              | Done (M8 part 3): Settings → Account → Legal and support                                                   | Publish `/privacy`, enter it in both consoles          |
+| App Privacy labels / Data safety form                         | –                                                              | –                                                                                                          | Answers below                                          |
+| Age rating questionnaires                                     | –                                                              | –                                                                                                          | Answers below                                          |
+| Push prompt only after the tutorial; quiet hours              | Done (M7): quiet 22–08 local, daily cap, categories            | Done (M7 part 3): asked once after the tutorial                                                            | –                                                      |
+| Indonesia: PSE registration                                   | –                                                              | –                                                                                                          | **Before** the Indonesian launch (below)               |
+| Local currency pricing                                        | Prices from the store; VIP points from the reference IDR price | Store-formatted prices                                                                                     | Price points below                                     |
+| Encryption export                                             | HTTPS only                                                     | `ITSAppUsesNonExemptEncryption = NO` in `Info.plist`                                                       | Answer "standard encryption only" in App Store Connect |
+| Target SDK levels                                             | –                                                              | Done (M8 part 3): API 36, checked in CI (below)                                                            | –                                                      |
 
 ## In-app purchases and random items
 
@@ -51,9 +51,9 @@ Not legal advice: have a lawyer for the launch countries review the policy texts
 
 ## Account deletion
 
-- In the game: Settings → Account → **Delete account**, typed confirmation, then
-  `POST /account/delete`, which deletes at once and signs the device out. The client part is
-  M8 part 3.
+- In the game: Settings → Account → **Delete account**, typed confirmation (`DELETE`, or `HAPUS`
+  in Indonesian), then `POST /account/delete`, which deletes at once and signs the device out; a
+  last screen confirms it and START A NEW CITY begins again with a new device id.
 - Without the app: `https://play.<domain>/delete-account` explains the in-game steps and takes
   email requests. Support checks the requester owns the account (player id from Settings, store
   receipt, or the linked Apple or Google account), then deletes it on the admin player page
@@ -91,7 +91,7 @@ Apple 1.2 and Google's UGC policy ask for:
 | Blocking abusive users          | Block hides the player's chat lines, past and future. Up to 100 blocks; Settings lists them for unblocking.                                                                                |
 | Acting on reports               | Admin: delete the chat line (members' screens drop it at once), force a new name, ban (signs every device out), delete the account. Every action is audited.                               |
 | Published contact               | `/support` and the listings' support URL and email.                                                                                                                                        |
-| Terms accepted before posting   | The first screen says that playing accepts the Terms and the Privacy Policy, with links (M8 part 3).                                                                                       |
+| Terms accepted before posting   | The start screen says that playing accepts the Terms and the Privacy Policy, with links (M8 part 3).                                                                                       |
 
 **Ops:** someone checks admin → Reports at least once a day during launch, oldest first, and
 answers safety concerns sent to the support address the same day.
@@ -209,14 +209,12 @@ reference IDR price everywhere, so a purchase earns the same points in every cou
   more people; the game holds no sensitive personal information. Confirm with counsel.
 - No extra store requirements beyond the global ones.
 
-## Platform levels (check in M8 part 3)
+## Platform levels
 
-- **Google Play target API.** New apps must target an Android API level within about a year of
-  the newest Android release (API 35 since August 2025). Capacitor 6 projects start at
-  `targetSdkVersion 34`. Raise `compileSdkVersion` and `targetSdkVersion` in
-  `android/variables.gradle` to the level Play Console asks for, with the Android Gradle Plugin it
-  needs. If Capacitor 6 cannot build at that level, the fix is a Capacitor upgrade, which changes the
-  stack: it needs the owner's approval first.
+- **Google Play target API.** Play asks new apps and updates to target API 36 from 31 August 2026.
+  The Android project (Capacitor 8, M8 part 3) has `compileSdkVersion` and `targetSdkVersion` 36
+  in `android/variables.gradle`; a unit test and the Native CI job check it (`aapt2 dump badging`).
+  When Play raises the level again, raise both there with the Android Gradle Plugin it needs.
 - **Play Billing Library.** Use the version Play requires for new apps (the native IAP plugin
   pins it).
 - **Xcode / iOS SDK.** App Store uploads must be built with the Xcode and SDK Apple currently

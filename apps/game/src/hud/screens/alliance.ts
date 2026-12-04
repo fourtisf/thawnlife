@@ -25,6 +25,7 @@ import { esc, fmtN, fmtT, icI } from '../format';
 import { flyPart, lootHtml, tk } from '../world-model';
 import type { ScreenHost } from './host';
 import { openRallyJoin } from './march';
+import { openReport, reportBtn } from './report';
 
 type Tab = 'chat' | 'mem' | 'help' | 'tech' | 'shop';
 const TABS: readonly Tab[] = ['chat', 'mem', 'help', 'tech', 'shop'];
@@ -117,7 +118,7 @@ function joinRows(list: AllianceSummary[] | null, loading: boolean): string {
   return list
     .map((a) => {
       const full = a.members >= a.max;
-      return `<div class="li"><div class="ally-tag">${esc(a.tag)}</div><div class="grow"><h4>${esc(t('ally.join.rowTitle', { tag: a.tag, name: a.name, lv: a.lvl }))}</h4><p>${esc(t('ally.join.row', { desc: a.desc ? a.desc + ' · ' : '', mem: a.members, max: a.max, pow: fmtN(a.power), lang: a.lang.toUpperCase() }))}</p></div><button class="btn ember sm" data-join="${esc(a.id)}" ${full ? 'disabled' : ''}>${esc(t(full ? 'ally.join.full' : 'ally.join.join'))}</button></div>`;
+      return `<div class="li"><div class="ally-tag">${esc(a.tag)}</div><div class="grow"><h4>${esc(t('ally.join.rowTitle', { tag: a.tag, name: a.name, lv: a.lvl }))}</h4><p>${esc(t('ally.join.row', { desc: a.desc ? a.desc + ' · ' : '', mem: a.members, max: a.max, pow: fmtN(a.power), lang: a.lang.toUpperCase() }))}</p></div>${reportBtn(`data-arep="${esc(a.id)}"`, `[${a.tag}] ${a.name}`)}<button class="btn ember sm" data-join="${esc(a.id)}" ${full ? 'disabled' : ''}>${esc(t(full ? 'ally.join.full' : 'ally.join.join'))}</button></div>`;
     })
     .join('');
 }
@@ -154,6 +155,14 @@ function joinView(h: ScreenHost): void {
 }
 
 function wireJoinRows(h: ScreenHost): void {
+  for (const b of h.modal.all('[data-arep]'))
+    b.onclick = () => {
+      const a = ui.list?.find((x) => x.id === b.dataset.arep);
+      if (a)
+        openReport(h, { kind: 'alliance', targetId: a.id, name: `[${a.tag}] ${a.name}` }, () =>
+          openAlliance(h),
+        );
+    };
   for (const b of h.modal.all('[data-join]'))
     b.onclick = () => {
       (b as HTMLButtonElement).disabled = true;
@@ -270,7 +279,9 @@ function chatLines(h: ScreenHost): string {
         const join = l.rallyId
           ? `<button class="btn ember sm" data-rj="${esc(l.rallyId)}">${esc(t('ally.chat.join'))}</button>`
           : '';
-        return `<div class="msg ${l.cls}"><b>${esc(l.name)}</b>${esc(l.text)}${join}</div>`;
+        const rep =
+          m.from && m.from.id !== h.alliance.myId ? reportBtn(`data-crep="${esc(m.id)}"`, m.from.name) : '';
+        return `<div class="msg ${l.cls}"><b>${esc(l.name)}</b>${esc(l.text)}${join}${rep}</div>`;
       })
       .join('')
   );
@@ -294,6 +305,16 @@ function drawChat(h: ScreenHost, bottom: boolean): void {
 
 function wireChatLines(h: ScreenHost): void {
   for (const b of h.modal.all('[data-rj]')) b.onclick = () => void openRallyJoin(h, b.dataset.rj ?? '');
+  for (const b of h.modal.all('[data-crep]'))
+    b.onclick = () => {
+      const m = h.alliance.chat().find((x) => x.id === b.dataset.crep);
+      if (!m?.from) return;
+      openReport(
+        h,
+        { kind: 'chat', targetId: m.from.id, ref: m.id, name: m.from.name, quote: m.text ?? '' },
+        () => openAlliance(h),
+      );
+    };
   const more = h.modal.$('chatMore');
   if (more)
     more.onclick = () => {
@@ -347,7 +368,8 @@ function membersHtml(h: ScreenHost): string {
             m.canLead ? btn('lead:' + m.id, 'ghost', t('ally.mem.lead'), `data-lead="${esc(m.id)}"`) : '',
             m.canKick ? btn('kick:' + m.id, 'ghost', t('ally.mem.kick'), `data-kick="${esc(m.id)}"`) : '',
           ].join('');
-          return `<div class="li"><div class="grow"><h4>${esc(m.name)}${m.you ? ` <small>(${esc(t('ally.mem.you'))})</small>` : ''} <span class="rar ${m.badge.cls}">${esc(m.badge.text)}</span></h4><p>${esc(m.info)}</p></div>${acts ? `<div class="mem-act">${acts}</div>` : ''}</div>`;
+          const rep = m.you ? '' : reportBtn(`data-mrep="${esc(m.id)}"`, m.name);
+          return `<div class="li"><div class="grow"><h4>${esc(m.name)}${m.you ? ` <small>(${esc(t('ally.mem.you'))})</small>` : ''} <span class="rar ${m.badge.cls}">${esc(m.badge.text)}</span></h4><p>${esc(m.info)}</p></div>${acts ? `<div class="mem-act">${acts}</div>` : ''}${rep}</div>`;
         })
         .join('')
     : `<p class="sub center">${esc(t('ally.loading'))}</p>`;
@@ -370,6 +392,11 @@ function armed(h: ScreenHost, key: string): boolean {
 }
 
 function wireMembers(h: ScreenHost): void {
+  for (const b of h.modal.all('[data-mrep]'))
+    b.onclick = () => {
+      const id = b.dataset.mrep ?? '';
+      openReport(h, { kind: 'player', targetId: id, name: nameOf(h, id) }, () => openAlliance(h));
+    };
   for (const b of h.modal.all('[data-kick]'))
     b.onclick = () => {
       const id = b.dataset.kick ?? '';

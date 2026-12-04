@@ -8,6 +8,7 @@ import type { AlliancePort } from '../../net/alliance-port';
 import type { ArmyPort } from '../../net/army-port';
 import type { PvpPort } from '../../net/pvp-port';
 import type { AnalyticsProps } from '../../net/analytics';
+import type { AccountPort } from '../../net/account-port';
 import type { PushService } from '../../net/push';
 import type { ShopPort } from '../../net/shop-port';
 import type { WorldPort } from '../../net/world-port';
@@ -32,6 +33,10 @@ export interface ScreenHost {
   readonly shop: ShopPort;
   /** Push notification switches (M7 settings). */
   readonly push: PushService;
+  /** Account, sign-in, deletion, reports and blocks (M8 settings; local play has no account). */
+  readonly account: AccountPort;
+  /** Where the privacy policy, terms and support pages live (`''`: unknown, links hidden). */
+  readonly legalBase: string;
   /** Client analytics (M7; a no-op in local play). */
   track(name: AnalyticsEventName, props?: AnalyticsProps): void;
   /** The world map is on screen. */

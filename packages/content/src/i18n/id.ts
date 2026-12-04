@@ -1,5 +1,6 @@
 import type { I18nKey } from './en';
 import { idAlliance } from './id.alliance';
+import { idAccount } from './id.account';
 import { idApp } from './id.app';
 import { idArmy } from './id.army';
 import { idCity } from './id.city';
@@ -29,5 +30,6 @@ export const id: { [K in I18nKey]: string } = {
   ...idPvp,
   ...idShop,
   ...idApp,
+  ...idAccount,
   ...idData,
 };

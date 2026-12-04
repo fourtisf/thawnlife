@@ -60,3 +60,8 @@ export function deviceId(store: KeyValueStore): string {
   }
   return id;
 }
+
+/** A new install as far as the server can tell (sign-out of a linked account, account deletion). */
+export function resetDeviceId(store: KeyValueStore): void {
+  store.remove(DEVICE_KEY);
+}

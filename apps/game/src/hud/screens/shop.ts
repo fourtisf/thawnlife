@@ -65,7 +65,10 @@ const offerItems = (items: [string, string][]): string =>
 export function openShop(h: ScreenHost): void {
   const c = h.city;
   let body = localShopBody(c);
+  /** The First Top-Up state the screen shows (a purchase's state can land after the redraw). */
+  let shownFirst = c.live.firstTopUp;
   const draw = () => {
+    shownFirst = c.live.firstTopUp;
     const now = c.now();
     const v = shopView(body, {
       now,
@@ -97,6 +100,10 @@ export function openShop(h: ScreenHost): void {
   };
   const tick = () => {
     if (!h.modal.$('shopScreen')) return;
+    if (c.live.firstTopUp !== shownFirst) {
+      h.modal.reopen(open);
+      return;
+    }
     const o = h.shop.offer();
     const el = h.modal.$('shOfT');
     if (!!o !== !!el) {

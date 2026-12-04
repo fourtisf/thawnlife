@@ -13,7 +13,7 @@ jobs:
   check:
     name: Lint · Typecheck · Test · Build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -52,10 +52,54 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  e2e:
+    # The browser tests render WebGL in software, a few frames a second; the two device profiles run
+    # side by side so the suite stays well inside the time limit even when a test has to retry.
+    name: Playwright · ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, phone]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: thawline
+          POSTGRES_PASSWORD: thawline
+          POSTGRES_DB: thawline_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U thawline" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://thawline:thawline@localhost:5432/thawline_test?schema=public
+      TEST_DATABASE_URL: postgresql://thawline:thawline@localhost:5432/thawline_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-access-secret-ci-access-secret-ci-access-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret-ci-refresh-secret-ci-refresh
+      NEXT_TELEMETRY_DISABLED: '1'
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the game and the server
+        run: pnpm turbo run build --filter=@thawline/game --filter=@thawline/server
       - name: Install Playwright Chromium
         run: pnpm --filter @thawline/game exec playwright install --with-deps chromium
       - name: Start the API for the online e2e
-        # its own database: the unit tests above leave rows (and far-future clocks) in thawline_test
+        # its own database, apart from the one the server tests use
         env:
           DATABASE_URL: postgresql://thawline:thawline@localhost:5432/thawline_e2e?schema=public
           IAP_TEST_MODE: '1'
@@ -66,7 +110,7 @@ jobs:
           node apps/server/dist/worker.js > worker.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4000/health && break; sleep 1; done
       - name: Playwright smoke (web build, local + online)
-        run: pnpm --filter @thawline/game e2e
+        run: pnpm --filter @thawline/game e2e --project=${{ matrix.project }}
         env:
           CI: 'true'
           E2E_API_URL: http://localhost:4000
@@ -79,6 +123,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
-          path: apps/game/playwright-report
+          name: playwright-${{ matrix.project }}
+          path: apps/game/test-results
           retention-days: 7

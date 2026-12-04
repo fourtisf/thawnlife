@@ -171,7 +171,7 @@ elif [[ -z "$(ls -A "$APP_DIR")" ]]; then
 else
   die "$APP_DIR is not empty and not a git clone: move it away or set APP_DIR"
 fi
-as_deploy git -C "$APP_DIR" log -1 --format='at %h %s'
+as_deploy git --no-pager -C "$APP_DIR" log -1 --format='at %h %s'
 
 pnpm_version="$(grep -oE '"packageManager": *"pnpm@[0-9.]+"' "$APP_DIR/package.json" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
 if [[ "$(as_deploy pnpm -v 2> /dev/null || true)" != "$pnpm_version" ]] || ! as_deploy pm2 -v > /dev/null 2>&1; then

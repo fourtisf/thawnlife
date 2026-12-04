@@ -1,5 +1,6 @@
 import './styles/main.css';
-import { t } from '@thawline/content';
+import { getLocale, t } from '@thawline/content';
+import { applyLocale, chooseLocale, deviceLanguages } from './core/locale';
 import { Game } from './game';
 import { Analytics } from './net/analytics';
 import { ApiClient } from './net/api';
@@ -14,6 +15,8 @@ import { LocalCityRepository } from './sim/save';
 declare const __APP_VERSION__: string;
 
 async function boot(): Promise<void> {
+  // M8: the language before any text renders (Settings choice, else the device's languages)
+  applyLocale(chooseLocale(browserStore, deviceLanguages()));
   const root = document.getElementById('app')!;
   const params = new URLSearchParams(location.search);
   // Online when an API URL is configured (build env or ?api= for testing); local play otherwise.
@@ -44,7 +47,7 @@ async function boot(): Promise<void> {
     transport: s ? await createPushTransport() : null,
     store: browserStore,
     track: (name, props) => analytics.track(name, props),
-    locale: () => navigator.language || 'en',
+    locale: () => getLocale(),
   });
   const game = await Game.create({ root, version: __APP_VERSION__, source, iap, analytics, push });
   analytics.attach();

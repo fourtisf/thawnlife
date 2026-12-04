@@ -25,7 +25,7 @@ import {
 } from '@thawline/shared';
 import type { City } from '../sim/city';
 import { rivalNow } from '../sim/pvp';
-import { fmtN, fmtT } from './format';
+import { fmtInt, fmtN, fmtT } from './format';
 import type { CardAction, CardView } from './world-model';
 
 // ------------------------------------------------------------------ names
@@ -321,7 +321,7 @@ export function arenaView(a: ArenaBody, now: number): ArenaView {
   const tk = arenaTickets(a, now);
   const noTeam = a.team.length === 0;
   return {
-    rank: a.rank !== null ? `#${a.rank.toLocaleString('en-US')}` : t('arena.unranked'),
+    rank: a.rank !== null ? `#${fmtInt(a.rank)}` : t('arena.unranked'),
     points: fmtN(a.points),
     tickets: t('arena.ticketsN', { n: tk.n, max: a.ticketMax }),
     refill: tk.next !== null ? t('arena.refill', { t: fmtT((tk.next - now) / 1000) }) : null,

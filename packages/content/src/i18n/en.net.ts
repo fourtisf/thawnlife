@@ -120,4 +120,13 @@ export const enNet = {
   'net.error.bad_damage': 'That damage was not accepted',
   'net.error.banned': 'This account is suspended',
   'net.error.account_gone': 'This account no longer exists',
+  // moderation and versions (M8)
+  'net.error.name_not_allowed': 'That name is not allowed — try another',
+  'net.error.cannot_report_self': 'You cannot report yourself',
+  'net.error.cannot_block_self': 'You cannot block yourself',
+  'net.error.block_limit': 'Block list is full — unblock someone first',
+  'net.error.report_limit': 'Too many reports today — try again tomorrow',
+  'net.error.message_not_found': 'That message is gone',
+  'net.error.player_not_found': 'That chief no longer exists',
+  'net.error.update_required': 'A new version is out — update the game to keep playing',
 } as const;

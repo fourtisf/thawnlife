@@ -3,7 +3,7 @@
  * march list and dialog, mail, battle reports, the frontier story and the codex. Derived from the
  * shared world rules; no DOM, unit-tested headless.
  */
-import { GAME_DATA, PVP, WORLD, en, t, type I18nKey } from '@thawline/content';
+import { GAME_DATA, PVP, WORLD, dataText, en, t, type I18nKey } from '@thawline/content';
 import {
   FISH,
   TROOP_TYPES,
@@ -53,7 +53,7 @@ import type { ArtifactId, ArtifactSetId, BeastKind, NodeKind } from '@thawline/c
 import type { City } from '../sim/city';
 import type { WorldInfo } from '../sim/world';
 import { campLv } from '../sim/army';
-import { esc, fmtN, fmtT, ic } from './format';
+import { esc, fmtDec, fmtHours, fmtMin, fmtN, fmtT, ic } from './format';
 import { power } from './model';
 import { cityCard, homePvp, rivalCard, shieldAction, whoName } from './pvp-model';
 
@@ -105,8 +105,8 @@ export function lootHtml(r: WireReward | null | undefined): string {
   add('bait', r.bait);
   add('xp', r.xp);
   add('acoin', r.acoin);
-  if (r.s5) o.push(`<span class="it">${ic('speed')} ${r.s5}× 5m</span>`);
-  if (r.s60) o.push(`<span class="it">${ic('speed')} ${r.s60}× 1h</span>`);
+  if (r.s5) o.push(`<span class="it">${ic('speed')} ${r.s5}× ${fmtMin(5)}</span>`);
+  if (r.s60) o.push(`<span class="it">${ic('speed')} ${r.s60}× ${fmtHours(1)}</span>`);
   if (r.sh)
     for (const [k, n] of Object.entries(r.sh))
       if (n)
@@ -632,7 +632,7 @@ export function marchDialog(x: MarchDialogInput): MarchDialogView {
     cap,
     rows: TROOP_TYPES.map((tt) => ({
       k: tt,
-      name: GAME_DATA.troops.types[tt].name,
+      name: dataText.troopName(tt),
       n: n[tt],
       max: typeCount(A.troops, tt),
     })),
@@ -649,7 +649,7 @@ export function marchDialog(x: MarchDialogInput): MarchDialogView {
 const dialogRows = (c: City, n: TypeCounts): MarchDialogView['rows'] =>
   TROOP_TYPES.map((tt) => ({
     k: tt,
-    name: GAME_DATA.troops.types[tt].name,
+    name: dataText.troopName(tt),
     n: n[tt],
     max: typeCount(c.army.troops, tt),
   }));
@@ -778,7 +778,7 @@ export interface ReportView {
 export const reportRows = (tr: Troops, lost: Troops | null, wounded: Troops | null): ReportRow[] =>
   TROOP_TYPES.filter((k) => typeCount(tr, k) > 0).map((k) => ({
     k,
-    name: GAME_DATA.troops.types[k].name,
+    name: dataText.troopName(k),
     total: typeCount(tr, k),
     lost: lost ? typeCount(lost, k) : 0,
     wounded: wounded ? typeCount(wounded, k) : 0,
@@ -983,7 +983,7 @@ export function oddsText(hutLv: number): string {
   return t('fish.odds', {
     list: FISH.map((_, i) => {
       const pct = (p[i] ?? 0) * 100;
-      return `${fishName(i)} ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
+      return `${fishName(i)} ${pct < 10 ? fmtDec(pct, 1) : Math.round(pct)}%`;
     }).join(' · '),
   });
 }

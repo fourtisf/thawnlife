@@ -4,7 +4,7 @@
  */
 import { t } from '@thawline/content';
 import type { OfflineReport } from '../../sim/save';
-import { esc, fmtN, fmtT, ic } from '../format';
+import { esc, fmtDec, fmtN, fmtT, ic } from '../format';
 import type { ScreenHost } from './host';
 
 export interface StormReward {
@@ -32,7 +32,7 @@ export function showStormResult(h: ScreenHost, r: StormReward, kills: number): v
     `<div class="stat"><b>${esc(v)}</b><span>${esc(t(key))}</span></div>`;
   const hp = Math.round(((c.furnace.hp ?? 0) / (c.furnace.maxhp ?? 1)) * 100);
   const html = `<div class="center"><div class="m-kicker">${esc(t('city.storm.kicker', { n: c.bliz.level - 1 }))}</div><h2>${esc(t('city.storm.title'))}</h2><p class="sub">${esc(t('city.storm.sub'))}</p></div>
-  <div class="stats">${stat(kills, 'city.storm.kills')}${stat(c.pct().toFixed(1) + '%', 'city.storm.thawed')}${stat(hp + '%', 'city.storm.furnace')}</div>
+  <div class="stats">${stat(kills, 'city.storm.kills')}${stat(fmtDec(c.pct(), 1) + '%', 'city.storm.thawed')}${stat(hp + '%', 'city.storm.furnace')}</div>
   <div class="rewards"><span class="it">${ic('wood')} +${r.w}</span><span class="it">${ic('coal')} +${r.c}</span><span class="it">${ic('gem')} +${r.g}</span>${r.s5 ? `<span class="it">${ic('speed')} ${esc(t('city.reward.s5', { n: r.s5 }))}</span>` : ''}</div><div class="center"><button class="btn ember" id="claimStorm">${esc(t('city.storm.claim'))}</button></div>`;
   h.modal.open(html, () => claim(null));
   h.sfx('win');

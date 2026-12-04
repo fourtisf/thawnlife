@@ -2,7 +2,7 @@
  * Per-frame systems, ported from the prototype's update() in the same order. Each function takes
  * the City and dt (seconds of game time after hit-stop scaling).
  */
-import { CITY, GAME_DATA, t as tr } from '@thawline/content';
+import { CITY, GAME_DATA, dataText, t as tr } from '@thawline/content';
 import {
   DRILL_COAL_INDEX,
   H,
@@ -1482,7 +1482,7 @@ export function finishResearch(c: City): void {
   c.res[q.id as keyof typeof c.res] = q.toLvl;
   c.st.research++;
   applyResearch(c);
-  const name = GAME_DATA.research[q.id as keyof typeof GAME_DATA.research]?.name ?? q.id;
+  const name = dataText.researchName(q.id) || q.id;
   c.fx.toast(tr('sim.toast.researchDone', { name, lvl: q.toLvl }), 'ember');
   c.fx.sfx('done');
   c.invalidateHeat();

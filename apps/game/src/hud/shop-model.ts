@@ -10,6 +10,7 @@ import {
   PASS,
   PRODUCTS,
   SHOP,
+  dataText,
   productOf,
   t,
   type OfferId,
@@ -27,7 +28,7 @@ import {
   type WheelBody,
 } from '@thawline/shared';
 import type { BuyBlock, LiveConfig } from '../net/shop-port';
-import { fmtN, fmtT } from './format';
+import { fmtDec, fmtHours, fmtMin, fmtN, fmtT } from './format';
 import { tk } from './world-model';
 
 const DAY = 86_400_000;
@@ -62,8 +63,8 @@ export function rewardLabel(r: Reward): { kind: 'ic' | 'hero'; v: string; label:
   if (r.pf) return { kind: 'ic', v: 'food', label: fmtN(r.pf) };
   if (r.tok) return { kind: 'ic', v: 'tok', label: fmtN(r.tok) };
   if (r.bait) return { kind: 'ic', v: 'bait', label: fmtN(r.bait) };
-  if (r.s5) return { kind: 'ic', v: 'speed', label: `${r.s5}× 5m` };
-  if (r.s60) return { kind: 'ic', v: 'speed', label: `${r.s60}× 1h` };
+  if (r.s5) return { kind: 'ic', v: 'speed', label: `${r.s5}× ${fmtMin(5)}` };
+  if (r.s60) return { kind: 'ic', v: 'speed', label: `${r.s60}× ${fmtHours(1)}` };
   if (r.sh) {
     const [id, n] = Object.entries(r.sh)[0] ?? ['', 0];
     return { kind: 'ic', v: 'shard', label: `${n} ${heroShort(id)}` };
@@ -219,7 +220,7 @@ export function offerView(
   if (r.m) items.push(['meat', fmtN(r.m)]);
   if (r.g) items.push(['gem', fmtN(r.g)]);
   if (r.t) items.push(['tome', fmtN(r.t)]);
-  if (r.s5) items.push(['speed', `${r.s5}× 5m`]);
+  if (r.s5) items.push(['speed', `${r.s5}× ${fmtMin(5)}`]);
   if (r.shb) items.push(['shard', `${r.shb} ${heroShort(bannerHero)}`]);
   if (p?.perk === 'builder2') items.push(['', t('offer.builder')]);
   return {
@@ -355,14 +356,11 @@ export function festView(
     tokens: fmtN(b.tokens),
     items: b.items.map((f) => {
       const sold = f.bought >= f.limit || f.owned;
-      const skin = f.skin
-        ? (GAME_DATA.skins as Record<string, { bonus: string } | undefined>)[f.skin]
-        : undefined;
       return {
         id: f.id,
         name: tk(`fest.item.${f.id}`),
         reward: f.reward,
-        bonus: skin?.bonus ?? null,
+        bonus: (f.skin && dataText.skinBonus(f.skin)) || null,
         note: f.owned ? t('fest.owned') : t('fest.left', { n: Math.max(0, f.limit - f.bought) }),
         cost: f.cost,
         sold,
@@ -375,7 +373,7 @@ export function festView(
 // ------------------------------------------------------------------ Lucky Wheel
 
 /** Odds as a percentage with at most one decimal (`1%`, `16%`, `0.5%`). */
-export const fmtOdds = (p: number): string => `${Math.round(p * 1000) / 10}%`;
+export const fmtOdds = (p: number): string => `${fmtDec(Math.round(p * 1000) / 10)}%`;
 
 export interface WheelView {
   btn: { free: boolean; text: string };
@@ -403,7 +401,7 @@ export function wheelView(b: WheelBody): WheelView {
     odds: b.segments.map((s) => ({ reward: s.reward, color: s.color, pct: fmtOdds(s.odds) })),
     segs: b.segments.map((s) => {
       const [k, v] = (Object.entries(s.reward)[0] ?? ['g', 0]) as [string, number];
-      return { color: s.color, icon: WHEEL_ICON[k] ?? 'gem', label: k === 's60' ? '1h' : fmtN(v) };
+      return { color: s.color, icon: WHEEL_ICON[k] ?? 'gem', label: k === 's60' ? fmtHours(1) : fmtN(v) };
     }),
   };
 }

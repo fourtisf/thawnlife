@@ -21,7 +21,7 @@ import {
   type MailTab,
   type ReportRow,
 } from '../world-model';
-import { fmtN } from '../format';
+import { dateLocales, fmtN } from '../format';
 import { scoutView } from '../pvp-model';
 import type { ScreenHost } from './host';
 
@@ -36,7 +36,7 @@ const TAB_KEY: Record<MailTab, 'mail.tab.all' | 'mail.tab.report' | 'mail.tab.sy
   };
 
 const time = (ms: number): string =>
-  new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  new Date(ms).toLocaleTimeString(dateLocales(), { hour: '2-digit', minute: '2-digit' });
 
 const rrRows = (rows: ReportRow[], losses: boolean): string =>
   rows.length
@@ -161,7 +161,7 @@ function detail(h: ScreenHost, id: string): void {
           : `<div class="row"><button class="btn ember" id="mClaim">${esc(t('mail.claim'))}</button></div>`
       }`
     : '';
-  const html = `<button class="btn ghost sm" id="mBack">${esc(t('mail.back'))}</button><div class="m-kicker" style="margin-top:12px">${esc(mailCatName(m.cat))} · ${esc(new Date(m.createdAt).toLocaleString())}</div><h2>${esc(mailTitle(m))}</h2>
+  const html = `<button class="btn ghost sm" id="mBack">${esc(t('mail.back'))}</button><div class="m-kicker" style="margin-top:12px">${esc(mailCatName(m.cat))} · ${esc(new Date(m.createdAt).toLocaleString(dateLocales()))}</div><h2>${esc(mailTitle(m))}</h2>
     ${m.report ? `<div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn ice sm" id="mRep">${esc(t('mail.replay'))}</button></div>` : ''}
     <div class="mbody">${reportHtml(m)}${scoutHtml(m, h.city.now())}${body ? `<p class="sub">${esc(body)}</p>` : ''}${
       m.scene != null

@@ -2,23 +2,51 @@
  * Pure HUD formatting helpers (prototype `fmtN`, `fmtT`, `rewardHtml`, `ic`, `icI`, `costHtml`).
  * No DOM access: these return strings so they can be unit-tested headless.
  */
+import { getLocale, t, type Locale } from '@thawline/content';
 import type { Reward } from '../sim/types';
+
+/** Number formatting per locale: "1,234" / "12.3" in English, "1.234" / "12,3" in Indonesian. */
+const NUMBER_TAG: Record<Locale, string> = { en: 'en-US', id: 'id-ID' };
+const DECIMAL_MARK: Record<Locale, string> = { en: '.', id: ',' };
+const grouped = new Map<Locale, Intl.NumberFormat>();
+
+/** Grouped number, like `toLocaleString('en-US')`: 1234 → "1,234" ("1.234" in Indonesian). */
+export function fmtInt(n: number): string {
+  const loc = getLocale();
+  let f = grouped.get(loc);
+  if (!f) grouped.set(loc, (f = new Intl.NumberFormat(NUMBER_TAG[loc])));
+  return f.format(n);
+}
+
+/**
+ * Decimal number with the locale's decimal mark, ungrouped: `toFixed(digits)`, or the shortest
+ * form without `digits` — (12.34, 1) → "12.3", 12.5 → "12.5" ("12,3", "12,5" in Indonesian).
+ */
+export const fmtDec = (n: number, digits?: number): string =>
+  (digits === undefined ? String(n) : n.toFixed(digits)).replace('.', DECIMAL_MARK[getLocale()]);
 
 /** Compact number: 1234 → "1,234", 12345 → "12.3K", 1.5e6 → "1.5M" (prototype `fmtN`). */
 export function fmtN(n: number): string {
   const v = Math.floor(n);
-  if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M';
-  if (v >= 1e4) return (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'K';
-  return v.toLocaleString('en-US');
+  if (v >= 1e6) return t('fmt.millions', { n: fmtDec(v / 1e6, v >= 1e7 ? 0 : 1) });
+  if (v >= 1e4) return t('fmt.thousands', { n: fmtDec(v / 1e3, v >= 1e5 ? 0 : 1) });
+  return fmtInt(v);
 }
 
 /** Duration: 75 → "1:15", 3725 → "1h 02m" (prototype `fmtT`; rounds up). */
 export function fmtT(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));
   if (s >= 3600)
-    return Math.floor(s / 3600) + 'h ' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + 'm';
+    return t('fmt.hm', { h: Math.floor(s / 3600), m: String(Math.floor((s % 3600) / 60)).padStart(2, '0') });
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
+
+/** Speed-up sizes: "5m", "1h" ("1j" in Indonesian). */
+export const fmtMin = (n: number): string => t('fmt.minutes', { n });
+export const fmtHours = (n: number): string => t('fmt.hours', { n });
+
+/** Locales for `toLocaleString` dates: the device's own in English, Indonesian otherwise. */
+export const dateLocales = (): string[] => (getLocale() === 'en' ? [] : [NUMBER_TAG[getLocale()]]);
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** HTML-escape text before interpolating it into markup. */
@@ -39,8 +67,8 @@ export function rewardHtml(r: Reward): string {
     r.m ? `+${r.m}${icI('meat')}` : '',
     r.g ? `+${r.g}${icI('gem')}` : '',
     r.t ? `+${r.t}${icI('tome')}` : '',
-    r.s5 ? `${r.s5}×${icI('speed')}5m` : '',
-    r.s60 ? `${r.s60}×${icI('speed')}1h` : '',
+    r.s5 ? `${r.s5}×${icI('speed')}${fmtMin(5)}` : '',
+    r.s60 ? `${r.s60}×${icI('speed')}${fmtHours(1)}` : '',
   ]
     .filter(Boolean)
     .join(' ');

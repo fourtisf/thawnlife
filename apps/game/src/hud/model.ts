@@ -2,7 +2,7 @@
  * Pure HUD view-model helpers derived from the simulation (prototype updHUD maths, `power`,
  * `guideTarget`, quest progress text, BDEF `eff` strings). No DOM: unit-tested headless.
  */
-import { CITY, GAME_DATA, QUEST_BINDINGS, t, type I18nKey } from '@thawline/content';
+import { CITY, GAME_DATA, QUEST_BINDINGS, dataText, t, type I18nKey } from '@thawline/content';
 import {
   C,
   type PowerBreakdown,
@@ -24,7 +24,7 @@ import { hopeInputs } from '../sim/systems';
 import { cityPowerBreakdown, worldPerks } from '../sim/world';
 import type { Building } from '../sim/types';
 import { canSkipQuest } from '../sim/quests-extra';
-import { fmtN, fmtT } from './format';
+import { fmtDec, fmtN, fmtT } from './format';
 import { productName } from './shop-model';
 
 export interface Point {
@@ -164,7 +164,7 @@ export function questView(c: City): QuestView {
       num: '✓',
       text: t('city.quest.allDone'),
       pct: p,
-      prog: p.toFixed(1) + '%',
+      prog: fmtDec(p, 1) + '%',
       hint: '',
       reward: null,
       skippable: false,
@@ -173,10 +173,12 @@ export function questView(c: City): QuestView {
   const v = clamp(c.questValue(), 0, q.target);
   const suffix = q.text.includes('%') ? '%' : q.text.includes('150K') ? 'K' : '';
   const skippable = canSkipQuest(c);
-  const hint = skippable ? t('city.quest.laterHint') : q.hint || t('hud.quest.followArrow');
+  const hint = skippable
+    ? t('city.quest.laterHint')
+    : dataText.questHint(c.quest) || t('hud.quest.followArrow');
   return {
     num: `${c.quest + 1} / ${total}`,
-    text: q.text,
+    text: dataText.questText(c.quest),
     pct: (v / q.target) * 100,
     prog: `${v} / ${q.target}${suffix}`,
     hint,
@@ -268,7 +270,7 @@ export function timerChips(c: City, max: number, offer: ActiveOffer | null = nul
         time: fmtT(Math.max(0, b.build.endAt - now) / 1000),
       });
   if (c.resQ) {
-    const name = GAME_DATA.research[c.resQ.id as keyof typeof GAME_DATA.research]?.name ?? c.resQ.id;
+    const name = dataText.researchName(c.resQ.id) || c.resQ.id;
     out.push({
       key: 'res',
       cls: '',

@@ -6,6 +6,7 @@
  */
 import { t } from '@thawline/content';
 import { clamp } from '@thawline/shared';
+import { fmtT } from '../../hud/format';
 import { TAU, rr, type Surface } from '../ctx';
 import { hpBar, type ZoneLabelAnchor } from './actors';
 import type { FloatText } from './fx';
@@ -31,14 +32,6 @@ export type WorldTextKey =
 export type WorldText = (key: WorldTextKey, vars?: Record<string, string | number>) => string;
 
 export const defaultWorldText: WorldText = (key, vars) => t(`world.${key}`, vars);
-
-/** Prototype `fmtT`: m:ss, or "Hh MMm" from one hour. */
-export const fmtT = (sec: number): string => {
-  const s = Math.max(0, Math.ceil(sec));
-  if (s >= 3600)
-    return Math.floor(s / 3600) + 'h ' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + 'm';
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-};
 
 const F800_9: FontSpec = { w: 800, s: 9 };
 const F800_95: FontSpec = { w: 800, s: 9.5 };
@@ -179,21 +172,29 @@ export function colossusHud(e: LabelEnv, c: { x: number; y: number; left: number
   e.tx.draw(e.t('colossusDmg', { n: c.dmg }), c.x, y + 14, F800_11, '#ffd6a8');
 }
 
+/** A tag's width: the prototype's fixed width, wider when a translation needs it. */
+const pillWidth = (text: string, f: FontSpec, min: number): number =>
+  Math.max(min, Math.ceil(measureWidth(text, f)) + 14);
+
 /** "NO COAL" over a starved pylon. */
 export function pylonTag(e: LabelEnv, b: { x: number; y: number; buf: number }): void {
   if (b.buf > 0) return;
+  const text = e.t('noCoal');
+  const w = pillWidth(text, F900_10, 68);
   e.g.fillStyle = 'rgba(6,14,24,.8)';
-  rr(e.g, b.x - 34, b.y - 196, 68, 16, 7);
+  rr(e.g, b.x - w / 2, b.y - 196, w, 16, 7);
   e.g.fill();
-  e.tx.draw(e.t('noCoal'), b.x, b.y - 184, F900_10, '#9fdcff');
+  e.tx.draw(text, b.x, b.y - 184, F900_10, '#9fdcff');
 }
 
 export function frozenTag(e: LabelEnv, b: { x: number; y: number; spr: string }): void {
   const y = b.y - sprOf(e.atlas, b.spr).ay * 0.6;
+  const text = e.t('frozen');
+  const w = pillWidth(text, F900_10, 60);
   e.g.fillStyle = 'rgba(6,14,24,.8)';
-  rr(e.g, b.x - 30, y - 12, 60, 16, 7);
+  rr(e.g, b.x - w / 2, y - 12, w, 16, 7);
   e.g.fill();
-  e.tx.draw(e.t('frozen'), b.x, y, F900_10, '#bfe9ff');
+  e.tx.draw(text, b.x, y, F900_10, '#bfe9ff');
 }
 
 /** Construction timer card: target level, time left (FREE when under the free-finish window), bar. */
@@ -246,21 +247,25 @@ export function lvTag(e: LabelEnv, b: { x: number; y: number; spr: string; lvl: 
 
 export function deepLabel(e: LabelEnv, d: { x: number; y: number; need: number }): void {
   const { g, tx } = e;
+  const need = e.t('needsHeatPower', { n: d.need });
+  const w = pillWidth(need, F800_95, 160);
   g.fillStyle = 'rgba(6,20,36,0.82)';
-  rr(g, d.x - 80, d.y - 22, 160, 40, 10);
+  rr(g, d.x - w / 2, d.y - 22, w, 40, 10);
   g.fill();
   g.strokeStyle = 'rgba(150,220,255,.6)';
   g.lineWidth = 1;
   g.stroke();
   tx.draw(e.t('deepIce'), d.x, d.y - 6, F800_11, '#bfe9ff');
-  tx.draw(e.t('needsHeatPower', { n: d.need }), d.x, d.y + 9, F800_95, '#8fd0f0');
+  tx.draw(need, d.x, d.y + 9, F800_95, '#8fd0f0');
 }
 
 export function needsShelter(e: LabelEnv, w: { x: number; y: number }): void {
+  const text = e.t('needsShelter');
+  const pw = pillWidth(text, F800_9, 72);
   e.g.fillStyle = 'rgba(6,14,24,.75)';
-  rr(e.g, w.x - 36, w.y - 58, 72, 14, 6);
+  rr(e.g, w.x - pw / 2, w.y - 58, pw, 14, 6);
   e.g.fill();
-  e.tx.draw(e.t('needsShelter'), w.x, w.y - 48, F800_9, '#9fdcff');
+  e.tx.draw(text, w.x, w.y - 48, F800_9, '#9fdcff');
 }
 
 /** "FULL" above the Chief's stack. */

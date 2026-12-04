@@ -2,7 +2,7 @@
  * War Camp (prototype openCamp): troops overview, type tabs, tier cards, amount slider with live
  * cost and time, TRAIN, the training bar with speed-ups, and the infirmary.
  */
-import { GAME_DATA, t } from '@thawline/content';
+import { GAME_DATA, dataText, t } from '@thawline/content';
 import {
   TIERS,
   TROOP_TYPES,
@@ -63,7 +63,7 @@ export function openCamp(h: ScreenHost): void {
   const tabs = `<div class="tabs">${TROOP_TYPES.map((x) => `<button class="tab ${x === k ? 'on' : ''}" data-ct="${x}">${esc(troopName(x).toUpperCase())}</button>`).join('')}</div>`;
   const tiers = TIERS.map((d, i) => {
     const lock = i >= tv.unlocked;
-    return `<button class="tcard ${i === tv.tier ? 'sel' : ''} ${lock ? 'lock' : ''}" data-tt="${i}">${tIcon(k, 64)}<b>${esc(t('army.camp.tier', { n: i + 1 }))}</b><span>${esc(d.name)}</span><small>${esc(lock ? t('army.camp.needsCamp', { lvl: d.unlockCampLvl }) : t('army.camp.own', { n: fmtN(A.troops[k][i] ?? 0) }))}</small></button>`;
+    return `<button class="tcard ${i === tv.tier ? 'sel' : ''} ${lock ? 'lock' : ''}" data-tt="${i}">${tIcon(k, 64)}<b>${esc(t('army.camp.tier', { n: i + 1 }))}</b><span>${esc(dataText.troopTier(i))}</span><small>${esc(lock ? t('army.camp.needsCamp', { lvl: d.unlockCampLvl }) : t('army.camp.own', { n: fmtN(A.troops[k][i] ?? 0) }))}</small></button>`;
   }).join('');
   const sel = TIERS[tv.tier]!;
   const kv = (a: string, b: string | number) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
@@ -71,7 +71,7 @@ export function openCamp(h: ScreenHost): void {
     ? `<div class="feat"><h3>${esc(t('army.camp.buildTitle'))}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">${esc(t('army.camp.buildText'))}</div><div class="row" style="margin-top:10px"><button class="btn ghost sm" id="cLoc">${esc(t('army.camp.showMe'))}</button></div></div>`
     : tq
       ? `<div class="li" style="margin-top:12px">${tIcon(tq.k, 48)}<div class="grow"><h4>${esc(t('army.camp.training', { n: fmtN(tq.n), tier: tierName(tq.t), name: troopName(tq.k) }))}</h4><div class="tbar"><i id="cBar" style="width:${(1 - queueRemainMs(tq, now) / tq.totalMs) * 100}%"></i></div><p id="cTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(tq, now) / 1000) }))}</p></div></div>${speedBtns(h, tq, 'train')}`
-      : `<div class="trainbox"><div class="tb-l"><div class="m-kicker" style="color:${T.col}">${esc(T.role)} · ${esc(sel.name)}</div><p class="sub" style="margin:4px 0 8px">${esc(T.desc)}</p>
+      : `<div class="trainbox"><div class="tb-l"><div class="m-kicker" style="color:${T.col}">${esc(dataText.troopRole(k))} · ${esc(dataText.troopTier(tv.tier))}</div><p class="sub" style="margin:4px 0 8px">${esc(dataText.troopDesc(k))}</p>
       <div class="kv" style="margin:6px 0">${kv(t('army.camp.attack'), sel.atk)}${kv(t('army.camp.health'), sel.hp)}${kv(t('army.camp.power'), sel.power)}${kv(t('army.camp.load'), sel.load)}</div></div>
       <div class="tb-r"><label class="rng"><span>${esc(t('army.camp.amount'))}</span><b id="cN">${tv.n}</b></label><input type="range" id="cR" min="1" max="${tv.max}" value="${tv.n}" aria-label="${esc(t('army.camp.amount'))}"><div class="costs" id="cCost">${costHtml(tv.cost, have(h))}</div>
       <div class="row"><button class="btn ember" id="cGo">${esc(t('army.camp.train'))} · <span id="cT">${fmtT(tv.seconds)}</span></button></div></div></div>`;

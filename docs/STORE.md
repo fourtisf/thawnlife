@@ -143,10 +143,10 @@ Selamat datang di lembah. Jaga api tetap menyala, Chief.
 ```
 
 Proper names stay in English in both languages (THAWLINE, hero and pet names, Frost Pass, Frost
-Colossus, Hall of Chiefs), as they will in the Indonesian build (M8 part 2). "Frost Festival" and
-"Lucky Wheel" are translated (Festival Es, Roda Keberuntungan): use the same words as the
-Indonesian dictionary once it exists, and update this file if they differ. Replace
-`thawline.example` with the real domain.
+Colossus, Hall of Chiefs), as they do in the Indonesian build. "Frost Festival" and "Lucky Wheel"
+are translated (Festival Es, Roda Keberuntungan), the same words as the game's dictionary
+(`packages/content/src/i18n/GLOSSARY.id.md`); keep the two in step. Replace `thawline.example`
+with the real domain.
 
 ## Categories and contact
 

@@ -3,7 +3,7 @@
  * adapters over the city, the per-frame settle of training/healing/energy, queue speed-ups, Chief
  * level-up announcements and the leader hero's multiplier.
  */
-import { CITY, GAME_DATA, t as tr } from '@thawline/content';
+import { CITY, dataText, t as tr } from '@thawline/content';
 import {
   addChiefXp,
   cityXp,
@@ -121,9 +121,8 @@ export function updArmy(c: City, dt: number): void {
 }
 
 export function announceTrained(c: City, k: string, tier: number, n: number): void {
-  const T = GAME_DATA.troops;
-  const name = T.types[k as keyof typeof T.types]?.name ?? k;
-  c.fx.toast(tr('army.toast.trained', { n, tier: T.tiers[tier]?.name ?? '', name }), 'ember');
+  const name = dataText.troopName(k) || k;
+  c.fx.toast(tr('army.toast.trained', { n, tier: dataText.troopTier(tier), name }), 'ember');
   c.fx.sfx('done');
 }
 

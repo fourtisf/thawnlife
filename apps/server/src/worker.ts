@@ -14,7 +14,7 @@ import { createViewCache } from './game/viewcache';
 import { createRankStore } from './game/ranks';
 import { closeSeasons } from './game/boards';
 import { afterCommit } from './routes/helpers';
-import { GAME_DATA } from '@thawline/content';
+import { isI18nKey } from '@thawline/content';
 import { fuelMaxOf, pacing } from './game/model';
 import { eveningNudge, finishPurchases, pruneAnalytics } from './jobs/live';
 import { iapFromConfig, pushFromConfig } from './services';
@@ -48,15 +48,16 @@ export async function runTimerJob(job: TimerJob): Promise<void> {
   const a = r.agg;
   for (const e of r.events) {
     if (e.type !== 'timer.done') continue;
+    // names go as `@key`s, so each device gets them in its own language
     if (e.kind === 'build') {
       const kind = a.buildings.get(e.ref)?.kind;
-      const others = GAME_DATA.buildings.others as Record<string, { name: string }>;
-      const name =
-        kind === 'furnace' ? GAME_DATA.buildings.furnace.name : kind ? others[kind]?.name : undefined;
-      await push.notify(a.playerId, 'timers', 'push.timers.build', { what: name ?? e.ref, lvl: e.lvl });
+      const key = `data.building.${kind}.name`;
+      const what = kind && isI18nKey(key) ? `@${key}` : e.ref;
+      await push.notify(a.playerId, 'timers', 'push.timers.build', { what, lvl: e.lvl });
     } else if (e.kind === 'research') {
-      const name = (GAME_DATA.research as Record<string, { name: string }>)[e.ref]?.name;
-      await push.notify(a.playerId, 'timers', 'push.timers.research', { what: name ?? e.ref, lvl: e.lvl });
+      const key = `data.research.${e.ref}.name`;
+      const what = isI18nKey(key) ? `@${key}` : e.ref;
+      await push.notify(a.playerId, 'timers', 'push.timers.research', { what, lvl: e.lvl });
     }
   }
   const warn = pacing(a).blizzardWarnSec * 1000 + 60_000;

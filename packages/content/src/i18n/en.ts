@@ -1,6 +1,8 @@
 import { enAlliance } from './en.alliance';
+import { enApp } from './en.app';
 import { enArmy } from './en.army';
 import { enCity } from './en.city';
+import { enData } from './en.data';
 import { enHud } from './en.hud';
 import { enNet } from './en.net';
 import { enPvp } from './en.pvp';
@@ -22,6 +24,8 @@ export const en = {
   ...enAlliance,
   ...enPvp,
   ...enShop,
+  ...enApp,
+  ...enData,
 } as const;
 
 export type I18nKey = keyof typeof en;

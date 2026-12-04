@@ -403,6 +403,29 @@ describe('push', () => {
     await g.post('/push/unregister', { token: tok });
     expect(await h.db.pushToken.count({ where: { token: tok } })).toBe(0);
   });
+
+  it("speaks each device's language, names included", async () => {
+    const g = await h.guest();
+    const [en, id] = ['tok-en-' + randomUUID(), 'tok-id-' + randomUUID()];
+    const reg = { platform: 'android', tzOffsetMin: 120, quiet: false, off: [] };
+    await g.post('/push/register', { ...reg, token: en, locale: 'en' });
+    await g.post('/push/register', { ...reg, token: id, locale: 'id' });
+    const push = h.app.ctx.push;
+    const last = (tok: string) => h.pushes.sent.filter((x) => x.token === tok).at(-1)!.msg;
+    expect(
+      await push.notify(g.playerId, 'timers', 'push.timers.build', {
+        what: '@data.building.sawmill.name',
+        lvl: 3,
+      }),
+    ).toBe(2);
+    expect(last(en)).toMatchObject({ title: 'Construction finished', body: 'Sawmill reached Lv.3.' });
+    expect(last(id)).toMatchObject({ title: 'Pembangunan selesai', body: 'Penggergajian mencapai Lv.3.' });
+    // an `@` text that is not a key is shown as it is
+    expect(await push.notify(g.playerId, 'events', 'push.events', { theme: '@not.a.key' })).toBe(2);
+    expect(last(id).body).toBe('Hari ini: @not.a.key. Putaran roda gratismu sudah siap.');
+    await g.post('/push/unregister', { token: en });
+    await g.post('/push/unregister', { token: id });
+  });
 });
 
 describe('analytics', () => {

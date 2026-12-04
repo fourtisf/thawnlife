@@ -1319,9 +1319,9 @@ canvas.ici {
   border: 1px solid rgba(255, 200, 160, 0.42);
 }
 .feat .ftag {
-  position: absolute;
-  right: 12px;
-  top: 12px;
+  /* Floats so a long title (the Indonesian one) wraps beside the tag instead of running under it. */
+  float: right;
+  margin: -4px -4px 6px 8px;
   font:
     900 10px Inter,
     system-ui,
@@ -4078,8 +4078,10 @@ input[type='range']::-moz-range-thumb {
 .fbstrip {
   width: 100%;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 10px;
+  /* Title over description, button beside both: the description keeps a readable width in any language. */
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 't b' 'd b';
+  gap: 4px 12px;
   align-items: center;
   margin: 12px 0 4px;
   padding: 12px 14px;
@@ -4092,6 +4094,7 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 0 22px rgba(255, 120, 50, 0.25);
 }
 .fbs-t {
+  grid-area: t;
   font:
     900 13px Inter,
     system-ui,
@@ -4103,6 +4106,7 @@ input[type='range']::-moz-range-thumb {
   letter-spacing: 0.05em;
 }
 .fbs-d {
+  grid-area: d;
   font:
     600 11.5px Inter,
     system-ui,
@@ -4114,6 +4118,7 @@ input[type='range']::-moz-range-thumb {
   color: #ffe6d2;
 }
 .fbstrip b {
+  grid-area: b;
   font:
     900 12px Inter,
     system-ui,
@@ -4621,11 +4626,13 @@ input[type='range']::-moz-range-thumb {
   color: #ff8a9a;
   animation: pulseO 1.2s infinite;
 }
+/* Labels never clip: a tab is at least as wide as its label, and a bar whose labels do not fit on
+   one line (long translations) wraps onto a second line instead. */
+.tabs {
+  flex-wrap: wrap;
+}
 .tabs .tab {
-  min-width: 0;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .tk-top {
   display: flex;

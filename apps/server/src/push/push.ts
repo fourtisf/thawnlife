@@ -6,7 +6,7 @@
  * sender only logs, so development and tests need nothing.
  */
 import { SignJWT, importPKCS8 } from 'jose';
-import { PUSH, t, type I18nKey, type Locale, type PushCategory } from '@thawline/content';
+import { PUSH, isI18nKey, isLocale, t, type I18nKey, type PushCategory } from '@thawline/content';
 import type { Prisma } from '@prisma/client';
 import type { Db } from '../db';
 
@@ -107,8 +107,6 @@ export function memorySender(): PushSender & { sent: { token: string; msg: PushM
   };
 }
 
-const LOCALES: Locale[] = ['en', 'id'];
-
 /** Local hour on the device (offset in minutes east of UTC). */
 export const localHour = (now: number, tzOffsetMin: number): number =>
   Math.floor(((((now / 60_000 + tzOffsetMin) % 1440) + 1440) % 1440) / 60);
@@ -132,14 +130,13 @@ export function createPush(db: Db, sender: PushSender, clock: () => number = Dat
         if (category !== 'raid' && sent >= PUSH.dailyCap) continue;
         const last = (r.lastAt as Record<string, number>)[category] ?? 0;
         if (now - last < PUSH.collapseSec * 1000) continue;
-        const locale = (LOCALES.includes(r.locale as Locale) ? r.locale : 'en') as Locale;
-        // `@key` parameters are translated too (as in mails)
-        const vars = Object.fromEntries(
-          Object.entries(params).map(([k, v]) => [
-            k,
-            typeof v === 'string' && v.startsWith('@') ? t(v.slice(1) as I18nKey, undefined, locale) : v,
-          ]),
-        );
+        const locale = isLocale(r.locale) ? r.locale : 'en';
+        // `@key` parameters are translated too (as in mails); an unknown key is shown as it is
+        const tr = (v: string | number) => {
+          const k = typeof v === 'string' && v.startsWith('@') ? v.slice(1) : '';
+          return isI18nKey(k) ? t(k, undefined, locale) : v;
+        };
+        const vars = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, tr(v)]));
         const res = await sender.send(r.token, {
           category,
           title: t(`${key}.title` as I18nKey, vars, locale),

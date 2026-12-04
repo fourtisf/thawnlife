@@ -3,7 +3,7 @@
  * whether it succeeded; failures explain themselves through the presenter, as in the prototype.
  * In M2 these become intents sent to the server (applied optimistically here).
  */
-import { CITY, GAME_DATA, t as tr, type ResearchId } from '@thawline/content';
+import { CITY, GAME_DATA, dataText, t as tr, type ResearchId } from '@thawline/content';
 import {
   C,
   HX,
@@ -209,7 +209,16 @@ export function placePylon(c: City): boolean {
 }
 
 export function createPylon(c: City, id: string, x: number, y: number): Building {
-  return c.addB(id, { kind: 'pylon', spr: 'pylon', x, y, fw: 40, fh: 22, name: 'Heat Pylon', unlockQ: null });
+  return c.addB(id, {
+    kind: 'pylon',
+    spr: 'pylon',
+    x,
+    y,
+    fw: 40,
+    fh: 22,
+    name: dataText.building('pylon'),
+    unlockQ: null,
+  });
 }
 
 // ------------------------------------------------------------------ laws & jobs
@@ -226,7 +235,8 @@ export function signLaw(c: City, id: string): boolean {
     0,
     Math.min(100, c.hope + (l.hope > 0 ? CITY.hope.lawSignBonusPos : CITY.hope.lawSignBonusNeg)),
   );
-  c.fx.banner(l.n.toUpperCase(), tr('sim.banner.lawSub'), '');
+  const name = dataText.lawName(GAME_DATA.laws.findIndex((x) => x.id === id));
+  c.fx.banner(name.toUpperCase(), tr('sim.banner.lawSub'), '');
   c.fx.sfx('build');
   c.invalidateHeat();
   c.onAction?.({ t: 'law', id });

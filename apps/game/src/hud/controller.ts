@@ -8,7 +8,7 @@
  * live events (their badges come from `city.live`). The daily gift button keeps the prototype
  * layout and opens a "coming in a later update" sheet.
  */
-import { GAME_DATA, t, type AnalyticsEventName } from '@thawline/content';
+import { dataText, t, type AnalyticsEventName } from '@thawline/content';
 import {
   clamp,
   lerp,
@@ -44,7 +44,7 @@ import type { MapView } from '../render/map/view';
 import { allyDotOn } from './alliance-model';
 import { batDotOn, heroDotOn } from './army-model';
 import { FlyLayer } from './fly';
-import { esc, fmtN, fmtT, rewardHtml } from './format';
+import { esc, fmtDec, fmtInt, fmtN, fmtT, rewardHtml } from './format';
 import { Modal } from './modal';
 import {
   contextBuilding,
@@ -599,7 +599,7 @@ export class Hud implements ScreenHost {
     const cap = c.survCap();
     const n = c.workers.length;
     this.text('surv', `${Math.min(n, cap)}/${cap}${n > cap ? ` (+${n - cap})` : ''}`);
-    this.text('power', power(c).toLocaleString('en-US'));
+    this.text('power', fmtInt(power(c)));
     this.text('fLv', String(c.furnace.lvl));
     this.text('fLv2', String(c.furnace.lvl));
     this.text('btnVip', t('hud.chief.vip', { lvl: c.vipLv() }));
@@ -626,7 +626,7 @@ export class Hud implements ScreenHost {
 
     // valley
     const pct = c.pct();
-    this.text('vPct', pct.toFixed(1) + '%');
+    this.text('vPct', fmtDec(pct, 1) + '%');
     this.width('vBar', pct);
     this.text('vSurv', t('hud.valley.frozen', { n: c.ices.filter((o) => !o.done).length }));
     this.text('vDeep', t('hud.valley.deep', { n: c.deeps.filter((z) => !z.done).length }));
@@ -699,8 +699,7 @@ export class Hud implements ScreenHost {
       const uc = this.$('ultC');
       if (c.hero && uc instanceof HTMLCanvasElement) heroPortrait(uc, c.hero);
       this.toggle('skUlt', 'locked', !c.hero);
-      const h = c.hero ? (GAME_DATA.heroes as Record<string, { ult: string }>)[c.hero] : undefined;
-      this.text('ultLbl', h ? h.ult : t('hud.skill.hero'));
+      this.text('ultLbl', (c.hero && dataText.heroUlt(c.hero)) || t('hud.skill.hero'));
     }
 
     // notification dots (M7: the pass, live events and the First Top-Up Gift from `city.live`);

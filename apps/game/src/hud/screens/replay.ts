@@ -3,7 +3,7 @@
  * `Replay` summary. Purely cosmetic: unit deaths, shots and damage numbers come from a RNG seeded
  * by the replay itself, so a replay looks the same every time it is watched.
  */
-import { GAME_DATA, t } from '@thawline/content';
+import { GAME_DATA, dataText, t } from '@thawline/content';
 import { clamp, hashString, lerp, mulberry32, type Replay, type TroopType } from '@thawline/shared';
 import { heroPortrait } from '../../render/painters';
 import { beastIconCanvas, rr } from '../../render/map/painters';
@@ -334,7 +334,7 @@ export function playReplay(h: ScreenHost, rep: Replay, after?: () => void): void
       g.fillText((hd?.name ?? '').toUpperCase(), x + 50, 64);
       g.fillStyle = '#fff';
       g.font = '900 24px Cinzel,Georgia,serif';
-      g.fillText(hd?.ult ?? '', x + 50, 92);
+      g.fillText(dataText.heroUlt(rep.h), x + 50, 92);
       g.strokeStyle = `rgba(255,220,150,${1 - p})`;
       g.lineWidth = 8;
       g.beginPath();

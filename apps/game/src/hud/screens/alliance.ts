@@ -7,7 +7,7 @@
  * where the rank allows), HELP & GIFTS (gifts, HELP MEMBERS, my requests, rallies gathering), TECH
  * (donations) and SHOP (alliance coins).
  */
-import { ALLIANCE, GAME_DATA, t } from '@thawline/content';
+import { ALLIANCE, dataText, t } from '@thawline/content';
 import { cleanName, cleanTag, type AllianceSummary, type HelpWire } from '@thawline/shared';
 import { armyErrorText } from '../../net/army-port';
 import {
@@ -418,8 +418,8 @@ function wireMembers(h: ScreenHost): void {
 /** A request's building (by kind: 'sawmill', 'pylon'…) or research name. */
 const helpWhat = (h: ScreenHost, w: HelpWire): string =>
   w.kind === 'b'
-    ? (Object.values(h.city.B).find((b) => b.kind === w.ref)?.name ?? w.ref)
-    : ((GAME_DATA.research as Record<string, { name?: string }>)[w.ref]?.name ?? w.ref);
+    ? (Object.values(h.city.B).find((b) => b.kind === w.ref)?.name ?? (dataText.building(w.ref) || w.ref))
+    : dataText.researchName(w.ref) || w.ref;
 
 function helpHtml(h: ScreenHost): string {
   const c = h.city;

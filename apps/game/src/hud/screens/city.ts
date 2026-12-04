@@ -1,8 +1,8 @@
 /**
  * City screens (prototype openBuilding, openBuildMenu, openResearch, openSurvivors, openLaws,
- * speedBtns / wireSpeed, cityTabs, hopeBox). All text via i18n; names come from GAME_DATA.
+ * speedBtns / wireSpeed, cityTabs, hopeBox). All text via i18n; names come from `dataText`.
  */
-import { CITY, GAME_DATA, t, type ResearchId } from '@thawline/content';
+import { CITY, GAME_DATA, dataText, en, t, type I18nKey, type ResearchId } from '@thawline/content';
 import { researchSeconds, researchStep } from '@thawline/shared';
 import {
   bLvlMax,
@@ -26,7 +26,7 @@ import {
   type SpeedKind,
 } from '../../sim/actions';
 import type { BuildTimer, Item, ResearchQueue } from '../../sim/types';
-import { canAffordHave, costHtml, esc, fmtN, fmtT, icI } from '../format';
+import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
 import { buildingEffect, cityHopeMul, cityHopeTarget } from '../model';
 import type { ScreenHost } from './host';
 
@@ -53,7 +53,7 @@ function hopeBox(h: ScreenHost): string {
   const v = Math.round(c.hope);
   const tg = Math.round(cityHopeTarget(c));
   const trend = tg > v ? t('city.hope.rising') : tg < v ? t('city.hope.falling') : t('city.hope.steady');
-  return `<div class="hopebox"><div class="hb-l"><span class="m-kicker">${esc(t('city.hope.title'))}</span><b class="${v < 30 ? 'low' : v > 70 ? 'high' : ''}">${v}</b><small>${esc(trend)} → ${tg}</small></div><div class="grow"><div class="tbar hope"><i style="width:${v}%"></i></div><p class="wc-sm">${esc(t('city.hope.note', { m: cityHopeMul(c).toFixed(2) }))}</p></div></div>`;
+  return `<div class="hopebox"><div class="hb-l"><span class="m-kicker">${esc(t('city.hope.title'))}</span><b class="${v < 30 ? 'low' : v > 70 ? 'high' : ''}">${v}</b><small>${esc(trend)} → ${tg}</small></div><div class="grow"><div class="tbar hope"><i style="width:${v}%"></i></div><p class="wc-sm">${esc(t('city.hope.note', { m: fmtDec(cityHopeMul(c), 2) }))}</p></div></div>`;
 }
 
 const have = (h: ScreenHost) => ({ wood: h.city.wood, coal: h.city.coal, meat: h.city.meat });
@@ -252,8 +252,8 @@ export function openResearch(h: ScreenHost): void {
     const act = c.resQ?.id === id;
     const step = researchStep(id, L);
     const lock = nx > lab.lvl;
-    const desc = R.levels[Math.max(0, (maxed ? L : nx) - 1)]?.effect ?? '';
-    const head = `<h4>${esc(R.name)}</h4><div class="lv">${esc(t('city.research.lv', { lvl: L, max: R.max }))}</div><p>${esc(desc)}</p>`;
+    const desc = dataText.researchEffect(id, Math.max(0, (maxed ? L : nx) - 1));
+    const head = `<h4>${esc(dataText.researchName(id))}</h4><div class="lv">${esc(t('city.research.lv', { lvl: L, max: R.max }))}</div><p>${esc(desc)}</p>`;
     if (maxed || !step)
       return `<div class="rnode">${head}<button class="btn ghost" disabled>${esc(t('city.research.maxed'))}</button></div>`;
     if (act)
@@ -271,12 +271,15 @@ export function openResearch(h: ScreenHost): void {
     return `<div class="rnode">${head}<div class="mc">${mc}</div><button class="btn ${lock ? 'ghost' : 'ember'}" data-rs="${id}" ${dis ? 'disabled' : ''}>${esc(lock ? t('city.research.needLab', { lvl: nx }) : t('city.research.start'))}</button></div>`;
   };
   const q = c.resQ;
-  const qName = q ? (RESEARCH[q.id as ResearchId]?.name ?? q.id) : '';
+  const qName = q ? dataText.researchName(q.id) || q.id : '';
   const top = q
     ? `<div class="li" style="margin-top:12px"><div class="grow"><h4>${esc(t('city.research.researching', { name: qName, lvl: q.toLvl }))}</h4><div class="tbar"><i id="rBar" style="width:${(1 - remainMs(c, q) / q.total) * 100}%"></i></div><p id="rTime">${esc(t('city.research.left', { t: fmtT(remainMs(c, q) / 1000) }))}</p></div></div>${speedBtns(h, q)}`
     : '';
   const cols = [...branches.entries()]
-    .map(([br, ids]) => `<div class="rcolm"><h5>${esc(br)}</h5>${ids.map(node).join('')}</div>`)
+    .map(
+      ([br, ids]) =>
+        `<div class="rcolm"><h5>${esc(dataText.researchBranch(br))}</h5>${ids.map(node).join('')}</div>`,
+    )
     .join('');
   const html = `<div class="m-kicker">${esc(t('city.research.kicker', { lvl: lab.lvl }))}</div><h2>${esc(t('city.research.title'))}</h2><p class="sub">${esc(t('city.research.sub'))}</p>${top}
   <div class="rgrid" style="margin-top:14px">${cols}</div>`;
@@ -309,7 +312,10 @@ export function openResearch(h: ScreenHost): void {
 
 // ------------------------------------------------------------------ survivors
 
-const TRAITS = GAME_DATA.survivors.traits as Record<string, string>;
+/** Survivor traits: the save keeps the English trait id, the text comes from `city.surv.trait.*`. */
+const traitText = (key: string, fallback: string): string => (key in en ? t(key as I18nKey) : fallback);
+const traitName = (id: string): string => traitText(`city.surv.trait.${id}`, id);
+const traitDesc = (id: string): string => traitText(`city.surv.trait.${id}.desc`, '');
 
 export function openSurvivors(h: ScreenHost): void {
   const c = h.city;
@@ -327,7 +333,7 @@ export function openSurvivors(h: ScreenHost): void {
               : t('city.surv.walking');
       const job = (r: Item, key: 'city.surv.wood' | 'city.surv.coal') =>
         `<button class="${w.role === r ? 'on' : ''}" data-job="${k}:${r}">${icI(r)} ${esc(t(key))}</button>`;
-      return `<div class="li sv"><span class="sv-av" style="background:${esc(w.col)}">${esc(w.name[0] ?? '?')}</span><div class="grow"><h4>${esc(w.name)} <span class="trait">${esc(w.trait)}</span></h4><p>${esc(TRAITS[w.trait] ?? '')} · <b class="${w.sick || k >= cap ? 'bad' : ''}">${esc(st)}</b></p></div><div class="seg">${job('wood', 'city.surv.wood')}${job('coal', 'city.surv.coal')}</div></div>`;
+      return `<div class="li sv"><span class="sv-av" style="background:${esc(w.col)}">${esc(w.name[0] ?? '?')}</span><div class="grow"><h4>${esc(w.name)} <span class="trait">${esc(traitName(w.trait))}</span></h4><p>${esc(traitDesc(w.trait))} · <b class="${w.sick || k >= cap ? 'bad' : ''}">${esc(st)}</b></p></div><div class="seg">${job('wood', 'city.surv.wood')}${job('coal', 'city.surv.coal')}</div></div>`;
     })
     .join('');
   const sick = c.workers.filter((w) => w.sick).length;
@@ -354,15 +360,15 @@ export function openLaws(h: ScreenHost): void {
   const mins = Math.round(c.pacing.lawCooldownSec / 60);
   const sub =
     esc(t('city.laws.sub', { n: mins })) + (cd ? ' ' + t('city.laws.next', { t: esc(fmtT(cd / 1000)) }) : '');
-  const cards = LAWS.map((l) => {
+  const cards = LAWS.map((l, i) => {
     const on = c.laws.has(l.id);
-    const blockedBy = l.x && c.laws.has(l.x) ? LAWS.find((x) => x.id === l.x) : undefined;
+    const blockedBy = l.x && c.laws.has(l.x) ? LAWS.findIndex((x) => x.id === l.x) : -1;
     const tail = on
       ? `<span class="pill2 good">${esc(t('city.laws.inForce'))}</span>`
-      : blockedBy
-        ? `<span class="pill2 bad">${esc(t('city.laws.blockedBy', { name: blockedBy.n }))}</span>`
+      : blockedBy >= 0
+        ? `<span class="pill2 bad">${esc(t('city.laws.blockedBy', { name: dataText.lawName(blockedBy) }))}</span>`
         : `<button class="btn ${cd ? 'ghost' : 'ember'} sm" data-law="${esc(l.id)}" ${cd ? 'disabled' : ''}>${esc(t('city.laws.sign'))}</button>`;
-    return `<div class="lawc ${on ? 'on' : ''} ${blockedBy ? 'blocked' : ''}"><span class="law-ic">${esc(l.ic)}</span><b>${esc(l.n)}</b><small>${esc(l.d)}</small>${tail}</div>`;
+    return `<div class="lawc ${on ? 'on' : ''} ${blockedBy >= 0 ? 'blocked' : ''}"><span class="law-ic">${esc(l.ic)}</span><b>${esc(dataText.lawName(i))}</b><small>${esc(dataText.lawDesc(i))}</small>${tail}</div>`;
   }).join('');
   const html = `<div class="m-kicker">${esc(t('city.kicker'))}</div><h2>${esc(t('city.laws.title'))}</h2>${cityTabs('laws')}${hopeBox(h)}<p class="sub">${sub}</p>
   <div class="laws">${cards}</div>`;

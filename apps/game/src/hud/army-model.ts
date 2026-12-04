@@ -2,7 +2,7 @@
  * Pure view-models for the army screens (Heroes, War Camp, Battle, Profile): what each card,
  * bar and button shows, derived from the shared army rules. No DOM, unit-tested headless.
  */
-import { ARMY, GAME_DATA, t } from '@thawline/content';
+import { ARMY, GAME_DATA, dataText, t } from '@thawline/content';
 import {
   GACHA_ODDS,
   HERO_IDS,
@@ -35,6 +35,7 @@ import {
   type TroopType,
 } from '@thawline/shared';
 import type { Pacing } from '@thawline/content';
+import { fmtDec } from './format';
 
 // ------------------------------------------------------------------ heroes
 
@@ -81,7 +82,6 @@ export interface HeroDetailView extends HeroCardView {
 
 export function heroDetail(A: ArmyData, id: HeroId, tomes: number): HeroDetailView {
   const card = heroCards(A).find((h) => h.id === id)!;
-  const d = GAME_DATA.heroes[id];
   const cap = heroLvCap(card.stars);
   const tomeCost = levelUpTomes(card.lvl);
   const atCap = card.lvl >= cap;
@@ -89,8 +89,8 @@ export function heroDetail(A: ArmyData, id: HeroId, tomes: number): HeroDetailVi
   const starNeed = maxStars ? null : starUpShards(card.stars);
   return {
     ...card,
-    role: d.role,
-    desc: d.desc,
+    role: dataText.heroRole(id),
+    desc: dataText.heroDesc(id),
     cap,
     pow: heroPowerOf(A, id),
     tomeCost,
@@ -124,7 +124,7 @@ export function bannerView(A: ArmyData, now: number, rotationSec: number): Banne
   };
 }
 
-const pct = (v: number): string => `${Math.round(v * 1000) / 10}%`;
+const pct = (v: number): string => `${fmtDec(Math.round(v * 1000) / 10)}%`;
 
 /** The published odds, always visible under the recruit buttons. */
 export function oddsText(gems: number): string {
@@ -309,8 +309,8 @@ export function trainView(
 
 export const healView = (A: ArmyData) => healCost(A.wounded);
 
-export const troopName = (k: TroopType): string => GAME_DATA.troops.types[k].name;
-export const tierName = (t0: number): string => GAME_DATA.troops.tiers[t0]?.name ?? '';
+export const troopName = (k: TroopType): string => dataText.troopName(k);
+export const tierName = (t0: number): string => dataText.troopTier(t0);
 
 // ------------------------------------------------------------------ profile
 

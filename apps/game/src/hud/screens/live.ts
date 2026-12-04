@@ -4,7 +4,7 @@
  * the Lucky Wheel (a free spin a day, paid spins, the odds, and the spin animation that lands on
  * the segment the server rolled). Admin switches close an event; local play has no state board.
  */
-import { GAME_DATA, t } from '@thawline/content';
+import { dataText, t } from '@thawline/content';
 import type { FestivalBody, HallBody, WheelBody, WheelSpinResultBody } from '@thawline/shared';
 import type { LiveEvent } from '../../net/shop-port';
 import { esc, icI } from '../format';
@@ -139,8 +139,8 @@ export function openFest(h: ScreenHost): void {
               else show(b);
               return;
             }
-            const skin = item?.skin ? GAME_DATA.skins[item.skin as keyof typeof GAME_DATA.skins] : undefined;
-            if (skin) h.banner(skin.name.toUpperCase(), t('fest.newSkin'), '');
+            const skin = item?.skin ? dataText.skinName(item.skin) : '';
+            if (skin) h.banner(skin.toUpperCase(), t('fest.newSkin'), '');
             else h.fly.reward(r.reward, el);
             h.sfx('coin');
             h.save();

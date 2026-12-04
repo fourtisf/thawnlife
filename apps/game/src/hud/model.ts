@@ -16,6 +16,7 @@ import {
   hopeTarget,
   prodMul,
   pylonRadiusTiles,
+  type ActiveOffer,
 } from '@thawline/shared';
 import type { City } from '../sim/city';
 import { colossusIn, colossusLeft } from '../sim/colossus';
@@ -24,6 +25,7 @@ import { cityPowerBreakdown, worldPerks } from '../sim/world';
 import type { Building } from '../sim/types';
 import { canSkipQuest } from '../sim/quests-extra';
 import { fmtN, fmtT } from './format';
+import { productName } from './shop-model';
 
 export interface Point {
   x: number;
@@ -244,7 +246,8 @@ export interface TimerChip {
   label: string;
   time: string;
 }
-export function timerChips(c: City, max: number): TimerChip[] {
+/** `offer`: the offer on screen (M7), its chip opens the pop-up (prototype `renderTrow`). */
+export function timerChips(c: City, max: number, offer: ActiveOffer | null = null): TimerChip[] {
   const out: TimerChip[] = [];
   const now = c.now();
   // a raid on its way to my city comes first (prototype `updRaids` warning chip)
@@ -284,5 +287,12 @@ export function timerChips(c: City, max: number): TimerChip[] {
     });
   else if (inS !== null && inS > 0 && inS < 120 && c.quest >= CITY.colossus.startQuest)
     out.push({ key: 'events', cls: '', label: t('col.chipIn'), time: fmtT(inS) });
+  if (offer && offer.until > now)
+    out.push({
+      key: 'offer',
+      cls: 'offer',
+      label: t('offer.chip', { name: productName(`offer.${offer.id}`) }),
+      time: fmtT((offer.until - now) / 1000),
+    });
   return out.slice(0, max);
 }

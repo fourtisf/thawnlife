@@ -7,9 +7,13 @@ import type { SfxName } from '../../core/audio';
 import type { AlliancePort } from '../../net/alliance-port';
 import type { ArmyPort } from '../../net/army-port';
 import type { PvpPort } from '../../net/pvp-port';
+import type { AnalyticsProps } from '../../net/analytics';
+import type { PushService } from '../../net/push';
+import type { ShopPort } from '../../net/shop-port';
 import type { WorldPort } from '../../net/world-port';
 import type { SpriteDef } from '../../render/ctx';
 import type { Replay } from '@thawline/shared';
+import type { AnalyticsEventName } from '@thawline/content';
 import type { ProfileTab } from './profile';
 
 export interface ScreenHost {
@@ -24,6 +28,12 @@ export interface ScreenHost {
   readonly alliance: AlliancePort;
   /** Scouting, raids, the Peace Shield, rankings and the arena (M6). */
   readonly pvp: PvpPort;
+  /** Shop, purchases, the first top-up, offers, Frost Pass, Hall, Festival and Wheel (M7). */
+  readonly shop: ShopPort;
+  /** Push notification switches (M7 settings). */
+  readonly push: PushService;
+  /** Client analytics (M7; a no-op in local play). */
+  track(name: AnalyticsEventName, props?: AnalyticsProps): void;
   /** The world map is on screen. */
   readonly mapOpen: boolean;
   toast(html: string, kind?: ToastKind): void;
@@ -51,6 +61,16 @@ export interface ScreenHost {
   openEvents(): void;
   /** Rankings (profile RANKINGS button, K key). */
   openRank(): void;
+  /** The shop (SHOP button, the + next to the gems). */
+  openShop(): void;
+  openVip(): void;
+  openFirstBuy(): void;
+  /** The offer on screen (its timer chip). */
+  openOffer(): void;
+  openPass(): void;
+  openHall(): void;
+  openFest(): void;
+  openWheel(): void;
   /** Battle replay; `after` runs on CONTINUE (default: close). */
   playReplay(rep: Replay, after?: () => void): void;
   /** A HUD icon sprite (replay troop icons). */

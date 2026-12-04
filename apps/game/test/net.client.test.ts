@@ -289,6 +289,33 @@ describe('ServerSession', () => {
     expect(h.session.log.empty).toBe(true);
   });
 
+  it('backs off while the server is unreachable, then reads the state again', async () => {
+    const down = new Set<string>();
+    const h = harness({ down });
+    h.serverCity.wood = 300;
+    const { city } = await h.session.open(h.presenter);
+    down.add('/build/start');
+    down.add('/me/sync');
+    const before = h.calls.length;
+    city.onAction!({ t: 'build', slot: 'sawmill' });
+    // without a backoff this never settles: each failed re-read queued the next one at once
+    await h.session.idle();
+    await h.session.idle();
+    expect(h.calls.length - before).toBe(1);
+    expect(h.timers.length).toBe(1);
+    // still down: the next try waits again (one timer at a time)
+    h.timers.shift()!();
+    await h.session.idle();
+    expect(h.calls.length - before).toBe(2);
+    expect(h.timers.length).toBe(1);
+    // back up: the retry reads the server's state, undoing the optimistic build
+    down.clear();
+    h.timers.shift()!();
+    await h.session.idle();
+    expect(h.calls.at(-1)!.path).toBe('/me/sync');
+    expect(city.wood).toBe(300);
+  });
+
   it('rolls back a rejected intent from the full server state and tells the player', async () => {
     const h = harness({ reject: { '/research/start': 'lab_required' } });
     h.serverCity.wood = 300;
@@ -300,6 +327,36 @@ describe('ServerSession', () => {
     expect(h.toasts).toContain('Build the Research Lab first');
     expect(h.calls.at(-1)!.path).toBe('/me/sync');
     expect(city.wood).toBe(300);
+  });
+
+  it('applies an answer whose adopt was skipped when nothing after it adopted (an empty harvest)', async () => {
+    const h = harness({
+      route: (c, state) => {
+        if (c.path !== '/mail/claimAll') return null;
+        h.serverCity.gems += 50;
+        const s = state();
+        s.events = [{ type: 'quest.done', idx: 0 }];
+        return { body: { result: { n: 1, reward: { g: 50 } }, state: s } };
+      },
+    });
+    const { city } = await h.session.open(h.presenter);
+    const events: string[] = [];
+    h.session.hooks = { events: (e) => void events.push(...e.map((x) => x.type)) };
+    const g0 = city.gems;
+    city.log!.delivered('coal');
+    h.session.flush();
+    // the claim's answer arrives while more requests wait, so it is not applied on its own
+    const claim = h.session.request('/mail/claimAll', {});
+    // the 10 s save: a harvest whose report the first one already carries (it adopts nothing)
+    h.session.save();
+    await claim;
+    await h.session.idle();
+    await h.session.idle();
+    const paths = h.calls.map((c) => c.path).filter((p) => p !== '/auth/guest');
+    expect(paths.slice(-3)).toEqual(['/city/harvest', '/mail/claimAll', '/me/sync']);
+    expect(city.gems).toBe(g0 + 50);
+    // the skipped answer's events are delivered with the state that is applied
+    expect(events.filter((e) => e === 'quest.done')).toHaveLength(1);
   });
 
   it('keeps a harvest report that failed in transit and re-sends it with the same seq', async () => {

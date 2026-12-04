@@ -81,12 +81,18 @@ importers:
       '@capacitor/haptics':
         specifier: ^6.0.3
         version: 6.0.3(@capacitor/core@6.2.4)
+      '@capacitor/push-notifications':
+        specifier: ^6.0.5
+        version: 6.0.5(@capacitor/core@6.2.4)
       '@thawline/content':
         specifier: workspace:*
         version: link:../../packages/content
       '@thawline/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      capacitor-plugin-cdv-purchase:
+        specifier: ^13.20.0
+        version: 13.20.0(@capacitor/core@6.2.4)
       pixi.js:
         specifier: ^8.13.0
         version: 8.23.0
@@ -244,6 +250,11 @@ packages:
     resolution: {integrity: sha512-aZVNpfs1UKhuDpOGt9ZB7wOU4hY2yHkKwhL8jT5TkoTznt5oX13WoyAI7ojDMb1yawtCmNUm0k40X4Y2TVUl7A==}
     peerDependencies:
       '@capacitor/core': ^6.2.0
+
+  '@capacitor/push-notifications@6.0.5':
+    resolution: {integrity: sha512-CsRmb0cnZd9Uwx24ym4My5fNKrQvwI4D51aMEph5pUZy+LAjp6q0y4NJe8DEgwaVdAqVLbb4rqn75AZ4WSiFYg==}
+    peerDependencies:
+      '@capacitor/core': ^6.0.0
 
   '@esbuild/aix-ppc64@0.25.12':
     resolution: {integrity: sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA==}
@@ -1425,6 +1436,11 @@ packages:
 
   caniuse-lite@1.0.30001829:
     resolution: {integrity: sha512-FeVvlaVr3r+cdHIYXyZhtVkqroSYjYaoNxItxQNjusurUE+IqODawDsbzk02HJgi2RdKiaGGFm+EKbXku+yITg==}
+
+  capacitor-plugin-cdv-purchase@13.20.0:
+    resolution: {integrity: sha512-dM2kessb4CgUvkTkOT9CPeInhNtmoLBOlfENcQHZ2WeCdHZ/fT1V7m/Nzqeycz0hGDl4kssdnPanU9di82GeYQ==}
+    peerDependencies:
+      '@capacitor/core': ^6.0.0 || ^7.0.0 || ^8.0.0
 
   chai@5.3.3:
     resolution: {integrity: sha512-4zNhdJD/iOjSH0A05ea+Ke6MU5mmpQcbQsSOkgdaUMJ9zTlDTD/GYlwohmIE2u0gaxHYiVHEn1Fw9mZ/ktJWgw==}
@@ -2755,6 +2771,10 @@ snapshots:
     dependencies:
       '@capacitor/core': 6.2.4
 
+  '@capacitor/push-notifications@6.0.5(@capacitor/core@6.2.4)':
+    dependencies:
+      '@capacitor/core': 6.2.4
+
   '@esbuild/aix-ppc64@0.25.12':
     optional: true
 
@@ -3703,6 +3723,10 @@ snapshots:
   callsites@3.1.0: {}
 
   caniuse-lite@1.0.30001829: {}
+
+  capacitor-plugin-cdv-purchase@13.20.0(@capacitor/core@6.2.4):
+    dependencies:
+      '@capacitor/core': 6.2.4
 
   chai@5.3.3:
     dependencies:

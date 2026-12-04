@@ -154,7 +154,7 @@ export class Input {
         hud.toggleSound();
         break;
       case 'KeyP':
-        hud.feature('city.feature.shop');
+        hud.openShop();
         break;
       case 'KeyH':
         hud.openHeroes();
@@ -169,7 +169,7 @@ export class Input {
         hud.openEvents();
         break;
       case 'KeyF':
-        hud.feature('city.feature.pass');
+        hud.openPass();
         break;
       case 'KeyM':
         hud.toggleMap();

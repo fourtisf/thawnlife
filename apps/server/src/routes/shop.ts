@@ -122,8 +122,10 @@ export async function shopRoutes(app: FastifyInstance, ctx: AppContext): Promise
       if (!p) throw badRequest('unknown_product');
       const v = await ctx.iap.verify(b.platform, b.sku, b.receipt);
       const mine = b.platform === 'apple' ? req.playerId : googleAccountOf(req.playerId);
+      // bought while another account was signed in on the device: not this player's, but not lost
+      // either (the client leaves the store transaction open for that account)
       if (v.account && v.account.toLowerCase() !== mine)
-        throw new GameError('receipt_used', 'receipt_used', 409);
+        throw new GameError('receipt_other_account', 'receipt_other_account', 409);
       let res;
       try {
         res = await cityIntent(ctx, req, (a, now, tx): Promise<PurchaseResultBody> =>

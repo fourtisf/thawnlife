@@ -4,10 +4,11 @@
  *
  * M1 covers the city, M3 heroes, War Camp, Battle and the Chief profile, M4 the world map, mail,
  * the frontier story and ice fishing, M5 the alliance, rallies, the Frost Colossus and a small
- * Events calendar. Buttons for systems that ship later (pass, shop, daily gift, first top-up, VIP)
- * keep the prototype layout and open a "coming in a later update" sheet.
+ * Events calendar, M6 PvP, M7 the shop, VIP, the First Top-Up Gift, offers, the Frost Pass and the
+ * live events (their badges come from `city.live`). The daily gift button keeps the prototype
+ * layout and opens a "coming in a later update" sheet.
  */
-import { GAME_DATA, t } from '@thawline/content';
+import { GAME_DATA, t, type AnalyticsEventName } from '@thawline/content';
 import {
   clamp,
   lerp,
@@ -32,8 +33,11 @@ import { skipQuest } from '../sim/quests-extra';
 import type { OfflineReport } from '../sim/save';
 import type { Building, Reward } from '../sim/types';
 import type { AllianceEvent, AlliancePort } from '../net/alliance-port';
+import type { AnalyticsProps } from '../net/analytics';
 import type { ArmyPort } from '../net/army-port';
+import { TUTORIAL_QUESTS, type PushService } from '../net/push';
 import type { PvpPort } from '../net/pvp-port';
+import type { ShopPort } from '../net/shop-port';
 import type { WorldPort } from '../net/world-port';
 import type { SpriteDef } from '../render/ctx';
 import type { MapView } from '../render/map/view';
@@ -60,6 +64,10 @@ import { openCamp } from './screens/camp';
 import { openHeroes } from './screens/heroes';
 import type { ScreenHost } from './screens/host';
 import { openEvents, showColossusResult } from './screens/events';
+import { openFest, openHall, openWheel } from './screens/live';
+import { openPass } from './screens/pass';
+import { openFirstBuy, openOffer, openShop, openVip } from './screens/shop';
+import { liveDots, passTierOf } from './shop-model';
 import { openFishing } from './screens/fishing';
 import { openMail } from './screens/mail';
 import { openRallyJoin } from './screens/march';
@@ -93,6 +101,12 @@ export interface HudDeps {
   alliance: AlliancePort;
   /** Scouting, raids, the Peace Shield, rankings and the arena (M6). */
   pvp: PvpPort;
+  /** Shop, purchases, offers and the live events (M7). */
+  shop: ShopPort;
+  /** Push notification switches and the post-tutorial permission prompt (M7). */
+  push: PushService;
+  /** Client analytics (M7). */
+  track?(name: AnalyticsEventName, props?: AnalyticsProps): void;
   /** The Pixi world map renderer. */
   mapView: MapView;
   /** The world map took over the screen (true) or gave it back to the city (false). */
@@ -100,14 +114,7 @@ export interface HudDeps {
 }
 
 /** Later-milestone features reachable from the HUD, keyed by the i18n feature name. */
-type Feature =
-  | 'city.feature.pass'
-  | 'city.feature.shop'
-  | 'city.feature.daily'
-  | 'city.feature.firstTopUp'
-  | 'city.feature.vip'
-  | 'city.feature.rank'
-  | 'city.feature.fishing';
+type Feature = 'city.feature.daily' | 'city.feature.rank' | 'city.feature.fishing';
 
 const HUD_TICK = 0.08;
 const MINI_TICK = 0.25;
@@ -125,6 +132,8 @@ export class Hud implements ScreenHost {
   readonly world: WorldPort;
   readonly alliance: AlliancePort;
   readonly pvp: PvpPort;
+  readonly shop: ShopPort;
+  readonly push: PushService;
   readonly worldMap: WorldMap;
   private readonly root: HTMLElement;
   private readonly deps: HudDeps;
@@ -140,6 +149,8 @@ export class Hud implements ScreenHost {
   private shownSkin = '';
   private trowKey = '';
   private qRewKey = '';
+  /** The Frost Pass tier last seen (the "tier reached" toast); -1 before the first sync. */
+  private passTier = -1;
 
   constructor(root: HTMLElement, deps: HudDeps) {
     this.root = root;
@@ -149,6 +160,8 @@ export class Hud implements ScreenHost {
     this.world = deps.world;
     this.alliance = deps.alliance;
     this.pvp = deps.pvp;
+    this.shop = deps.shop;
+    this.push = deps.push;
     this.modal = new Modal(root, deps.atlas);
     this.fly = new FlyLayer(root, deps.atlas);
     this.worldMap = new WorldMap({
@@ -263,6 +276,10 @@ export class Hud implements ScreenHost {
     this.hudT = 0;
     this.miniT = 0;
     this.trowT = 0;
+    // the admins' message of the day, once per start
+    void this.shop.loadConfig().then((cfg) => {
+      if (cfg.motd) this.toast(`<b>${esc(t('live.motd'))}</b> · ${esc(cfg.motd)}`, 'ember', 6000);
+    });
   }
 
   showWelcome(report: OfflineReport, done?: () => void): void {
@@ -357,6 +374,33 @@ export class Hud implements ScreenHost {
   }
   openRank(): void {
     if (this.started) openRank(this);
+  }
+  openShop(): void {
+    if (this.started) openShop(this);
+  }
+  openVip(): void {
+    if (this.started) openVip(this);
+  }
+  openFirstBuy(): void {
+    if (this.started) openFirstBuy(this);
+  }
+  openOffer(): void {
+    if (this.started) openOffer(this);
+  }
+  openPass(): void {
+    if (this.started) openPass(this);
+  }
+  openHall(): void {
+    if (this.started) openHall(this);
+  }
+  openFest(): void {
+    if (this.started) openFest(this);
+  }
+  openWheel(): void {
+    if (this.started) openWheel(this);
+  }
+  track(name: AnalyticsEventName, props?: AnalyticsProps): void {
+    this.deps.track?.(name, props);
   }
 
   /** Raid reports already announced by a banner (their replay does not open on its own). */
@@ -659,9 +703,21 @@ export class Hud implements ScreenHost {
       this.text('ultLbl', h ? h.ult : t('hud.skill.hero'));
     }
 
-    // notification dots: daily gift and pass arrive in later milestones
-    for (const id of ['giftDot', 'passDot']) this.$(id)?.classList.add('hide');
-    this.$('evDot')?.classList.toggle('hide', !col);
+    // notification dots (M7: the pass, live events and the First Top-Up Gift from `city.live`);
+    // the daily gift arrives in a later milestone
+    this.shop.tick();
+    const dots = liveDots(c.live, this.shop.config);
+    this.$('giftDot')?.classList.add('hide');
+    this.$('passDot')?.classList.toggle('hide', !dots.pass);
+    this.$('evDot')?.classList.toggle('hide', !col && !dots.events);
+    this.toggle('btnFirst', 'hide', dots.first === 'hide');
+    this.toggle('btnFirst', 'ready', dots.first === 'ready');
+    const tier = passTierOf(c.live.passXp);
+    if (this.passTier >= 0 && tier > this.passTier) {
+      this.toast(t('pass.tierUp', { n: tier }), 'ember');
+      this.sfx('upgrade');
+    }
+    this.passTier = tier;
     this.$('allyDot')?.classList.toggle('hide', !allyDotOn(c.ally));
     this.alliance.tick();
     this.$('mailDot')?.classList.toggle('hide', c.mailUnread <= 0);
@@ -711,7 +767,7 @@ export class Hud implements ScreenHost {
   private renderTrow(): void {
     const tr = this.$('trow');
     if (!tr) return;
-    const list = timerChips(this.city, window.innerWidth < NARROW ? 2 : 4);
+    const list = timerChips(this.city, window.innerWidth < NARROW ? 2 : 4, this.shop.offer());
     const key = list.map((o) => o.key).join('|');
     if (this.trowKey !== key) {
       tr.innerHTML = list
@@ -749,19 +805,19 @@ export class Hud implements ScreenHost {
     on('skFlare', () => this.skill('flare'));
     on('skOver', () => this.skill('over'));
     on('skUlt', () => this.skill('ult'));
-    on('btnShop', () => this.feature('city.feature.shop'));
-    on('gemPlus', () => this.feature('city.feature.shop'));
+    on('btnShop', () => this.openShop());
+    on('gemPlus', () => this.openShop());
     on('btnGift', () => this.feature('city.feature.daily'));
     on('btnHeroes', () => this.openHeroes());
     on('btnEvents', () => this.openEvents());
-    on('btnPass', () => this.feature('city.feature.pass'));
+    on('btnPass', () => this.openPass());
     on('btnBattle', () => this.openBattle());
     on('btnAlly', () => this.openAlliance());
-    on('btnVip', () => this.feature('city.feature.vip'));
+    on('btnVip', () => this.openVip());
     on('btnWorld', () => this.toggleMap());
     on('btnTroops', () => this.openCamp());
     on('btnMail', () => this.openMail());
-    on('btnFirst', () => this.feature('city.feature.firstTopUp'));
+    on('btnFirst', () => this.openFirstBuy());
     this.root.querySelector<HTMLElement>('.chief')?.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('#btnVip')) return;
       this.openProfile();
@@ -775,6 +831,7 @@ export class Hud implements ScreenHost {
       else if (a === 'col') this.locateAt(COLPOS.x, COLPOS.y - 60, 20);
       else if (a === 'events') this.openEvents();
       else if (a === 'raid') this.openMap();
+      else if (a === 'offer') this.openOffer();
     });
     this.$('toasts')?.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-trj]');
@@ -815,6 +872,7 @@ export class Hud implements ScreenHost {
     const prevComplete = c.onQuestComplete;
     c.onQuestComplete = (i: number, reward: Reward) => {
       prevComplete?.(i, reward);
+      if (i < TUTORIAL_QUESTS) this.track('tutorial_step', { quest: i + 1 });
       const el = this.$('quest');
       this.fly.reward(reward, el);
       this.toast(t('city.toast.questComplete', { r: rewardHtml(reward) }), 'ember');
@@ -828,6 +886,8 @@ export class Hud implements ScreenHost {
     c.onQuestStart = (i: number) => {
       prevStart?.(i);
       this.deps.save();
+      // the tutorial is over (the first blizzard survived): now the push permission may be asked
+      if (i >= TUTORIAL_QUESTS) void this.push.afterTutorial();
     };
   }
 

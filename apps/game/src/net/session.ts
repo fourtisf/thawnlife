@@ -27,7 +27,10 @@ import type { CityAction } from '../sim/types';
 import { ServerAlliancePort, isAllianceEvent, type AllianceEvent, type AlliancePort } from './alliance-port';
 import { ApiError, newIdempotencyKey, type ApiClient } from './api';
 import { ServerArmyPort, type ArmyPort } from './army-port';
+import type { Analytics } from './analytics';
+import type { IapStore } from './iap';
 import { ServerPvpPort, isPvpEvent, type PvpPort } from './pvp-port';
+import { ServerShopPort, type ShopPort } from './shop-port';
 import { ServerWorldPort, type WorldPort } from './world-port';
 import { HarvestLog } from './harvest';
 import { applyServerState } from './reconcile';
@@ -90,6 +93,21 @@ export class ServerSession {
   private chain: Promise<unknown> = Promise.resolve();
   private queued = 0;
   private needResync: 'none' | 'soft' | 'full' = 'none';
+  /**
+   * An answer's state was not applied because more requests were waiting (a later answer is
+   * fresher). Not every later request applies one (a harvest with nothing new to report, a report
+   * kept for a retry), so when the queue drains with this still set the state is read once more.
+   */
+  private skipped = false;
+  /** Events of skipped answers, delivered with the next state that is applied. */
+  private skippedEvents: GameEvent[] = [];
+  /**
+   * After a network error the state is read again on a timer, not at once: retrying as soon as the
+   * queue drains would loop on a server that is down (and every client would hammer it when it
+   * comes back). 2 s, doubling to 30 s; back to 0 once a request goes through.
+   */
+  private retryMs = 0;
+  private retryPending = false;
   private ws: WebSocketLike | null = null;
   private wsOpen = false;
   private wsBackoff = 1000;
@@ -162,6 +180,16 @@ export class ServerSession {
     this.ws?.close();
   }
 
+  /**
+   * Sign out of this device: `before` runs while the session is still signed in (M7: the push
+   * token is unregistered), then the socket closes and the tokens are forgotten.
+   */
+  async signOut(before?: () => Promise<void>): Promise<void> {
+    await before?.().catch(() => undefined);
+    this.close();
+    this.api.forget();
+  }
+
   /** Called by the game's save cadence (every 10 s and on hide): report gathering. */
   save(): void {
     this.flush();
@@ -228,10 +256,14 @@ export class ServerSession {
       .catch((e: unknown) => this.fail(e))
       .finally(() => {
         this.queued--;
-        if (!this.queued && this.needResync !== 'none') {
+        if (this.queued) return;
+        if (this.needResync !== 'none') {
           const full = this.needResync === 'full';
           this.needResync = 'none';
           this.enqueue(() => this.resync(full));
+        } else if (this.skipped && !this.retryPending) {
+          // the last answer that came back was not applied, and nothing after it was
+          this.enqueue(() => this.resync(false));
         }
       });
   }
@@ -240,10 +272,17 @@ export class ServerSession {
   private adopt(state: SyncPayload, full = false): void {
     const c = this.city;
     if (!c) return;
-    if (this.queued > 1 && !full) return;
+    if (this.queued > 1 && !full) {
+      this.skipped = true;
+      this.skippedEvents.push(...state.events);
+      return;
+    }
+    this.skipped = false;
     applyServerState(c, state, { full, pending: this.log.pending() });
     this.seenServerNow = Math.max(this.seenServerNow, state.serverNow);
-    if (state.events.length) this.hooks.events?.(state.events);
+    const events = this.skippedEvents.length ? [...this.skippedEvents, ...state.events] : state.events;
+    this.skippedEvents = [];
+    if (events.length) this.hooks.events?.(events);
   }
 
   private fail(e: unknown): void {
@@ -251,12 +290,14 @@ export class ServerSession {
       if (e.network) {
         this.setStatus('offline');
         this.toast('net.error.network');
-        this.needResync = 'full';
+        this.retryLater();
         return;
       }
       this.setStatus('online');
       const key = 'net.error.' + e.code;
       this.toast(key in en ? (key as I18nKey) : 'net.error.generic');
+      // a moment the shop may answer with an offer (M7; the server decides)
+      if (e.code === 'not_enough_gems' || e.code === 'builders_busy') this.city?.onOffer?.(e.code);
       this.needResync = 'full';
       return;
     }
@@ -268,7 +309,21 @@ export class ServerSession {
     this.city?.fx.toast(tr(key), 'bad');
   }
 
+  /** Read the full state again after a backoff (one timer at a time). */
+  private retryLater(): void {
+    this.needResync = 'none';
+    if (this.retryPending) return;
+    this.retryPending = true;
+    this.retryMs = Math.min(30_000, this.retryMs ? this.retryMs * 2 : 2000);
+    this.st(() => {
+      this.retryPending = false;
+      if (this.queued) this.needResync = 'full';
+      else this.enqueue(() => this.resync(true));
+    }, this.retryMs);
+  }
+
   private setStatus(s: NetStatus): void {
+    if (s === 'online') this.retryMs = 0;
     if (s === this.status) return;
     this.status = s;
     this.hooks.status?.(s);
@@ -435,6 +490,14 @@ export class ServerSession {
   pvpPort(city: City): PvpPort {
     this.pvp ??= new ServerPvpPort(this, city);
     return this.pvp;
+  }
+
+  private shop: ServerShopPort | null = null;
+
+  /** The shop and live-ops port for this session's city (call after `open`). */
+  shopPort(city: City, iap: IapStore, analytics: Analytics | null): ShopPort {
+    this.shop ??= new ServerShopPort(this, city, iap, analytics);
+    return this.shop;
   }
 
   /** Send a JSON frame over the socket; false when it is not open (callers fall back to HTTP). */

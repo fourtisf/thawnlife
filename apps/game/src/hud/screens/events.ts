@@ -1,35 +1,74 @@
 /**
- * The Events calendar (prototype `openEvents`: the Frost Colossus and Blizzard rows; the other
- * prototype rows arrive with their systems) and the Frost Colossus result card (prototype
+ * The Events calendar (prototype `openEvents`): the live events first (Hall of Chiefs, Frost
+ * Festival, Lucky Wheel, prototype `V7EV`), then the Frost Colossus, the Blizzard and the Frost
+ * Pass, with the admins' message of the day on top; and the Frost Colossus result card (prototype
  * `showColResult`).
  */
 import { t } from '@thawline/content';
-import type { ColossusFinish } from '@thawline/shared';
+import { hallTheme, passSeasonEnd, passSeasonOf, type ColossusFinish } from '@thawline/shared';
 import type { ColossusEnd } from '../../sim/colossus';
 import { colossusResult, eventRows } from '../alliance-model';
 import { esc } from '../format';
+import { liveEventRows, type LiveEventRow } from '../shop-model';
 import { flyPart, lootHtml } from '../world-model';
 import type { ScreenHost } from './host';
 
+interface Row {
+  id: string;
+  title: string;
+  desc: string;
+  icon: { kind: string; v: string };
+  btn: string | null;
+}
+
+/** The live rows (Hall, Festival, Wheel; the Pass goes after the city's own events). */
+function liveRows(h: ScreenHost): { top: Row[]; pass: Row[] } {
+  const c = h.city;
+  const now = c.now();
+  const season = passSeasonOf(now);
+  const rows = liveEventRows(c.live, h.shop.config, {
+    now,
+    tokens: c.tokens,
+    season,
+    seasonEnd: passSeasonEnd(season),
+    theme: hallTheme(now).id,
+  }).map((r: LiveEventRow): Row => ({ ...r, icon: { kind: 'ic', v: r.icon } }));
+  return { top: rows.filter((r) => r.id !== 'pass'), pass: rows.filter((r) => r.id === 'pass') };
+}
+
+function allRows(h: ScreenHost): Row[] {
+  const live = liveRows(h);
+  return [...live.top, ...eventRows(h.city), ...live.pass];
+}
+
 export function openEvents(h: ScreenHost): void {
   const draw = () => {
-    const rows = eventRows(h.city)
+    const rows = allRows(h)
       .map(
         (e) =>
-          `<div class="li"><canvas class="lic" data-${e.icon.kind}="${e.icon.v}" width="80" height="80"></canvas><div class="grow"><h4>${esc(e.title)}</h4><p data-evd="${e.id}">${esc(e.desc)}</p></div>${e.btn ? `<button class="btn ember sm" data-ev="${e.id}">${esc(e.btn)}</button>` : ''}</div>`,
+          `<div class="li"><canvas class="lic" data-${e.icon.kind}="${esc(e.icon.v)}" width="80" height="80"></canvas><div class="grow"><h4>${esc(e.title)}</h4><p data-evd="${e.id}">${esc(e.desc)}</p></div>${e.btn ? `<button class="btn ember sm" data-ev="${e.id}">${esc(e.btn)}</button>` : ''}</div>`,
       )
       .join('');
-    return `<div id="evScreen"><div class="m-kicker">${esc(t('events.kicker'))}</div><h2>${esc(t('events.title'))}</h2><div class="list" style="margin-top:14px">${rows}</div></div>`;
+    const motd = h.shop.config.motd;
+    const note = motd
+      ? `<div class="feat" id="evMotd"><span class="ftag">${esc(t('live.motd'))}</span><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,sans-serif">${esc(motd)}</div></div>`
+      : '';
+    return `<div id="evScreen"><div class="m-kicker">${esc(t('events.kicker'))}</div><h2>${esc(t('events.title'))}</h2>${note}<div class="list" style="margin-top:14px">${rows}</div></div>`;
   };
-  let live = !!h.city.col.actor;
+  const shape = () =>
+    [!!h.city.col.actor, h.shop.config.motd ?? '', ...allRows(h).map((r) => `${r.id}:${r.btn ?? ''}`)].join(
+      '|',
+    );
+  let last = shape();
   const tick = () => {
     if (!h.modal.$('evScreen')) return;
-    if (live !== !!h.city.col.actor) {
-      live = !!h.city.col.actor;
+    const now = shape();
+    if (now !== last) {
+      last = now;
       h.modal.reopen(open);
       return;
     }
-    for (const e of eventRows(h.city)) {
+    for (const e of allRows(h)) {
       const el = h.modal.root.querySelector<HTMLElement>(`[data-evd="${e.id}"]`);
       if (el && el.textContent !== e.desc) el.textContent = e.desc;
     }
@@ -38,13 +77,24 @@ export function openEvents(h: ScreenHost): void {
     h.modal.open(draw(), null, tick);
     for (const b of h.modal.all('[data-ev]'))
       b.onclick = () => {
+        const id = b.dataset.ev;
+        if (id === 'hall') h.openHall();
+        else if (id === 'fest') h.openFest();
+        else if (id === 'wheel') h.openWheel();
+        else if (id === 'pass') h.openPass();
         const a = h.city.col.actor;
-        if (b.dataset.ev !== 'col' || !a) return;
+        if (id !== 'col' || !a) return;
         h.modal.close();
         h.locateAt(a.x, a.y - 60, 20);
       };
   };
   open();
+  void h.shop.loadConfig().then(() => {
+    if (h.modal.$('evScreen') && shape() !== last) {
+      last = shape();
+      h.modal.reopen(open);
+    }
+  });
 }
 
 /** The fight's result card: my damage, the alliance total, the tier and the reward (already granted). */

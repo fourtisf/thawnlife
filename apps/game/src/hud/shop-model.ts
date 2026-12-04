@@ -1,0 +1,496 @@
+/**
+ * Pure view models for the shop and live-ops screens (M7): prices, the shop cards, the first
+ * top-up strip, VIP, the offer pop-up, the Frost Pass, the Hall of Chiefs, the Frost Festival, the
+ * Lucky Wheel, the Events rows and the HUD badges. No DOM: the screens render these and the unit
+ * tests check them.
+ */
+import {
+  GAME_DATA,
+  HALL,
+  PASS,
+  PRODUCTS,
+  SHOP,
+  productOf,
+  t,
+  type OfferId,
+  type ProductId,
+  type Reward,
+} from '@thawline/content';
+import {
+  vipLevel,
+  type ActiveOffer,
+  type FestivalBody,
+  type HallBody,
+  type LiveSync,
+  type PassBody,
+  type ShopBody,
+  type WheelBody,
+} from '@thawline/shared';
+import type { BuyBlock, LiveConfig } from '../net/shop-port';
+import { fmtN, fmtT } from './format';
+import { tk } from './world-model';
+
+const DAY = 86_400_000;
+
+// ------------------------------------------------------------------ prices and names
+
+/** The reference price as the prototype showed it: `Rp 15.000`. */
+export const fmtIdr = (n: number): string =>
+  t('shop.price', { n: String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') });
+
+/** The store's localized price when known, else the reference price. */
+export const priceOf = (id: ProductId, store: (id: ProductId) => string | null): string =>
+  store(id) ?? fmtIdr(productOf(id)?.idr ?? 0);
+
+export const productName = (id: ProductId): string =>
+  tk('shop.' + (id.startsWith('offer.') ? id : 'product.' + id));
+
+export const heroShort = (id: string): string =>
+  (GAME_DATA.heroes as Record<string, { name: string } | undefined>)[id]?.name.split(' ')[0] ?? id;
+
+// ------------------------------------------------------------------ rewards
+
+/** One reward as an icon and a label (prototype `rwLabel`), for Pass cells and wheel segments. */
+export function rewardLabel(r: Reward): { kind: 'ic' | 'hero'; v: string; label: string } {
+  if (r.hero) return { kind: 'hero', v: r.hero, label: heroShort(r.hero) };
+  if (r.w) return { kind: 'ic', v: 'wood', label: fmtN(r.w) };
+  if (r.c) return { kind: 'ic', v: 'coal', label: fmtN(r.c) };
+  if (r.m) return { kind: 'ic', v: 'meat', label: fmtN(r.m) };
+  if (r.t) return { kind: 'ic', v: 'tome', label: fmtN(r.t) };
+  if (r.g) return { kind: 'ic', v: 'gem', label: fmtN(r.g) };
+  if (r.a) return { kind: 'ic', v: 'alloy', label: fmtN(r.a) };
+  if (r.pf) return { kind: 'ic', v: 'food', label: fmtN(r.pf) };
+  if (r.tok) return { kind: 'ic', v: 'tok', label: fmtN(r.tok) };
+  if (r.bait) return { kind: 'ic', v: 'bait', label: fmtN(r.bait) };
+  if (r.s5) return { kind: 'ic', v: 'speed', label: `${r.s5}× 5m` };
+  if (r.s60) return { kind: 'ic', v: 'speed', label: `${r.s60}× 1h` };
+  if (r.sh) {
+    const [id, n] = Object.entries(r.sh)[0] ?? ['', 0];
+    return { kind: 'ic', v: 'shard', label: `${n} ${heroShort(id)}` };
+  }
+  return { kind: 'ic', v: 'gem', label: '' };
+}
+
+// ------------------------------------------------------------------ shop
+
+export interface ShopCardView {
+  id: ProductId;
+  title: string;
+  desc: string;
+  /** Button text: the price, OWNED or ACTIVE. */
+  btn: string;
+  disabled: boolean;
+}
+
+export interface ShopView {
+  kicker: string;
+  /** Why the buy buttons are off (null: they work). */
+  block: string | null;
+  starter: ShopCardView;
+  grid: ShopCardView[];
+  offer: OfferView | null;
+}
+
+export interface ShopViewOptions {
+  now: number;
+  block: BuyBlock;
+  price: (id: ProductId) => string | null;
+  /** The banner hero whose shards the Hero Growth pack gives. */
+  bannerHero: string;
+  offer: ActiveOffer | null;
+}
+
+const GRID: readonly ProductId[] = [
+  'monthly',
+  'pass',
+  'builder',
+  'speed',
+  'growth',
+  'gems160',
+  'gems980',
+  'gems4000',
+  'coal',
+];
+
+export function blockText(b: BuyBlock): string | null {
+  return b === 'app' ? t('shop.needApp') : b === 'offline' ? t('shop.needOnline') : null;
+}
+
+export function shopView(b: ShopBody, o: ShopViewOptions): ShopView {
+  const owned = new Set(b.products.filter((p) => p.owned).map((p) => p.id));
+  const off = o.block !== null;
+  const card = (id: ProductId): ShopCardView => {
+    const price = priceOf(id, o.price);
+    let desc = tk(`shop.product.${id}.desc`);
+    if (id === 'growth') desc = t('shop.product.growth.short', { hero: heroShort(o.bannerHero) });
+    let btn = price;
+    let disabled = off;
+    if (owned.has(id)) {
+      btn = t(id === 'pass' ? 'shop.activeBtn' : 'shop.ownedBtn');
+      disabled = true;
+    }
+    if (id === 'monthly' && b.monthlyUntil !== null && b.monthlyUntil > o.now)
+      desc = t('shop.monthly.left', { n: Math.ceil((b.monthlyUntil - o.now) / DAY) });
+    return { id, title: productName(id), desc, btn, disabled };
+  };
+  return {
+    kicker: t('shop.kicker', { lv: b.vip.lv }),
+    block: blockText(o.block),
+    starter: card('starter'),
+    grid: GRID.map(card),
+    offer: o.offer ? offerView(o.offer, o.now, o.bannerHero, o.price, o.block) : null,
+  };
+}
+
+// ------------------------------------------------------------------ first top-up
+
+export interface FirstStripView {
+  desc: string;
+  btn: string;
+}
+
+/** The strip at the top of the shop (prototype `fbStrip`); null once the gift is claimed. */
+export function firstStrip(state: 0 | 1 | 2): FirstStripView | null {
+  if (state === 2) return null;
+  return state === 1
+    ? { desc: t('shop.firstTopUp.stripReady'), btn: t('shop.firstTopUp.claim') }
+    : { desc: t('shop.firstTopUp.stripDesc'), btn: t('shop.firstTopUp.view') };
+}
+
+// ------------------------------------------------------------------ VIP
+
+export interface VipView {
+  lv: number;
+  pct: number;
+  note: string;
+  rows: { title: string; perk: string; on: boolean }[];
+}
+
+export function vipView(pts: number): VipView {
+  const T = SHOP.vipThresholds;
+  const lv = vipLevel(pts);
+  const next = T[lv + 1];
+  const pct = next === undefined ? 100 : Math.min(100, ((pts - T[lv]!) / (next - T[lv]!)) * 100);
+  const note =
+    next === undefined
+      ? t('vip.max', { n: fmtN(pts) })
+      : `${t('vip.points', { n: fmtN(pts) })} · ${t('vip.next', { n: fmtN(next - pts), lv: lv + 1 })}`;
+  const rows = T.slice(1).map((p, i) => ({
+    title: t('vip.row', { lv: i + 1, pts: fmtN(p) }),
+    perk: tk(`vip.perk.${i + 1}`),
+    on: lv >= i + 1,
+  }));
+  return { lv, pct, note, rows };
+}
+
+/** VIP level reached by adding `gain` points (null when the level stays). */
+export function vipUp(before: number, gain: number): number | null {
+  const a = vipLevel(before);
+  const b = vipLevel(before + gain);
+  return b > a ? b : null;
+}
+
+// ------------------------------------------------------------------ offers
+
+export interface OfferView {
+  id: OfferId;
+  product: ProductId;
+  title: string;
+  desc: string;
+  /** Item chips: [icon, text]. */
+  items: [string, string][];
+  left: string;
+  price: string;
+  disabled: boolean;
+}
+
+export function offerView(
+  o: ActiveOffer,
+  now: number,
+  bannerHero: string,
+  price: (id: ProductId) => string | null,
+  block: BuyBlock,
+): OfferView {
+  const product = `offer.${o.id}` as ProductId;
+  const p = productOf(product);
+  const r = p?.reward ?? {};
+  const items: [string, string][] = [];
+  if (r.c) items.push(['coal', fmtN(r.c)]);
+  if (r.m) items.push(['meat', fmtN(r.m)]);
+  if (r.g) items.push(['gem', fmtN(r.g)]);
+  if (r.t) items.push(['tome', fmtN(r.t)]);
+  if (r.s5) items.push(['speed', `${r.s5}× 5m`]);
+  if (r.shb) items.push(['shard', `${r.shb} ${heroShort(bannerHero)}`]);
+  if (p?.perk === 'builder2') items.push(['', t('offer.builder')]);
+  return {
+    id: o.id,
+    product,
+    title: productName(product),
+    desc: tk(`shop.offer.${o.id}.desc`),
+    items,
+    left: fmtT(Math.max(0, o.until - now) / 1000),
+    price: priceOf(product, price),
+    disabled: block !== null,
+  };
+}
+
+// ------------------------------------------------------------------ Frost Pass
+
+export interface PassCellView {
+  track: 'free' | 'prem';
+  i: number;
+  icon: { kind: 'ic' | 'hero'; v: string };
+  label: string;
+  done: boolean;
+  claim: boolean;
+  lock: boolean;
+}
+
+export interface PassView {
+  kicker: string;
+  tier: string;
+  next: string;
+  premium: boolean;
+  rows: { n: number; reached: boolean; free: PassCellView; prem: PassCellView }[];
+  claimable: number;
+}
+
+export function passView(b: PassBody, now: number): PassView {
+  const max = b.free.length;
+  const cell = (track: 'free' | 'prem', i: number, x: { reward: Reward; claimed: boolean }): PassCellView => {
+    const l = rewardLabel(x.reward);
+    const prem = track === 'prem';
+    return {
+      track,
+      i,
+      icon: { kind: l.kind, v: l.v },
+      label: l.label,
+      done: x.claimed,
+      claim: i < b.tier && (!prem || b.premium) && !x.claimed,
+      lock: prem && !b.premium,
+    };
+  };
+  const rows = b.free.map((f, i) => ({
+    n: i + 1,
+    reached: i < b.tier,
+    free: cell('free', i, f),
+    prem: cell('prem', i, b.prem[i] ?? { reward: {}, claimed: false }),
+  }));
+  return {
+    kicker: t('pass.kicker', { n: b.season + 1, t: fmtT(Math.max(0, b.endsAt - now) / 1000) }),
+    tier: t('pass.tierOf', { n: b.tier, max }),
+    next: b.tier >= max ? t('pass.max') : t('pass.xp', { xp: b.xp % b.xpPerTier, need: b.xpPerTier }),
+    premium: b.premium,
+    rows,
+    claimable: rows.reduce((n, r) => n + (r.free.claim ? 1 : 0) + (r.prem.claim ? 1 : 0), 0),
+  };
+}
+
+/** The Pass tier of `xp` (for the "tier reached" toast). */
+export const passTierOf = (xp: number): number => Math.min(PASS.tiers, Math.floor(xp / PASS.xpPerTier));
+
+// ------------------------------------------------------------------ Hall of Chiefs
+
+export interface HallView {
+  kicker: string;
+  theme: string;
+  desc: string;
+  points: string;
+  milestones: {
+    i: number;
+    pts: string;
+    pct: number;
+    reward: Reward;
+    state: 'claimed' | 'ready' | 'locked';
+  }[];
+  rows: { rank: number; name: string; value: string; me: boolean }[];
+}
+
+export function hallView(b: HallBody, now: number, myName: string): HallView {
+  const rows = b.top.map((r) => ({
+    rank: r.rank,
+    name: (r.tag ? `[${r.tag}] ` : '') + (r.me ? myName : r.name || '—'),
+    value: fmtN(r.value),
+    me: r.me,
+  }));
+  if (b.me && !b.top.some((r) => r.me))
+    rows.push({ rank: b.me.rank, name: myName, value: fmtN(b.me.value), me: true });
+  return {
+    kicker: t('hall.kicker', { t: fmtT(Math.max(0, b.resetsAt - now) / 1000) }),
+    theme: tk(`hall.theme.${b.theme}`),
+    desc: tk(`hall.theme.${b.theme}.desc`),
+    points: fmtN(b.points),
+    milestones: b.milestones.map((m, i) => ({
+      i,
+      pts: fmtN(m.points),
+      pct: Math.min(100, (b.points / m.points) * 100),
+      reward: m.reward,
+      state: m.claimed ? 'claimed' : b.points >= m.points ? 'ready' : 'locked',
+    })),
+    rows,
+  };
+}
+
+// ------------------------------------------------------------------ Frost Festival
+
+export interface FestItemView {
+  id: string;
+  name: string;
+  reward: Reward | null;
+  /** The outfit's bonus (outfit items). */
+  bonus: string | null;
+  note: string;
+  cost: number;
+  sold: boolean;
+  disabled: boolean;
+}
+
+export function festView(
+  b: FestivalBody,
+  now: number,
+  open: boolean,
+): { kicker: string; tokens: string; items: FestItemView[] } {
+  return {
+    kicker: t('fest.kicker', { t: fmtT(Math.max(0, b.endsAt - now) / 1000) }),
+    tokens: fmtN(b.tokens),
+    items: b.items.map((f) => {
+      const sold = f.bought >= f.limit || f.owned;
+      const skin = f.skin
+        ? (GAME_DATA.skins as Record<string, { bonus: string } | undefined>)[f.skin]
+        : undefined;
+      return {
+        id: f.id,
+        name: tk(`fest.item.${f.id}`),
+        reward: f.reward,
+        bonus: skin?.bonus ?? null,
+        note: f.owned ? t('fest.owned') : t('fest.left', { n: Math.max(0, f.limit - f.bought) }),
+        cost: f.cost,
+        sold,
+        disabled: sold || b.tokens < f.cost || !open,
+      };
+    }),
+  };
+}
+
+// ------------------------------------------------------------------ Lucky Wheel
+
+/** Odds as a percentage with at most one decimal (`1%`, `16%`, `0.5%`). */
+export const fmtOdds = (p: number): string => `${Math.round(p * 1000) / 10}%`;
+
+export interface WheelView {
+  btn: { free: boolean; text: string };
+  left: string;
+  odds: { reward: Reward; color: string; pct: string }[];
+  /** Segment labels for the canvas: icon and amount (prototype: the first item only). */
+  segs: { color: string; icon: string; label: string }[];
+}
+
+const WHEEL_ICON: Record<string, string> = {
+  g: 'gem',
+  a: 'alloy',
+  bait: 'bait',
+  tok: 'tok',
+  s60: 'speed',
+  pf: 'food',
+  w: 'wood',
+  c: 'coal',
+};
+
+export function wheelView(b: WheelBody): WheelView {
+  return {
+    btn: { free: b.free, text: b.free ? t('wheel.free') : t('wheel.spin', { g: b.cost }) },
+    left: t('wheel.left', { n: Math.max(0, b.paidLeft) }),
+    odds: b.segments.map((s) => ({ reward: s.reward, color: s.color, pct: fmtOdds(s.odds) })),
+    segs: b.segments.map((s) => {
+      const [k, v] = (Object.entries(s.reward)[0] ?? ['g', 0]) as [string, number];
+      return { color: s.color, icon: WHEEL_ICON[k] ?? 'gem', label: k === 's60' ? '1h' : fmtN(v) };
+    }),
+  };
+}
+
+/** The wheel's angle that brings segment `i` of `n` under the pin (prototype `openWheel`). */
+export function wheelTarget(i: number, n: number, turns = 6): number {
+  const seg = (Math.PI * 2) / n;
+  return -Math.PI / 2 - (i * seg + seg / 2) + Math.PI * 2 * turns;
+}
+
+// ------------------------------------------------------------------ Events rows and badges
+
+export type LiveRowId = 'hall' | 'fest' | 'wheel' | 'pass';
+
+export interface LiveEventRow {
+  id: LiveRowId;
+  title: string;
+  desc: string;
+  icon: string;
+  btn: string | null;
+}
+
+/** Hall of Chiefs, Frost Festival and Lucky Wheel (prototype `V7EV`) and the Frost Pass row. */
+export function liveEventRows(
+  live: LiveSync,
+  cfg: LiveConfig,
+  o: { now: number; tokens: number; seasonEnd: number; season: number; theme: string },
+): LiveEventRow[] {
+  const closed = t('events.closed');
+  const tier = passTierOf(live.passXp);
+  const hallDone = Math.max(
+    0,
+    HALL.milestones.filter((m) => live.hallPoints >= m.points).length - live.hallClaimable,
+  );
+  return [
+    {
+      id: 'hall',
+      title: t('events.hall', { theme: tk(`hall.theme.${o.theme}`) }),
+      desc: cfg.hall
+        ? t('events.hallDesc', { n: fmtN(live.hallPoints), c: hallDone, max: HALL.milestones.length })
+        : closed,
+      icon: 'xp',
+      btn: cfg.hall ? t('events.open') : null,
+    },
+    {
+      id: 'fest',
+      title: t('events.fest'),
+      desc: cfg.festival ? t('events.festDesc', { n: fmtN(o.tokens) }) : closed,
+      icon: 'tok',
+      btn: cfg.festival ? t('events.open') : null,
+    },
+    {
+      id: 'wheel',
+      title: t('events.wheel'),
+      desc: cfg.wheel ? (live.wheelFree ? t('events.wheelFree') : t('events.wheelPaid', { g: 50 })) : closed,
+      icon: 'gem',
+      btn: cfg.wheel ? t('events.spin') : null,
+    },
+    {
+      id: 'pass',
+      title: t('events.pass', { n: o.season + 1 }),
+      desc: t('events.passDesc', {
+        n: tier,
+        max: PASS.tiers,
+        d: Math.max(0, Math.ceil((o.seasonEnd - o.now) / DAY)),
+      }),
+      icon: 'pass',
+      btn: t('events.open'),
+    },
+  ];
+}
+
+export interface LiveDots {
+  pass: boolean;
+  /** Hall milestones to claim or the free spin (the Events button). */
+  events: boolean;
+  /** The 1ST TOP-UP button: hidden once claimed, glowing while the gift waits. */
+  first: 'ready' | 'idle' | 'hide';
+}
+
+export function liveDots(live: LiveSync, cfg: LiveConfig): LiveDots {
+  return {
+    pass: live.passClaimable > 0,
+    events: (cfg.hall && live.hallClaimable > 0) || (cfg.wheel && live.wheelFree),
+    first: live.firstTopUp === 2 ? 'hide' : live.firstTopUp === 1 ? 'ready' : 'idle',
+  };
+}
+
+/** The product id of a shop button (`data-buy`), if it is one. */
+export const isProduct = (s: string): s is ProductId => PRODUCTS.some((p) => p.id === s);

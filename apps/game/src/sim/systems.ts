@@ -816,6 +816,7 @@ export function startStorm(c: City): void {
   c.fx.banner(tr('sim.banner.blizzard'), tr('sim.banner.blizzardSub'), 'ice');
   c.fx.sfx('storm');
   c.invalidateHeat();
+  c.onOffer?.('storm_start');
 }
 
 function endStorm(c: City): void {
@@ -879,6 +880,7 @@ function updEconomy(c: City, dt: number): void {
       if (c.fuel === 0) {
         c.fx.toast(tr('sim.toast.fireOut'), 'bad');
         c.fx.banner(tr('sim.banner.fireOut'), tr('sim.banner.fireOutSub'), 'ice');
+        c.onOffer?.('fire_out');
       }
     }
   }

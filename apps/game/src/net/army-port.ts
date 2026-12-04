@@ -71,6 +71,7 @@ function owlTailwind(c: City, i: ArmyIntent, r: unknown): void {
 function refused(c: City, e: unknown): null {
   if (e instanceof ArmyError) {
     c.fx.toast(armyErrorText(e.code), 'bad');
+    if (e.code === 'not_enough_gems') c.onOffer?.('not_enough_gems');
     return null;
   }
   throw e;

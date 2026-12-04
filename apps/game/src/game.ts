@@ -21,6 +21,11 @@ import type { ChiefLevelUp, GameEvent, PvpEvent } from '@thawline/shared';
 import type { AllianceEvent, AlliancePort } from './net/alliance-port';
 import type { ArmyPort } from './net/army-port';
 import type { PvpPort } from './net/pvp-port';
+import type { Analytics } from './net/analytics';
+import { NoStore, type IapStore } from './net/iap';
+import { PushService, TUTORIAL_QUESTS } from './net/push';
+import type { ShopPort } from './net/shop-port';
+import { memoryStore } from './net/storage';
 import { EventDedup, isWorldEvent, type WorldPort } from './net/world-port';
 import { announceHealed, announceLevelUps, announceTrained } from './sim/army';
 import { spawnWolf, updateCity, updatePaused } from './sim/systems';
@@ -35,6 +40,12 @@ export interface GameOptions {
   version: string;
   /** Local snapshot or the game server. */
   source: CitySource;
+  /** The device's store (M7; none: buying is off). */
+  iap?: IapStore;
+  /** Client analytics (M7; none in local play). */
+  analytics?: Analytics | null;
+  /** Push notifications and their switches (M7). */
+  push?: PushService;
 }
 
 const SAVE_EVERY_SEC = 10;
@@ -106,6 +117,8 @@ export class Game {
   readonly worldPort: WorldPort;
   readonly alliance: AlliancePort;
   readonly pvp: PvpPort;
+  readonly shop: ShopPort;
+  readonly push: PushService;
   readonly mapView: MapView;
   started = false;
   private readonly dedup = new EventDedup();
@@ -138,6 +151,10 @@ export class Game {
     this.worldPort = opts.source.worldPort(city);
     this.alliance = opts.source.alliancePort(city);
     this.pvp = opts.source.pvpPort(city);
+    this.shop = opts.source.shopPort(city, opts.iap ?? new NoStore(), opts.analytics ?? null);
+    this.push = opts.push ?? new PushService({ post: null, transport: null, store: memoryStore() });
+    // the prototype's `trigOffer` moments: the server decides whether an offer shows
+    city.onOffer = (tr) => this.shop.trigger(tr);
     city.onWorldEvents = (e) => this.onServerEvents(e);
     city.onPvpEvent = (e) => this.onPvp(e);
 
@@ -156,6 +173,9 @@ export class Game {
       world: this.worldPort,
       alliance: this.alliance,
       pvp: this.pvp,
+      shop: this.shop,
+      push: this.push,
+      track: (name, props) => opts.analytics?.track(name, props),
       mapView: this.mapView,
       onMapToggle: (open) => {
         this.world.visible = !open;
@@ -237,6 +257,11 @@ export class Game {
   private begin(): void {
     this.started = true;
     this.world.started = true;
+    this.opts.analytics?.track('session_start', { quest: this.city.quest, returning: this.hadSave });
+    // tokens rotate: register again when allowed before; a returning player past the tutorial is asked
+    void this.push.resume().then(() => {
+      if (this.city.quest >= TUTORIAL_QUESTS) return this.push.afterTutorial();
+    });
     if (this.offline) this.hud.showWelcome(this.offline);
     else if (this.hadSave) this.hud.banner(t('city.banner.welcomeBack'), t('city.banner.welcomeBackSub'), '');
     else this.hud.banner(t('city.banner.intro'), t('city.banner.introSub'), '');
@@ -271,6 +296,7 @@ export class Game {
     } catch (err) {
       if (!this.loopErr++) {
         console.error(err);
+        this.opts.analytics?.track('error', { where: 'loop', msg: String(err).slice(0, 100) });
         try {
           this.hud.toast(t('city.toast.recovered'), 'bad');
         } catch {
@@ -346,6 +372,10 @@ export class Game {
       alliance: this.alliance,
       pvp: this.pvp,
       pvpQA: this.pvpQA(),
+      shop: this.shop,
+      push: this.push,
+      iap: this.opts.iap ?? null,
+      analytics: this.opts.analytics ?? null,
       actions,
       systems,
       fishing: fishingQA,

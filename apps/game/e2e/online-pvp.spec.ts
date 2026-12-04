@@ -7,6 +7,7 @@
  * protection that only attacking someone gives up, so no fresh player can be scouted or raided.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { GAME_DATA } from '@thawline/content';
 
 const API = process.env.E2E_API_URL;
 
@@ -22,6 +23,7 @@ interface Thaw {
   city: {
     serverAuth: boolean;
     gems: number;
+    quest: number;
     now(): number;
     ally: { tag: string | null } | null;
     army: { heroes: Record<string, { stars: number } | undefined> };
@@ -236,18 +238,20 @@ test('online PvP: the Peace Shield (120 gems) from my city card', async ({ page,
     const h = T.city.worldInfo.home;
     const list = T.map.objects.filter((o) => o.k === 'beast' && o.o?.lv === 1 && !o.o.occ);
     list.sort((a, c) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(c.x - h.x, c.y - h.y));
-    return list.slice(0, 3).map((o) => o.id);
+    return list.slice(0, 6).map((o) => o.id);
   });
   expect(beasts.length).toBeGreaterThan(0);
-  // another test's march may take the nearest camp first: try the next one
+  // another test's march may take (or clear) the nearest camp first: try the next one
   const attack = page.locator('#wmCard [data-wa="attack"]');
   for (const id of beasts) {
     await tapObj(page, id);
     if (
-      await attack.waitFor({ state: 'visible', timeout: 5000 }).then(
-        () => true,
-        () => false,
-      )
+      await expect(attack)
+        .toBeEnabled({ timeout: 5000 })
+        .then(
+          () => true,
+          () => false,
+        )
     )
       break;
     await page.locator('#wcX').click();
@@ -289,8 +293,20 @@ test('online PvP: the Peace Shield (120 gems) from my city card', async ({ page,
   await tapObj(page, 'home');
   await expect(page.locator('#wcStatus')).toContainText('Newbie protection');
   await expect(page.locator('#wmCard')).toContainText('ends your own Peace Shield');
+  // the Chief keeps chopping, so a quest reward ("Chop 8 logs": +10 gems) can land in the same
+  // window as the shield: read both together and count any quest gems claimed meanwhile
+  const [g0, q0] = await thaw(page, (t) => [t.city.gems, t.city.quest] as const);
   await page.locator('#wmCard [data-wa="shield"]').click();
-  await expect.poll(() => thaw(page, (t) => t.city.gems), { timeout: 30_000 }).toBe(gems - 120);
+  await expect
+    .poll(
+      async () => {
+        const [g, q] = await thaw(page, (t) => [t.city.gems, t.city.quest] as const);
+        const questGems = GAME_DATA.quests.slice(q0, q).reduce((s, x) => s + (x.reward.g ?? 0), 0);
+        return g - questGems;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(g0 - 120);
   expect(await thaw(page, (t) => t.city.pvp.shieldUntil > t.city.now())).toBe(true);
   await expect(page.locator('#wcStatus')).toContainText('Peace Shield', { timeout: 15_000 });
   await expect(page.locator('#toasts')).toContainText('Peace Shield up');

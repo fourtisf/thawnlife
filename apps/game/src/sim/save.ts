@@ -17,6 +17,7 @@ import {
   type ArmyData,
   type ColossusState,
   type HeroId,
+  type LiveData,
   type PvpSync,
   type WorldData,
 } from '@thawline/shared';
@@ -76,6 +77,8 @@ export interface CitySave {
   /** Peace Shield, NPC raid on its way and scouts (M6); rival memory, raids and the raid timer. */
   pvp?: PvpSync;
   lpvp?: LocalPvp;
+  /** Frost Pass, Hall of Chiefs, festival and wheel progress (M7, local play). */
+  llive?: LiveData;
   day: number;
   bliz: { t: number; level: number };
   furnaceHp: number;
@@ -171,6 +174,7 @@ export function snapshot(c: City): CitySave {
     colossus: { ...c.colossus },
     pvp: JSON.parse(JSON.stringify(c.pvp)) as PvpSync,
     lpvp: c.lpvp ? (JSON.parse(JSON.stringify(c.lpvp)) as LocalPvp) : undefined,
+    llive: c.llive ? (JSON.parse(JSON.stringify(c.llive)) as LiveData) : undefined,
     day: c.day,
     bliz: { t: c.bliz.state === 'calm' ? c.bliz.t : 60, level: c.bliz.level },
     furnaceHp: c.furnace.hp ?? 0,
@@ -355,6 +359,8 @@ function restoreWorld(c: City, o: CitySave): void {
   c.pvp = { ...noPvp(), ...(o.pvp ? (JSON.parse(JSON.stringify(o.pvp)) as PvpSync) : {}) };
   c.lpvp = o.lpvp ? { ...ensureLocalPvp(c), ...(JSON.parse(JSON.stringify(o.lpvp)) as LocalPvp) } : null;
   c.mailUnread = c.lw ? c.lw.mail.filter((m) => !m.read).length : 0;
+  // saves from before M7 start the Pass, the Hall and the festival from now (sim/live rolls it)
+  c.llive = o.llive ? (JSON.parse(JSON.stringify(o.llive)) as LiveData) : null;
 }
 
 /** Storage adapter; M2 swaps this for the server sync client. */

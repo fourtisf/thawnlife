@@ -1,0 +1,496 @@
+/**
+ * The shop's and live ops' way to the source of truth (M7), like `PvpPort` for PvP.
+ *
+ * - Local play cannot buy anything (purchases need the store and the server): the shop shows the
+ *   catalogue with its buy buttons off. The Frost Pass, the Hall of Chiefs (without the state
+ *   board), the Frost Festival and the Lucky Wheel run on the shared rules with the city's own
+ *   counters, as the prototype did; the wheel rolls on the city seed. No offers pop up.
+ * - Online every claim, buy and spin waits for the server (`session.request` with an
+ *   Idempotency-Key) and the client adopts its answer. Purchases go through the device's store
+ *   (`IapStore`) and `/iap/validate`; the store transaction is finished only after the server
+ *   granted it. Offer moments are reported to `/offers/trigger`; the server decides and paces.
+ *   The admin switches (`/live/config`) hide or close the events and offers.
+ */
+import {
+  PRODUCTS,
+  en,
+  productOf,
+  storeIdOf,
+  t,
+  type I18nKey,
+  type OfferTrigger,
+  type ProductId,
+} from '@thawline/content';
+import {
+  LiveError,
+  claimHall as claimHallRule,
+  claimPass as claimPassRule,
+  festBuy,
+  owns,
+  vipLevel,
+  wheelSpin,
+  type ActiveOffer,
+  type ClaimResultBody,
+  type FestivalBody,
+  type FirstTopUpResultBody,
+  type HallBody,
+  type IntentResponse,
+  type OfferResultBody,
+  type PassBody,
+  type PurchaseResultBody,
+  type ShopBody,
+  type WheelBody,
+  type WheelSpinResultBody,
+} from '@thawline/shared';
+import { SHOP } from '@thawline/content';
+import type { City } from '../sim/city';
+import {
+  grantLive,
+  localFestBody,
+  localHallBody,
+  localLive,
+  localLiveSync,
+  localPassBody,
+  localWheelBody,
+  localWheelRng,
+} from '../sim/live';
+import type { Analytics } from './analytics';
+import { ApiError, newIdempotencyKey } from './api';
+import { armyErrorText } from './army-port';
+import { storeProducts, type IapReceipt, type IapStore } from './iap';
+import type { ServerSession } from './session';
+
+/** The admin switches and the message of the day (`GET /live/config`). */
+export interface LiveConfig {
+  offers: boolean;
+  wheel: boolean;
+  festival: boolean;
+  hall: boolean;
+  motd: string | null;
+}
+
+export const ALL_OPEN: LiveConfig = { offers: true, wheel: true, festival: true, hall: true, motd: null };
+
+/** Why buying is off here: no store on this device (web), or local play. */
+export type BuyBlock = 'app' | 'offline' | null;
+
+export type LiveEvent = 'hall' | 'festival' | 'wheel';
+
+export interface ShopPort {
+  readonly online: boolean;
+  readonly buyBlock: BuyBlock;
+  /** Purchases use test receipts (`?iap=test`, a server with `IAP_TEST_MODE=1`). */
+  readonly testStore: boolean;
+  /** The store can restore purchases (native builds). */
+  readonly canRestore: boolean;
+  /** A purchase is in flight (one at a time). */
+  readonly busy: boolean;
+  readonly config: LiveConfig;
+  loadConfig(): Promise<LiveConfig>;
+  /** The store's localized price, when it answered (native builds). */
+  price(id: ProductId): string | null;
+  shop(): Promise<ShopBody | null>;
+  /** Buy through the store; resolves with the server's grant (null when cancelled or refused). */
+  buy(id: ProductId): Promise<PurchaseResultBody | null>;
+  restore(): Promise<void>;
+  claimFirstTopUp(): Promise<FirstTopUpResultBody | null>;
+  /** A moment that may show an offer (fire and forget). */
+  trigger(t: OfferTrigger): void;
+  /** The offer on screen: shown by the server, not over, not bought here, offers switched on. */
+  offer(): ActiveOffer | null;
+  pass(): Promise<PassBody | null>;
+  claimPass(track: 'free' | 'prem', i: number): Promise<ClaimResultBody<PassBody> | null>;
+  hall(): Promise<HallBody | null>;
+  claimHall(i: number): Promise<ClaimResultBody<HallBody> | null>;
+  festival(): Promise<FestivalBody | null>;
+  festivalBuy(id: string): Promise<ClaimResultBody<FestivalBody> | null>;
+  wheel(): Promise<WheelBody | null>;
+  spin(): Promise<WheelSpinResultBody | null>;
+  /** Called by the HUD's refresh (local play recomputes the badges about once a second). */
+  tick(): void;
+}
+
+/** The shop as the server would show it, for local play (nothing owned can be bought here). */
+export function localShopBody(c: City): ShopBody {
+  const s = {
+    starter: c.starter,
+    builder2: c.builder2,
+    passPrem: c.passPrem,
+    monthlyUntil: c.monthlyUntil,
+    firstTopUp: c.live.firstTopUp,
+  };
+  const lv = vipLevel(c.vipPts);
+  return {
+    products: PRODUCTS.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      sku: storeIdOf(p.id),
+      idr: p.idr,
+      reward: p.reward,
+      owned: owns(p, s),
+    })),
+    vip: { pts: c.vipPts, lv, next: SHOP.vipThresholds[lv + 1] ?? null },
+    firstTopUp: s.firstTopUp,
+    firstTopUpGift: SHOP.firstTopUp,
+    monthlyUntil: c.monthlyUntil,
+    offer: null,
+  };
+}
+
+const errText = (code: string): string => armyErrorText(code);
+
+// ------------------------------------------------------------------ local play
+
+export class LocalShopPort implements ShopPort {
+  readonly online = false;
+  readonly buyBlock = 'offline';
+  readonly testStore = false;
+  readonly canRestore = false;
+  readonly busy = false;
+  readonly config: LiveConfig = { ...ALL_OPEN };
+  private tickAt = -Infinity;
+
+  constructor(
+    private readonly c: City,
+    private readonly persist: () => void = () => undefined,
+  ) {
+    c.live = localLiveSync(c);
+  }
+
+  loadConfig(): Promise<LiveConfig> {
+    return Promise.resolve(this.config);
+  }
+  price(): string | null {
+    return null;
+  }
+  shop(): Promise<ShopBody | null> {
+    return Promise.resolve(localShopBody(this.c));
+  }
+  buy(): Promise<PurchaseResultBody | null> {
+    this.c.fx.toast(t('shop.needOnline'), 'bad');
+    return Promise.resolve(null);
+  }
+  restore(): Promise<void> {
+    return Promise.resolve();
+  }
+  claimFirstTopUp(): Promise<FirstTopUpResultBody | null> {
+    return Promise.resolve(null);
+  }
+  trigger(): void {}
+  offer(): ActiveOffer | null {
+    return null;
+  }
+
+  tick(): void {
+    const now = this.c.now();
+    if (now - this.tickAt < 1000) return;
+    this.tickAt = now;
+    this.c.live = localLiveSync(this.c);
+  }
+
+  /** Run a local claim; refusals become the usual toast. */
+  private run<R>(fn: () => R): Promise<R | null> {
+    try {
+      const r = fn();
+      this.c.live = localLiveSync(this.c);
+      this.persist();
+      return Promise.resolve(r);
+    } catch (e) {
+      if (e instanceof LiveError) {
+        this.c.fx.toast(errText(e.code), 'bad');
+        return Promise.resolve(null);
+      }
+      throw e;
+    }
+  }
+
+  pass(): Promise<PassBody | null> {
+    return Promise.resolve(localPassBody(this.c));
+  }
+
+  claimPass(track: 'free' | 'prem', i: number): Promise<ClaimResultBody<PassBody> | null> {
+    return this.run(() => {
+      const { L, cs } = localLive(this.c);
+      const reward = claimPassRule(L, cs, track, i);
+      grantLive(this.c, reward);
+      return { reward, view: localPassBody(this.c) };
+    });
+  }
+
+  hall(): Promise<HallBody | null> {
+    return Promise.resolve(localHallBody(this.c));
+  }
+
+  claimHall(i: number): Promise<ClaimResultBody<HallBody> | null> {
+    return this.run(() => {
+      const { L, cs, now } = localLive(this.c);
+      const reward = claimHallRule(L, now, cs, i);
+      grantLive(this.c, reward);
+      return { reward, view: localHallBody(this.c) };
+    });
+  }
+
+  festival(): Promise<FestivalBody | null> {
+    return Promise.resolve(localFestBody(this.c));
+  }
+
+  festivalBuy(id: string): Promise<ClaimResultBody<FestivalBody> | null> {
+    return this.run(() => {
+      const c = this.c;
+      const { L } = localLive(c);
+      const f = festBuy(L, c.tokens, c.army.skins, id);
+      c.tokens -= f.cost;
+      if (f.reward) grantLive(c, f.reward);
+      if (f.skin && !c.army.skins.includes(f.skin as never)) c.army.skins.push(f.skin as never);
+      return { reward: f.reward ?? {}, view: localFestBody(c) };
+    });
+  }
+
+  wheel(): Promise<WheelBody | null> {
+    return Promise.resolve(localWheelBody(this.c));
+  }
+
+  spin(): Promise<WheelSpinResultBody | null> {
+    return this.run(() => {
+      const c = this.c;
+      const { L } = localLive(c);
+      const rng = localWheelRng(c, L);
+      const s = wheelSpin(L, c.gems, rng);
+      c.gems -= s.cost;
+      grantLive(c, s.reward);
+      return { ...s, wheel: localWheelBody(c) };
+    });
+  }
+}
+
+// ------------------------------------------------------------------ online
+
+/** Refusals after which the store transaction is closed (it can never be granted). */
+const FINAL = new Set(['receipt_invalid', 'receipt_used', 'unknown_product']);
+/** The same moment is not reported again within this window (the server paces offers anyway). */
+const TRIGGER_GAP_MS = 20_000;
+/** The switches are read again at most this often. */
+const CONFIG_TTL_MS = 60_000;
+
+export class ServerShopPort implements ShopPort {
+  readonly online = true;
+  config: LiveConfig = { ...ALL_OPEN };
+  private configAt = -Infinity;
+  private loading: Promise<LiveConfig> | null = null;
+  private readonly sent = new Map<OfferTrigger, number>();
+  /** Offers bought on this device (`id:until`): the server keeps them on screen until they end. */
+  private readonly bought = new Set<string>();
+  private buying = false;
+
+  constructor(
+    private readonly s: ServerSession,
+    private readonly c: City,
+    private readonly iap: IapStore,
+    private readonly analytics: Analytics | null = null,
+  ) {
+    iap.onPending = (r) => void this.validate(r, true);
+    if (iap.kind !== 'none')
+      void iap.init(storeProducts(), s.api.playerId ?? '').catch((e: unknown) => console.warn(e));
+  }
+
+  get buyBlock(): 'app' | null {
+    return this.iap.kind === 'none' ? 'app' : null;
+  }
+  get testStore(): boolean {
+    return this.iap.kind === 'test';
+  }
+  get canRestore(): boolean {
+    return this.iap.kind === 'native';
+  }
+  get busy(): boolean {
+    return this.buying;
+  }
+
+  private track(...a: Parameters<Analytics['track']>): void {
+    this.analytics?.track(...a);
+  }
+
+  /** A plain read: errors become the usual toast (`quiet`: no toast). */
+  private async read<R>(path: string, quiet = false): Promise<R | null> {
+    try {
+      return await this.s.api.get<R>(path);
+    } catch (e) {
+      if (!quiet) this.c.fx.toast(errText(e instanceof ApiError ? e.code : 'network'), 'bad');
+      return null;
+    }
+  }
+
+  /** An intent through the session's queue (it shows refusals and resyncs). */
+  private async req<R>(path: string, body: unknown, key?: string, event?: LiveEvent): Promise<R | null> {
+    try {
+      return await this.s.request<R>(path, body, key);
+    } catch (e) {
+      if (event && e instanceof ApiError && e.code === 'event_closed') {
+        this.config = { ...this.config, [event]: false };
+        this.configAt = -Infinity;
+      }
+      return null;
+    }
+  }
+
+  /** The switches, read again after `CONFIG_TTL_MS` (or 10 s after a failed read). */
+  loadConfig(force = false): Promise<LiveConfig> {
+    const now = Date.now();
+    if (!force && now - this.configAt < CONFIG_TTL_MS) return Promise.resolve(this.config);
+    this.loading ??= this.read<LiveConfig>('/live/config', true).then((r) => {
+      this.loading = null;
+      if (!r) {
+        this.configAt = Date.now() - CONFIG_TTL_MS + 10_000;
+        return this.config;
+      }
+      this.config = {
+        offers: r.offers !== false,
+        wheel: r.wheel !== false,
+        festival: r.festival !== false,
+        hall: r.hall !== false,
+        motd: typeof r.motd === 'string' && r.motd ? r.motd : null,
+      };
+      this.configAt = Date.now();
+      return this.config;
+    });
+    return this.loading;
+  }
+
+  price(id: ProductId): string | null {
+    return this.iap.price(storeIdOf(id));
+  }
+
+  shop(): Promise<ShopBody | null> {
+    return this.read<ShopBody>('/shop');
+  }
+
+  async buy(id: ProductId): Promise<PurchaseResultBody | null> {
+    if (this.buying) return null;
+    this.buying = true;
+    try {
+      return await this.purchase(id);
+    } finally {
+      this.buying = false;
+    }
+  }
+
+  private async purchase(id: ProductId): Promise<PurchaseResultBody | null> {
+    const p = productOf(id);
+    if (!p) return null;
+    if (this.iap.kind === 'none') {
+      this.c.fx.toast(t('shop.needApp'), 'bad');
+      return null;
+    }
+    const sku = storeIdOf(id);
+    this.track('purchase_start', { product: id });
+    const r = await this.iap.purchase(sku).catch(() => 'failed' as const);
+    if (r === 'cancelled') {
+      this.track('purchase_cancel', { product: id });
+      return null;
+    }
+    if (r === 'pending') {
+      this.c.fx.toast(t('shop.pending'), '');
+      return null;
+    }
+    if (r === 'failed') {
+      this.track('purchase_fail', { product: id, code: 'store' });
+      this.c.fx.toast(t('shop.storeError'), 'bad');
+      return null;
+    }
+    const res = await this.validate(r, false);
+    const o = this.c.live.offer;
+    if (res && p.kind === 'offer' && o && `offer.${o.id}` === id) this.bought.add(`${o.id}:${o.until}`);
+    return res;
+  }
+
+  offer(): ActiveOffer | null {
+    const o = this.c.live.offer;
+    if (!o || !this.config.offers || o.until <= this.c.now() || this.bought.has(`${o.id}:${o.until}`))
+      return null;
+    return o;
+  }
+
+  /**
+   * Send a store purchase to the server; finish the store transaction once it is granted (or can
+   * never be). A purchase found later (`pending`) announces itself.
+   */
+  private async validate(r: IapReceipt, pending: boolean): Promise<PurchaseResultBody | null> {
+    let res: PurchaseResultBody;
+    try {
+      res = await this.s.request<PurchaseResultBody>('/iap/validate', {
+        platform: r.platform,
+        sku: r.sku,
+        receipt: r.receipt,
+      });
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : 'network';
+      if (FINAL.has(code)) await r.finish().catch(() => undefined);
+      this.track('purchase_fail', { sku: r.sku, code });
+      return null;
+    }
+    await r.finish().catch(() => undefined);
+    if (pending && !res.replay) {
+      const key = res.product.startsWith('offer.') ? `shop.${res.product}` : `shop.product.${res.product}`;
+      const name = key in en ? t(key as I18nKey) : res.product;
+      this.c.fx.toast(t('shop.vipGain', { name, n: res.vipPts }), 'ember');
+    }
+    return res;
+  }
+
+  async restore(): Promise<void> {
+    if (this.iap.kind !== 'native') return;
+    this.c.fx.toast(t('shop.restored'), '');
+    await this.iap.restore().catch(() => this.c.fx.toast(t('shop.storeError'), 'bad'));
+  }
+
+  claimFirstTopUp(): Promise<FirstTopUpResultBody | null> {
+    return this.req<FirstTopUpResultBody>('/firsttopup/claim', {}, newIdempotencyKey('firsttopup'));
+  }
+
+  trigger(tr: OfferTrigger): void {
+    const now = this.c.now();
+    const on = this.c.live.offer;
+    if (!this.config.offers || (on && on.until > now)) return;
+    if (now - (this.sent.get(tr) ?? -Infinity) < TRIGGER_GAP_MS) return;
+    this.sent.set(tr, now);
+    // outside the intent queue: nothing in the city changes, only the offer on screen
+    void this.s.api.post<IntentResponse<OfferResultBody>>('/offers/trigger', { trigger: tr }).then(
+      (res) => {
+        const o = res?.result?.offer;
+        if (!o) return;
+        this.c.live = { ...this.c.live, offer: { ...o } };
+        this.track('offer_shown', { id: o.id, trigger: tr });
+      },
+      () => undefined,
+    );
+  }
+
+  pass(): Promise<PassBody | null> {
+    return this.read<PassBody>('/pass');
+  }
+  claimPass(track: 'free' | 'prem', i: number): Promise<ClaimResultBody<PassBody> | null> {
+    return this.req('/pass/claim', { track, i }, newIdempotencyKey('pass'));
+  }
+  hall(): Promise<HallBody | null> {
+    return this.read<HallBody>('/hall');
+  }
+  claimHall(i: number): Promise<ClaimResultBody<HallBody> | null> {
+    return this.req('/hall/claim', { i }, newIdempotencyKey('hall'), 'hall');
+  }
+  festival(): Promise<FestivalBody | null> {
+    return this.read<FestivalBody>('/festival');
+  }
+  festivalBuy(id: string): Promise<ClaimResultBody<FestivalBody> | null> {
+    return this.req('/festival/buy', { id }, newIdempotencyKey('festival'), 'festival');
+  }
+  wheel(): Promise<WheelBody | null> {
+    return this.read<WheelBody>('/wheel');
+  }
+  spin(): Promise<WheelSpinResultBody | null> {
+    return this.req('/wheel/spin', {}, newIdempotencyKey('wheel'), 'wheel');
+  }
+
+  tick(): void {
+    void this.loadConfig();
+  }
+}

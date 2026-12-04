@@ -1,7 +1,10 @@
 import './styles/main.css';
 import { t } from '@thawline/content';
 import { Game } from './game';
+import { Analytics } from './net/analytics';
 import { ApiClient } from './net/api';
+import { NoStore, createIapStore } from './net/iap';
+import { PushService, createPushTransport } from './net/push';
 import { connectWithRetry } from './net/connect-screen';
 import { LocalSource, type CitySource } from './net/local';
 import { ServerSession } from './net/session';
@@ -31,7 +34,20 @@ async function boot(): Promise<void> {
       seedParam ? Number(seedParam) | 0 : undefined,
     );
   }
-  const game = await Game.create({ root, version: __APP_VERSION__, source });
+  // M7: the device's store (online only: purchases are checked and granted by the server; `?iap=test`
+  // uses test receipts against a server in test mode), analytics batches and push notifications
+  const s = session;
+  const iap = s ? await createIapStore({ test: params.get('iap') === 'test' }) : new NoStore();
+  const analytics = new Analytics(s ? (body) => s.api.post('/analytics/batch', body) : null);
+  const push = new PushService({
+    post: s ? (path, body) => s.api.post(path, body) : null,
+    transport: s ? await createPushTransport() : null,
+    store: browserStore,
+    track: (name, props) => analytics.track(name, props),
+    locale: () => navigator.language || 'en',
+  });
+  const game = await Game.create({ root, version: __APP_VERSION__, source, iap, analytics, push });
+  analytics.attach();
   if (session) {
     session.hooks = {
       events: (e) => game.onServerEvents(e),
@@ -42,7 +58,9 @@ async function boot(): Promise<void> {
         game.hud.toast(t(s === 'online' ? 'net.back' : 'net.offline'), s === 'online' ? 'good' : 'bad'),
     };
   }
-  (window as unknown as { THAW: unknown }).THAW = { ...game.debugHandle(), session };
+  // sign-out (no screen offers it yet): this device stops getting the account's pushes first
+  const signOut = s ? () => s.signOut(() => push.unregister()) : null;
+  (window as unknown as { THAW: unknown }).THAW = { ...game.debugHandle(), session, signOut };
 }
 
 void boot();

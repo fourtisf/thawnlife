@@ -65,6 +65,7 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
   c.starter = s.perks.starter;
   c.passPrem = s.perks.passPrem;
   c.monthly = s.perks.monthlyUntil !== null && s.perks.monthlyUntil > now;
+  c.monthlyUntil = s.perks.monthlyUntil;
   c.tokens = s.inventory.tokens;
   c.bait = s.inventory.bait;
 
@@ -196,6 +197,10 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
       incoming: pv.incoming.map((r) => ({ ...r, from: { ...r.from } })).sort((a, b) => a.ta - b.ta),
       scouts: { ...pv.scouts },
     };
+
+  // ---------------------------------------------------------------- shop and live ops (M7): the HUD
+  // badges as the server counts them
+  if (s.live) c.live = { ...s.live, offer: s.live.offer ? { ...s.live.offer } : null };
 
   // ---------------------------------------------------------------- survivors
   syncSurvivors(c, s, now, deep);

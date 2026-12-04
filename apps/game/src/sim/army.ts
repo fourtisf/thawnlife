@@ -161,6 +161,7 @@ export function speedUpQueue(c: City, slot: QueueSlot, kind: QueueSpeedKind): bo
     const k = gemCostFor(r);
     if (c.gems < k) {
       c.fx.toast(tr('sim.toast.noGems'), 'bad');
+      c.onOffer?.('not_enough_gems');
       return false;
     }
     c.gems -= k;

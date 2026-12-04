@@ -9,7 +9,10 @@ import { restore, snapshot, type CityRepository, type OfflineReport } from '../s
 import { ensureLocalWorld } from '../sim/world';
 import { LocalAlliancePort, type AlliancePort } from './alliance-port';
 import { LocalArmyPort, type ArmyPort } from './army-port';
+import type { Analytics } from './analytics';
+import type { IapStore } from './iap';
 import { LocalPvpPort, type PvpPort } from './pvp-port';
+import { LocalShopPort, type ShopPort } from './shop-port';
 import { LocalWorldPort, type WorldPort } from './world-port';
 import type { CityBoot } from './session';
 
@@ -30,6 +33,8 @@ export interface CitySource {
   alliancePort(city: City): AlliancePort;
   /** Where scouting, raids, the Peace Shield, rankings and the arena go (M6). */
   pvpPort(city: City): PvpPort;
+  /** Where the shop, purchases, offers and the live events go (M7). */
+  shopPort(city: City, iap: IapStore, analytics: Analytics | null): ShopPort;
 }
 
 export class LocalSource implements CitySource {
@@ -86,5 +91,10 @@ export class LocalSource implements CitySource {
 
   pvpPort(city: City): PvpPort {
     return new LocalPvpPort(city, () => this.save(city));
+  }
+
+  /** Nothing can be bought here; the live events run on the shared rules. */
+  shopPort(city: City): ShopPort {
+    return new LocalShopPort(city, () => this.save(city));
   }
 }

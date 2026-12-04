@@ -16,7 +16,12 @@ let notices: string[] = [];
 const iap = (): IapVerifier => {
   const base = iapFromConfig(loadConfig({ NODE_ENV: 'test', IAP_TEST_MODE: '1' }), () => h.clock.t);
   return {
-    verify: (p, sku, receipt) => base.verify(p, sku, receipt),
+    // `test:<tx>#<account>`: a proof the store tied to an account (appAccountToken, obfuscated id)
+    verify: async (p, sku, receipt) => {
+      const [r, account] = receipt.split('#');
+      const v = await base.verify(p, sku, r!);
+      return account ? { ...v, account } : v;
+    },
     finish: async (p) => {
       notices.push(`finish:${p.sku}:${p.consumable}`);
     },
@@ -128,6 +133,34 @@ describe('purchases', () => {
       }),
     ).toThrow(/IAP_TEST_MODE/);
     expect(googleAccountOf(g.playerId)).toMatch(/^[0-9a-f]{64}$/);
+    // a proof the store tied to another account: refused with its own code, so the client keeps
+    // the store transaction open for that account (finishing it would lose the purchase)
+    const other = await h.guest();
+    const apple = await g.post('/iap/validate', {
+      platform: 'apple',
+      sku: 'thawline.gems160',
+      receipt: `test:acct-${randomUUID()}#${other.playerId.toUpperCase()}`,
+    });
+    expect([apple.status, apple.body.error]).toEqual([409, 'receipt_other_account']);
+    const google = await g.post('/iap/validate', {
+      platform: 'google',
+      sku: 'thawline.gems160',
+      receipt: `test:acct-${randomUUID()}#${googleAccountOf(other.playerId)}`,
+    });
+    expect(google.body.error).toBe('receipt_other_account');
+    // tied to this account: granted (Apple sends the UUID in capitals)
+    const mine = await g.post('/iap/validate', {
+      platform: 'apple',
+      sku: 'thawline.gems160',
+      receipt: `test:acct-${randomUUID()}#${g.playerId.toUpperCase()}`,
+    });
+    expect(mine.status, JSON.stringify(mine.body)).toBe(200);
+    const mineG = await g.post('/iap/validate', {
+      platform: 'google',
+      sku: 'thawline.gems160',
+      receipt: `test:acct-${randomUUID()}#${googleAccountOf(g.playerId)}`,
+    });
+    expect(mineG.status, JSON.stringify(mineG.body)).toBe(200);
   });
 
   it('switches perks on; owned items bought again become gems', async () => {

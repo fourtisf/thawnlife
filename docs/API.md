@@ -465,7 +465,10 @@ of every city transaction, before the request changes anything.
 **Purchases.** The client buys through StoreKit 2 or Play Billing and sends the store's proof: on
 iOS the signed transaction (JWS), on Android the purchase token. The client should tie purchases
 to the account: StoreKit `appAccountToken` = the player id; Play `obfuscatedAccountId` = SHA-256
-hex of the player id. A proof tied to another account answers `receipt_used`. The server checks
+hex of the player id. A proof tied to another account answers `receipt_other_account`: the
+client leaves that store transaction open, so the account that bought it gets it when it signs in
+again (Google refunds it after three days if nobody does). A transaction already granted to another
+player answers `receipt_used`, and the client finishes it. The server checks
 the proof with the store before it grants anything:
 
 - Apple: the JWS `x5c` chain must end in Apple Root CA - G3 (pinned by SHA-256,
@@ -525,6 +528,7 @@ points keep counting. With offers off, `/offers/trigger` answers `{ offer: null 
 process reads the switches at most 30 s late.
 
 Shop errors: `unknown_product` (400), `receipt_invalid` (400), `receipt_pending`, `receipt_used`,
+`receipt_other_account`,
 `store_unavailable` (503), `already_owned`, `nothing_to_claim`, `already_claimed`,
 `pass_tier_locked`, `premium_required`, `milestone_locked`, `sold_out`, `not_enough_tokens`,
 `not_enough_gems`, `wheel_limit`, `event_closed` (409 unless noted).

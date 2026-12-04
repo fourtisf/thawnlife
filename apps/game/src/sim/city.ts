@@ -11,6 +11,7 @@ import {
   GAME_DATA,
   QUEST_BINDINGS,
   pacingFor,
+  type OfferTrigger,
   type Pacing,
   type PacingProfile,
 } from '@thawline/content';
@@ -48,6 +49,8 @@ import {
   type ColossusState,
   type TechLevels,
   type GameEvent,
+  type LiveData,
+  type LiveSync,
   type WorldData,
   type HeatField,
   type HeroId,
@@ -245,6 +248,24 @@ export class City {
   lpvp: LocalPvp | null = null;
   /** A raid set off for this city, was called off, or scouts came (online pushes; local NPC raids). */
   onPvpEvent?: (e: PvpEvent) => void;
+
+  // shop and live ops (M7)
+  /** HUD badges: first top-up, the offer on screen, Pass and Hall claims, the free spin (online: the server's). */
+  live: LiveSync = {
+    firstTopUp: 0,
+    offer: null,
+    passXp: 0,
+    passClaimable: 0,
+    hallPoints: 0,
+    hallClaimable: 0,
+    wheelFree: false,
+  };
+  /** Monthly Card end (ms), null when none. */
+  monthlyUntil: number | null = null;
+  /** Local play only: Frost Pass, Hall of Chiefs, festival and wheel progress (saved). */
+  llive: LiveData | null = null;
+  /** A moment that may show an offer (prototype `trigOffer` call sites); online it is reported. */
+  onOffer?: (t: OfferTrigger) => void;
 
   // city map
   trees: Tree[];

@@ -232,6 +232,7 @@ function goExpedition(h: ScreenHost): void {
   h.army.battle().then(
     (r) => {
       ui.busy = false;
+      if (!r.win) h.shop.trigger('expedition_loss');
       runBattle(h, r, team.length ? team : r.team, stage);
     },
     () => {

@@ -75,6 +75,7 @@ export function startUpgrade(c: City, b: Building): boolean {
   }
   if (busyBuilders(c) >= maxBuilders(c)) {
     c.fx.toast(tr('sim.toast.buildersBusy'), 'bad');
+    c.onOffer?.('builders_busy');
     return false;
   }
   pay(c, k);
@@ -139,6 +140,7 @@ export function speedUp(c: City, bd: BuildTimer | ResearchQueue, kind: SpeedKind
     const k = gemCostFor(r);
     if (c.gems < k) {
       c.fx.toast(tr('sim.toast.noGems'), 'bad');
+      c.onOffer?.('not_enough_gems');
       return false;
     }
     c.gems -= k;

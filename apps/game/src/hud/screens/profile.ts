@@ -1,8 +1,9 @@
 /**
- * Chief profile (prototype openProfile): CHIEF (name, level, XP, power breakdown), GEAR, PETS,
- * SKINS, the frontier STORY and the CODEX (artifacts and fish). Achievements arrive later.
+ * Chief profile (prototype openProfile): CHIEF (name, level, XP, power breakdown, and the
+ * notification settings), GEAR, PETS, SKINS, the frontier STORY and the CODEX (artifacts and fish).
+ * Achievements arrive later.
  */
-import { ARMY, GAME_DATA, t } from '@thawline/content';
+import { ARMY, GAME_DATA, PUSH_CATEGORIES, t, type PushCategory } from '@thawline/content';
 import {
   GEAR_SLOTS,
   PET_IDS,
@@ -70,7 +71,20 @@ function meTab(h: ScreenHost): string {
             `<div class="pb"><span>${esc(t(PART_KEY[p.key]))}</span><div class="tbar"><i style="width:${p.pct}%"></i></div><b>${fmtN(p.v)}</b></div>`,
         )
         .join('')}</div>
-      <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost sm" id="pfRank">${esc(t('rank.btn'))}</button></div>`;
+      <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost sm" id="pfRank">${esc(t('rank.btn'))}</button></div>
+      ${settingsHtml(h)}`;
+}
+
+/** Notification switches (M7): a device setting, sent to the server with the push token. */
+function settingsHtml(h: ScreenHost): string {
+  const p = h.push.prefs();
+  const row = (key: PushCategory | 'quiet', on: boolean) => {
+    const name = t(`settings.push.${key}`);
+    const state = t(on ? 'settings.on' : 'settings.off');
+    return `<div class="li"><div class="grow"><h4>${esc(name)}</h4></div><button class="btn ${on ? 'ice' : 'ghost'} sm" data-push="${key}" aria-pressed="${on}" aria-label="${esc(t('settings.toggle', { name, state }))}">${esc(state)}</button></div>`;
+  };
+  const note = !h.push.available ? t('settings.push.web') : h.push.blocked ? t('settings.push.denied') : null;
+  return `<div class="sec">${esc(t('settings.title'))} · ${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}`;
 }
 
 function gearTab(h: ScreenHost): string {
@@ -132,7 +146,7 @@ function skinsTab(h: ScreenHost): string {
       : own
         ? `<button class="btn ice sm" data-wear="${id}">${esc(t('army.skins.wear'))}</button>`
         : ARMY.skins.giftOnly.includes(id)
-          ? `<button class="btn ember sm" data-fb="1" disabled>${esc(t('army.skins.firstTopUp'))}</button>`
+          ? `<button class="btn ember sm" data-fb="1">${esc(t('army.skins.firstTopUp'))}</button>`
           : `<button class="btn ember sm" data-buysk="${id}">${icI('gem')} ${skinPrice(id)}</button>`;
     return `<div class="skc ${on ? 'on' : ''}"><canvas data-skin="${id}" width="160" height="160"></canvas><b>${esc(k.name)}</b><small>${esc(k.bonus)}</small>${btn}</div>`;
   }).join('');
@@ -167,6 +181,16 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
   if (cur === 'story') wireStoryTab(h);
   const rk = h.modal.$('pfRank');
   if (rk) rk.onclick = () => h.openRank();
+  for (const b of h.modal.all('[data-push]'))
+    b.onclick = () => {
+      const key = b.dataset.push as PushCategory | 'quiet';
+      const p = h.push.prefs();
+      const on = key === 'quiet' ? p.quiet : !p.off.includes(key);
+      void h.push.set(key, !on);
+      h.sfx('ui');
+      reopen();
+    };
+  for (const b of h.modal.all('[data-fb]')) b.onclick = () => h.openFirstBuy();
   const sv = h.modal.$('pfSave');
   if (sv)
     sv.onclick = () => {

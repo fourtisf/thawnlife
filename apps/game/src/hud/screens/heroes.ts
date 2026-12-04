@@ -85,6 +85,7 @@ function doRecruit(h: ScreenHost, n: 1 | 10): void {
   const c = h.city;
   if (!canRecruit(c.gems, n)) {
     h.toast(t('army.toast.noGemsRecruit'), 'bad');
+    h.shop.trigger('not_enough_gems');
     h.sfx('ui');
     return;
   }

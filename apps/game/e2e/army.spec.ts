@@ -134,8 +134,14 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   await expect(sheet(page).locator('.petc')).toHaveCount(3);
   await sheet(page).locator('[data-pt="skins"]').click();
   await expect(sheet(page).locator('.skc')).toHaveCount(4);
-  await expect(sheet(page).locator('[data-fb]')).toBeDisabled();
+  // the gift-only outfit points to the First Top-Up Gift (M7)
   await expect(sheet(page).locator('[data-fb]')).toHaveText('1ST TOP-UP GIFT');
+  await sheet(page).locator('[data-fb]').click();
+  await expect(sheet(page).locator('#fbScreen')).toBeVisible();
+  await page.locator('#mClose').click();
+  await expect(page.locator('#modal')).toBeHidden();
+  await page.locator('.chief .av').click();
+  await sheet(page).locator('[data-pt="skins"]').click();
   await page.evaluate(() => {
     (window as unknown as { THAW: Thaw }).THAW.city.gems = 5000;
   });

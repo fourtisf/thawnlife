@@ -2757,8 +2757,14 @@ canvas.ici {
   cursor: pointer;
 }
 .av .dot {
+  position: absolute;
   top: -2px;
   right: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5a6e;
+  box-shadow: 0 0 0 2px #0b1a28;
 }
 .ldock {
   position: absolute;
@@ -5777,4 +5783,29 @@ input[type='range']::-moz-range-thumb {
     transform: none;
     opacity: 1;
   }
+}
+
+/* Daily screen and Achievements (M9). */
+#dailyScreen .si-title {
+  font:
+    900 21px/1.2 Cinzel,
+    Georgia,
+    serif;
+  margin: 4px 0 2px;
+  letter-spacing: 0.02em;
+}
+.li.ach .ach-rw {
+  margin: 8px 0 0;
+  gap: 6px;
+}
+.li.ach .ach-rw .it {
+  padding: 3px 8px;
+  font-size: 11.5px;
+}
+.li.ach .ach-rw canvas {
+  width: 16px;
+  height: 16px;
+}
+.li.ach .achm {
+  flex: none;
 }

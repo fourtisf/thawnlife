@@ -17,6 +17,7 @@ import type { SpriteDef } from '../../render/ctx';
 import type { Replay } from '@thawline/shared';
 import type { AnalyticsEventName } from '@thawline/content';
 import type { ProfileTab } from './profile';
+import type { DailyTab } from './daily';
 
 export interface ScreenHost {
   readonly city: City;
@@ -76,6 +77,8 @@ export interface ScreenHost {
   /** The offer on screen (its timer chip). */
   openOffer(): void;
   openPass(): void;
+  /** The DAILY screen: tasks, weekly chests, the 7-day sign-in (M9). */
+  openDaily(tab?: DailyTab): void;
   openHall(): void;
   openFest(): void;
   openWheel(): void;

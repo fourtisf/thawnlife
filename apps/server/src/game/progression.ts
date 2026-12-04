@@ -3,90 +3,73 @@
  * Day boundaries use UTC (the prototype used the device's local date, which the client controls).
  */
 import { GAME_DATA } from '@thawline/content';
-import { ownedHeroes } from '@thawline/shared';
-import { GameError, badRequest } from '../errors';
+import {
+  canSignin as canSigninRule,
+  claimAchievement as claimAchievementRule,
+  claimChest,
+  claimSignin as claimSigninRule,
+  claimTask as claimTaskRule,
+  dayOf,
+  nextDayAt,
+  newDaily,
+  ownedHeroes,
+  taskProgress as taskProgressRule,
+  weekOf,
+  type DailyState,
+} from '@thawline/shared';
+import { badRequest } from '../errors';
 import { vipLv } from './model';
 import { grant, type Reward } from './rewards';
 import { counters } from './counters';
 import type { CityAgg } from './types';
 
-export const dayKey = (now: number): string => new Date(now).toISOString().slice(0, 10);
+// The rules live in `@thawline/shared` (local play runs the same ones). Refusals there are
+// `LiveError`s (409); unknown ids are checked here first so they stay 400 `unknown_*`.
+
+export const dayKey = dayOf;
 /** Same week numbering as the prototype (weeks start on Monday 00:00 UTC). */
-export const weekKey = (now: number): string => String(Math.floor((now / 86400000 + 3) / 7));
-export const nextUtcMidnight = (now: number): number => (Math.floor(now / 86400000) + 1) * 86400000;
+export const weekKey = (now: number): string => String(weekOf(now));
+export const nextUtcMidnight = nextDayAt;
 
 /** Counters behind daily tasks (prototype `CNT`). */
 export { counters };
-
-export interface DailyState {
-  day: string;
-  base: Record<string, number>;
-  done: Record<string, 1>;
-  points: number;
-  chests: number[];
-  week: string;
-  weekPoints: number;
-  weekChests: number[];
-}
+export type { DailyState };
 
 /** A fresh day keeps the week's progress unless the week rolled over too. */
 export function newDay(a: CityAgg, now: number, prev: DailyState | null): DailyState {
-  const wk = weekKey(now);
-  const sameWeek = !!prev && prev.week === wk;
-  return {
-    day: dayKey(now),
-    // counted from the day's first request (the city's live data snapshots it), as the prototype
-    // counted from the day's first load
-    base: { ...counters(a), ...(a.live.day === dayKey(now) ? a.live.base : {}) },
-    done: {},
-    points: 0,
-    chests: GAME_DATA.dailyChests.map(() => 0),
-    week: wk,
-    weekPoints: sameWeek ? prev.weekPoints : 0,
-    weekChests: sameWeek ? prev.weekChests : GAME_DATA.weeklyChests.map(() => 0),
-  };
+  // counted from the day's first request (the city's live data snapshots it), as the prototype
+  // counted from the day's first load
+  return newDaily(now, { ...counters(a), ...(a.live.day === dayKey(now) ? a.live.base : {}) }, prev);
 }
 
 export const taskProgress = (a: CityAgg, d: DailyState, id: string): number =>
-  Math.max(0, ((counters(a) as Record<string, number>)[id] ?? 0) - (d.base[id] ?? 0));
+  taskProgressRule(counters(a), d, id);
 
 export function claimTask(a: CityAgg, d: DailyState, id: string): number {
-  const t = GAME_DATA.dailyTasks.find((x) => x.id === id);
-  if (!t) throw badRequest('unknown_task');
-  if (d.done[id]) throw new GameError('already_claimed');
-  if (taskProgress(a, d, id) < t.g) throw new GameError('task_incomplete');
-  d.done[id] = 1;
-  d.points += t.p;
-  d.weekPoints += t.p;
-  return t.p;
+  if (!GAME_DATA.dailyTasks.some((x) => x.id === id)) throw badRequest('unknown_task');
+  return claimTaskRule(counters(a), d, id);
 }
 
 export function claimActivityChest(a: CityAgg, d: DailyState, kind: 'day' | 'week', i: number): Reward {
   const list = kind === 'day' ? GAME_DATA.dailyChests : GAME_DATA.weeklyChests;
-  const got = kind === 'day' ? d.chests : d.weekChests;
-  const c = list[i];
-  if (!c) throw badRequest('unknown_chest');
-  if (got[i]) throw new GameError('already_claimed');
-  if ((kind === 'day' ? d.points : d.weekPoints) < c.points) throw new GameError('not_enough_points');
-  got[i] = 1;
-  grant(a, c.reward as Reward, `tasks.${kind}Chest`, String(i));
-  return c.reward as Reward;
+  if (!list[i]) throw badRequest('unknown_chest');
+  const reward = claimChest(d, kind, i) as Reward;
+  grant(a, reward, `tasks.${kind}Chest`, String(i));
+  return reward;
 }
 
 // ------------------------------------------------------------------ sign-in
 
 export const canSignin = (a: CityAgg, now: number): boolean =>
-  a.meta.signinDay < GAME_DATA.economy.dailySignIn.length && a.meta.signinLast !== dayKey(now);
+  canSigninRule({ day: a.meta.signinDay, last: a.meta.signinLast }, now);
 
 export function claimSignin(a: CityAgg, now: number): { day: number; reward: Reward } {
-  if (!canSignin(a, now)) throw new GameError(a.meta.signinDay >= 7 ? 'signin_complete' : 'signin_tomorrow');
-  const day = a.meta.signinDay;
-  const reward = { ...(GAME_DATA.economy.dailySignIn[day] as Reward) };
-  if (vipLv(a) >= 6) reward.g = (reward.g ?? 0) + 50;
-  grant(a, reward, 'signin', String(day + 1));
-  a.meta.signinDay = day + 1;
-  a.meta.signinLast = dayKey(now);
-  return { day: day + 1, reward };
+  const s = { day: a.meta.signinDay, last: a.meta.signinLast };
+  const r = claimSigninRule(s, now, vipLv(a));
+  grant(a, r.reward as Reward, 'signin', String(r.day));
+  a.meta.signinDay = s.day;
+  a.meta.signinLast = s.last;
+  return { day: r.day, reward: r.reward as Reward };
 }
 
 // ------------------------------------------------------------------ achievements
@@ -131,10 +114,8 @@ export function achievementValue(a: CityAgg, id: string): number {
 export function claimAchievement(a: CityAgg, id: string, tier: number): Reward {
   const def = GAME_DATA.achievements.find((x) => x.id === id);
   if (!def) throw badRequest('unknown_achievement');
-  const need = def.tiers[tier];
-  const reward = GAME_DATA.achievementRewards[tier] as Reward | undefined;
-  if (need === undefined || !reward) throw badRequest('unknown_tier');
-  if (achievementValue(a, id) < need) throw new GameError('achievement_incomplete');
+  if (def.tiers[tier] === undefined || !GAME_DATA.achievementRewards[tier]) throw badRequest('unknown_tier');
+  const reward = claimAchievementRule(id, tier, achievementValue(a, id)) as Reward;
   grant(a, reward, 'achievement', `${id}:${tier}`);
   return reward;
 }

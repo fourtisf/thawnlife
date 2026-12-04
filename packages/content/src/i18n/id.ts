@@ -4,6 +4,7 @@ import { idAccount } from './id.account';
 import { idApp } from './id.app';
 import { idArmy } from './id.army';
 import { idCity } from './id.city';
+import { idDaily } from './id.daily';
 import { idData } from './id.data';
 import { idHud } from './id.hud';
 import { idNet } from './id.net';
@@ -29,6 +30,7 @@ export const id: { [K in I18nKey]: string } = {
   ...idAlliance,
   ...idPvp,
   ...idShop,
+  ...idDaily,
   ...idApp,
   ...idAccount,
   ...idData,

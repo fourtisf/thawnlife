@@ -106,7 +106,7 @@ export function payloadOf(c: City, now = c.now()): SyncPayload {
     world: worldOf(c),
     mail: { unread: c.mailUnread },
     alliance: allianceOf(c),
-    signin: { day: 0, last: '' },
+    signin: { ...c.signin },
     pvp: structuredClone(c.pvp),
     live: {
       firstTopUp: 0,

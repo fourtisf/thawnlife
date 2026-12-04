@@ -51,6 +51,8 @@ import {
   type TechLevels,
   type GameEvent,
   type LiveData,
+  type DailyState,
+  type SigninState,
   type LiveSync,
   type WorldData,
   type HeatField,
@@ -108,6 +110,13 @@ export type ResearchLevels = Record<keyof typeof GAME_DATA.research, number>;
 const plotCostOf = (def: { base: { w: number; c: number } }) => ({ w: def.base.w, c: def.base.c });
 
 export const PLOT_BY_ID = new Map(CITY_PLOTS.map((p) => [p.id, p]));
+
+/** Daily tasks and achievements in local play (the server keeps its own rows). */
+export interface LocalProgress {
+  daily: DailyState | null;
+  /** Tiers claimed per achievement id. */
+  ach: Record<string, number>;
+}
 
 export class City {
   readonly layout: CityLayout;
@@ -265,6 +274,10 @@ export class City {
   monthlyUntil: number | null = null;
   /** Local play only: Frost Pass, Hall of Chiefs, festival and wheel progress (saved). */
   llive: LiveData | null = null;
+  /** The 7-day sign-in: days claimed and the UTC day of the last claim (the server's, or local). */
+  signin: SigninState = { day: 0, last: '' };
+  /** Local play only: today's daily tasks and the achievement tiers claimed (saved). */
+  lprog: LocalProgress | null = null;
   /** A moment that may show an offer (prototype `trigOffer` call sites); online it is reported. */
   onOffer?: (t: OfferTrigger) => void;
 

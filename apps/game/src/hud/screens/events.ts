@@ -5,7 +5,14 @@
  * `showColResult`).
  */
 import { t } from '@thawline/content';
-import { hallTheme, passSeasonEnd, passSeasonOf, type ColossusFinish } from '@thawline/shared';
+import {
+  SIGNIN_DAYS,
+  canSignin,
+  hallTheme,
+  passSeasonEnd,
+  passSeasonOf,
+  type ColossusFinish,
+} from '@thawline/shared';
 import type { ColossusEnd } from '../../sim/colossus';
 import { colossusResult, eventRows } from '../alliance-model';
 import { esc } from '../format';
@@ -36,9 +43,25 @@ function liveRows(h: ScreenHost): { top: Row[]; pass: Row[] } {
   return { top: rows.filter((r) => r.id !== 'pass'), pass: rows.filter((r) => r.id === 'pass') };
 }
 
+/** The 7-day sign-in (prototype's "Daily Sign-in" row); hidden once all seven are claimed. */
+function signinRow(h: ScreenHost): Row[] {
+  const s = h.city.signin;
+  if (s.day >= SIGNIN_DAYS()) return [];
+  const ready = canSignin(s, h.city.now());
+  return [
+    {
+      id: 'signin',
+      title: t('events.signin.title'),
+      desc: ready ? t('events.signin.ready') : t('events.signin.progress', { n: s.day, max: SIGNIN_DAYS() }),
+      icon: { kind: 'ic', v: 'gem' },
+      btn: ready ? t('daily.claim') : null,
+    },
+  ];
+}
+
 function allRows(h: ScreenHost): Row[] {
   const live = liveRows(h);
-  return [...live.top, ...eventRows(h.city), ...live.pass];
+  return [...live.top, ...eventRows(h.city), ...live.pass, ...signinRow(h)];
 }
 
 export function openEvents(h: ScreenHost): void {
@@ -82,6 +105,7 @@ export function openEvents(h: ScreenHost): void {
         else if (id === 'fest') h.openFest();
         else if (id === 'wheel') h.openWheel();
         else if (id === 'pass') h.openPass();
+        else if (id === 'signin') h.openDaily('sign');
         const a = h.city.col.actor;
         if (id !== 'col' || !a) return;
         h.modal.close();

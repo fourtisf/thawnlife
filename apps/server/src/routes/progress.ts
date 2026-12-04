@@ -4,6 +4,7 @@ import { GAME_DATA } from '@thawline/content';
 import { z } from 'zod';
 import type { AppContext } from '../context';
 import type { Tx } from '../db';
+import { dailyBody } from '@thawline/shared';
 import {
   achievementValue,
   canSignin,
@@ -11,10 +12,10 @@ import {
   claimActivityChest,
   claimSignin,
   claimTask,
+  counters,
   dayKey,
   newDay,
   nextUtcMidnight,
-  taskProgress,
   type DailyState,
 } from '../game/progression';
 import type { CityAgg } from '../game/types';
@@ -74,21 +75,7 @@ async function saveDaily(tx: Tx, playerId: string, d: DailyState): Promise<void>
   });
 }
 
-const dailyView = (a: CityAgg, d: DailyState, now: number) => ({
-  day: d.day,
-  resetsAt: nextUtcMidnight(now),
-  points: d.points,
-  weekPoints: d.weekPoints,
-  chests: d.chests,
-  weekChests: d.weekChests,
-  tasks: GAME_DATA.dailyTasks.map((t) => ({
-    id: t.id,
-    goal: t.g,
-    points: t.p,
-    progress: Math.min(t.g, taskProgress(a, d, t.id)),
-    done: !!d.done[t.id],
-  })),
-});
+const dailyView = (a: CityAgg, d: DailyState, now: number) => dailyBody(counters(a), d, now);
 
 export async function progressRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   app.addHook('preHandler', app.authenticate);

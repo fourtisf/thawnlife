@@ -68,6 +68,7 @@ import { openHeroes } from './screens/heroes';
 import type { ScreenHost } from './screens/host';
 import { openEvents, showColossusResult } from './screens/events';
 import { openFest, openHall, openWheel } from './screens/live';
+import { openDaily, type DailyTab } from './screens/daily';
 import { openPass } from './screens/pass';
 import { openFirstBuy, openOffer, openShop, openVip } from './screens/shop';
 import { liveDots, passTierOf } from './shop-model';
@@ -428,6 +429,9 @@ export class Hud implements ScreenHost {
   openPass(): void {
     if (this.started) openPass(this);
   }
+  openDaily(tab?: DailyTab): void {
+    if (this.started) openDaily(this, tab);
+  }
   openHall(): void {
     if (this.started) openHall(this);
   }
@@ -743,11 +747,13 @@ export class Hud implements ScreenHost {
       this.text('ultLbl', (c.hero && dataText.heroUlt(c.hero)) || t('hud.skill.hero'));
     }
 
-    // notification dots (M7: the pass, live events and the First Top-Up Gift from `city.live`);
-    // the daily gift arrives in a later milestone
+    // notification dots (M7: the pass, live events and the First Top-Up Gift from `city.live`;
+    // M9: the sign-in, tasks and chests on DAILY, achievement tiers on the Chief's portrait)
     this.shop.tick();
     const dots = liveDots(c.live, this.shop.config);
-    this.$('giftDot')?.classList.add('hide');
+    const prog = this.shop.progressDots();
+    this.$('giftDot')?.classList.toggle('hide', prog.daily <= 0);
+    this.$('profDot')?.classList.toggle('hide', prog.ach <= 0);
     this.$('passDot')?.classList.toggle('hide', !dots.pass);
     this.$('evDot')?.classList.toggle('hide', !col && !dots.events);
     this.toggle('btnFirst', 'hide', dots.first === 'hide');
@@ -847,7 +853,7 @@ export class Hud implements ScreenHost {
     on('skUlt', () => this.skill('ult'));
     on('btnShop', () => this.openShop());
     on('gemPlus', () => this.openShop());
-    on('btnGift', () => this.feature('city.feature.daily'));
+    on('btnGift', () => this.openDaily());
     on('btnHeroes', () => this.openHeroes());
     on('btnEvents', () => this.openEvents());
     on('btnPass', () => this.openPass());

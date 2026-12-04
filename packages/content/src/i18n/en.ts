@@ -3,6 +3,7 @@ import { enAccount } from './en.account';
 import { enApp } from './en.app';
 import { enArmy } from './en.army';
 import { enCity } from './en.city';
+import { enDaily } from './en.daily';
 import { enData } from './en.data';
 import { enHud } from './en.hud';
 import { enNet } from './en.net';
@@ -25,6 +26,7 @@ export const en = {
   ...enAlliance,
   ...enPvp,
   ...enShop,
+  ...enDaily,
   ...enApp,
   ...enAccount,
   ...enData,

@@ -176,6 +176,7 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
   c.worldInfo = worldInfoOf(s.world);
   c.st2 = { ...(s.stats.st2 ?? {}) };
   c.mailUnread = s.mail.unread;
+  if (s.signin) c.signin = { day: s.signin.day, last: s.signin.last };
 
   // ---------------------------------------------------------------- alliance and Frost Colossus (M5)
   c.allianceCoins = s.inventory.allianceCoins ?? 0;

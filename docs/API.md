@@ -619,8 +619,10 @@ Codes by area:
 - **Laws:** `law_cooldown`, `law_blocked`, `law_in_force`, `unknown_law`.
 - **Survivors:** `unknown_job`, `survivor_not_found`.
 - **Quests:** `quest_not_current`, `quest_incomplete`, `quest_not_skippable`, `no_more_quests`.
-- **Tasks and achievements:** `unknown_task`, `task_incomplete`, `unknown_tier`,
-  `unknown_achievement`, `achievement_incomplete`, `already_claimed`, `nothing_to_claim`.
+- **Tasks and achievements:** `unknown_task`, `task_incomplete`, `not_enough_points`,
+  `unknown_tier`, `unknown_achievement`, `achievement_incomplete`, `already_claimed`,
+  `nothing_to_claim`.
+- **Sign-in:** `signin_tomorrow`, `signin_complete`.
 - **Mail:** `mail_not_found`, `mail_expired`.
 - **City state:** `unknown_chest`, `cooldown`, `no_fuel`, `city_not_found`.
 - **Heroes and army (409):** `hero_not_owned`, `hero_max_level`, `hero_max_stars`,

@@ -20,6 +20,7 @@ import {
   type I18nKey,
   type OfferTrigger,
   type ProductId,
+  type Reward,
 } from '@thawline/content';
 import {
   LiveError,
@@ -41,10 +42,28 @@ import {
   type ShopBody,
   type WheelBody,
   type WheelSpinResultBody,
+  achievementsClaimable,
+  canSignin,
+  dailyClaimable,
+  dayOf,
+  type AchievementRow,
+  type DailyBody,
+  type SigninBody,
 } from '@thawline/shared';
 import { SHOP } from '@thawline/content';
 import type { City } from '../sim/city';
 import {
+  achievementRows,
+  localAchievements,
+  localClaimAchievement,
+  localClaimChest,
+  localClaimSignin,
+  localClaimTask,
+  localDailyBody,
+  localSigninBody,
+} from '../sim/progress';
+import {
+  countersOf,
   grantLive,
   localFestBody,
   localHallBody,
@@ -106,8 +125,39 @@ export interface ShopPort {
   festivalBuy(id: string): Promise<ClaimResultBody<FestivalBody> | null>;
   wheel(): Promise<WheelBody | null>;
   spin(): Promise<WheelSpinResultBody | null>;
+  /** Daily tasks with today's and this week's activity chests (M9, the DAILY button). */
+  daily(): Promise<DailyBody | null>;
+  claimTask(id: string): Promise<TaskClaim | null>;
+  claimChest(kind: 'day' | 'week', i: number): Promise<ChestClaim | null>;
+  /** The 7-day sign-in. */
+  signin(): Promise<SigninBody | null>;
+  claimSignin(): Promise<SigninClaim | null>;
+  /** Every achievement with its value and the tiers claimed (null online until the first read). */
+  achievementsNow(): AchievementRow[] | null;
+  achievements(): Promise<AchievementRow[] | null>;
+  claimAchievement(id: string): Promise<AchievementClaim | null>;
+  /** Badges: sign-in, tasks and chests ready (DAILY); achievement tiers ready (the profile). */
+  progressDots(): { daily: number; ach: number };
   /** Called by the HUD's refresh (local play recomputes the badges about once a second). */
   tick(): void;
+}
+
+export interface TaskClaim {
+  points: number;
+  daily: DailyBody;
+}
+export interface ChestClaim {
+  reward: Reward;
+  daily: DailyBody;
+}
+export interface SigninClaim {
+  day: number;
+  reward: Reward;
+}
+export interface AchievementClaim {
+  id: string;
+  tier: number;
+  reward: Reward;
 }
 
 /** The shop as the server would show it, for local play (nothing owned can be bought here). */
@@ -181,11 +231,21 @@ export class LocalShopPort implements ShopPort {
     return null;
   }
 
+  private dots = { daily: 0, ach: 0 };
+
   tick(): void {
     const now = this.c.now();
     if (now - this.tickAt < 1000) return;
     this.tickAt = now;
     this.c.live = localLiveSync(this.c);
+    this.dots = {
+      daily: dailyClaimable(localDailyBody(this.c)) + (canSignin(this.c.signin, now) ? 1 : 0),
+      ach: achievementsClaimable(localAchievements(this.c)),
+    };
+  }
+
+  progressDots(): { daily: number; ach: number } {
+    return this.dots;
   }
 
   /** Run a local claim; refusals become the usual toast. */
@@ -260,6 +320,39 @@ export class LocalShopPort implements ShopPort {
       grantLive(c, s.reward);
       return { ...s, wheel: localWheelBody(c) };
     });
+  }
+
+  /** A claim that also refreshes the badges right away. */
+  private runNow<R>(fn: () => R): Promise<R | null> {
+    const r = this.run(fn);
+    this.tickAt = -Infinity;
+    this.tick();
+    return r;
+  }
+
+  daily(): Promise<DailyBody | null> {
+    return Promise.resolve(localDailyBody(this.c));
+  }
+  claimTask(id: string): Promise<TaskClaim | null> {
+    return this.runNow(() => localClaimTask(this.c, id));
+  }
+  claimChest(kind: 'day' | 'week', i: number): Promise<ChestClaim | null> {
+    return this.runNow(() => localClaimChest(this.c, kind, i));
+  }
+  signin(): Promise<SigninBody | null> {
+    return Promise.resolve(localSigninBody(this.c));
+  }
+  claimSignin(): Promise<SigninClaim | null> {
+    return this.runNow(() => localClaimSignin(this.c));
+  }
+  achievementsNow(): AchievementRow[] | null {
+    return localAchievements(this.c);
+  }
+  achievements(): Promise<AchievementRow[] | null> {
+    return Promise.resolve(localAchievements(this.c));
+  }
+  claimAchievement(id: string): Promise<AchievementClaim | null> {
+    return this.runNow(() => localClaimAchievement(this.c, id));
   }
 }
 
@@ -490,7 +583,86 @@ export class ServerShopPort implements ShopPort {
     return this.req('/wheel/spin', {}, newIdempotencyKey('wheel'), 'wheel');
   }
 
+  // ---------------------------------------------------------------- daily tasks, sign-in, achievements
+
+  /** The last task view and the counters when it was read (the DAILY dot counts on from there). */
+  private dailyView: { v: DailyBody; cs: Record<string, number> } | null = null;
+  /** Achievement tiers claimed, from the last read (values come from the city as it syncs). */
+  private achTiers: Record<string, number> | null = null;
+  private progAt = -Infinity;
+
+  private keepDaily(v: DailyBody | null | undefined): void {
+    if (v) this.dailyView = { v, cs: { ...countersOf(this.c) } };
+  }
+
+  async daily(): Promise<DailyBody | null> {
+    const v = await this.read<DailyBody>('/tasks');
+    this.keepDaily(v);
+    return v;
+  }
+  async claimTask(id: string): Promise<TaskClaim | null> {
+    const r = await this.req<TaskClaim>('/tasks/claim', { id }, newIdempotencyKey('task'));
+    this.keepDaily(r?.daily);
+    return r;
+  }
+  async claimChest(kind: 'day' | 'week', i: number): Promise<ChestClaim | null> {
+    const r = await this.req<ChestClaim>('/tasks/chest', { kind, i }, newIdempotencyKey('chest'));
+    this.keepDaily(r?.daily);
+    return r;
+  }
+  signin(): Promise<SigninBody | null> {
+    return this.read<SigninBody>('/signin');
+  }
+  claimSignin(): Promise<SigninClaim | null> {
+    return this.req<SigninClaim>('/signin/claim', {}, newIdempotencyKey('signin'));
+  }
+  achievementsNow(): AchievementRow[] | null {
+    return this.achTiers ? achievementRows(this.c, this.achTiers) : null;
+  }
+  async achievements(): Promise<AchievementRow[] | null> {
+    const rows = await this.read<AchievementRow[]>('/achievements');
+    if (rows) this.achTiers = Object.fromEntries(rows.map((r) => [r.id, r.tier]));
+    return rows;
+  }
+  async claimAchievement(id: string): Promise<AchievementClaim | null> {
+    const r = await this.req<AchievementClaim>('/achievements/claim', { id }, newIdempotencyKey('ach'));
+    if (r && this.achTiers) this.achTiers[r.id] = r.tier;
+    return r;
+  }
+
+  progressDots(): { daily: number; ach: number } {
+    const c = this.c;
+    const now = c.now();
+    let daily = canSignin(c.signin, now) ? 1 : 0;
+    const d = this.dailyView;
+    if (d && d.v.day === dayOf(now)) {
+      // progress since the read, from the synced counters (the server counts the same ones)
+      const cs = countersOf(c) as unknown as Record<string, number>;
+      daily += dailyClaimable({
+        ...d.v,
+        tasks: d.v.tasks.map((t) => ({
+          ...t,
+          progress: t.progress + Math.max(0, (cs[t.id] ?? 0) - (d.cs[t.id] ?? 0)),
+        })),
+      });
+    }
+    const rows = this.achievementsNow();
+    return { daily, ach: rows ? achievementsClaimable(rows) : 0 };
+  }
+
   tick(): void {
     void this.loadConfig();
+    // the task view and the achievement tiers: once at the start, then again when the UTC day
+    // turns (at most once a minute; screens read them fresh when they open)
+    const now = this.c.now();
+    const stale = !this.dailyView || this.dailyView.v.day !== dayOf(now) || !this.achTiers;
+    if (stale && Date.now() - this.progAt > 60_000) {
+      this.progAt = Date.now();
+      void this.read<DailyBody>('/tasks', true).then((v) => this.keepDaily(v));
+      if (!this.achTiers)
+        void this.read<AchievementRow[]>('/achievements', true).then((rows) => {
+          if (rows) this.achTiers = Object.fromEntries(rows.map((r) => [r.id, r.tier]));
+        });
+    }
   }
 }

@@ -36,11 +36,13 @@ import { powerParts } from '../army-model';
 import { esc, fmtDec, fmtN, fmtT, ic, icI, itemsHtml } from '../format';
 import { powerBreakdown } from '../model';
 import { accountRow, openAccount } from './account';
+import { achievementViews } from '../daily-model';
+import { lootHtml } from '../world-model';
 import type { ScreenHost } from './host';
 import { codexTab, storyTab, wireStoryTab } from './story';
 
-export type ProfileTab = 'me' | 'gear' | 'pets' | 'skins' | 'story' | 'codex';
-const TABS: readonly ProfileTab[] = ['me', 'gear', 'pets', 'skins', 'story', 'codex'];
+export type ProfileTab = 'me' | 'gear' | 'pets' | 'skins' | 'story' | 'codex' | 'ach';
+const TABS: readonly ProfileTab[] = ['me', 'gear', 'pets', 'skins', 'story', 'codex', 'ach'];
 const TAB_KEY = {
   me: 'army.profile.tabChief',
   gear: 'army.profile.tabGear',
@@ -48,6 +50,7 @@ const TAB_KEY = {
   skins: 'army.profile.tabSkins',
   story: 'profile.tab.story',
   codex: 'profile.tab.codex',
+  ach: 'profile.tab.ach',
 } as const;
 const PART_KEY = {
   buildings: 'army.power.buildings',
@@ -183,6 +186,54 @@ function skinsTab(h: ScreenHost): string {
   return `<p class="sub">${esc(t('army.skins.sub'))}</p><div class="skin-grid">${cards}</div>`;
 }
 
+/** Achievements (prototype `openProfile('ach')`): three tiers each, the next tier's reward. */
+function achTab(h: ScreenHost): string {
+  const rows = h.shop.achievementsNow();
+  if (!rows) return `<div class="note">${esc(t('live.loading'))}</div>`;
+  const list = achievementViews(rows)
+    .map((a) => {
+      const stars = Array.from(
+        { length: a.tiers },
+        (_, i) => `<i class="${i < a.stars ? 'on' : ''}">★</i>`,
+      ).join('');
+      const right = a.done
+        ? `<span class="pill2 good">${esc(t('ach.done'))}</span>`
+        : `<button class="btn ${a.ready ? 'ember' : 'ghost'} sm" data-ach="${esc(a.id)}" ${a.ready ? '' : 'disabled'}>${esc(t('ach.claim'))}</button>`;
+      const reward = a.reward ? `<div class="items ach-rw">${lootHtml(a.reward)}</div>` : '';
+      return `<div class="li ach"><div class="achm ${a.done ? 'done' : ''}">${stars}</div><div class="grow"><h4>${esc(a.name)}</h4><p>${esc(a.line)}</p><div class="tbar" style="margin:6px 0 0"><i style="width:${a.pct}%"></i></div>${reward}</div>${right}</div>`;
+    })
+    .join('');
+  return `<div class="list" id="achList">${list}</div>`;
+}
+
+function wireAchTab(h: ScreenHost): void {
+  const reopen = () => {
+    if (h.modal.$('achList') || h.modal.root.querySelector('[data-pt="ach"].on'))
+      h.modal.reopen(() => openProfile(h, 'ach'));
+  };
+  // online: the claimed tiers come from the server (the values from the synced city)
+  if (!h.shop.achievementsNow())
+    void h.shop.achievements().then((rows) => {
+      if (rows) reopen();
+    });
+  let busy = false;
+  for (const b of h.modal.all('[data-ach]'))
+    b.onclick = () => {
+      if (busy) return;
+      busy = true;
+      b.setAttribute('disabled', '');
+      void h.shop.claimAchievement(b.dataset.ach!).then((r) => {
+        busy = false;
+        if (r) {
+          h.fly.reward(r.reward, b);
+          h.sfx('coin');
+          h.save();
+        }
+        reopen();
+      });
+    };
+}
+
 export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
   const c = h.city;
   ui.tab = tab ?? ui.tab;
@@ -198,9 +249,16 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
             ? storyTab(h)
             : cur === 'codex'
               ? codexTab(h)
-              : skinsTab(h);
+              : cur === 'ach'
+                ? achTab(h)
+                : skinsTab(h);
+  const achReady = h.shop.progressDots().ach;
   const tabLabel = (k: ProfileTab): string =>
-    k === 'story' && c.world.story.pending.length ? t('profile.tab.storyNew') : t(TAB_KEY[k]);
+    k === 'story' && c.world.story.pending.length
+      ? t('profile.tab.storyNew')
+      : k === 'ach' && achReady > 0
+        ? t('profile.tab.achReady', { n: achReady })
+        : t(TAB_KEY[k]);
   const tabs = TABS.map(
     (k) => `<button class="tab ${cur === k ? 'on' : ''}" data-pt="${k}">${esc(tabLabel(k))}</button>`,
   ).join('');
@@ -209,6 +267,7 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
   const reopen = () => h.modal.reopen(() => openProfile(h, cur));
   for (const b of h.modal.all('[data-pt]')) b.onclick = () => openProfile(h, b.dataset.pt as ProfileTab);
   if (cur === 'story') wireStoryTab(h);
+  if (cur === 'ach') wireAchTab(h);
   const rk = h.modal.$('pfRank');
   if (rk) rk.onclick = () => h.openRank();
   const ac = h.modal.$('pfAccount');

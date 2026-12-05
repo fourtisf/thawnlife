@@ -6,13 +6,17 @@ import {
   afkView,
   battleScript,
   battleView,
+  beastSquad,
   heroCards,
   heroDetail,
   heroDotOn,
+  heroSquad,
   oddsText,
   pickCards,
   pickHero,
   powerParts,
+  rivalSquad,
+  squadSize,
   stageBeasts,
   strongestTeam,
   swapSlot,
@@ -140,6 +144,34 @@ describe('army view-models', () => {
     expect(stageBeasts(1)).toEqual(['wolf', 'wolf', 'wolf']);
     expect(stageBeasts(4)).toEqual(['wolf', 'wolf', 'wraith']);
     expect(stageBeasts(5)).toEqual(['titan', 'wraith', 'wolf']);
+  });
+
+  it('on the battle stage every hero leads a squad of their troops; beasts bring a pack', () => {
+    const { c } = setup();
+    // starter troops: 60 Shieldwall, 40 Lancers, 40 Crossbows, all Recruits
+    expect(heroSquad(c.army, 'bram')).toEqual({
+      lead: { kind: 'hero', id: 'bram' },
+      troop: 'shield',
+      tier: 0,
+      size: 5,
+    });
+    expect(heroSquad(c.army, 'sera')).toMatchObject({ troop: 'lance', tier: 0, size: 4 });
+    expect(heroSquad(c.army, 'kaia')).toMatchObject({ troop: 'bow' });
+    // the best tier owned sets the armour; the count sets the squad (3 to 7)
+    c.army.troops.bow = [0, 0, 5, 0];
+    expect(heroSquad(c.army, 'oren')).toMatchObject({ troop: 'bow', tier: 2, size: 3 });
+    c.army.troops.shield = [400, 0, 0, 2];
+    expect(heroSquad(c.army, 'dax')).toMatchObject({ tier: 3, size: 7 });
+    expect([0, 20, 60, 110, 5000].map(squadSize)).toEqual([3, 3, 5, 7, 7]);
+    expect(beastSquad('wolf', 1)).toEqual({
+      lead: { kind: 'beast', beast: 'wolf' },
+      troop: 'wolf',
+      tier: 0,
+      size: 3,
+    });
+    expect(beastSquad('wraith', 9)).toMatchObject({ troop: 'wisp', size: 5 });
+    expect(beastSquad('titan', 40)).toMatchObject({ troop: 'golem', size: 6 });
+    expect(rivalSquad('nika', 25)).toMatchObject({ troop: 'lance', tier: 2, size: 5 });
   });
 
   it('the battle animation replays the same from a seed and ends with the loser down', () => {

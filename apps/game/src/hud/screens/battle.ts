@@ -18,14 +18,18 @@ import {
   afkView,
   battleScript,
   battleView,
+  beastSquad,
+  heroSquad,
   pickCards,
+  rivalSquad,
   stageBeasts,
   strongestTeam,
   teamSlots,
   togglePick,
   type BeastKind,
+  type SquadSpec,
 } from '../army-model';
-import { BattleStage, type Fighter, type Side } from '../battle-stage';
+import { BattleStage, type Side } from '../battle-stage';
 import { esc, fmtN, fmtT, itemsHtml } from '../format';
 import { arenaView } from '../pvp-model';
 import type { ScreenHost } from './host';
@@ -280,8 +284,8 @@ export function runArena(h: ScreenHost, r: ArenaBattleResultBody): void {
     vs: t('army.battle.vs', { a: fmtN(r.teamPow), b: fmtN(r.opp.pow) }),
     left,
     right,
-    allies: ids.map((id): Fighter => ({ kind: 'hero', id })),
-    enemies: foe.map((x): Fighter => ({ kind: 'hero', id: x.id })),
+    allies: ids.map((id) => heroSquad(A, id)),
+    enemies: foe.map((x) => rivalSquad(x.id, x.lvl)),
     pow: { ally: r.teamPow, enemy: r.opp.pow },
     anim: r.anim,
     win: r.win,
@@ -335,9 +339,9 @@ interface FightView {
   vs: string;
   left: string[];
   right: string[];
-  /** Who stands on the battle stage, and each side's power (for the damage numbers). */
-  allies: Fighter[];
-  enemies: Fighter[];
+  /** The squads on the battle stage (a leader and their troops), and each side's power (for the damage numbers). */
+  allies: SquadSpec[];
+  enemies: SquadSpec[];
   pow: { ally: number; enemy: number };
   anim: number;
   win: boolean;
@@ -345,7 +349,7 @@ interface FightView {
 }
 
 /** One hit every this many ms while the battle stage plays it out (the cards alone go faster). */
-const STAGE_TICK_MS = 340;
+const STAGE_TICK_MS = 460;
 
 /**
  * The battle sheet (prototype `runBattle`), replayed from a seed: the battle stage plays each hit
@@ -362,6 +366,7 @@ function fight(h: ScreenHost, f: FightView): void {
     ? new BattleStage(cv, f.allies, f.enemies, {
         victory: t('army.battle.victory'),
         defeat: t('army.battle.defeat'),
+        fight: t('army.battle.fightCall'),
       })
     : null;
   const step = stage ? STAGE_TICK_MS : BATTLE_TICK_MS;
@@ -383,9 +388,11 @@ function fight(h: ScreenHost, f: FightView): void {
   };
   let tick = 0;
   let over = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
   const end = () => {
     if (over) return;
     over = true;
+    clearTimeout(start);
     clearInterval(timer);
     script.hp[loser].forEach((_, i) => card(loser, i, 0, false));
     stage?.finish(f.win);
@@ -397,7 +404,7 @@ function fight(h: ScreenHost, f: FightView): void {
       stage ? 900 : 0,
     );
   };
-  const timer = setInterval(() => {
+  const blow = () => {
     if (!h.modal.$('bRes')) {
       clearInterval(timer);
       stage?.stop();
@@ -422,11 +429,16 @@ function fight(h: ScreenHost, f: FightView): void {
     if (tick < script.hits.length || over) return;
     clearInterval(timer);
     setTimeout(end, stage ? step : 0); // let the last blow land
-  }, step);
+  };
+  // the armies march in first
+  const start = setTimeout(() => {
+    if (!over) timer = setInterval(blow, step);
+  }, stage?.introMs ?? 0);
   const skip = h.modal.$('bSkip');
   if (skip)
     skip.onclick = () => {
       if (over) return;
+      clearTimeout(start);
       clearInterval(timer);
       stage?.skipTo(script.hp);
       for (const side of ['ally', 'enemy'] as const)
@@ -456,8 +468,8 @@ export function runBattle(h: ScreenHost, r: ExpeditionResult, ids: HeroId[], sta
     vs: t('army.battle.vs', { a: fmtN(r.teamPow), b: fmtN(r.enemyPow) }),
     left,
     right,
-    allies: ids.map((id): Fighter => ({ kind: 'hero', id })),
-    enemies: beasts.map((b): Fighter => ({ kind: 'beast', beast: b })),
+    allies: ids.map((id) => heroSquad(A, id)),
+    enemies: beasts.map((b) => beastSquad(b, stage)),
     pow: { ally: r.teamPow, enemy: r.enemyPow },
     anim: r.anim,
     win: r.win,

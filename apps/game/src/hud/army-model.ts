@@ -27,6 +27,7 @@ import {
   tiersUnlocked,
   trainCost,
   trainSeconds,
+  typeCount,
   winChance,
   type ArmyData,
   type HeroId,
@@ -253,6 +254,66 @@ export type BeastKind = 'wolf' | 'wraith' | 'titan';
 /** The beasts on the enemy side of an expedition battle (prototype `goExp` units). */
 export const stageBeasts = (stage: number): BeastKind[] =>
   isBossStage(stage) ? ['titan', 'wraith', 'wolf'] : ['wolf', 'wolf', stage > 3 ? 'wraith' : 'wolf'];
+
+// ------------------------------------------------------------------ the battle stage's armies
+
+/** Who leads a squad on the battle stage. */
+export type Fighter = { kind: 'hero'; id: string } | { kind: 'beast'; beast: string };
+/** The troops behind a leader: the three troop types, or a beast's pack. */
+export type TroopKind = TroopType | 'wolf' | 'wisp' | 'golem';
+/** One squad on the battle stage: a leader, the troops behind them, their tier and head count. */
+export interface SquadSpec {
+  lead: Fighter;
+  troop: TroopKind;
+  /** Troop tier 0 (Recruit) … 3 (Champion): their armour. */
+  tier: number;
+  /** Soldiers drawn behind the leader. */
+  size: number;
+}
+
+/** The troops each hero leads into battle (purely how the battle looks). */
+export const HERO_TROOP: Readonly<Partial<Record<HeroId, TroopType>>> = {
+  bram: 'shield',
+  dax: 'shield',
+  lyra: 'shield',
+  sera: 'lance',
+  nika: 'lance',
+  kaia: 'bow',
+  oren: 'bow',
+};
+const heroTroop = (id: HeroId): TroopType => HERO_TROOP[id] ?? 'shield';
+
+/** Soldiers drawn behind a leader: more troops at home, a bigger squad (3–7). */
+export const squadSize = (troops: number): number =>
+  Math.max(3, Math.min(7, Math.round(Math.sqrt(Math.max(0, troops)) / 1.5)));
+
+/** A player's hero with the troops of their type: the best tier owned, sized by the count. */
+export function heroSquad(A: ArmyData, id: HeroId): SquadSpec {
+  const k = heroTroop(id);
+  let tier = 0;
+  A.troops[k].forEach((n, i) => {
+    if (n > 0) tier = i;
+  });
+  return { lead: { kind: 'hero', id }, troop: k, tier, size: squadSize(typeCount(A.troops, k)) };
+}
+
+const PACK: Readonly<Record<BeastKind, TroopKind>> = { wolf: 'wolf', wraith: 'wisp', titan: 'golem' };
+
+/** A beast with its pack, bigger on later stages (3–6). */
+export const beastSquad = (b: BeastKind, stage: number): SquadSpec => ({
+  lead: { kind: 'beast', beast: b },
+  troop: PACK[b],
+  tier: 0,
+  size: Math.min(6, 3 + Math.floor((Math.max(1, stage) - 1) / 4)),
+});
+
+/** An arena rival's hero with troops of their type, armoured by the hero's level. */
+export const rivalSquad = (id: HeroId, lvl: number): SquadSpec => ({
+  lead: { kind: 'hero', id },
+  troop: heroTroop(id),
+  tier: Math.max(0, Math.min(3, Math.floor(lvl / 10))),
+  size: 5,
+});
 
 export interface BattleHit {
   side: 'ally' | 'enemy';

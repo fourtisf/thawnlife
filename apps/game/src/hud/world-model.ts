@@ -929,6 +929,98 @@ export function storyRows(D: Pick<WorldData, 'story'>, furnaceLvl: number): Stor
   });
 }
 
+// ------------------------------------------------------------------ guidance, search, places
+
+/** A chief who never chose a name: `Chief 4821`, the same number every time. */
+export function unnamedChief(id: string): string {
+  let h = 7;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return t('world.city.unnamed', { n: 1000 + (h % 9000) });
+}
+
+/** Map units per coordinate step shown to the player (`X 123 · Y 45`). */
+export const COORD_STEP = 10;
+export const coordText = (x: number, y: number): string =>
+  t('world.coord', { x: Math.round(x / COORD_STEP), y: Math.round(y / COORD_STEP) });
+
+const dist2 = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
+  (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+
+/** How a beast camp compares with the troops at home. */
+export const beastThreat = (o: WorldObj, myPower: number): Threat =>
+  threat(myPower, armyPower(beastArmy((o.t ?? 'wolf') as BeastKind, o.lv)));
+
+/**
+ * Good first targets near home, starred on the map: the closest beast camp the troops at home would
+ * beat (easy or even) and the closest resource with something left. Ids, at most two.
+ */
+export function suggestTargets(
+  objs: readonly MapObj[],
+  home: { x: number; y: number },
+  myPower: number,
+  now: number,
+): string[] {
+  let beast: MapObj | null = null;
+  let node: MapObj | null = null;
+  for (const o of objs) {
+    if (o.k !== 'beast' && o.k !== 'node') continue;
+    if (!objUp(o.o, now) || o.o.occ) continue;
+    if (o.k === 'beast') {
+      if (myPower <= 0 || beastThreat(o.o, myPower) === 'risky') continue;
+      if (!beast || dist2(o, home) < dist2(beast, home)) beast = o;
+    } else {
+      if (nodeLeft(o.o, now) <= 0) continue;
+      if (!node || dist2(o, home) < dist2(node, home)) node = o;
+    }
+  }
+  return [beast, node].flatMap((o) => (o ? [o.id] : []));
+}
+
+/** What the map search looks for: a monster camp or a kind of resource. */
+export type FindKind = 'beast' | NodeKind;
+export const FIND_KINDS: readonly FindKind[] = ['beast', 'wood', 'coal', 'meat', 'alloy'];
+
+/**
+ * The search: the nearest camp or resource of that kind at that level that is there now; when none
+ * has that level, the nearest of the closest level. Null when the loaded map has none.
+ */
+export function findTarget(
+  objs: readonly MapObj[],
+  from: { x: number; y: number },
+  kind: FindKind,
+  lv: number,
+  now: number,
+): MapObj | null {
+  let best: MapObj | null = null;
+  let key = Infinity;
+  for (const o of objs) {
+    if (o.k !== 'beast' && o.k !== 'node') continue;
+    if (kind === 'beast' ? o.k !== 'beast' : o.k !== 'node' || (o.o.t ?? 'wood') !== kind) continue;
+    if (!objUp(o.o, now) || (o.k === 'node' && nodeLeft(o.o, now) <= 0)) continue;
+    // the level first, then the distance
+    const k = Math.abs(o.o.lv - lv) * 1e12 + dist2(o, from);
+    if (k < key) {
+      key = k;
+      best = o;
+    }
+  }
+  return best;
+}
+
+/** A saved place on the map (bookmarks live on this device). */
+export interface Bookmark {
+  name: string;
+  x: number;
+  y: number;
+}
+export const BOOKMARK_CAP = 20;
+
+/** Add a place (the same spot again moves it to the top), newest first, at most 20. */
+export function addBookmark(list: readonly Bookmark[], b: Bookmark): Bookmark[] {
+  const rest = list.filter((m) => Math.hypot(m.x - b.x, m.y - b.y) > 30);
+  return [b, ...rest].slice(0, BOOKMARK_CAP);
+}
+
 /** Site label under the map marker (prototype `drawSite` label). */
 export function siteLabel(
   D: Pick<WorldData, 'story'>,
@@ -940,7 +1032,7 @@ export function siteLabel(
     st === 'heat'
       ? t('world.site.heat', { lvl: GAME_DATA.story[s.ch]?.furnaceLvl ?? 0 })
       : st === 'locked'
-        ? t('world.site.lockedShort')
+        ? t('world.site.after', { n: s.ch })
         : st === 'done'
           ? t('world.site.done')
           : t('world.site.chapter', { n: s.ch + 1 });

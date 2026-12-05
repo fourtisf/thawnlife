@@ -35,6 +35,7 @@ import { fmtN } from '../../hud/format';
 import {
   CITY_COL,
   THREAT_RING,
+  THREAT_TEXT,
   chapterTitle,
   marchColor,
   marchGlyph,
@@ -109,7 +110,29 @@ export interface MapFrame {
   home: { x: number; y: number; name: string; power: number; shield?: boolean };
   /** Raids on their way to my city (M6): a red line from where they set off. */
   raids?: readonly { x: number; y: number; t0: number; ta: number }[];
+  /** Starred targets ("start here"): object ids. */
+  goals?: readonly string[];
+  /** My alliance tag: my city's territory is drawn in its colour. */
+  myTag?: string | null;
 }
+
+/** Territory colours for alliance tags without one of their own (online cities). */
+const TAG_COLS = ['#ff9a5a', '#7fe0a0', '#c79bff', '#ffd36b', '#ff7aa8', '#6fd6ff', '#b7e36b', '#ffb4e0'];
+const MY_TERRITORY = '#8fe3ff';
+const TERRITORY_R = 240;
+
+const tagCol = (tag: string): string => {
+  let h = 0;
+  for (let i = 0; i < tag.length; i++) h = (h * 33 + tag.charCodeAt(i)) >>> 0;
+  return TAG_COLS[h % TAG_COLS.length]!;
+};
+
+/** A stable 0..1 number for an integer pair (storm cells). */
+const cellRand = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const STORM_CELL = 2400;
 
 interface Baked {
   tex: Texture;
@@ -286,9 +309,9 @@ export class MapView {
     return this.bake(`b|${txt}|${col}`, badgeBounds(txt), LABEL_RES, (g) => paintBadge(g, txt, col));
   }
 
-  private label(txt: string, col: string, sub?: string): Baked {
-    return this.bake(`l|${txt}|${col}|${sub ?? ''}`, labelBounds(txt, sub), LABEL_RES, (g) =>
-      paintLabel(g, txt, col, sub),
+  private label(txt: string, col: string, sub?: string, subCol?: string): Baked {
+    return this.bake(`l|${txt}|${col}|${sub ?? ''}|${subCol ?? ''}`, labelBounds(txt, sub), LABEL_RES, (g) =>
+      paintLabel(g, txt, col, sub, subCol),
     );
   }
 
@@ -395,6 +418,7 @@ export class MapView {
     // march lines and the selection ring
     const g = this.lines;
     g.begin(base);
+    this.territory(g, f, vis);
     for (const m of f.marches) {
       g.strokeStyle = marchLine(m.k);
       g.lineWidth = 3 * fs;
@@ -444,10 +468,14 @@ export class MapView {
     const working = new Map<string, MarchWire>();
     for (const m of f.marches) if (m.st === 'work') working.set(m.tid, m);
     const list = [...f.objs].sort((p, q) => p.y - q.y);
+    const goals = new Set(f.goals ?? []);
     for (const o of list) {
       if (!vis(o.x, o.y, 140)) continue;
       this.drawObj(o, f, fs, working);
+      if (goals.has(o.id)) this.goal(o.x, o.y, tm, fs);
     }
+    this.caravans(list, tm, vis);
+    this.storms(tm, vis);
     for (const m of f.marches) {
       const p = marchPos(m as never, f.now);
       const x = lerp(m.hx, m.x, p);
@@ -469,8 +497,8 @@ export class MapView {
     // snow (screen space) and vignette
     const sn = this.snow;
     sn.begin();
-    if (this.flakes.length < 70)
-      for (let i = 0; i < 70; i++)
+    if (this.flakes.length < 110)
+      for (let i = 0; i < 110; i++)
         this.flakes.push({
           x: Math.random() * vw,
           y: Math.random() * vh,
@@ -491,6 +519,174 @@ export class MapView {
     sn.end();
     this.vignette.width = vw;
     this.vignette.height = vh;
+  }
+
+  /**
+   * Alliance territory: a soft area around every city of a tag (one path per tag, so overlaps do
+   * not darken), mine in ice blue.
+   */
+  private territory(g: Pen, f: MapFrame, vis: (x: number, y: number, m: number) => boolean): void {
+    const byTag = new Map<string, { col: string; pts: { x: number; y: number }[] }>();
+    const add = (tag: string, col: string, x: number, y: number) => {
+      if (!vis(x, y, TERRITORY_R + 60)) return;
+      const e = byTag.get(tag) ?? { col, pts: [] };
+      e.pts.push({ x, y });
+      byTag.set(tag, e);
+    };
+    for (const o of f.objs) {
+      if (o.k === 'rival') add(o.r.tag, o.r.col, o.x, o.y);
+      else if (o.k === 'city' && o.tile.tag)
+        add(o.tile.tag, o.tile.tag === f.myTag ? MY_TERRITORY : tagCol(o.tile.tag), o.x, o.y);
+    }
+    if (f.myTag) add(f.myTag, MY_TERRITORY, f.home.x, f.home.y);
+    const r = TERRITORY_R;
+    const N = 56;
+    for (const { col, pts } of byTag.values()) {
+      g.fillStyle = col;
+      g.globalAlpha = 0.07;
+      for (const p of pts) {
+        g.beginPath();
+        g.ellipse(p.x, p.y, r, r * 0.72, 0, 0, TAU);
+        g.fill();
+      }
+      // the border of the union: the stretches of each rim no other city of the tag covers
+      g.globalAlpha = 0.55;
+      g.strokeStyle = col;
+      g.lineWidth = 2.5;
+      g.setLineDash([14, 9]);
+      for (const p of pts) {
+        const inside = (x: number, y: number) =>
+          pts.some((q) => q !== p && ((x - q.x) / r) ** 2 + ((y - q.y) / (r * 0.72)) ** 2 < 1);
+        g.beginPath();
+        let open = false;
+        for (let i = 0; i <= N; i++) {
+          const an = (i / N) * TAU;
+          const x = p.x + Math.cos(an) * r;
+          const y = p.y + Math.sin(an) * r * 0.72;
+          if (inside(x, y)) open = false;
+          else if (open) g.lineTo(x, y);
+          else {
+            g.moveTo(x, y);
+            open = true;
+          }
+        }
+        g.stroke();
+      }
+      g.setLineDash([]);
+      g.globalAlpha = 1;
+    }
+  }
+
+  /** Chimney smoke over a chief's city. */
+  private smoke(x: number, y: number, tm: number): void {
+    const a = this.anim;
+    for (let i = 0; i < 2; i++) {
+      const p = (tm * 0.35 + i / 2 + x * 0.001) % 1;
+      a.fillStyle = `rgba(225,232,240,${(0.32 * (1 - p)).toFixed(3)})`;
+      a.beginPath();
+      a.arc(x + 6 + p * 12, y - 34 - p * 30, 4 + p * 8, 0, TAU);
+      a.fill();
+    }
+  }
+
+  /** A starred target: a pulsing gold ring and a "start here" tag. */
+  private goal(x: number, y: number, tm: number, fs: number): void {
+    const a = this.anim;
+    const p = 0.5 + 0.5 * Math.sin(tm * 3.2);
+    a.strokeStyle = `rgba(255,214,110,${(0.55 + 0.35 * p).toFixed(3)})`;
+    a.lineWidth = 3 * fs;
+    a.beginPath();
+    a.ellipse(x, y + 4, 38 + 5 * p, 15 + 2 * p, 0, 0, TAU);
+    a.stroke();
+    this.top.put(this.badge(t('world.suggest'), '#ffd36b'), x, y - 54 - 4 * p, fs);
+  }
+
+  /**
+   * Sledge caravans going between the cities and resources on screen (scenery: no march of anyone's
+   * troops), each trip 40 s along a faint trail.
+   */
+  private caravans(
+    list: readonly MapObj[],
+    tm: number,
+    vis: (x: number, y: number, m: number) => boolean,
+  ): void {
+    const towns = list.filter(
+      (o) => (o.k === 'city' || o.k === 'rival' || o.k === 'home') && vis(o.x, o.y, 400),
+    );
+    const spots = list.filter((o) => o.k === 'node' && vis(o.x, o.y, 400));
+    if (!towns.length || !spots.length) return;
+    const a = this.anim;
+    const n = Math.min(4, towns.length + spots.length - 1);
+    for (let i = 0; i < n; i++) {
+      const phase = tm / 40 + i * 0.29;
+      const trip = Math.floor(phase);
+      const p = phase - trip;
+      const from = towns[(trip * 3 + i * 7) % towns.length]!;
+      const to = spots[(trip * 5 + i * 3) % spots.length]!;
+      // there and back: out in the first half, home in the second
+      const k = p < 0.5 ? p * 2 : 2 - p * 2;
+      const x = lerp(from.x, to.x, k);
+      const y = lerp(from.y + 12, to.y + 12, k);
+      a.strokeStyle = 'rgba(120,140,160,.22)';
+      a.lineWidth = 2;
+      a.setLineDash([3, 9]);
+      a.beginPath();
+      a.moveTo(from.x, from.y + 12);
+      a.lineTo(to.x, to.y + 12);
+      a.stroke();
+      a.setLineDash([]);
+      const dir = Math.sign((p < 0.5 ? to.x - from.x : from.x - to.x) || 1);
+      a.fillStyle = 'rgba(10,20,30,.25)';
+      a.beginPath();
+      a.ellipse(x, y + 4, 11, 3.5, 0, 0, TAU);
+      a.fill();
+      a.fillStyle = '#6d5238';
+      a.fillRect(x - 8, y - 4, 13, 6);
+      a.fillStyle = '#e9eef3';
+      a.fillRect(x - 7, y - 8, 9, 4);
+      a.fillStyle = '#3b4b5c';
+      for (let d = 0; d < 2; d++) {
+        a.beginPath();
+        a.arc(x + dir * (11 + d * 6), y - 1 + Math.sin(tm * 10 + d) * 0.8, 2.2, 0, TAU);
+        a.fill();
+      }
+    }
+  }
+
+  /** Blizzards drifting across the map: soft white patches with streaks, here and there. */
+  private storms(tm: number, vis: (x: number, y: number, m: number) => boolean): void {
+    const a = this.anim;
+    const i0 = Math.floor(this.cx / STORM_CELL);
+    const j0 = Math.floor(this.cy / STORM_CELL);
+    for (let i = i0 - 1; i <= i0 + 1; i++)
+      for (let j = j0 - 1; j <= j0 + 1; j++) {
+        if ((i + j) % 2 !== 0) continue;
+        const r = cellRand(i, j);
+        const span = STORM_CELL + 1200;
+        const x = i * STORM_CELL - 600 + ((tm * 16 + r * span) % span);
+        const y = j * STORM_CELL + STORM_CELL * (0.3 + 0.4 * r) + Math.sin(tm * 0.07 + r * 9) * 160;
+        if (!vis(x, y, 520)) continue;
+        const rad = 340 + r * 140;
+        const gr = a.createRadialGradient(x, y, 10, x, y, rad);
+        gr.addColorStop(0, 'rgba(240,248,255,.42)');
+        gr.addColorStop(0.6, 'rgba(230,242,252,.22)');
+        gr.addColorStop(1, 'rgba(230,242,252,0)');
+        a.fillStyle = gr;
+        a.beginPath();
+        a.ellipse(x, y, rad, rad * 0.62, 0, 0, TAU);
+        a.fill();
+        a.strokeStyle = 'rgba(255,255,255,.5)';
+        a.lineWidth = 2;
+        for (let s = 0; s < 22; s++) {
+          const q = (tm * 0.9 + s / 22 + r) % 1;
+          const sx = x - rad * 0.7 + ((s * 97) % (rad * 1.4));
+          const sy = y - rad * 0.4 + q * rad * 0.8;
+          a.beginPath();
+          a.moveTo(sx, sy);
+          a.lineTo(sx - 14, sy + 7);
+          a.stroke();
+        }
+      }
   }
 
   private drawObj(o: MapObj, f: MapFrame, fs: number, working: Map<string, MarchWire>): void {
@@ -534,7 +730,8 @@ export class MapView {
         const w = o.o;
         const up = objUp(w, f.now);
         const bt = (w.t ?? 'wolf') as BeastKind;
-        const ring = THREAT_RING[threat(f.myPower, armyPower(beastArmy(bt, w.lv)))];
+        const th = threat(f.myPower, armyPower(beastArmy(bt, w.lv)));
+        const ring = THREAT_RING[th];
         P.put(
           this.bake(`be|${bt}|${ring}`, BEAST_BOUNDS, OBJ_RES, (g) => paintBeastCamp(g, bt, ring)),
           o.x,
@@ -542,7 +739,7 @@ export class MapView {
           1,
           up ? 1 : 0.4,
         );
-        P.put(this.badge(t('world.lv', { lv: w.lv }), up ? '#ffe2c4' : '#9ab3c7'), o.x, o.y + 14, fs);
+        P.put(this.badge(t('world.lv', { lv: w.lv }), up ? THREAT_TEXT[th] : '#9ab3c7'), o.x, o.y + 14, fs);
         return;
       }
       case 'titan': {
@@ -602,14 +799,18 @@ export class MapView {
         const sh = rivalShield(r, f.now);
         P.put(this.city(r.col, sh), o.x, o.y);
         const pow = rivalPow(r, f.home.power, f.now);
-        P.put(this.label(`[${r.tag}] ${r.name}`, r.col, '⚔ ' + fmtN(pow)), o.x, o.y + 26, fs);
+        const th = THREAT_TEXT[threat(f.home.power, pow)];
+        P.put(this.label(`[${r.tag}] ${r.name}`, r.col, '⚔ ' + fmtN(pow), th), o.x, o.y + 26, fs);
+        this.smoke(o.x, o.y, tm);
         return;
       }
       case 'city': {
         const tl = o.tile;
         P.put(this.city(CITY_COL, tl.protectedUntil > f.now), o.x, o.y);
         const name = tl.tag ? `[${tl.tag}] ${tl.name}` : tl.name;
-        P.put(this.label(name, '#d8f2ff', '⚔ ' + fmtN(tl.power)), o.x, o.y + 26, fs);
+        const th = THREAT_TEXT[threat(f.home.power, tl.power)];
+        P.put(this.label(name, '#d8f2ff', '⚔ ' + fmtN(tl.power), th), o.x, o.y + 26, fs);
+        this.smoke(o.x, o.y, tm);
         return;
       }
       case 'home': {

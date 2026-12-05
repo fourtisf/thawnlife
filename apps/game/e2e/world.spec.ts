@@ -223,6 +223,40 @@ test('World map: explore the first frontier site and choose in the scene', async
   expect(errors).toEqual([]);
 });
 
+test('World map: first-visit tip, search and saved places', async ({ page }) => {
+  const errors = await start(page);
+  await openMap(page);
+  // the tip explains the map once; GOT IT puts it away for good
+  await expect(page.locator('#wmTip')).toBeVisible();
+  await expect(page.locator('#wmTip')).toContainText('Easy');
+  await page.locator('#wtOk').click();
+  await expect(page.locator('#wmTip')).toBeHidden();
+  await expect(page.locator('#wmXY')).toHaveText(/^X \d+ · Y \d+$/);
+  // search: a monster camp, then a wood node, each opens its card
+  await page.locator('#wmFind').click();
+  await expect(page.locator('#wmFindBox')).toBeVisible();
+  await page.locator('#wfGo').click();
+  await expect(page.locator('#wmFindBox')).toBeHidden();
+  await expect(page.locator('#wmCard')).toContainText('Monster camp', { ignoreCase: true });
+  await expect(page.locator('#wmCard [data-wa="attack"]')).toBeVisible();
+  // save it, then fly back to it from the saved list
+  await page.locator('#wcMark').click();
+  await expect(page.locator('#wcMark')).toHaveText('★');
+  const title = (await page.locator('#wmCard h3').textContent()) ?? '';
+  await page.locator('#wcX').click();
+  await page.locator('#wmFind').click();
+  await page.locator('[data-fk="wood"]').click();
+  await page.locator('#wfGo').click();
+  await expect(page.locator('#wmCard [data-wa="gather"]')).toBeVisible();
+  await page.locator('#wmFind').click();
+  await expect(page.locator('#wmFindBox [data-bm="0"]')).toContainText(title);
+  await page.locator('#wmFindBox [data-bm="0"]').click();
+  await expect(page.locator('#wmCard h3')).toHaveText(title);
+  // the tip stays closed next time (this device remembers)
+  expect(await page.evaluate(() => localStorage.getItem('thaw.wmTip'))).toBe('1');
+  expect(errors).toEqual([]);
+});
+
 test('Ice fishing: odds, cast, hook and reel', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = await start(page);

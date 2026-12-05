@@ -55,6 +55,7 @@ import {
 import { newIdempotencyKey } from './api';
 import { armyErrorText } from './army-port';
 import type { ServerSession } from './session';
+import { unnamedChief } from '../hud/world-model';
 
 /** World events (marches, reports, chapters, mail) the HUD announces. */
 export type WorldEvent = Extract<
@@ -476,7 +477,8 @@ export class ServerWorldPort implements WorldPort {
     }
     for (const [id, o] of this.objs) if (!seen.has(id) && inBox(b, o.x, o.y)) this.objs.delete(id);
     while (this.objs.size > OBJ_CAP) this.objs.delete(this.objs.keys().next().value!);
-    this.tiles = [...this.tiles.filter((t) => !inBox(b, t.x, t.y)), ...v.cities].slice(-400);
+    const named = v.cities.map((c) => (c.name.trim() ? c : { ...c, name: unnamedChief(c.id) }));
+    this.tiles = [...this.tiles.filter((t) => !inBox(b, t.x, t.y)), ...named].slice(-400);
     this.v++;
   }
 

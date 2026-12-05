@@ -25,7 +25,14 @@ import {
   pickObj,
   reportView,
   resolveParams,
+  siteLabel,
   storyRows,
+  addBookmark,
+  coordText,
+  findTarget,
+  suggestTargets,
+  unnamedChief,
+  BOOKMARK_CAP,
 } from '../src/hud/world-model';
 import { EventDedup, LocalWorldPort, sumAttachments, worldEventKey } from '../src/net/world-port';
 import { applyServerState } from '../src/net/reconcile';
@@ -377,6 +384,63 @@ describe('world view models', () => {
     expect(sets.length).toBe(4);
     expect(oddsText(1)).toMatch(/^Odds: Frost Minnow \d+% · /);
     expect(oddsText(1)).toContain('Golden Koi');
+  });
+
+  it('a locked story site says which chapter opens it', () => {
+    const s = setup();
+    expect(siteLabel(s.c.world, { ch: 2, x: 0, y: 0 }, 30)).toEqual({
+      st: 'locked',
+      sub: 'Finish Chapter 2 first',
+    });
+  });
+
+  it('stars a beatable camp and a resource near home; none for a camp the troops cannot beat', () => {
+    const s = setup();
+    const list = mapObjects(s.c.worldInfo, s.c.world, s.port);
+    const home = s.c.worldInfo.home;
+    expect(suggestTargets(list, home, 0, s.clock.now).map((id) => list.find((o) => o.id === id)!.k)).toEqual([
+      'node',
+    ]);
+    const goals = suggestTargets(list, home, 1e9, s.clock.now);
+    expect(goals.map((id) => list.find((o) => o.id === id)!.k)).toEqual(['beast', 'node']);
+    // the closest beast camp of all, since every camp is easy
+    const beasts = list.filter((o) => o.k === 'beast');
+    const d = (o: { x: number; y: number }) => Math.hypot(o.x - home.x, o.y - home.y);
+    expect(d(list.find((o) => o.id === goals[0])!)).toBe(Math.min(...beasts.map(d)));
+  });
+
+  it('search finds the nearest object of a kind at the level asked, or the closest level', () => {
+    const s = setup();
+    const list = mapObjects(s.c.worldInfo, s.c.world, s.port);
+    const home = s.c.worldInfo.home;
+    const b = findTarget(list, home, 'beast', 1, s.clock.now)!;
+    expect(b.k).toBe('beast');
+    const lvs = list.flatMap((o) => (o.k === 'beast' ? [o.o.lv] : []));
+    if (lvs.includes(1)) expect(b.k === 'beast' && b.o.lv).toBe(1);
+    const top = Math.max(...lvs);
+    const hi = findTarget(list, home, 'beast', 999, s.clock.now)!;
+    expect(hi.k === 'beast' && hi.o.lv).toBe(top);
+    const wood = findTarget(list, home, 'wood', 1, s.clock.now)!;
+    expect(wood.k === 'node' && wood.o.t).toBe('wood');
+    expect(findTarget([], home, 'coal', 1, s.clock.now)).toBeNull();
+  });
+
+  it('saved places: newest first, the same spot moves up, at most the cap', () => {
+    let list = addBookmark([], { name: 'A', x: 0, y: 0 });
+    list = addBookmark(list, { name: 'B', x: 500, y: 0 });
+    list = addBookmark(list, { name: 'A again', x: 10, y: 5 });
+    expect(list.map((m) => m.name)).toEqual(['A again', 'B']);
+    for (let i = 0; i < 40; i++) list = addBookmark(list, { name: `P${i}`, x: 1000 + i * 100, y: 0 });
+    expect(list).toHaveLength(BOOKMARK_CAP);
+    expect(list[0]!.name).toBe('P39');
+    expect(coordText(1234, 456)).toBe('X 123 · Y 46');
+  });
+
+  it('a chief without a name gets the same stand-in name every time', () => {
+    const a = unnamedChief('3f1c-aa');
+    expect(a).toMatch(/^Chief \d{4}$/);
+    expect(unnamedChief('3f1c-aa')).toBe(a);
+    expect(unnamedChief('77-bb')).not.toBe(a);
   });
 });
 

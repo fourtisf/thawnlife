@@ -67,7 +67,13 @@ export function labelBounds(txt: string, sub?: string): Bounds {
   const w = Math.max(textW(`800 11px ${FONT}`, txt), sub ? textW(`800 11px ${FONT}`, sub) * 0.9 : 0) + 14;
   return { x: -w / 2 - 1, y: -10, w: w + 2, h: sub ? 32 : 20 };
 }
-export function paintLabel(g: CanvasRenderingContext2D, txt: string, col: string, sub?: string): void {
+export function paintLabel(
+  g: CanvasRenderingContext2D,
+  txt: string,
+  col: string,
+  sub?: string,
+  subCol?: string,
+): void {
   g.font = `800 11px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -79,7 +85,7 @@ export function paintLabel(g: CanvasRenderingContext2D, txt: string, col: string
   g.fillText(txt, 0, 0.5);
   if (sub) {
     g.font = `700 9.5px ${FONT}`;
-    g.fillStyle = 'rgba(220,235,250,.8)';
+    g.fillStyle = subCol ?? 'rgba(220,235,250,.8)';
     g.fillText(sub, 0, 13);
   }
 }

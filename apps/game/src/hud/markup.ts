@@ -105,6 +105,7 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
 </div>
 <div id="wmap" class="hide">
   <div id="wmC"></div>
+  <div class="wm-scrim"></div>
   <div class="wm-top">
     <button class="wm-back" id="wmBack"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${tx('hud.wm.back')}</button>
     <div class="glass wm-title"><b>${tx('hud.wm.title')}</b><small>${tx('hud.wm.sub', { state: 219 })}</small></div>
@@ -121,7 +122,11 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
     <button class="glass" id="wmZout" aria-label="${tx('hud.aria.zoomOut')}">−</button>
     <button class="glass" id="wmHome" aria-label="${tx('hud.aria.myCity')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
     <button class="glass" id="wmTroops" aria-label="${tx('hud.aria.troops')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.3-7 10-3.8-1.7-7-5-7-10V6z"/><path d="M9 9l6 6M15 9l-6 6"/></svg></button>
+    <button class="glass" id="wmFind" aria-label="${tx('world.find.aria')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+    <div class="glass wm-xy" id="wmXY"></div>
   </div>
+  <div class="glass wm-find hide" id="wmFindBox"></div>
+  <div class="glass wm-tip hide" id="wmTip"></div>
   <div class="wm-march" id="wmMarch"></div>
   <div class="glass wm-card hide" id="wmCard"></div>
 </div>

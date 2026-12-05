@@ -109,6 +109,27 @@ describe('placement and view', () => {
     expect(big.body.error).toBe('view_too_big');
   });
 
+  it('leaves abandoned starter cities off the map until they grow or come back', async () => {
+    const a = await h.guest();
+    const g = await h.guest();
+    const wa = await world(a);
+    const wg = await world(g);
+    if (wa.stateId !== wg.stateId) return; // the state just filled up
+    const shown = async () => {
+      h.clock.t += (WORLD.view.cacheSec + 1) * 1000; // past the cached sector view
+      const v = await view(g, wa.home, 300);
+      return v.cities.some((c) => c.x === wa.home.x && c.y === wa.home.y);
+    };
+    expect(await shown()).toBe(true);
+    await h.db.player.update({
+      where: { id: a.playerId },
+      data: { lastSeenAt: new Date(h.clock.t - 4 * 86_400_000) },
+    });
+    expect(await shown()).toBe(false);
+    await h.db.city.update({ where: { playerId: a.playerId }, data: { furnaceLvl: 5 } });
+    expect(await shown()).toBe(true);
+  });
+
   it('places a city from before M4 on its first request', async () => {
     const g = await h.guest();
     await h.db.city.update({

@@ -117,6 +117,10 @@ const wireObj = (o: WorldObj, now: number): WorldObjWire => {
   };
 };
 
+/** A city is hidden from the map once its chief has been away this long with a low furnace. */
+const STALE_MS = 3 * 86_400_000;
+const STALE_FURNACE = 5;
+
 async function buildSector(db: Db, s: StateInfo, sx: number, sy: number, now: number): Promise<SectorView> {
   const key = sectorKey(sx, sy);
   const defs = sectorDefs(s.seed, sx, sy);
@@ -128,7 +132,15 @@ async function buildSector(db: Db, s: StateInfo, sx: number, sy: number, now: nu
   const per = WORLD.state.citiesPerSector;
   const base = (sy * s.sectorsX + sx) * per;
   const cities = await db.city.findMany({
-    where: { stateId: s.id, slot: { gte: base, lt: base + per } },
+    where: {
+      stateId: s.id,
+      slot: { gte: base, lt: base + per },
+      // abandoned starter cities (gone for days, furnace still low) stay off the map
+      NOT: {
+        furnaceLvl: { lt: STALE_FURNACE },
+        player: { is: { lastSeenAt: { lt: new Date(now - STALE_MS) } } },
+      },
+    },
     select: {
       playerId: true,
       slot: true,

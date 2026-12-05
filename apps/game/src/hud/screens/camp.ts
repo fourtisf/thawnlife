@@ -8,10 +8,8 @@ import { GAME_DATA, dataText, t } from '@thawline/content';
 import {
   TIERS,
   TROOP_TYPES,
-  marchCap,
   queueRemainMs,
   troopPow,
-  typeCount,
   woundCap,
   type HealQueue,
   type TrainQueue,
@@ -19,7 +17,7 @@ import {
 } from '@thawline/shared';
 import { freeMs, gemCostFor } from '../../sim/actions';
 import { campLv, infirmaryLv, recruitMarch, type QueueSlot, type QueueSpeedKind } from '../../sim/army';
-import { healView, tierName, trainView, troopName } from '../army-model';
+import { campCaps, healView, tierName, trainView, troopName, typeTotals } from '../army-model';
 import { CampYard } from '../camp-yard';
 import { costHtml, esc, fmtN, fmtT, ic, icI } from '../format';
 import type { ScreenHost } from './host';
@@ -35,6 +33,10 @@ const ui = {
 /** A soldier of type `k` in tier `tier`'s armour (painted by `fillIcons`). */
 const tPort = (k: string, tier: number, sz: number): string =>
   `<canvas class="tport" data-troop="${esc(k)}:${tier}" width="${sz * 2}" height="${sz * 2}"></canvas>`;
+
+/** Attack and health, with their icons. */
+const atkHp = (a: number, hp: number): string =>
+  `<span class="st-a">⚔ ${fmtN(a)}</span><span class="st-h">❤ ${fmtN(hp)}</span>`;
 
 /** The best tier of `k` owned (0 when none). */
 const bestTier = (n: readonly number[]): number => n.reduce((b, v, i) => (v > 0 ? i : b), 0);
@@ -76,7 +78,7 @@ export function openCamp(h: ScreenHost): void {
   const tabs = `<div class="tabs">${TROOP_TYPES.map((x) => `<button class="tab ${x === k ? 'on' : ''}" data-ct="${x}">${esc(troopName(x).toUpperCase())}</button>`).join('')}</div>`;
   const tiers = TIERS.map((d, i) => {
     const lock = i >= tv.unlocked;
-    return `<button class="tcard ${i === tv.tier ? 'sel' : ''} ${lock ? 'lock' : ''}" data-tt="${i}">${tPort(k, i, 64)}<b>${esc(t('army.camp.tier', { n: i + 1 }))}</b><span>${esc(dataText.troopTier(i))}</span><small>${esc(lock ? t('army.camp.needsCamp', { lvl: d.unlockCampLvl }) : t('army.camp.own', { n: fmtN(A.troops[k][i] ?? 0) }))}</small></button>`;
+    return `<button class="tcard ${i === tv.tier ? 'sel' : ''} ${lock ? 'lock' : ''}" data-tt="${i}">${tPort(k, i, 64)}<b>${esc(t('army.camp.tier', { n: i + 1 }))}</b><span>${esc(dataText.troopTier(i))}</span><div class="tstat">${atkHp(d.atk, d.hp)}</div><small>${esc(lock ? t('army.camp.needsCamp', { lvl: d.unlockCampLvl }) : t('army.camp.own', { n: fmtN(A.troops[k][i] ?? 0) }))}</small></button>`;
   }).join('');
   const sel = TIERS[tv.tier]!;
   const kv = (a: string, b: string | number) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
@@ -85,19 +87,22 @@ export function openCamp(h: ScreenHost): void {
     : tq
       ? `<div class="li" style="margin-top:12px">${tPort(tq.k, tq.t, 48)}<div class="grow"><h4>${esc(t('army.camp.training', { n: fmtN(tq.n), tier: tierName(tq.t), name: troopName(tq.k) }))}</h4><div class="tbar"><i id="cBar" style="width:${(1 - queueRemainMs(tq, now) / tq.totalMs) * 100}%"></i></div><p id="cTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(tq, now) / 1000) }))}</p></div></div>${speedBtns(h, tq, 'train')}`
       : `<div class="trainbox"><div class="tb-l"><div class="m-kicker" style="color:${T.col}">${esc(dataText.troopRole(k))} · ${esc(dataText.troopTier(tv.tier))}</div><p class="sub" style="margin:4px 0 8px">${esc(dataText.troopDesc(k))}</p>
-      <div class="kv" style="margin:6px 0">${kv(t('army.camp.attack'), sel.atk)}${kv(t('army.camp.health'), sel.hp)}${kv(t('army.camp.power'), sel.power)}${kv(t('army.camp.load'), sel.load)}</div></div>
-      <div class="tb-r"><label class="rng"><span>${esc(t('army.camp.amount'))}</span><b id="cN">${tv.n}</b></label><input type="range" id="cR" min="1" max="${tv.max}" value="${tv.n}" aria-label="${esc(t('army.camp.amount'))}"><div class="costs" id="cCost">${costHtml(tv.cost, have(h))}</div>
+      <div class="tb-each">${esc(t('army.camp.perTroop'))}</div><div class="kv" style="margin:4px 0 6px">${kv(t('army.camp.attack'), sel.atk)}${kv(t('army.camp.health'), sel.hp)}${kv(t('army.camp.power'), sel.power)}${kv(t('army.camp.load'), sel.load)}</div></div>
+      <div class="tb-r"><label class="rng"><span>${esc(t('army.camp.amount'))}</span><b><span id="cN">${tv.n}</span><em> / ${fmtN(tv.max)}</em></b></label><input type="range" id="cR" min="1" max="${tv.max}" value="${tv.n}" aria-label="${esc(t('army.camp.amount'))}"><div class="tb-add"><span>${esc(t('army.camp.batchAdds'))}</span><b id="cAdd">${atkHp(sel.atk * tv.n, sel.hp * tv.n)}</b></div><div class="costs" id="cCost">${costHtml(tv.cost, have(h))}</div>
       <div class="row"><button class="btn ember" id="cGo">${esc(t('army.camp.train'))} · <span id="cT">${fmtT(tv.seconds)}</span></button></div></div></div>`;
   const hc = healView(A);
   const healBox = hq
     ? `<div class="li">${ic('person')}<div class="grow"><h4>${esc(t('army.camp.healing', { n: fmtN(hq.n) }))}</h4><div class="tbar"><i id="hBar" style="width:${(1 - queueRemainMs(hq, now) / hq.totalMs) * 100}%"></i></div><p id="hTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(hq, now) / 1000) }))}</p></div></div>${speedBtns(h, hq, 'heal')}`
     : `<div class="li wrapm">${ic('person')}<div class="grow"><h4>${esc(t('army.camp.wounded', { n: fmtN(hc.n), cap: fmtN(woundCap(infirmaryLv(c))) }))}</h4><p>${esc(t(hc.n ? 'army.camp.woundedHint' : 'army.camp.noWounded'))}</p></div>${hc.n ? `<div class="costs" style="margin:0">${costHtml(hc.cost, have(h))}</div><button class="btn ice sm" id="hGo">${esc(t('army.camp.heal'))} · ${fmtT(hc.seconds)}</button>` : ''}</div>`;
+  const tot = typeTotals(A.troops);
   const ov = TROOP_TYPES.map(
     (x) =>
-      `<div class="ov">${tPort(x, bestTier(A.troops[x]), 44)}<div><b>${fmtN(typeCount(A.troops, x))}</b><span>${esc(troopName(x))}</span></div></div>`,
+      `<div class="ov">${tPort(x, bestTier(A.troops[x]), 44)}<div><b>${fmtN(tot[x].n)}</b><span>${esc(troopName(x))}</span><div class="ov-st">${atkHp(tot[x].atk, tot[x].hp)}</div></div></div>`,
   ).join('');
+  const cap = campCaps(A, L);
   const html = `<div class="m-kicker">${esc(L ? t('army.camp.kicker', { lvl: L }) : t('army.camp.kickerNone'))}</div><h2>${esc(t('army.camp.title'))}</h2><p class="sub">${esc(t('army.camp.sub'))}</p>
-    <div class="ovgrid">${ov}</div><div class="kv" style="margin-top:8px">${kv(t('army.camp.troopPower'), fmtN(troopPow(A.troops)))}${kv(t('army.camp.marchSize'), t('army.camp.troops', { n: fmtN(marchCap(L, A.chiefLv)) }))}</div>
+    <div class="ovgrid">${ov}</div><div class="kv capkv" style="margin-top:8px">${kv(t('army.camp.troopPower'), fmtN(troopPow(A.troops)))}${kv(t('army.camp.inCamp'), t('army.camp.troops', { n: fmtN(cap.inCamp) }))}<div id="cArmyCap"><span>${esc(t('army.camp.armyCap'))}</span><b>${esc(t('army.camp.troops', { n: fmtN(cap.army) }))}</b></div>${L ? `<div id="cBatchCap"><span>${esc(t('army.camp.batchCap'))}</span><b>${esc(t('army.camp.troops', { n: fmtN(cap.batch) }))}</b></div>` : ''}</div>
+    <p class="wc-sm capnote">${esc(t('army.camp.capGrow', { a: cap.armyPerCamp, b: cap.batchPerCamp, c: cap.armyPerChief }))}</p>
     ${L ? '<canvas class="yard" id="cYard" aria-hidden="true"></canvas>' : ''}${L && !tq ? tabs + `<div class="tiers">${tiers}</div>` : ''}${trainBox}<div class="sec">${esc(t('army.camp.infirmary'))}</div>${healBox}`;
   const reopen = () => h.modal.reopen(() => openCamp(h));
   h.modal.open(
@@ -159,6 +164,8 @@ export function openCamp(h: ScreenHost): void {
       ui.n = Number(R.value);
       const v = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n);
       h.modal.$('cN')!.textContent = String(v.n);
+      const d = TIERS[v.tier]!;
+      h.modal.$('cAdd')!.innerHTML = atkHp(d.atk * v.n, d.hp * v.n);
       const cc = h.modal.$('cCost')!;
       cc.innerHTML = costHtml(v.cost, have(h));
       h.fillIcons(cc);

@@ -347,6 +347,28 @@ describe('world view models', () => {
     expect(v.power).toBeGreaterThan(0);
     expect(v.threat).not.toBeNull();
     expect(v.sideLabel).toBe('Enemy power');
+    // attack and health of the army as picked: each type's share adds up to the total
+    expect(v.atk).toBeGreaterThan(0);
+    expect(v.hp).toBeGreaterThan(v.atk);
+    expect(v.rows.reduce((a, r) => a + r.atk, 0)).toBe(v.atk);
+    expect(v.rows.reduce((a, r) => a + r.hp, 0)).toBe(v.hp);
+    // a lead hero raises both, and each hero shows its bonus
+    s.c.army.heroes.bram = { lvl: 10, stars: 2, shards: 0 };
+    const led = marchDialog({
+      c: s.c,
+      info: s.c.worldInfo,
+      k: 'beast',
+      o: beast,
+      n: { shield: 1000, lance: 1000, bow: 1000 },
+      hero: 'bram',
+      now: s.clock.now,
+    });
+    expect(led.atk).toBeGreaterThan(v.atk);
+    expect(led.hp).toBeGreaterThan(v.hp);
+    const bram = led.heroes.find((x) => x.id === 'bram')!;
+    expect(bram.atk).toBeGreaterThan(0);
+    expect(bram.hp).toBeGreaterThan(0);
+    expect(bram.hp).toBeLessThan(bram.atk);
   });
 
   it('mail params: an @ value is itself a key; reward mail shows under SYSTEM', () => {

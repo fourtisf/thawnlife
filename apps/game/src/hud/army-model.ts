@@ -7,6 +7,7 @@ import {
   GACHA_ODDS,
   HERO_IDS,
   afkLoot,
+  aggregate,
   bannerEndsAt,
   bannerHero,
   batchMax,
@@ -15,7 +16,9 @@ import {
   heroLvCap,
   heroPowerOf,
   isBossStage,
+  leaderBonus,
   levelUpTomes,
+  marchCap,
   mulberry32,
   ownsHero,
   ownedHeroes,
@@ -27,12 +30,14 @@ import {
   tiersUnlocked,
   trainCost,
   trainSeconds,
+  troopCount,
   typeCount,
   winChance,
   type ArmyData,
   type HeroId,
   type HeroRarity,
   type PowerBreakdown,
+  type Troops,
   type TroopType,
 } from '@thawline/shared';
 import type { Pacing } from '@thawline/content';
@@ -186,6 +191,9 @@ export interface PickCard {
   pow: number;
   /** The hero's place in the team being picked (1-based), 0 when not picked. */
   pick: number;
+  /** The troops the hero leads on the battle stage, and their attack/health bonus as a leader. */
+  troop: TroopType;
+  bonus: { atk: number; hp: number };
 }
 
 /** Every owned hero to pick from, strongest first, with its place in `team`. */
@@ -200,6 +208,8 @@ export function pickCards(A: ArmyData, team: readonly HeroId[]): PickCard[] {
       lvl: A.heroes[id]?.lvl ?? 1,
       pow: heroPowerOf(A, id),
       pick: team.indexOf(id) + 1,
+      troop: heroTroop(id),
+      bonus: leadBonus(A, id),
     }))
     .sort((a, b) => b.pow - a.pow);
 }
@@ -412,6 +422,47 @@ export function trainView(
     cost: trainCost(t0, amount),
     seconds: trainSeconds(t0, amount, campLv, drills, pacing.troopTrainSecondsEach),
   };
+}
+
+/**
+ * The War Camp's capacities: troops it holds now, how many fit in one army (one march), how many
+ * train in one batch, and what each camp level and Chief level adds.
+ */
+export interface CampCaps {
+  inCamp: number;
+  army: number;
+  batch: number;
+  armyPerCamp: number;
+  armyPerChief: number;
+  batchPerCamp: number;
+}
+
+export function campCaps(A: ArmyData, campLv: number): CampCaps {
+  const R = ARMY.troops;
+  return {
+    inCamp: troopCount(A.troops),
+    army: marchCap(campLv, A.chiefLv),
+    batch: batchMax(campLv),
+    armyPerCamp: R.marchCap.perCamp,
+    armyPerChief: R.marchCap.perChief,
+    batchPerCamp: R.batch.perCamp,
+  };
+}
+
+/** Total attack and health of the troops of each type (every tier added up). */
+export function typeTotals(tr: Troops): Record<TroopType, { n: number; atk: number; hp: number }> {
+  const g = aggregate(tr);
+  const o = {} as Record<TroopType, { n: number; atk: number; hp: number }>;
+  for (const k of Object.keys(g) as TroopType[]) o[k] = { n: typeCount(tr, k), atk: g[k].a, hp: g[k].h };
+  return o;
+}
+
+/** A hero leading troops: their attack and health bonus, in whole percent. */
+export function leadBonus(A: ArmyData, id: HeroId): { atk: number; hp: number } {
+  const h = A.heroes[id];
+  if (!h || h.stars <= 0) return { atk: 0, hp: 0 };
+  const b = leaderBonus(id, h.lvl, h.stars);
+  return { atk: Math.round(b.atk * 100), hp: Math.round(b.hp * 100) };
 }
 
 export const healView = (A: ArmyData) => healCost(A.wounded);

@@ -26,6 +26,7 @@ import {
   strongestTeam,
   teamSlots,
   togglePick,
+  troopName,
   type BeastKind,
   type SquadSpec,
 } from '../army-model';
@@ -135,7 +136,7 @@ export function openTeamPicker(h: ScreenHost): void {
   const grid = cards
     .map(
       (k) =>
-        `<button class="hcard tp-card${k.pick ? ' sel' : ''}${!k.pick && draft.length >= size ? ' dim' : ''}" data-pick="${k.id}"><div class="hp"><canvas data-hero="${k.id}" width="160" height="160"></canvas></div>${k.pick ? `<span class="tp-n">${k.pick}</span>` : ''}<span class="rar ${k.rar}">${k.rar}</span><h5>${esc(k.name)}</h5><div class="role">${esc(k.role)} · ${esc(t('city.lv', { lvl: k.lvl }))}</div><div class="st">${'★'.repeat(k.stars)}</div><div class="tp-pow">⚔ ${fmtN(k.pow)}</div></button>`,
+        `<button class="hcard tp-card${k.pick ? ' sel' : ''}${!k.pick && draft.length >= size ? ' dim' : ''}" data-pick="${k.id}"><div class="hp"><canvas data-hero="${k.id}" width="160" height="160"></canvas></div>${k.pick ? `<span class="tp-n">${k.pick}</span>` : ''}<span class="rar ${k.rar}">${k.rar}</span><h5>${esc(k.name)}</h5><div class="role">${esc(k.role)} · ${esc(t('city.lv', { lvl: k.lvl }))}</div><div class="st">${'★'.repeat(k.stars)}</div><div class="tp-pow">⚔ ${fmtN(k.pow)}</div><div class="tp-lead">${esc(t('army.team.leads', { troop: troopName(k.troop) }))}</div><div class="tp-bon">${esc(t('army.team.bonus', { a: k.bonus.atk, h: k.bonus.hp }))}</div></button>`,
     )
     .join('');
   const note =

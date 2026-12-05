@@ -32,6 +32,10 @@ import type { ScreenHost } from './host';
 
 const ui = { hero: null as string | null };
 
+/** Attack and health, with their icons. */
+const atkHp = (a: number, hp: number): string =>
+  `<span class="st-a">⚔ ${fmtN(a)}</span><span class="st-h">❤ ${fmtN(hp)}</span>`;
+
 const slotsFull = (h: ScreenHost): boolean => {
   const c = h.city;
   if (c.world.marches.length < c.worldInfo.slots) return false;
@@ -126,19 +130,20 @@ function dialog(
   const rows = v.rows
     .map(
       (r) =>
-        `<div class="mrow"><canvas data-ic="${r.k}" width="44" height="44"></canvas><div class="grow"><div class="mr-h"><b>${esc(r.name)}</b><span><b id="mv_${r.k}">0</b> / ${fmtN(r.max)}</span></div><input type="range" min="0" max="${r.max}" value="${r.n}" data-mt="${r.k}" aria-label="${esc(r.name)}"></div></div>`,
+        `<div class="mrow"><canvas data-ic="${r.k}" width="44" height="44"></canvas><div class="grow"><div class="mr-h"><b>${esc(r.name)}</b><span><b id="mv_${r.k}">0</b> / ${fmtN(r.max)}</span></div><input type="range" min="0" max="${r.max}" value="${r.n}" data-mt="${r.k}" aria-label="${esc(r.name)}"><div class="mr-st" id="ms_${r.k}">${atkHp(r.atk, r.hp)}</div></div></div>`,
     )
     .join('');
   const heroes = v.heroes.length
     ? `<div class="sec">${esc(t('march.hero'))}</div><div class="hpick">${v.heroes
         .map(
           (x) =>
-            `<button class="hp ${x.on ? 'on' : ''} ${x.busy ? 'busy' : ''}" data-mh="${x.id}"><canvas data-hero="${x.id}" width="96" height="96"></canvas><span>${esc(x.name)}</span></button>`,
+            `<button class="hp ${x.on ? 'on' : ''} ${x.busy ? 'busy' : ''}" data-mh="${x.id}"><canvas data-hero="${x.id}" width="96" height="96"></canvas><span>${esc(x.name)}</span><small>+${x.atk}% ⚔ +${x.hp}% ❤</small></button>`,
         )
         .join('')}</div>`
     : '';
   const html = `<div class="m-kicker">${esc(v.kind)}</div><h2>${esc(v.title)}</h2>
-    <div class="kv"><div><span>${esc(t('march.travel'))}</span><b>${esc(v.travel)}</b></div><div><span>${esc(v.sideLabel)}</span><b id="mSide">${esc(v.side)}</b></div><div><span>${esc(t('march.power'))}</span><b id="mPow">0</b></div><div><span>${esc(t('march.troops'))}</span><b id="mCnt">${esc(v.count)}</b></div></div>
+    <div class="kv"><div><span>${esc(t('march.travel'))}</span><b>${esc(v.travel)}</b></div><div><span>${esc(v.sideLabel)}</span><b id="mSide">${esc(v.side)}</b></div><div><span>${esc(t('march.power'))}</span><b id="mPow">0</b></div><div><span>${esc(t('march.troops'))}</span><b id="mCnt">${esc(v.count)}</b></div><div><span>${esc(t('march.attack'))}</span><b id="mAtk" class="st-a">⚔ ${fmtN(v.atk)}</b></div><div><span>${esc(t('march.health'))}</span><b id="mHp" class="st-h">❤ ${fmtN(v.hp)}</b></div></div>
+    <p class="wc-sm capnote">${esc(t('march.capNote', { max: fmtN(v.cap) }))}</p>
     ${rows}${heroes}
     ${v.tip ? `<div class="wc-tip" style="margin-top:12px">💡 ${esc(v.tip)}</div>` : ''}
     <div class="row" style="margin-top:14px"><button class="btn ghost" id="mQuick">${esc(t('march.quick'))}</button><button class="btn ember" id="mGo">${esc(goLabel)}</button></div>`;
@@ -156,7 +161,13 @@ function dialog(
       if (el && Number(el.value) !== r.n) el.value = String(r.n);
       const lab = h.modal.$('mv_' + r.k);
       if (lab) lab.textContent = fmtN(r.n);
+      const st2 = h.modal.$('ms_' + r.k);
+      if (st2) st2.innerHTML = atkHp(r.atk, r.hp);
     }
+    const ma = h.modal.$('mAtk');
+    if (ma) ma.textContent = `⚔ ${fmtN(now.atk)}`;
+    const mh = h.modal.$('mHp');
+    if (mh) mh.textContent = `❤ ${fmtN(now.hp)}`;
     const pw = h.modal.$('mPow');
     if (pw)
       pw.innerHTML =

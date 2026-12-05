@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITY, GAME_DATA, t } from '@thawline/content';
+import { ARMY, CITY, GAME_DATA, t } from '@thawline/content';
 import { armyBonus, grantHero as armyGrantHero, heroMul, mulberry32, starUpShards } from '@thawline/shared';
 import {
   BATTLE_TICKS,
@@ -7,10 +7,12 @@ import {
   battleScript,
   battleView,
   beastSquad,
+  campCaps,
   heroCards,
   heroDetail,
   heroDotOn,
   heroSquad,
+  leadBonus,
   oddsText,
   pickCards,
   pickHero,
@@ -23,6 +25,7 @@ import {
   teamSlots,
   togglePick,
   trainView,
+  typeTotals,
 } from '../src/hud/army-model';
 import { powerBreakdown } from '../src/hud/model';
 import { LocalArmyPort } from '../src/net/army-port';
@@ -196,6 +199,40 @@ describe('army view-models', () => {
     expect(tv).toMatchObject({ tier: 0, unlocked: 1, max: 60, n: 60 });
     expect(tv.cost.w).toBeGreaterThan(0);
     expect(trainView(1, false, c.pacing, 3, 999)).toMatchObject({ tier: 0, n: 60 });
+  });
+
+  it("the War Camp shows its capacities and every type's attack and health", () => {
+    const { c } = setup();
+    c.army.chiefLv = 3;
+    c.army.troops = { shield: [100, 10, 0, 0], lance: [0, 0, 5, 0], bow: [0, 0, 0, 0] };
+    const cap = campCaps(c.army, 4);
+    const R = ARMY.troops;
+    expect(cap).toEqual({
+      inCamp: 115,
+      army: R.marchCap.base + 4 * R.marchCap.perCamp + 3 * R.marchCap.perChief,
+      batch: R.batch.base + 4 * R.batch.perCamp,
+      armyPerCamp: R.marchCap.perCamp,
+      armyPerChief: R.marchCap.perChief,
+      batchPerCamp: R.batch.perCamp,
+    });
+    // the slider in the camp stops at the batch capacity
+    expect(trainView(4, false, c.pacing, 0, 1e6).max).toBe(cap.batch);
+    const T = GAME_DATA.troops.tiers;
+    const tot = typeTotals(c.army.troops);
+    expect(tot.shield).toEqual({
+      n: 110,
+      atk: 100 * T[0]!.atk + 10 * T[1]!.atk,
+      hp: 100 * T[0]!.hp + 10 * T[1]!.hp,
+    });
+    expect(tot.lance).toEqual({ n: 5, atk: 5 * T[2]!.atk, hp: 5 * T[2]!.hp });
+    expect(tot.bow).toEqual({ n: 0, atk: 0, hp: 0 });
+    // heroes in the team picker: the troops they lead and their bonus as a leader
+    expect(leadBonus(c.army, 'kaia')).toEqual({ atk: 0, hp: 0 });
+    armyGrantHero(c.army, 'kaia');
+    const kaia = pickCards(c.army, []).find((k) => k.id === 'kaia')!;
+    expect(kaia.troop).toBe('bow');
+    expect(kaia.bonus.atk).toBeGreaterThan(kaia.bonus.hp);
+    expect(kaia.bonus).toEqual(leadBonus(c.army, 'kaia'));
   });
 
   it('power parts add up to the total', () => {

@@ -116,8 +116,12 @@ export const idWorld: { [K in keyof typeof enWorld]: string } = {
   'march.load': 'Muatan',
   'march.enemy': 'Kekuatan musuh',
   'march.power': 'Kekuatan barisan',
-  'march.troops': 'Pasukan',
+  'march.troops': 'Jumlah pasukan',
   'march.count': '{n} / {max}',
+  'march.attack': 'Serangan',
+  'march.health': 'Nyawa',
+  'march.capNote':
+    'Satu barisan muat sampai {max} pasukan. Naikkan level Kamp Perang atau Chief agar muat lebih banyak.',
   'march.hero': 'Pahlawan pemimpin (bonus serangan & nyawa)',
   'march.heroBusy': 'Pahlawan itu sedang memimpin barisan lain',
   'march.quick': 'PILIH CEPAT',

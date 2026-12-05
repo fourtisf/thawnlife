@@ -7,6 +7,7 @@ import { GAME_DATA, PVP, WORLD, dataText, en, t, type I18nKey } from '@thawline/
 import {
   FISH,
   TROOP_TYPES,
+  aggregate,
   armyPower,
   beastArmy,
   beastReward,
@@ -53,6 +54,7 @@ import type { ArtifactId, ArtifactSetId, BeastKind, NodeKind } from '@thawline/c
 import type { City } from '../sim/city';
 import type { WorldInfo } from '../sim/world';
 import { campLv } from '../sim/army';
+import { leadBonus } from './army-model';
 import { esc, fmtDec, fmtHours, fmtMin, fmtN, fmtT, ic } from './format';
 import { power } from './model';
 import { cityCard, homePvp, rivalCard, shieldAction, whoName } from './pvp-model';
@@ -542,8 +544,13 @@ export interface MarchDialogView {
   threat: Threat | null;
   count: string;
   cap: number;
-  rows: { k: TroopType; name: string; n: number; max: number }[];
-  heroes: { id: HeroId; name: string; on: boolean; busy: boolean }[];
+  /** The army as picked: total attack and health, with the lead hero's and sets' bonuses. */
+  atk: number;
+  hp: number;
+  /** Per troop type: how many are picked of how many at home, and their attack and health. */
+  rows: { k: TroopType; name: string; n: number; max: number; atk: number; hp: number }[];
+  /** The heroes to lead it; `atk`/`hp` are their leader bonus in whole percent. */
+  heroes: { id: HeroId; name: string; on: boolean; busy: boolean; atk: number; hp: number }[];
   tip: string | null;
 }
 
@@ -585,8 +592,29 @@ export function defaultHero(c: City, last: string | null): HeroId | null {
 
 /** Power of the march as picked, with the hero's and sets' bonuses (prototype dialog `mPow`). */
 export function marchPower(c: City, tr: Troops, hero: HeroId | null): number {
+  return marchStats(c, tr, hero).power;
+}
+
+export interface MarchStats {
+  power: number;
+  atk: number;
+  hp: number;
+  types: Record<TroopType, { atk: number; hp: number }>;
+}
+
+/** The march as picked: power, attack and health (each type and in all), bonuses included. */
+export function marchStats(c: City, tr: Troops, hero: HeroId | null): MarchStats {
   const b = worldBonus({ ironLv: c.allyTech().iron, now: c.now() }, c.army, c.world, hero);
-  return Math.round((armyPower(tr) * (b.atk + b.hp)) / 2);
+  const g = aggregate(tr);
+  const types = {} as MarchStats['types'];
+  let atk = 0;
+  let hp = 0;
+  for (const k of TROOP_TYPES) {
+    types[k] = { atk: Math.round(g[k].a * b.atk), hp: Math.round(g[k].h * b.hp) };
+    atk += types[k].atk;
+    hp += types[k].hp;
+  }
+  return { power: Math.round((armyPower(tr) * (b.atk + b.hp)) / 2), atk, hp, types };
 }
 
 export function marchDialog(x: MarchDialogInput): MarchDialogView {
@@ -595,15 +623,15 @@ export function marchDialog(x: MarchDialogInput): MarchDialogView {
   const cap = dialogCap(c);
   const n = capCounts(x.n, cap);
   const tr = pickTroops(A.troops, n);
-  const power = marchPower(c, tr, x.hero);
-  if (k === 'pvp') return raidDialog(x, n, cap, power);
+  const ms = marchStats(c, tr, x.hero);
+  const power = ms.power;
+  if (k === 'pvp') return raidDialog(x, n, cap, ms);
   const ep =
     k === 'beast'
       ? armyPower(beastArmy(o.t as BeastKind, o.lv))
       : k === 'rally'
         ? armyPower(titanArmy(o.lv))
         : null;
-  const busy = busyHeroes(c.world);
   const left = nodeLeft(o, now);
   const trip = fmtT(travelSec(info, o.x, o.y));
   const gather = x.join ? Math.max(0, (x.join.gatherEndsAt - now) / 1000) : c.pacing.rallyGatherSec;
@@ -631,28 +659,22 @@ export function marchDialog(x: MarchDialogInput): MarchDialogView {
     threat: ep !== null ? threat(power, ep) : null,
     count: t('march.count', { n: fmtN(n.shield + n.lance + n.bow), max: fmtN(cap) }),
     cap,
-    rows: TROOP_TYPES.map((tt) => ({
-      k: tt,
-      name: dataText.troopName(tt),
-      n: n[tt],
-      max: typeCount(A.troops, tt),
-    })),
-    heroes: ownedHeroes(A).map((id) => ({
-      id,
-      name: GAME_DATA.heroes[id].name.split(' ')[0] ?? id,
-      on: x.hero === id,
-      busy: busy.has(id),
-    })),
+    atk: ms.atk,
+    hp: ms.hp,
+    rows: dialogRows(c, n, ms),
+    heroes: dialogHeroes(c, x.hero),
     tip: k === 'beast' ? beastTip(o.t ?? '') : k === 'rally' ? t('world.titan.desc') : null,
   };
 }
 
-const dialogRows = (c: City, n: TypeCounts): MarchDialogView['rows'] =>
+const dialogRows = (c: City, n: TypeCounts, ms: MarchStats): MarchDialogView['rows'] =>
   TROOP_TYPES.map((tt) => ({
     k: tt,
     name: dataText.troopName(tt),
     n: n[tt],
     max: typeCount(c.army.troops, tt),
+    atk: ms.types[tt].atk,
+    hp: ms.types[tt].hp,
   }));
 
 const dialogHeroes = (c: City, hero: HeroId | null): MarchDialogView['heroes'] => {
@@ -662,11 +684,13 @@ const dialogHeroes = (c: City, hero: HeroId | null): MarchDialogView['heroes'] =
     name: GAME_DATA.heroes[id].name.split(' ')[0] ?? id,
     on: hero === id,
     busy: busy.has(id),
+    ...leadBonus(c.army, id),
   }));
 };
 
 /** The raid dialog (prototype `openMarch('pvp')`): enemy power only from a fresh scout. */
-function raidDialog(x: MarchDialogInput, n: TypeCounts, cap: number, power: number): MarchDialogView {
+function raidDialog(x: MarchDialogInput, n: TypeCounts, cap: number, ms: MarchStats): MarchDialogView {
+  const power = ms.power;
   const { c, info, o, now } = x;
   const r = x.raid;
   const ep = r?.ep ?? null;
@@ -681,7 +705,9 @@ function raidDialog(x: MarchDialogInput, n: TypeCounts, cap: number, power: numb
     threat: ep !== null ? threat(power, ep) : null,
     count: t('march.count', { n: fmtN(n.shield + n.lance + n.bow), max: fmtN(cap) }),
     cap,
-    rows: dialogRows(c, n),
+    atk: ms.atk,
+    hp: ms.hp,
+    rows: dialogRows(c, n, ms),
     heroes: dialogHeroes(c, x.hero),
     tip: prot ? `${t('pvp.march.ends')} ${t('pvp.march.tip')}` : t('pvp.march.tip'),
   };

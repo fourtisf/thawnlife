@@ -62,6 +62,14 @@ export const enCity = {
   'city.speed.vip2Hint': ' · VIP 2 makes it {t}',
 
   // ---------------------------------------------------------------- building sheet
+  'city.tier.0': 'Timber',
+  'city.tier.1': 'Reinforced',
+  'city.tier.2': 'Bronze',
+  'city.tier.3': 'Gold',
+  'city.tier.4': 'Legendary',
+  'city.building.look': 'Look',
+  'city.building.nextLook': 'new look at Lv.{lvl}: {name}',
+  'city.building.lookMax': 'the finest look',
   'city.building.kicker': 'Building',
   'city.building.frozen': '❄ Frozen — needs heat',
   'city.building.furnaceDesc': 'The heart of your town. Its heat melts the ice.',
@@ -192,6 +200,7 @@ export const enCity = {
   'sim.banner.lawSub': 'New law is active',
 
   // ---------------------------------------------------------------- simulation: floating text
+  'sim.float.newLook': 'New look: {name}!',
   'sim.float.packFull': 'Bag full! Go back to the Furnace',
   'sim.float.need': 'Need {w} wood · {c} coal',
   'sim.float.chestBig': '+{g} gems · {t} XP books',

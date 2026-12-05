@@ -7,6 +7,7 @@ import { TAU, rr, type SpriteDef } from '../ctx';
 import { petPortrait, skinPortrait } from './army';
 import { skinPalette } from './skins';
 import type { SpriteAtlas } from './sprites';
+import { tierSprite, type Tier } from './tiers';
 
 const isHeroId = (id: string): id is HeroId => Object.prototype.hasOwnProperty.call(GAME_DATA.heroes, id);
 
@@ -338,9 +339,14 @@ export function iconCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, type: stri
 }
 
 /** Paint SPR[`name`] into a DOM canvas (prototype `sprCanvas`); multi-variant sprites use variant 0. */
+/** `name`: a sprite key, or `key@tier` for a building's look at that tier. */
 export function sprCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, name: string): void {
-  const s = (atlas.SPR as Record<string, SpriteDef | readonly SpriteDef[] | undefined>)[name];
-  fitSprite(cv, Array.isArray(s) ? (s as readonly SpriteDef[])[0] : (s as SpriteDef | undefined), 0.92);
+  const [key = '', at] = name.split('@');
+  const s = (atlas.SPR as Record<string, SpriteDef | readonly SpriteDef[] | undefined>)[key];
+  let sp = Array.isArray(s) ? (s as readonly SpriteDef[])[0] : (s as SpriteDef | undefined);
+  const tier = Math.max(0, Math.min(4, Math.floor(Number(at) || 0))) as Tier;
+  if (sp && tier) sp = tierSprite(sp, tier, key === 'furnace');
+  fitSprite(cv, sp, 0.92);
 }
 
 /**

@@ -61,6 +61,14 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.speed.vip2Hint': ' · VIP 2 menaikkannya ke {t}',
 
   // ---------------------------------------------------------------- building sheet
+  'city.tier.0': 'Kayu',
+  'city.tier.1': 'Diperkuat',
+  'city.tier.2': 'Perunggu',
+  'city.tier.3': 'Emas',
+  'city.tier.4': 'Legendaris',
+  'city.building.look': 'Tampilan',
+  'city.building.nextLook': 'tampilan baru di Lv.{lvl}: {name}',
+  'city.building.lookMax': 'tampilan tertinggi',
   'city.building.kicker': 'Bangunan',
   'city.building.frozen': '❄ Beku — butuh panas',
   'city.building.furnaceDesc': 'Jantung kotamu. Panasnya mencairkan dunia.',
@@ -194,6 +202,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'sim.banner.lawSub': 'Hukum baru berlaku',
 
   // ---------------------------------------------------------------- simulation: floating text
+  'sim.float.newLook': 'Tampilan baru: {name}!',
   'sim.float.packFull': 'Tas penuh! Bawa ke tungku',
   'sim.float.need': 'Butuh {w} kayu · {c} batu bara',
   'sim.float.chestBig': '+{g} permata · {t} kitab',

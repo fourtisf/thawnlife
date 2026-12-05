@@ -307,6 +307,8 @@ export interface FrameInfo {
   /** The prototype spawns a few cosmetic particles while drawing (sparkles, smoke, steam…). */
   fx?: Fx | null;
   rand: () => number;
+  /** Low graphics quality: skip the costliest decoration (building lights, rays, floating crystals). */
+  lite?: boolean;
 }
 
 export const sprOf = (a: Atlas, key: string): SpriteDef => {

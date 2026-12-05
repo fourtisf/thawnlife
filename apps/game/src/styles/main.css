@@ -7455,3 +7455,28 @@ input[type='range']::-moz-range-thumb {
 .lgb.own {
   opacity: 0.75;
 }
+
+/* building sheet portrait: the backdrop follows the building's look (tier) */
+.port.tier0 {
+  background: radial-gradient(circle, #2a4a66, #0e1e2e);
+}
+.port.tier1 {
+  background: radial-gradient(circle, #5a4a3a, #1a1410);
+  box-shadow: inset 0 0 0 1px rgba(255, 200, 150, 0.35);
+}
+.port.tier2 {
+  background: radial-gradient(circle, #7a4a2a, #24140c);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 170, 100, 0.6);
+}
+.port.tier3 {
+  background: radial-gradient(circle, #8a6a24, #2a1c08);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 214, 110, 0.85),
+    0 0 14px rgba(255, 200, 90, 0.35);
+}
+.port.tier4 {
+  background: radial-gradient(circle, #3a7aa8, #0c1e34);
+  box-shadow:
+    inset 0 0 0 2px rgba(160, 225, 255, 0.9),
+    0 0 16px rgba(120, 200, 255, 0.45);
+}

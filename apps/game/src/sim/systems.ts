@@ -38,6 +38,7 @@ import { isColossus, scoreColossus, targets, updColossus } from './colossus';
 import { updRaids } from './pvp';
 import { updWorld, worldPerks } from './world';
 import { questAvailable, type City } from './city';
+import { buildingTier } from './tier';
 import type { Chest, Coal, Den, EnemyKind, Item, Target, Tree, Worker } from './types';
 
 const rand = (c: City, a: number, b: number) => a + c.rand() * (b - a);
@@ -1436,6 +1437,15 @@ function onQuestStart(c: City, i: number): void {
 }
 
 // ====================================================================== timers
+/** The ring a new look sends out, per tier ("r,g,b"). */
+const TIER_RING: readonly string[] = [
+  '255,180,110',
+  '255,196,130',
+  '255,160,80',
+  '255,214,120',
+  '160,225,255',
+];
+
 export function updBuilds(c: City): void {
   const t = c.now();
   for (const id in c.B) {
@@ -1447,6 +1457,7 @@ export function updBuilds(c: City): void {
 
 export function finishBuild(c: City, b: (typeof c.B)[string]): void {
   const first = !!b.build!.first;
+  const was = buildingTier(b.lvl);
   b.lvl = b.build!.toLvl;
   b.build = null;
   b.anim = 1;
@@ -1457,7 +1468,27 @@ export function finishBuild(c: City, b: (typeof c.B)[string]): void {
     c.fx.fx.embers(b.x, b.y - 40, 30, 200);
     c.fx.toast(tr('sim.toast.built', { name: b.name }), 'ember');
     if (b.kind === 'pylon') c.fx.banner(tr('sim.banner.pylon'), tr('sim.banner.pylonSub'), '');
-  } else c.fx.toast(tr('sim.toast.upgraded', { name: b.name, lvl: b.lvl }), 'ember');
+  } else {
+    c.fx.toast(tr('sim.toast.upgraded', { name: b.name, lvl: b.lvl }), 'ember');
+    // the building takes on its new size; a new look (tier) gets a bigger moment
+    const tier = buildingTier(b.lvl);
+    c.fx.fx.ring({ x: b.x, y: b.y - 10, r0: 16, r1: 120, dur: 0.6, c: '255,214,140', w: 6 });
+    c.fx.fx.sparkle(b.x, b.y - 50, 14, '#ffe6a8');
+    if (tier > was) {
+      c.fx.fx.ring({
+        x: b.x,
+        y: b.y - 10,
+        r0: 30,
+        r1: 200,
+        dur: 1,
+        c: TIER_RING[tier] ?? '255,214,120',
+        w: 12,
+      });
+      c.fx.fx.sparkle(b.x, b.y - 70, 26, tier >= 4 ? '#dcf6ff' : '#ffe08a');
+      c.fx.fx.embers(b.x, b.y - 40, 24, 220);
+      c.fx.float(b.x, b.y - 120, tr('sim.float.newLook', { name: tr(`city.tier.${tier}`) }), '#ffe08a', true);
+    }
+  }
   if (b.kind === 'furnace') {
     const F = CITY.furnace;
     c.furnace.maxhp = F.hpBase + F.hpPerLvl * b.lvl;

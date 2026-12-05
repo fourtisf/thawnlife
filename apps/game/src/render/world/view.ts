@@ -95,7 +95,8 @@ export interface WorldViewOptions {
   /** World-label translator (defaults to the i18n `world.*` keys). */
   text?: WorldText;
   /** Graphics tier (M8): snow density, ground texture size and the heat-mask refresh. */
-  quality?: Pick<QualityProfile, 'snow' | 'maskEvery' | 'groundScale'>;
+  quality?: Pick<QualityProfile, 'snow' | 'maskEvery' | 'groundScale'> &
+    Partial<Pick<QualityProfile, 'tier'>>;
 }
 
 type Vis = (x: number, y: number, m: number) => boolean;
@@ -238,6 +239,7 @@ export class WorldView {
       atlas: this.atlas,
       fx,
       rand: Math.random,
+      lite: q?.tier === 'low',
     };
     this.env = {
       camX: HX,

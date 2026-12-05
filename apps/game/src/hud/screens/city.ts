@@ -26,6 +26,7 @@ import {
   type SpeedKind,
 } from '../../sim/actions';
 import type { BuildTimer, Item, ResearchQueue } from '../../sim/types';
+import { buildingTier, nextTierLv } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
 import { buildingEffect, cityHopeMul, cityHopeTarget } from '../model';
 import type { ScreenHost } from './host';
@@ -100,7 +101,9 @@ export function openBuilding(h: ScreenHost, id: string): void {
   const c = h.city;
   const b = c.B[id];
   if (!b) return;
-  const icon = `<div class="port" style="width:76px;height:76px;background:radial-gradient(circle,#2a4a66,#0e1e2e)"><canvas data-spr="${esc(b.spr)}" width="152" height="152"></canvas></div>`;
+  const lvNow = b.kind === 'furnace' ? c.furnace.lvl : b.lvl;
+  const tier = b.built ? buildingTier(lvNow) : 0;
+  const icon = `<div class="port tier${tier}" style="width:76px;height:76px"><canvas data-spr="${esc(b.spr)}@${tier}" width="152" height="152"></canvas></div>`;
   let body = '';
   const reopen = () => h.modal.reopen(() => openBuilding(h, id));
   if (b.build) {
@@ -138,7 +141,14 @@ export function openBuilding(h: ScreenHost, id: string): void {
         ? '—'
         : t('city.building.furnaceFirst')
       : buildingEffect(c, b.kind, b.lvl + 1);
-    body = `<div class="kv">${kv(t('city.building.now', { lvl: b.lvl }), buildingEffect(c, b.kind, b.lvl))}${kv(at ? t('city.building.maxLevel') : t('city.building.next', { lvl: b.lvl + 1 }), next)}${extra}</div>`;
+    const nl = nextTierLv(lvNow);
+    const look =
+      t(`city.tier.${tier}`) +
+      ' · ' +
+      (nl
+        ? t('city.building.nextLook', { lvl: nl, name: t(`city.tier.${buildingTier(nl)}`) })
+        : t('city.building.lookMax'));
+    body = `<div class="kv">${kv(t('city.building.now', { lvl: b.lvl }), buildingEffect(c, b.kind, b.lvl))}${kv(at ? t('city.building.maxLevel') : t('city.building.next', { lvl: b.lvl + 1 }), next)}${extra}${b.built ? kv(t('city.building.look'), look) : ''}</div>`;
     if (!at && cost) {
       body += `<div class="sec">${esc(t('city.building.upgradeCost'))}</div><div class="costs">${costHtml(cost, have(h))}<span class="cost">⏱ ${fmtT(upTime(c, b))}</span></div>
     <div class="row"><button class="btn ember" id="bUp" ${canAffordHave(cost, have(h)) ? '' : 'disabled'}>${esc(t('city.building.upgradeTo', { lvl: b.lvl + 1 }))}</button>${featureBtns()}</div>

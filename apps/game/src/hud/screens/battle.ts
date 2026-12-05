@@ -16,6 +16,7 @@ import {
   teamSlots,
   type BeastKind,
 } from '../army-model';
+import { BattleStage, type Fighter, type Side } from '../battle-stage';
 import { esc, fmtN, fmtT, itemsHtml } from '../format';
 import { arenaView } from '../pvp-model';
 import type { ScreenHost } from './host';
@@ -198,6 +199,9 @@ export function runArena(h: ScreenHost, r: ArenaBattleResultBody): void {
     vs: t('army.battle.vs', { a: fmtN(r.teamPow), b: fmtN(r.opp.pow) }),
     left,
     right,
+    allies: ids.map((id): Fighter => ({ kind: 'hero', id })),
+    enemies: foe.map((x): Fighter => ({ kind: 'hero', id: x.id })),
+    pow: { ally: r.teamPow, enemy: r.opp.pow },
     anim: r.anim,
     win: r.win,
     done: () => arenaResult(h, r),
@@ -250,43 +254,104 @@ interface FightView {
   vs: string;
   left: string[];
   right: string[];
+  /** Who stands on the battle stage, and each side's power (for the damage numbers). */
+  allies: Fighter[];
+  enemies: Fighter[];
+  pow: { ally: number; enemy: number };
   anim: number;
   win: boolean;
   done: () => void;
 }
 
-/** The battle sheet and its hit animation (prototype `runBattle`), replayed from a seed. */
+/** One hit every this many ms while the battle stage plays it out (the cards alone go faster). */
+const STAGE_TICK_MS = 340;
+
+/**
+ * The battle sheet (prototype `runBattle`), replayed from a seed: the battle stage plays each hit
+ * as an attack between the fighters, the unit cards below follow with their HP bars. Skip jumps
+ * to the end.
+ */
 function fight(h: ScreenHost, f: FightView): void {
-  const html = `<div class="center"><div class="m-kicker">${esc(f.kicker)}</div><h2>${esc(t('army.battle.title'))}</h2><p class="sub">${esc(f.vs)}</p></div><div class="battle"><div class="team">${f.left.join('')}</div><div class="vs">${esc(t('army.battle.vsLabel'))}</div><div class="team">${f.right.join('')}</div></div><div class="center" id="bRes"><p class="sub">${esc(t('army.battle.fighting'))}</p></div>`;
+  const html = `<div class="center"><div class="m-kicker">${esc(f.kicker)}</div><h2>${esc(t('army.battle.title'))}</h2><p class="sub">${esc(f.vs)}</p></div><canvas class="bstage" id="bStage" aria-hidden="true"></canvas><div class="battle staged"><div class="team">${f.left.join('')}</div><div class="vs">${esc(t('army.battle.vsLabel'))}</div><div class="team">${f.right.join('')}</div></div><div class="center" id="bRes"><p class="sub">${esc(t('army.battle.fighting'))}</p><button class="btn ghost sm" id="bSkip">${esc(t('army.battle.skip'))}</button></div>`;
   h.modal.open(html);
   const script = battleScript(f.anim, f.win, f.left.length, f.right.length);
-  const loser = f.win ? 'enemy' : 'ally';
+  const loser: Side = f.win ? 'enemy' : 'ally';
+  const cv = h.modal.$('bStage') as HTMLCanvasElement | null;
+  const stage = cv
+    ? new BattleStage(cv, f.allies, f.enemies, {
+        victory: t('army.battle.victory'),
+        defeat: t('army.battle.defeat'),
+      })
+    : null;
+  const step = stage ? STAGE_TICK_MS : BATTLE_TICK_MS;
+  const hpNow = { ally: f.left.map(() => 100), enemy: f.right.map(() => 100) };
+  // a unit's "HP" for the damage numbers: its share of its side's power, scaled up
+  const unitHp = {
+    ally: Math.max(10, (f.pow.ally * 4) / Math.max(1, f.left.length)),
+    enemy: Math.max(10, (f.pow.enemy * 4) / Math.max(1, f.right.length)),
+  };
+  const card = (side: Side, idx: number, hp: number, shake: boolean) => {
+    const el = h.modal.$('hp' + side + idx);
+    if (el) el.style.width = hp + '%';
+    const u = h.modal.$('u' + side + idx);
+    if (u && shake) {
+      u.classList.remove('hit');
+      void u.offsetWidth;
+      u.classList.add('hit');
+    }
+  };
   let tick = 0;
+  let over = false;
+  const end = () => {
+    if (over) return;
+    over = true;
+    clearInterval(timer);
+    script.hp[loser].forEach((_, i) => card(loser, i, 0, false));
+    stage?.finish(f.win);
+    setTimeout(
+      () => {
+        if (h.modal.$('bRes')) f.done();
+        else stage?.stop();
+      },
+      stage ? 900 : 0,
+    );
+  };
   const timer = setInterval(() => {
     if (!h.modal.$('bRes')) {
       clearInterval(timer);
+      stage?.stop();
       return;
     }
     const hit = script.hits[tick++];
     if (hit) {
-      const el = h.modal.$('hp' + hit.side + hit.idx);
-      if (el) el.style.width = hit.hp + '%';
-      const u = h.modal.$('u' + hit.side + hit.idx);
-      if (u) {
-        u.classList.remove('hit');
-        void u.offsetWidth;
-        u.classList.add('hit');
-      }
-      h.sfx('hit');
+      const prev = hpNow[hit.side][hit.idx] ?? 100;
+      hpNow[hit.side][hit.idx] = hit.hp;
+      const other: Side = hit.side === 'ally' ? 'enemy' : 'ally';
+      const alive = hpNow[other].map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0);
+      const att = alive.length ? alive[(tick * 5 + hit.idx) % alive.length]! : -1;
+      const dmg = Math.max(1, Math.round(((prev - hit.hp) / 100) * unitHp[hit.side]));
+      const impact = () => {
+        card(hit.side, hit.idx, hit.hp, true);
+        h.sfx('hit');
+      };
+      if (stage && att >= 0)
+        stage.attack(other, att, hit.side, hit.idx, hit.hp, dmg, prev - hit.hp > 22, step / 1000, impact);
+      else impact();
     }
-    if (tick < script.hits.length) return;
+    if (tick < script.hits.length || over) return;
     clearInterval(timer);
-    script.hp[loser].forEach((_, i) => {
-      const el = h.modal.$('hp' + loser + i);
-      if (el) el.style.width = '0%';
-    });
-    f.done();
-  }, BATTLE_TICK_MS);
+    setTimeout(end, stage ? step : 0); // let the last blow land
+  }, step);
+  const skip = h.modal.$('bSkip');
+  if (skip)
+    skip.onclick = () => {
+      if (over) return;
+      clearInterval(timer);
+      stage?.skipTo(script.hp);
+      for (const side of ['ally', 'enemy'] as const)
+        script.hp[side].forEach((v, i) => card(side, i, v, false));
+      end();
+    };
 }
 
 /** The battle animation (prototype `runBattle`), replayed from the result's seed. */
@@ -310,6 +375,9 @@ export function runBattle(h: ScreenHost, r: ExpeditionResult, ids: HeroId[], sta
     vs: t('army.battle.vs', { a: fmtN(r.teamPow), b: fmtN(r.enemyPow) }),
     left,
     right,
+    allies: ids.map((id): Fighter => ({ kind: 'hero', id })),
+    enemies: beasts.map((b): Fighter => ({ kind: 'beast', beast: b })),
+    pow: { ally: r.teamPow, enemy: r.enemyPow },
     anim: r.anim,
     win: r.win,
     done: () => showResult(h, r),

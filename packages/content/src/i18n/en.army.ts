@@ -84,6 +84,7 @@ export const enArmy = {
   'army.battle.vs': 'Your power {a} vs {b}',
   'army.battle.vsLabel': 'VS',
   'army.battle.fighting': 'Fighting…',
+  'army.battle.skip': 'Skip ⏩',
   'army.battle.victory': 'VICTORY',
   'army.battle.defeat': 'DEFEAT',
   'army.battle.tryAgain': 'Level up or star up your heroes, then try again.',

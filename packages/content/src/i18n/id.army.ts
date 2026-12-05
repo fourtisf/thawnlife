@@ -89,6 +89,7 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.battle.vs': 'Kekuatanmu {a} vs {b}',
   'army.battle.vsLabel': 'VS',
   'army.battle.fighting': 'Bertarung…',
+  'army.battle.skip': 'Lewati ⏩',
   'army.battle.victory': 'MENANG',
   'army.battle.defeat': 'KALAH',
   'army.battle.tryAgain': 'Naikkan level atau bintang pahlawanmu, lalu coba lagi.',

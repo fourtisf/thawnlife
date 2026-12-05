@@ -1950,6 +1950,41 @@ canvas.ici {
 .unit.hit {
   animation: shakeX 0.25s;
 }
+/* the animated battle stage over the unit cards; with it the cards stay compact */
+.bstage {
+  display: block;
+  width: 100%;
+  height: 230px;
+  margin: 12px 0 4px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #0f1d30;
+}
+.battle.staged {
+  margin: 10px 0;
+  gap: 8px;
+}
+.battle.staged .team {
+  gap: 5px;
+}
+.battle.staged .unit {
+  padding: 4px 6px;
+}
+.battle.staged .unit canvas {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.battle.staged .unit small {
+  display: none;
+}
+.battle.staged .hpb {
+  height: 5px;
+  margin-top: 3px;
+}
+#bSkip {
+  margin-top: 6px;
+}
 .unit.slot {
   cursor: pointer;
 }
@@ -2894,6 +2929,12 @@ canvas.ici {
   }
   .vs {
     text-align: center;
+  }
+  .battle.staged {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .bstage {
+    height: 180px;
   }
 }
 /* v0.6 */

@@ -266,7 +266,7 @@ export const enCity = {
   'world.outOfCoal': 'OUT OF COAL!',
   'world.noCoal': 'NO COAL',
   'world.frozen': 'FROZEN',
-  'world.buildLv': '🔨 Lv.{n}',
+  'world.buildLv': 'Lv.{n}',
   'world.free': 'FREE {t}',
   'world.deepIce': 'THICK ICE',
   'world.needsHeatPower': 'NEED HEAT LV.{n}',

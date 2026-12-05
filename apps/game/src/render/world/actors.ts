@@ -825,40 +825,281 @@ export function drawLabExtras(g: Surface, b: BuildingView, f: FrameInfo): void {
     });
 }
 
-export function drawScaffold(g: Surface, b: BuildingView, sp: SpriteDef, f: FrameInfo): void {
-  const w = Math.min(sp.w * 0.62, 150);
-  const h = Math.min(sp.ay * 0.72, 170);
+/** The builders' coats and hard hats. */
+const CREW: readonly [string, string][] = [
+  ['#3f7fbf', '#ffc93c'],
+  ['#d9622b', '#ffe066'],
+];
+
+/**
+ * A builder on the scaffold swinging a hammer at the wall; `ph` runs 0..1 through one swing
+ * (a slow raise, then a fast strike at the end). Returns where the hammer head is.
+ */
+function drawBuilder(
+  g: Surface,
+  x: number,
+  y: number,
+  s: number,
+  dir: number,
+  ph: number,
+  coat: string,
+  hat: string,
+): { x: number; y: number } {
+  const raise = ph < 0.72 ? ph / 0.72 : 1 - (ph - 0.72) / 0.28;
+  const a = 0.6 - raise * 2.6; // forward-down (strike) → up behind the head
+  const bob = Math.sin(ph * TAU) * 0.5;
+  g.save();
+  g.translate(x, y);
+  g.scale(s * dir, s);
+  g.lineCap = 'round';
+  g.strokeStyle = '#2b3440';
+  g.lineWidth = 2.4;
+  g.beginPath();
+  g.moveTo(-2, -8);
+  g.lineTo(-3.2, 0);
+  g.moveTo(2, -8);
+  g.lineTo(3.2, 0);
+  g.stroke();
+  g.fillStyle = coat;
+  rr(g, -4.5, -19 + bob, 9, 12, 3);
+  g.fill();
+  g.fillStyle = '#f2c9a0';
+  g.beginPath();
+  g.arc(0.6, -23 + bob, 3.6, 0, TAU);
+  g.fill();
+  g.fillStyle = hat;
+  g.beginPath();
+  g.arc(0.6, -24 + bob, 4.1, Math.PI, 0);
+  g.closePath();
+  g.fill();
+  g.fillRect(-4, -24.6 + bob, 10, 1.6);
+  // arm, handle, head
+  const sx = 1.5;
+  const sy = -17 + bob;
+  const hx = sx + Math.cos(a) * 7;
+  const hy = sy + Math.sin(a) * 7;
+  const ex = hx + Math.cos(a) * 6;
+  const ey = hy + Math.sin(a) * 6;
+  g.strokeStyle = coat;
+  g.lineWidth = 2.6;
+  g.beginPath();
+  g.moveTo(sx, sy);
+  g.lineTo(hx, hy);
+  g.stroke();
+  g.strokeStyle = '#6b4a2b';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(hx, hy);
+  g.lineTo(ex, ey);
+  g.stroke();
+  g.save();
+  g.translate(ex, ey);
+  g.rotate(a);
+  g.fillStyle = '#4a525c';
+  g.fillRect(-1.6, -3.2, 3.2, 6.4);
+  g.restore();
+  g.restore();
+  return { x: x + ex * s * dir, y: y + ey * s };
+}
+
+/** A wooden crate or a bundle of logs on the crane hook. */
+function drawLoad(g: Surface, x: number, y: number, s: number, logs: boolean): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  if (logs) {
+    for (const [dx, dy] of [
+      [-5, 0],
+      [5, 0],
+      [0, -6],
+    ] as const) {
+      g.fillStyle = '#8a5a36';
+      rr(g, dx - 9, dy - 3, 18, 6, 3);
+      g.fill();
+      g.fillStyle = '#e0b07a';
+      g.beginPath();
+      g.arc(dx + 8, dy, 2.6, 0, TAU);
+      g.fill();
+    }
+    g.strokeStyle = '#3a2c20';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, -9);
+    g.lineTo(-6, 3);
+    g.moveTo(0, -9);
+    g.lineTo(6, 3);
+    g.stroke();
+  } else {
+    g.fillStyle = '#b07d4a';
+    g.fillRect(-8, -12, 16, 12);
+    g.strokeStyle = '#6b4a2b';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.rect(-8, -12, 16, 12);
+    g.moveTo(-8, -12);
+    g.lineTo(8, 0);
+    g.moveTo(8, -12);
+    g.lineTo(-8, 0);
+    g.stroke();
+  }
+  g.restore();
+}
+
+/**
+ * A live construction site: a plank scaffold with two builders hammering at the walls (sparks
+ * and chips on each strike), a crane hoisting crates and logs up and down, a pile of materials
+ * that shrinks as the work goes on (`p`, 0..1) and dust at the base. `sc`: the building's scale.
+ */
+export function drawScaffold(g: Surface, b: BuildingView, sp: SpriteDef, f: FrameInfo, p = 0, sc = 1): void {
+  const t = f.time;
+  const seed = (b.x * 0.013 + b.y * 0.007) % 1;
+  const w = Math.min(sp.w * 0.62, 150) * sc;
+  const h = Math.min(sp.ay * 0.72, 170) * sc;
   const x0 = b.x - w / 2;
   const y1 = b.y - 4;
   const y0 = y1 - h;
+  const fx = !f.lite && f.fx ? f.fx : null;
+  const s = clamp(1.2 * sc, 1.1, 1.7);
+
+  // pile of materials at the foot, shrinking with progress
+  const px = x0 - 16 * s;
+  const rows = Math.max(1, Math.ceil((1 - p) * 3));
+  for (let r = 0; r < rows; r++)
+    for (let k = 0; k < rows - r; k++) {
+      const lx = px - (rows - r - 1) * 5 * s + k * 10 * s;
+      const ly = y1 - 3 * s - r * 6 * s;
+      g.fillStyle = '#8a5a36';
+      rr(g, lx - 8 * s, ly - 3 * s, 16 * s, 6 * s, 3 * s);
+      g.fill();
+      g.fillStyle = '#e0b07a';
+      g.beginPath();
+      g.arc(lx + 7 * s, ly, 2.4 * s, 0, TAU);
+      g.fill();
+    }
+  g.fillStyle = '#7d8893';
+  g.fillRect(px + 10 * s, y1 - 9 * s, 9 * s, 7 * s);
+  g.fillStyle = '#9aa6b2';
+  g.fillRect(px + 12 * s, y1 - 15 * s, 8 * s, 6 * s);
+
+  // scaffold: poles, braces, plank decks
   g.save();
+  g.lineCap = 'round';
+  g.globalAlpha = 0.95;
   g.strokeStyle = '#8a6440';
   g.lineWidth = 3;
-  g.lineCap = 'round';
-  g.globalAlpha = 0.9;
   for (const x of [x0, b.x, x0 + w]) {
     g.beginPath();
     g.moveTo(x, y1);
-    g.lineTo(x, y0);
+    g.lineTo(x, y0 - 6 * s);
     g.stroke();
   }
-  for (let k = 0; k <= 3; k++) {
-    const y = y1 - (h * k) / 3;
-    g.beginPath();
-    g.moveTo(x0 - 4, y);
-    g.lineTo(x0 + w + 4, y);
-    g.stroke();
-  }
-  g.lineWidth = 2;
+  g.lineWidth = 1.8;
   g.strokeStyle = '#a87a4c';
   g.beginPath();
-  g.moveTo(x0, y1);
-  g.lineTo(b.x, y1 - h / 3);
-  g.moveTo(b.x, y1 - h / 3);
-  g.lineTo(x0 + w, y1 - (2 * h) / 3);
+  for (let k = 0; k < 3; k++) {
+    const ya = y1 - (h * k) / 3;
+    const yb = y1 - (h * (k + 1)) / 3;
+    g.moveTo(k % 2 ? x0 : b.x, ya);
+    g.lineTo(k % 2 ? b.x : x0, yb);
+    g.moveTo(k % 2 ? b.x : x0 + w, ya);
+    g.lineTo(k % 2 ? x0 + w : b.x, yb);
+  }
+  g.stroke();
+  for (let k = 1; k <= 3; k++) {
+    const y = y1 - (h * k) / 3;
+    g.fillStyle = '#7a5434';
+    g.fillRect(x0 - 5, y - 1, w + 10, 4.5);
+    g.fillStyle = '#c99a62';
+    g.fillRect(x0 - 5, y - 1.5, w + 10, 1.6);
+  }
+  g.restore();
+
+  // crane: lattice mast, jib with a counterweight, a trolley and a hook that hoists loads
+  const xm = x0 + w + 18 * s;
+  const yt = y0 - 30 * s;
+  const xj = b.x + w * 0.02; // the hook hangs between the two builders
+  g.save();
+  g.lineCap = 'round';
+  g.strokeStyle = '#e0a030';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(xm - 3 * s, y1);
+  g.lineTo(xm - 3 * s, yt);
+  g.moveTo(xm + 3 * s, y1);
+  g.lineTo(xm + 3 * s, yt);
+  const seg = Math.max(3, Math.round((y1 - yt) / (10 * s)));
+  for (let k = 0; k < seg; k++) {
+    const ya = y1 - ((y1 - yt) * k) / seg;
+    const yb = y1 - ((y1 - yt) * (k + 1)) / seg;
+    g.moveTo(xm + (k % 2 ? 3 : -3) * s, ya);
+    g.lineTo(xm + (k % 2 ? -3 : 3) * s, yb);
+  }
+  g.moveTo(xj - 4 * s, yt);
+  g.lineTo(xm + 26 * s, yt);
+  g.moveTo(xj, yt);
+  g.lineTo(xm, yt - 14 * s);
+  g.lineTo(xm + 26 * s, yt);
+  g.stroke();
+  g.fillStyle = '#5b6672';
+  g.fillRect(xm + 16 * s, yt - 1, 11 * s, 9 * s);
+  g.fillStyle = '#e0a030';
+  g.fillRect(xm - 6 * s, yt - 4 * s, 12 * s, 8 * s);
+  // hoist cycle: lift the load (0–0.5), hold (0.5–0.6), lower the empty hook (0.6–1)
+  const cyc = t * 0.2 + seed;
+  const u = cyc % 1;
+  const lo = y1 - 6 * s;
+  const hi = y1 - (h * 2) / 3 - 4 * s; // up to the second deck
+  const ease = (v: number) => v * v * (3 - 2 * v);
+  const k = u < 0.5 ? ease(u / 0.5) : u < 0.6 ? 1 : 1 - ease((u - 0.6) / 0.4);
+  const yl = lo + (hi - lo) * k;
+  const sway = Math.sin(t * 1.7 + seed * 9) * 2 * s;
+  g.strokeStyle = '#2b2f36';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(xj, yt + 3 * s);
+  g.lineTo(xj + sway, yl - 4 * s);
+  g.stroke();
+  // trolley pulley (turns with the rope)
+  g.fillStyle = '#3a414b';
+  g.fillRect(xj - 5 * s, yt - 1, 10 * s, 5 * s);
+  g.save();
+  g.translate(xj, yt + 3 * s);
+  g.rotate(yl * 0.15);
+  g.strokeStyle = '#c9d2da';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.arc(0, 0, 2.6 * s, 0, TAU);
+  g.moveTo(-2.6 * s, 0);
+  g.lineTo(2.6 * s, 0);
   g.stroke();
   g.restore();
-  if (f.fx && f.rand() < 0.06) f.fx.sparkle(b.x + rnd(f, -w / 2, w / 2), y0 + rnd(f, 0, h), 2, '#ffd6a8');
+  // hook + load
+  g.strokeStyle = '#3a414b';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.arc(xj + sway, yl - 1 * s, 2.4 * s, 0, Math.PI);
+  g.stroke();
+  if (u < 0.6) drawLoad(g, xj + sway, yl + 11 * s, s, Math.floor(cyc) % 2 === 1);
+  g.restore();
+
+  // two builders hammering on the lower decks (the timer card sits over the top one)
+  const crew = [
+    { x: x0 + w * 0.26, deck: 2, dir: 1 },
+    { x: x0 + w * 0.76, deck: 1, dir: -1 },
+  ];
+  crew.forEach((m, i) => {
+    const y = y1 - (h * m.deck) / 3 - 1.5;
+    const ph = (t * 1.5 + i * 0.47 + seed) % 1;
+    const [coat, hat] = CREW[i]!;
+    const head = drawBuilder(g, m.x, y, s, m.dir, ph, coat, hat);
+    if (fx && ph > 0.95 && f.rand() < 0.35) {
+      fx.sparkle(head.x, head.y, 1, '#ffd6a8');
+      if (f.rand() < 0.5) fx.chips(head.x, head.y, '#c9a77a', 1);
+    }
+  });
+
+  // dust at the base
+  if (fx && f.rand() < 0.03) fx.puff(b.x + rnd(f, -w / 2, w / 2), y1 - 2, 1, '#d8cbb8');
 }
 
 export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
@@ -875,7 +1116,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   if (first && b.build) {
     const p = clamp(1 - remainMs(b.build, f.nowMs) / b.build.total, 0, 1);
     g.sprite(sp, b.x, b.y, 0.85 + 0.15 * p, false, 0.25 + 0.5 * p);
-    drawScaffold(g, b, sp, f);
+    drawScaffold(g, b, sp, f, p);
     return;
   }
   const sc = (0.6 + 0.4 * a) * buildingScale(b.kind, lvl);
@@ -948,7 +1189,8 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     g.restore();
   }
   drawTierFront(g, b, base, sc, tier, look, f);
-  if (b.build) drawScaffold(g, b, base, f);
+  if (b.build)
+    drawScaffold(g, b, base, f, clamp(1 - remainMs(b.build, f.nowMs) / Math.max(1, b.build.total), 0, 1), sc);
   if (b.frozen) {
     g.save();
     g.globalAlpha = 0.45;

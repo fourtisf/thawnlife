@@ -197,6 +197,33 @@ export function frozenTag(e: LabelEnv, b: { x: number; y: number; spr: string })
   e.tx.draw(text, b.x, y, F900_10, '#bfe9ff');
 }
 
+/** A small hammer tapping away (the construction card's icon); `time` drives the swing. */
+function tapHammer(g: Surface, x: number, y: number, time: number): void {
+  const ph = (time * 1.6) % 1;
+  const raise = ph < 0.72 ? ph / 0.72 : 1 - (ph - 0.72) / 0.28;
+  g.save();
+  g.translate(x, y);
+  g.rotate(-0.25 - raise * 0.9);
+  g.strokeStyle = '#c99a62';
+  g.lineWidth = 2;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(-1, 4);
+  g.lineTo(-1, -5);
+  g.stroke();
+  g.fillStyle = '#dfe6ee';
+  rr(g, -5, -8, 9, 4, 1.2);
+  g.fill();
+  g.restore();
+  if (ph > 0.94) {
+    // a little spark on the strike
+    g.fillStyle = 'rgba(255,214,140,0.9)';
+    g.beginPath();
+    g.arc(x + 4, y - 2, 1.6, 0, TAU);
+    g.fill();
+  }
+}
+
 /** Construction timer card: target level, time left (FREE when under the free-finish window), bar. */
 export function buildTag(
   e: LabelEnv,
@@ -215,7 +242,8 @@ export function buildTag(
   g.strokeStyle = 'rgba(255,170,100,.5)';
   g.lineWidth = 1;
   g.stroke();
-  tx.draw(e.t('buildLv', { n: bd.toLvl }), b.x - 54, y, F800_10, '#ffd6b0', 'left');
+  tapHammer(g, b.x - 49, y - 3, e.time);
+  tx.draw(e.t('buildLv', { n: bd.toLvl }), b.x - 41, y, F800_10, '#ffd6b0', 'left');
   const free = remainMs <= freeMs;
   const tt = fmtT(remainMs / 1000);
   tx.draw(free ? e.t('free', { t: tt }) : tt, b.x + 54, y, F800_10, free ? '#b8ffe0' : '#fff', 'right');

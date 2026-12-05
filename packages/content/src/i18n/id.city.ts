@@ -268,7 +268,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'world.outOfCoal': 'BATU BARA HABIS!',
   'world.noCoal': 'TANPA BATU BARA',
   'world.frozen': 'BEKU',
-  'world.buildLv': '🔨 Lv.{n}',
+  'world.buildLv': 'Lv.{n}',
   'world.free': 'GRATIS {t}',
   'world.deepIce': 'ES DALAM',
   'world.needsHeatPower': 'BUTUH DAYA PANAS {n}',

@@ -236,6 +236,15 @@ function rockCluster(g: G, cx: number, b: number): void {
 
 // ------------------------------------------------------------------------------------------- icons
 
+/** A closed polygon from flat x,y pairs; filled unless `fill` is false (path only, e.g. to clip). */
+function poly(g: G, pts: readonly number[], fill = true): void {
+  g.beginPath();
+  g.moveTo(pts[0]!, pts[1]!);
+  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i]!, pts[i + 1]!);
+  g.closePath();
+  if (fill) g.fill();
+}
+
 function paintIcons(): IconAtlas {
   const wood = makeSprite(26, 24, 13, 12, (g) => {
     const gr = g.createLinearGradient(0, 6, 0, 18);
@@ -257,30 +266,67 @@ function paintIcons(): IconAtlas {
     g.fillRect(4, 8.5, 12, 1.6);
   });
   const coal = makeSprite(24, 24, 12, 12, (g) => {
-    g.fillStyle = '#24272e';
+    // a small chunk behind the lump
+    g.fillStyle = '#1a1d23';
+    poly(g, [2, 18, 4, 13, 9, 12, 11, 17, 7, 21.5]);
+    g.fillStyle = '#3a414d';
+    poly(g, [4, 13, 9, 12, 7, 15]);
+    // the lump: faceted, lit from the top left
+    const lump = [5, 13, 8, 5, 15, 2.5, 21, 7, 22, 15, 16, 21.5, 8, 20];
+    const body = g.createLinearGradient(6, 3, 18, 22);
+    body.addColorStop(0, '#4a5260');
+    body.addColorStop(0.45, '#262a32');
+    body.addColorStop(1, '#0e1014');
+    g.fillStyle = body;
+    poly(g, lump);
+    const top = g.createLinearGradient(8, 3, 15, 10);
+    top.addColorStop(0, '#8a95a7');
+    top.addColorStop(1, '#4d5563');
+    g.fillStyle = top;
+    poly(g, [8, 5, 15, 2.5, 16, 9, 10, 11]);
+    g.fillStyle = '#333844';
+    poly(g, [15, 2.5, 21, 7, 17.5, 11, 16, 9]);
+    g.fillStyle = '#2a2f38';
+    poly(g, [5, 13, 8, 5, 10, 11]);
+    g.strokeStyle = 'rgba(200,218,240,.6)';
+    g.lineWidth = 0.8;
+    g.lineJoin = 'round';
     g.beginPath();
-    g.moveTo(4, 15);
-    g.lineTo(7, 7);
-    g.lineTo(14, 4);
-    g.lineTo(20, 9);
-    g.lineTo(21, 16);
-    g.lineTo(13, 21);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#4b525e';
-    g.beginPath();
-    g.moveTo(7, 7);
-    g.lineTo(14, 4);
-    g.lineTo(13, 11);
-    g.closePath();
-    g.fill();
-    g.fillStyle = 'rgba(255,170,90,.8)';
-    g.beginPath();
-    g.arc(15, 15, 1.6, 0, TAU);
-    g.fill();
-    g.fillStyle = '#fff';
-    g.globalAlpha = 0.7;
-    g.fillRect(10, 7, 2, 2);
+    g.moveTo(5, 13);
+    g.lineTo(8, 5);
+    g.lineTo(15, 2.5);
+    g.lineTo(21, 7);
+    g.moveTo(10, 11);
+    g.lineTo(16, 9);
+    g.lineTo(15, 2.5);
+    g.stroke();
+    // the ember seam: a warm glow inside the lump and a hot crack
+    g.save();
+    poly(g, lump, false);
+    g.clip();
+    const glow = g.createRadialGradient(16, 16, 0, 16, 16, 7.5);
+    glow.addColorStop(0, 'rgba(255,140,50,.85)');
+    glow.addColorStop(1, 'rgba(255,70,20,0)');
+    g.fillStyle = glow;
+    g.fillRect(8, 8, 16, 16);
+    g.restore();
+    g.lineCap = 'round';
+    for (const [col, w] of [
+      ['#ff7a2e', 1.8],
+      ['#ffc46a', 1.1],
+      ['#fff3d0', 0.5],
+    ] as const) {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(11, 18);
+      g.lineTo(14, 15.2);
+      g.lineTo(16.6, 16.6);
+      g.lineTo(19.8, 12.8);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.fillRect(10, 5.4, 1.7, 1.7);
   });
   const gem = makeSprite(24, 24, 12, 12, (g) => {
     const gr = g.createLinearGradient(0, 3, 0, 21);
@@ -661,21 +707,39 @@ function paintWorldObjects() {
       [18, -10, 7],
       [-2, -8, 6],
     ] as const) {
-      g.fillStyle = '#16181d';
+      const x = 40 + p[0];
+      const y = 48 + p[1];
+      const r = p[2];
+      const body = g.createLinearGradient(x - r, y - r, x + r, y + r);
+      body.addColorStop(0, '#2e333c');
+      body.addColorStop(1, '#0c0d11');
+      g.fillStyle = body;
+      poly(g, [x - r, y, x - r * 0.4, y - r, x + r * 0.6, y - r * 0.8, x + r, y + r * 0.3, x, y + r * 0.6]);
+      const top = g.createLinearGradient(x - r * 0.4, y - r, x, y - r * 0.2);
+      top.addColorStop(0, '#7f8a9b');
+      top.addColorStop(1, '#454c58');
+      g.fillStyle = top;
+      poly(g, [x - r * 0.4, y - r, x + r * 0.6, y - r * 0.8, x, y - r * 0.2]);
+      g.strokeStyle = 'rgba(200,218,240,.5)';
+      g.lineWidth = 1;
       g.beginPath();
-      g.moveTo(40 + p[0] - p[2], 48 + p[1]);
-      g.lineTo(40 + p[0] - p[2] * 0.4, 48 + p[1] - p[2]);
-      g.lineTo(40 + p[0] + p[2] * 0.6, 48 + p[1] - p[2] * 0.8);
-      g.lineTo(40 + p[0] + p[2], 48 + p[1] + p[2] * 0.3);
-      g.lineTo(40 + p[0], 48 + p[1] + p[2] * 0.6);
-      g.closePath();
-      g.fill();
-      g.fillStyle = '#4a515d';
+      g.moveTo(x - r, y);
+      g.lineTo(x - r * 0.4, y - r);
+      g.lineTo(x + r * 0.6, y - r * 0.8);
+      g.stroke();
+    }
+    // a few lumps still glow from the heat below
+    for (const [x, y, r] of [
+      [33, 40, 4.5],
+      [50, 33, 3.5],
+    ] as const) {
+      const glow = g.createRadialGradient(x, y, 0, x, y, r);
+      glow.addColorStop(0, 'rgba(255,190,100,.95)');
+      glow.addColorStop(0.5, 'rgba(255,110,40,.6)');
+      glow.addColorStop(1, 'rgba(255,70,20,0)');
+      g.fillStyle = glow;
       g.beginPath();
-      g.moveTo(40 + p[0] - p[2] * 0.4, 48 + p[1] - p[2]);
-      g.lineTo(40 + p[0] + p[2] * 0.6, 48 + p[1] - p[2] * 0.8);
-      g.lineTo(40 + p[0], 48 + p[1] - p[2] * 0.2);
-      g.closePath();
+      g.arc(x, y, r, 0, TAU);
       g.fill();
     }
     g.fillStyle = '#fff';

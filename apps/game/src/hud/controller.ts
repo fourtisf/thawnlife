@@ -133,6 +133,8 @@ type Feature = 'city.feature.daily' | 'city.feature.rank' | 'city.feature.fishin
 
 const HUD_TICK = 0.08;
 const MINI_TICK = 0.25;
+/** Coal used is shown on its pill at most this often (s); smaller uses add up. */
+const COAL_FX_SEC = 0.6;
 const TROW_TICK = 0.5;
 const NARROW = 760;
 /** Delays before a report replay / chapter scene opens on its own (lets the toast land first). */
@@ -160,6 +162,10 @@ export class Hud implements ScreenHost {
   private locate: Locate | null = null;
   private ctxB: Building | null = null;
   private disp = { w: 0, c: 0, g: 0, m: 0 };
+  /** Coal seen last frame (-1 until the game starts), coal used since the last pill effect. */
+  private coalSeen = -1;
+  private coalUsed = 0;
+  private coalFxT = 0;
   private hudT = 0;
   private miniT = 0;
   private trowT = 0;
@@ -195,6 +201,8 @@ export class Hud implements ScreenHost {
     });
     const c = this.city;
     this.disp = { w: c.wood, c: c.coal, g: c.gems, m: c.meat };
+    this.coalSeen = c.coal;
+    this.coalUsed = 0;
     fillIcons(root, deps.atlas);
     this.paintSkin();
     this.addQuestSkip();
@@ -256,6 +264,20 @@ export class Hud implements ScreenHost {
     pk.classList.remove('full');
     void pk.offsetWidth;
     pk.classList.add('full');
+  }
+
+  /** The coal pill flares and a small "−n" drops from it. */
+  private coalBurn(n: number): void {
+    const p = this.$('coal')?.parentElement;
+    if (!p) return;
+    p.classList.remove('burn');
+    void p.offsetWidth;
+    p.classList.add('burn');
+    const s = document.createElement('span');
+    s.className = 'res-delta';
+    s.textContent = '−' + fmtN(n);
+    p.appendChild(s);
+    setTimeout(() => s.remove(), 900);
   }
 
   bump(res: 'wood' | 'coal' | 'meat' | 'gems'): void {
@@ -335,6 +357,8 @@ export class Hud implements ScreenHost {
     this.fly.enabled = true;
     const c = this.city;
     this.disp = { w: c.wood, c: c.coal, g: c.gems, m: c.meat };
+    this.coalSeen = c.coal;
+    this.coalUsed = 0;
     this.hudT = 0;
     this.miniT = 0;
     this.trowT = 0;
@@ -629,6 +653,16 @@ export class Hud implements ScreenHost {
     ] as const) {
       d[key] = lerp(d[key], v, k);
       if (Math.abs(d[key] - v) < 0.6) d[key] = v;
+    }
+    // coal burning: the furnace refills from it, buildings and troops spend it
+    if (this.coalSeen >= 0 && c.coal < this.coalSeen) this.coalUsed += this.coalSeen - c.coal;
+    this.coalSeen = c.coal;
+    this.coalFxT -= dt;
+    if (this.coalUsed >= 1 && this.coalFxT <= 0) {
+      this.coalFxT = COAL_FX_SEC;
+      const n = Math.floor(this.coalUsed);
+      this.coalUsed -= n;
+      this.coalBurn(n);
     }
     this.miniT -= dt;
     if (this.miniT <= 0) {

@@ -1721,11 +1721,22 @@ export function drawFlies(g: Surface, flies: readonly Fly[], atlas: Atlas): void
     const icon = atlas.ICON[fl.type];
     if (!icon) continue;
     const t = easeOut(Math.min(1, fl.t));
-    g.sprite(
-      icon,
-      lerp(fl.x0, fl.x1, t),
-      lerp(fl.y0, fl.y1, t) - fl.h * 4 * fl.t * (1 - fl.t),
-      0.9 + 0.25 * Math.sin(fl.t * Math.PI),
-    );
+    const x = lerp(fl.x0, fl.x1, t);
+    const y = lerp(fl.y0, fl.y1, t) - fl.h * 4 * fl.t * (1 - fl.t);
+    const s = 0.9 + 0.25 * Math.sin(fl.t * Math.PI);
+    if (fl.type !== 'coal') {
+      g.sprite(icon, x, y, s);
+      continue;
+    }
+    // coal tumbles and glows hotter as it nears the fire
+    g.fillStyle = `rgba(255,130,50,${(0.18 + 0.3 * fl.t).toFixed(3)})`;
+    g.beginPath();
+    g.arc(x, y + 1, 9 * s, 0, TAU);
+    g.fill();
+    g.save();
+    g.translate(x, y);
+    g.rotate(fl.t * 5.5 * (fl.x1 >= fl.x0 ? 1 : -1));
+    g.sprite(icon, 0, 0, s);
+    g.restore();
   }
 }

@@ -889,6 +889,14 @@ function updEconomy(c: City, dt: number): void {
     c.feedT = CITY.furnace.autoFeedSec;
     c.coal--;
     c.fuel++;
+    // the lump hops from the coal pile beside the furnace into the fire (no random draw: the
+    // simulation's numbers stay the same with or without the picture)
+    const k = c.fuel % 3;
+    c.fx.fx.fly('coal', HX + 80 + k * 8, HY + 18 - k * 4, HX - 8 + k * 8, HY - 58, {
+      h: 54,
+      dur: 0.45,
+      done: () => c.fx.fx.embers(HX - 8 + k * 8, HY - 60, 4, 110),
+    });
   }
   if (c.overdrive > 0) {
     c.overdrive -= dt;

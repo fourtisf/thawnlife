@@ -1,23 +1,30 @@
 /**
- * Buildings grow grander with their level. Five looks ("tiers"), from starter timber to a
- * legendary hall:
+ * Buildings grow grander with their level (`sim/tier.ts` has the level table). Eight materials
+ * ("tiers"), one every two levels:
  *
- * | tier | levels | look                                                              |
- * | ---- | ------ | ----------------------------------------------------------------- |
- * | 0    | 1–2    | the plain sprite                                                  |
- * | 1    | 3–5    | Reinforced: stone plinth, warmer colours                          |
- * | 2    | 6–9    | Bronze: copper sheen and rim, banners, braziers                   |
- * | 3    | 10–13  | Gold: gold sheen and glowing rim, gold banners, sparkles          |
- * | 4    | 14–15  | Legendary: frost-gold sheen, ice-blue aura, light rays, crystals  |
+ * | tier | levels | look                                                          |
+ * | ---- | ------ | ------------------------------------------------------------- |
+ * | 0    | 1–2    | Timber: the plain sprite                                      |
+ * | 1    | 3–4    | Stone: stone plinth, warmer colours                           |
+ * | 2    | 5–6    | Iron: slate plinth, cool steel sheen and trim                 |
+ * | 3    | 7–8    | Bronze: copper sheen and rim, studded plinth                  |
+ * | 4    | 9–10   | Silver: bright silver sheen, white rim, a glint on the walls  |
+ * | 5    | 11–12  | Gold: gold sheen and glowing rim, gem emblem                  |
+ * | 6    | 13–14  | Crystal: amethyst sheen and rim, crystal clusters             |
+ * | 7    | 15     | Legendary: frost-gold sheen, ice-blue aura, ice crystals      |
  *
  * `tierSprite` paints a tier's version of a building sprite once (on first use) and caches it;
- * the world layer (`drawBuilding`) adds the tier's live touches. Each level also grows the
- * building a little (`buildingScale`).
+ * the world layer (`drawBuilding`) adds the level's decorations (flag, lantern, banners,
+ * braziers, sparkles, floating crystals). Each level also grows the building a little
+ * (`buildingScale`).
  */
 import { TAU, makeCanvas, makeSprite, type SpriteDef } from '../ctx';
 import type { Tier } from '../../sim/tier';
 
 export { TIER_LV, buildingScale, buildingTier, type Tier } from '../../sim/tier';
+
+/** Tier indexes by name, for the thresholds below. */
+export const T = { stone: 1, iron: 2, bronze: 3, silver: 4, gold: 5, crystal: 6, legend: 7 } as const;
 
 export interface TierStyle {
   /** CSS filter for the building's own colours (skipped where canvas filters are not supported). */
@@ -37,6 +44,7 @@ export interface TierStyle {
 }
 
 export const TIER_STYLE: readonly TierStyle[] = [
+  // Timber
   {
     filter: 'none',
     sheen: ['rgba(0,0,0,0)', 'rgba(0,0,0,0)'],
@@ -48,6 +56,7 @@ export const TIER_STYLE: readonly TierStyle[] = [
     bannerTrim: '#ffd2a8',
     light: '255,180,110',
   },
+  // Stone
   {
     filter: 'saturate(1.15) brightness(1.04)',
     sheen: ['rgba(255,196,130,0.34)', 'rgba(120,70,40,0.12)'],
@@ -59,6 +68,19 @@ export const TIER_STYLE: readonly TierStyle[] = [
     bannerTrim: '#ffe0bf',
     light: '255,180,110',
   },
+  // Iron
+  {
+    filter: 'saturate(1.08) contrast(1.08) brightness(1.03)',
+    sheen: ['rgba(175,205,235,0.36)', 'rgba(30,45,70,0.2)'],
+    rim: 'rgba(190,215,240,0.35)',
+    rimBlur: 2,
+    stone: ['#8e9aa8', '#465261'],
+    trim: '#b7c3cf',
+    banner: '#15803d',
+    bannerTrim: '#e2e8f0',
+    light: '200,222,245',
+  },
+  // Bronze
   {
     filter: 'saturate(1.25) contrast(1.05) brightness(1.05)',
     sheen: ['rgba(255,160,90,0.42)', 'rgba(140,60,30,0.18)'],
@@ -70,6 +92,19 @@ export const TIER_STYLE: readonly TierStyle[] = [
     bannerTrim: '#f2b26b',
     light: '255,160,80',
   },
+  // Silver
+  {
+    filter: 'saturate(1.12) contrast(1.06) brightness(1.1)',
+    sheen: ['rgba(235,245,255,0.46)', 'rgba(110,125,150,0.2)'],
+    rim: 'rgba(235,245,255,0.6)',
+    rimBlur: 4,
+    stone: ['#dde4eb', '#8391a0'],
+    trim: '#f1f5f9',
+    banner: '#0e7490',
+    bannerTrim: '#f1f5f9',
+    light: '225,238,255',
+  },
+  // Gold
   {
     filter: 'saturate(1.32) contrast(1.08) brightness(1.07)',
     sheen: ['rgba(255,220,110,0.5)', 'rgba(180,110,30,0.2)'],
@@ -81,6 +116,19 @@ export const TIER_STYLE: readonly TierStyle[] = [
     bannerTrim: '#ffd35e',
     light: '255,214,120',
   },
+  // Crystal
+  {
+    filter: 'saturate(1.3) contrast(1.08) brightness(1.08)',
+    sheen: ['rgba(225,175,255,0.44)', 'rgba(110,55,170,0.22)'],
+    rim: 'rgba(210,150,255,0.72)',
+    rimBlur: 5,
+    stone: ['#dccff0', '#6e5a8e'],
+    trim: '#d8b4fe',
+    banner: '#6b21a8',
+    bannerTrim: '#f5d0fe',
+    light: '214,160,255',
+  },
+  // Legendary
   {
     filter: 'saturate(1.35) contrast(1.1) brightness(1.1)',
     sheen: ['rgba(170,230,255,0.34)', 'rgba(255,205,110,0.3)'],
@@ -114,13 +162,17 @@ function canFilter(g: CanvasRenderingContext2D): boolean {
 
 /**
  * Metal accents by tier for buildings whose orange trim is metal (the furnace's copper bands):
- * copper, a richer copper, bronze, gold, then frost silver. Null keeps the painted colour.
+ * copper, copper, steel, bronze, silver, gold, amethyst, then frost silver. Null keeps the
+ * painted colour.
  */
 const ACCENT: readonly ([number, number, number] | null)[] = [
   null,
   null,
+  [150, 166, 184],
   [214, 112, 44],
+  [226, 234, 242],
   [240, 192, 72],
+  [196, 146, 255],
   [206, 236, 255],
 ];
 
@@ -187,7 +239,7 @@ function paintTier(base: SpriteDef, tier: Tier, metal: boolean): SpriteDef {
   sh.addColorStop(1, S.sheen[1]);
   bg.fillStyle = sh;
   bg.fillRect(0, 0, bc.width, bc.height);
-  if (tier >= 3) {
+  if (tier >= T.silver) {
     // a slanted glint across the walls
     const gl = bg.createLinearGradient(0, 0, bc.width, bc.height * 0.6);
     gl.addColorStop(0.3, 'rgba(255,255,255,0)');
@@ -210,6 +262,9 @@ function paintTier(base: SpriteDef, tier: Tier, metal: boolean): SpriteDef {
     g.restore();
   });
 }
+
+/** The emblem's gem by tier (gold: ruby, crystal: amethyst, legendary: ice). */
+const GEM: Readonly<Partial<Record<number, string>>> = { 5: '#ff5a4a', 6: '#c084fc', 7: '#bff0ff' };
 
 function paintPlinth(
   g: CanvasRenderingContext2D,
@@ -272,21 +327,21 @@ function paintPlinth(
   g.stroke();
   // trim on the edge
   g.strokeStyle = S.trim;
-  g.lineWidth = tier >= 3 ? 2.6 : 1.8;
+  g.lineWidth = tier >= T.silver ? 2.6 : tier >= T.iron ? 2.2 : 1.8;
   g.beginPath();
   g.ellipse(cx, cy, rx - 1, ry - 1, 0, 0, TAU);
   g.stroke();
-  if (tier >= 2) {
-    // studs along the front edge
+  if (tier >= T.iron) {
+    // rivets (iron) / studs (bronze+) along the front edge
     g.fillStyle = S.trim;
     for (let k = 1; k < 8; k++) {
       const a = (k / 8) * Math.PI;
       g.beginPath();
-      g.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry + h * 0.5, tier >= 3 ? 2.2 : 1.7, 0, TAU);
+      g.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry + h * 0.5, tier >= T.bronze ? 2.2 : 1.4, 0, TAU);
       g.fill();
     }
   }
-  if (tier >= 3) {
+  if (tier >= T.gold) {
     // an emblem on the front: a gem in a gold setting
     const ex = cx;
     const ey = cy + ry + h * 0.5;
@@ -298,7 +353,7 @@ function paintPlinth(
     g.lineTo(ex - 7, ey);
     g.closePath();
     g.fill();
-    g.fillStyle = tier >= 4 ? '#bff0ff' : '#ff5a4a';
+    g.fillStyle = GEM[tier] ?? '#ff5a4a';
     g.beginPath();
     g.moveTo(ex, ey - 4);
     g.lineTo(ex + 4, ey);
@@ -307,14 +362,15 @@ function paintPlinth(
     g.closePath();
     g.fill();
   }
-  if (tier >= 4) {
-    // ice crystals at the sides
+  if (tier >= T.crystal) {
+    // crystal clusters at the sides: amethyst, then ice
+    const [hi, lo] = tier >= T.legend ? ['#f2fbff', '#5fc4f0'] : ['#f8ecff', '#9b5de5'];
     for (const sx of [-1, 1]) {
       const x = cx + sx * rx * 0.86;
       const y = cy + ry * 0.35;
       const cr = g.createLinearGradient(x, y - 22, x, y);
-      cr.addColorStop(0, '#f2fbff');
-      cr.addColorStop(1, '#5fc4f0');
+      cr.addColorStop(0, hi);
+      cr.addColorStop(1, lo);
       g.fillStyle = cr;
       for (const [dx, hh, ww] of [
         [0, 22, 5],

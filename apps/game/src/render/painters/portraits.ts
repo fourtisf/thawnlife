@@ -344,7 +344,7 @@ export function sprCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, name: strin
   const [key = '', at] = name.split('@');
   const s = (atlas.SPR as Record<string, SpriteDef | readonly SpriteDef[] | undefined>)[key];
   let sp = Array.isArray(s) ? (s as readonly SpriteDef[])[0] : (s as SpriteDef | undefined);
-  const tier = Math.max(0, Math.min(4, Math.floor(Number(at) || 0))) as Tier;
+  const tier = Math.max(0, Math.min(7, Math.floor(Number(at) || 0))) as Tier;
   if (sp && tier) sp = tierSprite(sp, tier, key === 'furnace');
   fitSprite(cv, sp, 0.92);
 }

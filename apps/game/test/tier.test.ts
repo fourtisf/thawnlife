@@ -2,13 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { City } from '../src/sim/city';
 import { nullPresenter } from '../src/sim/presenter';
 import { finishBuild } from '../src/sim/systems';
-import { TIER_LV, buildingScale, buildingTier, nextTierLv } from '../src/sim/tier';
+import { MAX_LOOK_LV, TIER_LV, buildingScale, buildingTier, lookStep, nextTierLv } from '../src/sim/tier';
 
 describe('building looks by level', () => {
-  it('five looks: Timber 1–2, Reinforced 3–5, Bronze 6–9, Gold 10–13, Legendary 14–15', () => {
-    expect([1, 2, 3, 5, 6, 9, 10, 13, 14, 15].map(buildingTier)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
-    expect(TIER_LV).toEqual([1, 3, 6, 10, 14]);
-    expect([1, 3, 5, 9, 13, 14].map(nextTierLv)).toEqual([3, 6, 6, 10, 14, null]);
+  it('a new material every two levels: Timber, Stone, Iron, Bronze, Silver, Gold, Crystal, Legendary', () => {
+    expect(TIER_LV).toEqual([1, 3, 5, 7, 9, 11, 13, 15]);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(buildingTier)).toEqual([
+      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+    ]);
+    expect([1, 2, 3, 12, 13, 14, 15].map(nextTierLv)).toEqual([3, 3, 5, 13, 15, 15, null]);
+  });
+
+  it('every level up to the last adds something: a material on odd levels, a decoration on even ones', () => {
+    expect(lookStep(1)).toBeNull();
+    for (let lvl = 2; lvl <= MAX_LOOK_LV; lvl++) {
+      const s = lookStep(lvl);
+      expect(s, `Lv.${lvl}`).not.toBeNull();
+      if (lvl % 2) expect(s!.tier).toBe(buildingTier(lvl));
+      else expect(s!.deco).toBeTruthy();
+    }
+    expect(lookStep(MAX_LOOK_LV + 1)).toBeNull();
+    expect([2, 4, 6, 8, 10, 12, 14].map((l) => lookStep(l)!.deco)).toEqual([
+      'flag',
+      'lantern',
+      'brazier',
+      'banner2',
+      'sparkle',
+      'brazier2',
+      'orbit',
+    ]);
   });
 
   it('every level draws the building bigger, the furnace most', () => {
@@ -18,7 +40,7 @@ describe('building looks by level', () => {
     expect(buildingScale('furnace', 15)).toBeCloseTo(1.56, 5);
   });
 
-  it('an upgrade into a new look is celebrated; one inside the same look only gets the usual toast', () => {
+  it('every upgrade is celebrated with what it added: a decoration or a new look', () => {
     const floats: string[] = [];
     const c = new City(
       4242,
@@ -31,10 +53,10 @@ describe('building looks by level', () => {
     b.build = { toLvl: 4, startAt: 0, endAt: 0, total: 1 };
     finishBuild(c, b);
     expect(b.lvl).toBe(4);
-    expect(floats).toEqual([]);
-    b.build = { toLvl: 6, startAt: 0, endAt: 0, total: 1 };
-    b.lvl = 5;
+    expect(floats).toEqual(['New decoration: Lantern!']);
+    b.build = { toLvl: 7, startAt: 0, endAt: 0, total: 1 };
+    b.lvl = 6;
     finishBuild(c, b);
-    expect(floats).toEqual(['New look: Bronze!']);
+    expect(floats).toEqual(['New decoration: Lantern!', 'New look: Bronze!']);
   });
 });

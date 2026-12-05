@@ -5,7 +5,15 @@
  */
 import { clamp, easeBack, easeInOut, easeOut, lerp } from '@thawline/shared';
 import { TAU, rr, type SpriteDef, type Surface } from '../ctx';
-import { TIER_STYLE, buildingScale, buildingTier, plinthOf, tierSprite, type Tier } from '../painters/tiers';
+import {
+  T,
+  TIER_STYLE,
+  buildingScale,
+  buildingTier,
+  plinthOf,
+  tierSprite,
+  type Tier,
+} from '../painters/tiers';
 import type { Bird, Footprint, TimedSpot } from './fx';
 import {
   iconOf,
@@ -182,12 +190,18 @@ export function drawFlame(g: Surface, x: number, y: number, s: number, time: num
  * arch; here the arch itself is filled with the gradient, and the tongues (which always peak
  * below the arch) need no clip.
  */
-/** Firebox colours by tier: orange, hotter, gold, then the blue-white flame of a legendary furnace. */
+/**
+ * Firebox colours by tier: orange, hotter and hotter up to white-gold, a violet crystal flame,
+ * then the blue-white flame of a legendary furnace.
+ */
 const FIRE: readonly { glow: [string, string, string]; tongue: (k: number) => string }[] = [
   { glow: ['255,240,190', '255,140,50', '120,30,10'], tongue: (k) => `255,${160 + k * 10},${60 + k * 8}` },
   { glow: ['255,240,190', '255,140,50', '120,30,10'], tongue: (k) => `255,${160 + k * 10},${60 + k * 8}` },
+  { glow: ['255,244,200', '255,156,56', '135,36,10'], tongue: (k) => `255,${170 + k * 9},${64 + k * 8}` },
   { glow: ['255,248,214', '255,172,64', '150,42,12'], tongue: (k) => `255,${178 + k * 9},${70 + k * 9}` },
+  { glow: ['255,252,228', '255,192,90', '170,60,18'], tongue: (k) => `255,${192 + k * 8},${96 + k * 10}` },
   { glow: ['255,252,232', '255,206,92', '190,72,20'], tongue: (k) => `255,${204 + k * 7},${110 + k * 10}` },
+  { glow: ['255,240,255', '214,140,255', '90,30,160'], tongue: (k) => `${220 + k * 5},${150 + k * 12},255` },
   { glow: ['236,250,255', '150,214,255', '40,80,170'], tongue: (k) => `${170 + k * 10},${220 + k * 4},255` },
 ];
 
@@ -289,16 +303,19 @@ const gear = (g: Surface, teeth: number, rOut: number, rIn: number) => {
   g.fill();
 };
 
-/** The furnace's metal by tier (gears, piston cap): copper, copper, bronze, gold, frost silver. */
+/** The furnace's metal by tier (gears, piston cap): copper ×2, steel, bronze, silver, gold, amethyst, frost. */
 const FURNACE_METAL: readonly [string, string][] = [
   ['#8a6a40', '#c27a42'],
   ['#8a6a40', '#c27a42'],
+  ['#4f5b68', '#96a4b3'],
   ['#9a5a2a', '#d6702c'],
+  ['#8b97a5', '#e6edf4'],
   ['#b8902e', '#f0c048'],
+  ['#6b3fa0', '#c9a2ff'],
   ['#8fb4cc', '#ceecff'],
 ];
 
-export function drawFurnaceExtras(g: Surface, sc: number, f: FrameInfo, tier: Tier = 0): void {
+export function drawFurnaceExtras(g: Surface, sc: number, f: FrameInfo, tier: Tier = 0, lvl = 1): void {
   const [metalDark, metal] = FURNACE_METAL[tier]!;
   const t = f.time;
   const on = f.fuel > 0;
@@ -355,8 +372,8 @@ export function drawFurnaceExtras(g: Surface, sc: number, f: FrameInfo, tier: Ti
       m: 0.9,
       s: rnd(f, 4, 7),
     });
-  if (tier >= 3) {
-    // a glowing crown ring on the dome
+  if (lvl >= 10) {
+    // a glowing crown ring on the dome (Lv.10+)
     const S = TIER_STYLE[tier]!;
     const p = 0.55 + 0.25 * Math.sin(t * 2.4);
     g.globalCompositeOperation = 'lighter';
@@ -378,9 +395,16 @@ export function drawFurnaceExtras(g: Surface, sc: number, f: FrameInfo, tier: Ti
 
 // ------------------------------------------------------------------ building tiers (look by level)
 
-/** A small flame in the tier's colour (blue-white at the last tier). */
+/** Magic flames by tier: crystal burns violet, legendary blue-white (the others burn orange). */
+const MAGIC_FLAME: Readonly<Partial<Record<number, [string, string, string, string]>>> = {
+  6: ['rgba(255,240,255,1)', 'rgba(204,140,255,0.85)', 'rgba(130,60,255,0)', 'rgba(250,236,255,.95)'],
+  7: ['rgba(240,252,255,1)', 'rgba(120,200,255,0.85)', 'rgba(40,110,255,0)', 'rgba(235,250,255,.95)'],
+};
+
+/** A small flame in the tier's colour. */
 function tierFlame(g: Surface, x: number, y: number, s: number, tier: Tier, time: number): void {
-  if (tier < 4) {
+  const M = MAGIC_FLAME[tier];
+  if (!M) {
     drawFlame(g, x, y, s, time);
     return;
   }
@@ -388,14 +412,14 @@ function tierFlame(g: Surface, x: number, y: number, s: number, tier: Tier, time
   g.save();
   g.globalCompositeOperation = 'lighter';
   const gr = g.createRadialGradient(x, y, 0, x, y, 16 * s * fl);
-  gr.addColorStop(0, 'rgba(240,252,255,1)');
-  gr.addColorStop(0.4, 'rgba(120,200,255,0.85)');
-  gr.addColorStop(1, 'rgba(40,110,255,0)');
+  gr.addColorStop(0, M[0]);
+  gr.addColorStop(0.4, M[1]);
+  gr.addColorStop(1, M[2]);
   g.fillStyle = gr;
   g.beginPath();
   g.arc(x, y, 16 * s * fl, 0, TAU);
   g.fill();
-  g.fillStyle = 'rgba(235,250,255,.95)';
+  g.fillStyle = M[3];
   g.beginPath();
   g.moveTo(x - 4 * s, y + 2);
   g.quadraticCurveTo(x, y - 16 * s * fl, x + 4 * s, y + 2);
@@ -404,7 +428,25 @@ function tierFlame(g: Surface, x: number, y: number, s: number, tier: Tier, time
   g.restore();
 }
 
-/** A tall hanging banner on a pole (tier 2+), swaying in the wind; `dir` = which way it faces. */
+/** A soft round glow in "r,g,b" (fixed gradient stops: callers pulse it with `globalAlpha`). */
+function softGlow(g: Surface, x: number, y: number, r: number, light: string, a: number): void {
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha *= a;
+  const gl = g.createRadialGradient(x, y, 0, x, y, r);
+  gl.addColorStop(0, `rgba(${light},1)`);
+  gl.addColorStop(1, `rgba(${light},0)`);
+  g.fillStyle = gl;
+  g.beginPath();
+  g.arc(x, y, r, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+/**
+ * A tall hanging banner on a pole (Lv.5+), swaying in the wind; `dir` = which way it faces,
+ * `glow` lights its finial (Lv.10+).
+ */
 function drawBanner(
   g: Surface,
   x: number,
@@ -413,6 +455,7 @@ function drawBanner(
   tier: Tier,
   dir: number,
   f: FrameInfo,
+  glow: boolean,
 ): void {
   const S = TIER_STYLE[tier]!;
   const t = f.time;
@@ -437,21 +480,9 @@ function drawBanner(
   g.stroke();
   g.fillStyle = S.bannerTrim;
   g.beginPath();
-  g.arc(0, -66, tier >= 3 ? 3.4 : 2.6, 0, TAU);
+  g.arc(0, -66, glow ? 3.4 : 2.6, 0, TAU);
   g.fill();
-  if (tier >= 3) {
-    g.save();
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha *= 0.7 + 0.3 * Math.sin(t * 3);
-    const gl = g.createRadialGradient(0, -66, 0, 0, -66, 10);
-    gl.addColorStop(0, `rgba(${S.light},1)`);
-    gl.addColorStop(1, `rgba(${S.light},0)`);
-    g.fillStyle = gl;
-    g.beginPath();
-    g.arc(0, -66, 10, 0, TAU);
-    g.fill();
-    g.restore();
-  }
+  if (glow) softGlow(g, 0, -66, 10, S.light, 0.7 + 0.3 * Math.sin(t * 3));
   // cloth (swallowtail)
   const x0 = 2 * dir;
   const x1 = 16 * dir;
@@ -466,7 +497,7 @@ function drawBanner(
   g.lineTo(x0 + sway(1), bot);
   g.closePath();
   g.fill();
-  // trim + emblem
+  // trim + emblem: a flame, a crystal (crystal tier) or a snowflake (legendary)
   g.strokeStyle = S.bannerTrim;
   g.lineWidth = 1.4;
   g.stroke();
@@ -474,8 +505,7 @@ function drawBanner(
   const ey = -46;
   g.fillStyle = S.bannerTrim;
   g.beginPath();
-  if (tier >= 4) {
-    // snowflake
+  if (tier >= T.legend) {
     g.strokeStyle = S.bannerTrim;
     g.lineWidth = 1.3;
     for (let k = 0; k < 3; k++) {
@@ -484,8 +514,14 @@ function drawBanner(
       g.lineTo(ex + Math.cos(a) * 4.5, ey + Math.sin(a) * 4.5);
     }
     g.stroke();
+  } else if (tier >= T.crystal) {
+    g.moveTo(ex, ey - 6);
+    g.lineTo(ex + 3.6, ey);
+    g.lineTo(ex, ey + 5);
+    g.lineTo(ex - 3.6, ey);
+    g.closePath();
+    g.fill();
   } else {
-    // flame
     g.moveTo(ex, ey - 5);
     g.quadraticCurveTo(ex + 4.5, ey + 1, ex, ey + 4);
     g.quadraticCurveTo(ex - 4.5, ey + 1, ex, ey - 5);
@@ -494,7 +530,65 @@ function drawBanner(
   g.restore();
 }
 
-/** An iron brazier with a live flame (tier 2+). */
+/** A lantern on a post (Lv.4–7), swinging a little in the wind; `dir` = where its arm points. */
+function drawLantern(
+  g: Surface,
+  x: number,
+  y: number,
+  sc: number,
+  tier: Tier,
+  dir: number,
+  f: FrameInfo,
+  lit: boolean,
+): void {
+  const S = TIER_STYLE[tier]!;
+  const t = f.time;
+  const wind = 1 + f.stormIntensity * 2.5;
+  g.save();
+  g.translate(x, y);
+  g.scale(sc, sc);
+  g.strokeStyle = '#3a2c20';
+  g.lineWidth = 3;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(0, -48);
+  g.lineTo(11 * dir, -48);
+  g.stroke();
+  g.translate(10 * dir, -47);
+  g.rotate(Math.sin(t * 2.2 * wind + x * 0.02) * 0.09 * wind);
+  // chain, cap, glass, base
+  g.strokeStyle = '#2b2f36';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(0, 4);
+  g.stroke();
+  g.fillStyle = '#2f343c';
+  g.beginPath();
+  g.moveTo(-5.5, 7);
+  g.lineTo(0, 3);
+  g.lineTo(5.5, 7);
+  g.closePath();
+  g.fill();
+  g.fillStyle = lit ? '#ffd27a' : '#5a6470';
+  g.fillRect(-4, 7, 8, 10);
+  g.strokeStyle = S.trim;
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.rect(-4, 7, 8, 10);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(0, 7);
+  g.lineTo(0, 17);
+  g.stroke();
+  g.fillStyle = '#2f343c';
+  g.fillRect(-5, 17, 10, 2.2);
+  if (lit && !f.lite) softGlow(g, 0, 12, 18, '255,200,120', 0.55 + 0.12 * Math.sin(t * 5 + x));
+  g.restore();
+}
+
+/** An iron brazier with a live flame (Lv.6+). */
 function drawBrazier(
   g: Surface,
   x: number,
@@ -535,16 +629,17 @@ function drawBrazier(
   if (lit) tierFlame(g, x, y - 16 * sc, 0.62 * sc, tier, f.time);
 }
 
-/** Behind the building: the tier's light on the ground and, at the last tier, slow light rays. */
+/** Behind the building: the tier's light on the ground (Lv.5+) and slow light rays (furnace Lv.15). */
 function drawTierBack(
   g: Surface,
   b: BuildingView,
   base: SpriteDef,
   sc: number,
   tier: Tier,
+  lvl: number,
   f: FrameInfo,
 ): void {
-  if (!tier || b.frozen || f.lite) return;
+  if (lvl < 5 || b.frozen || f.lite) return;
   const S = TIER_STYLE[tier]!;
   const P = plinthOf(base);
   const t = f.time;
@@ -555,15 +650,14 @@ function drawTierBack(
   // gradient colours stay fixed (each new colour is a new texture): the pulse is the alpha
   g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 1.8 + b.x * 0.01);
   const gr = g.createRadialGradient(b.x, cy, 0, b.x, cy, r);
-  gr.addColorStop(0, `rgba(${S.light},${(0.08 + 0.05 * tier).toFixed(2)})`);
+  gr.addColorStop(0, `rgba(${S.light},${(0.08 + 0.025 * tier).toFixed(3)})`);
   gr.addColorStop(1, `rgba(${S.light},0)`);
   g.fillStyle = gr;
   g.beginPath();
   g.ellipse(b.x, cy, r, r * 0.42, 0, 0, TAU);
   g.fill();
   g.globalAlpha = 1;
-  // light rays behind a legendary furnace
-  if (tier >= 4 && b.kind === 'furnace') {
+  if (lvl >= 15 && b.kind === 'furnace') {
     const ox = b.x;
     const oy = b.y - base.ay * 0.55 * sc;
     const len = base.h * 0.95 * sc;
@@ -584,64 +678,68 @@ function drawTierBack(
   g.restore();
 }
 
-/** In front of the building: banners, braziers, sparkles and (last tier) orbiting crystals. */
+/**
+ * In front of the building, the decorations its level has earned (`sim/tier.ts`): a flag (Lv.2)
+ * that becomes a banner (Lv.5), a lantern (Lv.4) that becomes a second banner (Lv.8), braziers
+ * (Lv.6, Lv.12), sparkles (Lv.10) and floating crystals (Lv.14, one more at Lv.15).
+ */
 function drawTierFront(
   g: Surface,
   b: BuildingView,
   base: SpriteDef,
   sc: number,
   tier: Tier,
+  lvl: number,
   f: FrameInfo,
 ): void {
-  if (!tier) return;
+  if (lvl < 2) return;
   const S = TIER_STYLE[tier]!;
   const P = plinthOf(base);
   const t = f.time;
   const cy = b.y + P.cy * sc;
   const side = P.rx * sc * 0.97;
-  const bs = clamp(0.7 + base.h / 320, 0.75, 1.25) * (1 + 0.04 * tier);
-  // the furnace gets the full set early; the other buildings add pieces tier by tier
-  const hall = b.kind === 'furnace';
-  if (tier === 1) drawFlag(g, b.x - side, cy, S.banner, bs * 1.05, f);
-  else {
-    drawBanner(g, b.x - side, cy, bs, tier, -1, f);
-    if (hall || tier >= 4) drawBanner(g, b.x + side, cy, bs, tier, 1, f);
-    const lit = !b.frozen;
-    const braziers = hall ? [Math.PI * 0.8, Math.PI * 0.2] : tier >= 3 ? [Math.PI * 0.2] : [];
-    for (const a of braziers) {
-      const x = b.x + Math.cos(a) * P.rx * sc * 0.82;
-      const y = cy + Math.sin(a) * P.ry * sc * 0.82;
-      drawBrazier(g, x, y, bs * 0.95, tier, f, lit);
-    }
+  const bs = clamp(0.7 + base.h / 320, 0.75, 1.25) * (1 + 0.025 * tier);
+  const lit = !b.frozen;
+  const glow = lvl >= 10;
+  if (lvl >= 5) drawBanner(g, b.x - side, cy, bs, tier, -1, f, glow);
+  else drawFlag(g, b.x - side, cy, S.banner, bs * 1.05, f);
+  if (lvl >= 8) drawBanner(g, b.x + side, cy, bs, tier, 1, f, glow);
+  else if (lvl >= 4) drawLantern(g, b.x + side, cy, bs, tier, 1, f, lit);
+  const braziers = lvl >= 12 ? [Math.PI * 0.2, Math.PI * 0.8] : lvl >= 6 ? [Math.PI * 0.2] : [];
+  for (const a of braziers) {
+    const x = b.x + Math.cos(a) * P.rx * sc * 0.82;
+    const y = cy + Math.sin(a) * P.ry * sc * 0.82;
+    drawBrazier(g, x, y, bs * 0.95, tier, f, lit);
   }
   if (b.frozen || f.lite) return;
-  if (tier >= 3 && f.fx && f.rand() < 0.035 * (tier - 2)) {
+  const spark = tier >= T.legend ? '#dcf6ff' : tier >= T.crystal ? '#f3d9ff' : '#ffe08a';
+  if (lvl >= 10 && f.fx && f.rand() < 0.03 + 0.012 * (lvl - 10)) {
     const w = base.w * 0.38 * sc;
-    f.fx.sparkle(
-      b.x + rnd(f, -w, w),
-      b.y - rnd(f, 0.25, 0.9) * base.ay * sc,
-      1,
-      tier >= 4 ? '#dcf6ff' : '#ffe08a',
-    );
+    f.fx.sparkle(b.x + rnd(f, -w, w), b.y - rnd(f, 0.25, 0.9) * base.ay * sc, 1, spark);
   }
-  if (tier >= 4) {
+  if (lvl >= 14) {
+    const hall = b.kind === 'furnace';
+    const [halo, edge, core] =
+      tier >= T.legend
+        ? ['rgba(200,240,255,0.55)', 'rgba(120,200,255,0)', 'rgba(235,250,255,0.95)']
+        : ['rgba(232,200,255,0.55)', 'rgba(170,110,255,0)', 'rgba(250,238,255,0.95)'];
     g.save();
     g.globalCompositeOperation = 'lighter';
     const oy = b.y - base.ay * 0.62 * sc;
-    const n = hall ? 3 : 2;
+    const n = (hall ? 3 : 2) + (lvl >= 15 ? 1 : 0);
     for (let k = 0; k < n; k++) {
       const a = t * 0.9 + (k / n) * TAU + b.x * 0.01;
       const x = b.x + Math.cos(a) * base.w * 0.46 * sc;
       const y = oy + Math.sin(a) * 16 * sc + Math.sin(t * 2 + k) * 5;
       const s = (hall ? 4.5 : 3.2) * (1 + Math.sin(a) * 0.3) * sc;
       const gl = g.createRadialGradient(x, y, 0, x, y, s * 3);
-      gl.addColorStop(0, 'rgba(200,240,255,0.55)');
-      gl.addColorStop(1, 'rgba(120,200,255,0)');
+      gl.addColorStop(0, halo);
+      gl.addColorStop(1, edge);
       g.fillStyle = gl;
       g.beginPath();
       g.arc(x, y, s * 3, 0, TAU);
       g.fill();
-      g.fillStyle = 'rgba(235,250,255,0.95)';
+      g.fillStyle = core;
       g.beginPath();
       g.moveTo(x, y - s * 1.6);
       g.lineTo(x + s, y);
@@ -767,7 +865,8 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   const base = sprOf(f.atlas, b.spr);
   const first = !!b.build && b.build.first;
   const lvl = b.kind === 'furnace' ? f.furnaceLvl : b.lvl;
-  const tier: Tier = first || !b.built ? 0 : buildingTier(lvl);
+  const look = first || !b.built ? 1 : lvl; // the level the look follows (a first build is plain)
+  const tier: Tier = buildingTier(look);
   const sp = tierSprite(base, tier, b.kind === 'furnace');
   const a = b.anim > 0 ? easeBack(1 - b.anim) : 1;
   const behind =
@@ -780,11 +879,11 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     return;
   }
   const sc = (0.6 + 0.4 * a) * buildingScale(b.kind, lvl);
-  drawTierBack(g, b, base, sc, tier, f);
+  drawTierBack(g, b, base, sc, tier, look, f);
   g.sprite(sp, b.x, b.y, sc, false, b.fade);
   if (b.kind === 'furnace') {
     drawFurnaceFire(g, sc, b.fade, f, tier);
-    drawFurnaceExtras(g, sc, f, tier);
+    drawFurnaceExtras(g, sc, f, tier, look);
   }
   if (b.kind === 'sawmill') {
     drawSawExtras(g, b, f);
@@ -848,7 +947,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     g.fillRect(b.x - 40, y - 40, 80, 80);
     g.restore();
   }
-  drawTierFront(g, b, base, sc, tier, f);
+  drawTierFront(g, b, base, sc, tier, look, f);
   if (b.build) drawScaffold(g, b, base, f);
   if (b.frozen) {
     g.save();

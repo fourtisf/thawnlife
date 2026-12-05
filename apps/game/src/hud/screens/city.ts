@@ -26,7 +26,7 @@ import {
   type SpeedKind,
 } from '../../sim/actions';
 import type { BuildTimer, Item, ResearchQueue } from '../../sim/types';
-import { buildingTier, nextTierLv } from '../../sim/tier';
+import { buildingTier, lookStep } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
 import { buildingEffect, cityHopeMul, cityHopeTarget } from '../model';
 import type { ScreenHost } from './host';
@@ -141,13 +141,16 @@ export function openBuilding(h: ScreenHost, id: string): void {
         ? '—'
         : t('city.building.furnaceFirst')
       : buildingEffect(c, b.kind, b.lvl + 1);
-    const nl = nextTierLv(lvNow);
+    // every level changes the look: say what the next one adds
+    const step = lookStep(lvNow + 1);
     const look =
       t(`city.tier.${tier}`) +
       ' · ' +
-      (nl
-        ? t('city.building.nextLook', { lvl: nl, name: t(`city.tier.${buildingTier(nl)}`) })
-        : t('city.building.lookMax'));
+      (step?.deco
+        ? t('city.building.nextDeco', { lvl: lvNow + 1, name: t(`city.deco.${step.deco}`) })
+        : step
+          ? t('city.building.nextLook', { lvl: lvNow + 1, name: t(`city.tier.${step.tier}`) })
+          : t('city.building.lookMax'));
     body = `<div class="kv">${kv(t('city.building.now', { lvl: b.lvl }), buildingEffect(c, b.kind, b.lvl))}${kv(at ? t('city.building.maxLevel') : t('city.building.next', { lvl: b.lvl + 1 }), next)}${extra}${b.built ? kv(t('city.building.look'), look) : ''}</div>`;
     if (!at && cost) {
       body += `<div class="sec">${esc(t('city.building.upgradeCost'))}</div><div class="costs">${costHtml(cost, have(h))}<span class="cost">⏱ ${fmtT(upTime(c, b))}</span></div>

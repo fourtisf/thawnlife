@@ -38,7 +38,7 @@ import { isColossus, scoreColossus, targets, updColossus } from './colossus';
 import { updRaids } from './pvp';
 import { updWorld, worldPerks } from './world';
 import { questAvailable, type City } from './city';
-import { buildingTier } from './tier';
+import { buildingTier, lookStep } from './tier';
 import type { Chest, Coal, Den, EnemyKind, Item, Target, Tree, Worker } from './types';
 
 const rand = (c: City, a: number, b: number) => a + c.rand() * (b - a);
@@ -1437,12 +1437,15 @@ function onQuestStart(c: City, i: number): void {
 }
 
 // ====================================================================== timers
-/** The ring a new look sends out, per tier ("r,g,b"). */
+/** The ring a level-up sends out, per tier ("r,g,b"). */
 const TIER_RING: readonly string[] = [
   '255,180,110',
   '255,196,130',
+  '200,222,245',
   '255,160,80',
+  '225,238,255',
   '255,214,120',
+  '214,160,255',
   '160,225,255',
 ];
 
@@ -1470,11 +1473,24 @@ export function finishBuild(c: City, b: (typeof c.B)[string]): void {
     if (b.kind === 'pylon') c.fx.banner(tr('sim.banner.pylon'), tr('sim.banner.pylonSub'), '');
   } else {
     c.fx.toast(tr('sim.toast.upgraded', { name: b.name, lvl: b.lvl }), 'ember');
-    // the building takes on its new size; a new look (tier) gets a bigger moment
+    // every level changes the look: a new decoration, or (a bigger moment) a new material
     const tier = buildingTier(b.lvl);
+    const step = lookStep(b.lvl);
     c.fx.fx.ring({ x: b.x, y: b.y - 10, r0: 16, r1: 120, dur: 0.6, c: '255,214,140', w: 6 });
     c.fx.fx.sparkle(b.x, b.y - 50, 14, '#ffe6a8');
-    if (tier > was) {
+    if (step?.deco) {
+      c.fx.fx.ring({
+        x: b.x,
+        y: b.y - 10,
+        r0: 20,
+        r1: 150,
+        dur: 0.8,
+        c: TIER_RING[tier] ?? '255,214,120',
+        w: 8,
+      });
+      c.fx.fx.sparkle(b.x, b.y - 70, 18, '#ffe6a8');
+      c.fx.float(b.x, b.y - 120, tr('sim.float.newDeco', { name: tr(`city.deco.${step.deco}`) }), '#ffe6a8');
+    } else if (tier > was) {
       c.fx.fx.ring({
         x: b.x,
         y: b.y - 10,
@@ -1484,7 +1500,7 @@ export function finishBuild(c: City, b: (typeof c.B)[string]): void {
         c: TIER_RING[tier] ?? '255,214,120',
         w: 12,
       });
-      c.fx.fx.sparkle(b.x, b.y - 70, 26, tier >= 4 ? '#dcf6ff' : '#ffe08a');
+      c.fx.fx.sparkle(b.x, b.y - 70, 26, tier >= 7 ? '#dcf6ff' : tier >= 6 ? '#f3d9ff' : '#ffe08a');
       c.fx.fx.embers(b.x, b.y - 40, 24, 220);
       c.fx.float(b.x, b.y - 120, tr('sim.float.newLook', { name: tr(`city.tier.${tier}`) }), '#ffe08a', true);
     }

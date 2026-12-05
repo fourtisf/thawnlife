@@ -15,6 +15,9 @@ import {
   questView,
   temperature,
   timerChips,
+  topAxis,
+  topChipsWidth,
+  topMode,
 } from '../src/hud/model';
 import { joyDeflect, moveVector } from '../src/core/input';
 
@@ -199,5 +202,34 @@ describe('input maths', () => {
     const tiny = joyDeflect(3, 3);
     expect(tiny.vx).toBe(0);
     expect(tiny.vy).toBe(0);
+  });
+});
+
+describe('top row fit (wide screens)', () => {
+  // the Chief card ends at 286, the storm pill is 242 wide
+  const box = (w: number, pills: number, compactPills: number) => ({
+    w,
+    left: 286,
+    pills,
+    compactPills,
+    storm: 242,
+  });
+  it('keeps the storm pill centred while the row has room, then hides the rates, then drops it', () => {
+    expect(topMode(box(1536, 950, 1080))).toBe('row');
+    // 1280 wide: the pills with rates reach under the pill, without them they clear it
+    expect(topMode(box(1280, 694, 832))).toBe('compact');
+    expect(topMode(box(1100, 514, 634))).toBe('drop');
+    // never over the Chief card either
+    expect(topMode({ w: 800, left: 286, pills: 790, compactPills: 790, storm: 242 })).toBe('drop');
+  });
+  it('drops the column to the middle, nudged clear of the side panels', () => {
+    expect(topAxis(1100, 286, 1040, 242)).toBe(550);
+    expect(topAxis(800, 286, 740, 242)).toBe(286 + 12 + 121);
+  });
+  it('lets the chips wrap only inside the free band', () => {
+    expect(topChipsWidth(640, 286, 1220)).toBe(2 * (640 - 286 - 12));
+    expect(topChipsWidth(550, 286, 1040)).toBe(2 * (550 - 298));
+    expect(topChipsWidth(300, 286, 1040)).toBe(4);
+    expect(topChipsWidth(200, 286, 1040)).toBe(0);
   });
 });

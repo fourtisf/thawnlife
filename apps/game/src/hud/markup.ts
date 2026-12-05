@@ -60,7 +60,7 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
             <div class="vp-sub"><span id="vWork">${tx('hud.valley.workers', { n: 0 })}</span><span id="vSick"></span></div>
     </div>
   </div>
-  <div class="tc">
+  <div class="tc" id="tc">
     <div id="storm" class="glass storm"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="#bfe6ff" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M9 3.5l3 2 3-2M9 20.5l3-2 3 2"/></svg>
       <span id="stLbl">${tx('hud.storm.in')}</span><b id="stT">3:30</b><span class="phase" id="dayPhase">${tx('hud.phase.dusk')}</span></div>
     <div class="trow" id="trow"></div>

@@ -59,6 +59,9 @@ import {
   questView,
   temperature,
   timerChips,
+  topAxis,
+  topChipsWidth,
+  topMode,
   type Locate,
   type Point,
 } from './model';
@@ -191,6 +194,8 @@ export class Hud implements ScreenHost {
   private shownHero: string | null = null;
   private shownSkin = '';
   private trowKey = '';
+  /** The world map was open at the last top-row fit. */
+  private topWm = false;
   private qRewKey = '';
   /** The Frost Pass tier last seen (the "tier reached" toast); -1 before the first sync. */
   private passTier = -1;
@@ -846,10 +851,53 @@ export class Hud implements ScreenHost {
     if (this.hudT > 0) return;
     this.hudT = HUD_TICK;
     this.render();
-    if (this.trowT <= 0) {
+    // the world map opening or closing changes the top layout at once
+    const wm = this.$('hud')?.classList.contains('wm') ?? false;
+    if (this.trowT <= 0 || wm !== this.topWm) {
       this.trowT = TROW_TICK;
+      this.topWm = wm;
       this.renderTrow();
+      this.fitTop();
     }
+  }
+
+  /**
+   * Keep the storm pill and the timer chips clear of the corner panels on wide screens: centred on
+   * the top row when it has room, else with the pill rates hidden, else under the resource pills.
+   * Phones and the world map keep their CSS layout.
+   */
+  private fitTop(): void {
+    const hud = this.$('hud');
+    const tc = this.$('tc');
+    const storm = this.$('storm');
+    const tl = this.root.querySelector<HTMLElement>('.tl');
+    const tr = this.root.querySelector<HTMLElement>('.tr');
+    const rail = this.root.querySelector<HTMLElement>('.rcol');
+    if (!hud || !tc || !storm || !tl || !tr) return;
+    hud.classList.remove('tight');
+    const w = window.innerWidth;
+    const pr = tr.getBoundingClientRect();
+    if (w < NARROW || hud.classList.contains('wm') || !pr.width) {
+      tc.style.left = tc.style.top = tc.style.maxWidth = tc.style.width = '';
+      return;
+    }
+    let rates = 0;
+    for (const s of tr.querySelectorAll('small')) {
+      const sw = s.getBoundingClientRect().width;
+      if (sw) rates += sw + 6; // + the pill's flex gap
+    }
+    const left = tl.getBoundingClientRect().right;
+    const rr = rail?.getBoundingClientRect();
+    const railL = rr?.width ? rr.left : w;
+    const sw = storm.getBoundingClientRect().width;
+    const mode = topMode({ w, left, pills: pr.left, compactPills: pr.left + rates, storm: sw });
+    hud.classList.toggle('tight', mode === 'compact');
+    const axis = mode === 'drop' ? topAxis(w, left, railL, sw) : w / 2;
+    tc.style.left = mode === 'drop' ? `${Math.round(axis)}px` : '';
+    tc.style.top = mode === 'drop' ? `${Math.round(pr.bottom + 8)}px` : '';
+    // as wide as the chips need up to the free band (not just to the screen's right half)
+    tc.style.width = 'max-content';
+    tc.style.maxWidth = `${Math.floor(topChipsWidth(axis, left, railL))}px`;
   }
 
   private render(): void {
@@ -1097,6 +1145,7 @@ export class Hud implements ScreenHost {
       if ((e.target as HTMLElement).closest('#btnVip, #bstBadges')) return;
       this.openProfile();
     });
+    window.addEventListener('resize', () => this.fitTop());
     this.$('trow')?.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (!b) return;

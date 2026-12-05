@@ -5,6 +5,8 @@ import { nullPresenter } from '../src/sim/presenter';
 import { applyServerState } from '../src/net/reconcile';
 import { HarvestLog } from '../src/net/harvest';
 import { payloadOf } from './support/payload';
+import { gemCostFor, speedUp } from '../src/sim/actions';
+import type { CityAction } from '../src/sim/types';
 
 const T0 = 1_780_000_000_000;
 
@@ -54,6 +56,31 @@ describe('applyServerState', () => {
     applyServerState(c, s);
     expect(c.furnace.build).toMatchObject({ toLvl: 2, endAt: T0 + 90_000, startAt: T0 - 30_000 });
     expect(c.B.pyl7).toBeUndefined();
+  });
+
+  it('finishes a timer with gems after a sync replaced its object (the open building panel)', () => {
+    const c = city();
+    c.gems = 377;
+    const sent: CityAction[] = [];
+    c.onAction = (a) => void sent.push(a);
+    const s = payloadOf(c);
+    const furnace = s.buildings.find((b) => b.slot === 'furnace')!;
+    furnace.buildEndsAt = T0 + 93_000;
+    furnace.buildToLvl = 3;
+    furnace.buildTotalMs = 200_000;
+    s.player.gems = 377;
+    applyServerState(c, s);
+    const shown = c.furnace.build; // what the panel saw when it opened
+    applyServerState(c, s); // a harvest answer arrives: new timer object
+    expect(c.furnace.build).not.toBe(shown);
+    const cost = gemCostFor(93_000);
+    expect(speedUp(c, 'furnace', 'gem')).toBe(true);
+    expect(sent).toEqual([{ t: 'speedup', slot: 'furnace', kind: 'gem' }]);
+    expect(c.gems).toBe(377 - cost);
+    expect(c.furnace.build).toBeNull();
+    expect(c.furnace.lvl).toBe(3);
+    expect(speedUp(c, 'furnace', 'gem')).toBe(false); // nothing left to finish
+    expect(speedUp(c, 'research', 'gem')).toBe(false);
   });
 
   it('creates server pylons and does not revert a timer the client finished a moment early', () => {

@@ -5174,6 +5174,22 @@ input[type='range']::-moz-range-thumb {
     top: calc(78px * var(--ui));
   }
 }
+/* the fuel bar gives way so hope stays inside the Chief card */
+@media not all and (max-width: 600px) and (orientation: portrait) {
+  .chief > .av + div {
+    flex: 1;
+    min-width: 0;
+  }
+  .cfuel .bar {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 40px;
+  }
+}
+/* mid-size screens: the storm pill keeps the top row, the pill rates make room (see Hud.fitTop) */
+#hud.tight .tr .pill small {
+  display: none;
+}
 @media (max-width: 900px) and (orientation: landscape), (max-width: 760px) {
   .tr .pill.surv {
     display: none;

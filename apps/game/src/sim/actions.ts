@@ -126,7 +126,17 @@ export const freeMs = (c: City): number => freeFinishSec(c.vipLv()) * 1000;
 export const gemCostFor = (ms: number): number => formula.speedUpGems(ms / 1000);
 
 export type SpeedKind = 'free' | 's5' | 's60' | 'gem';
-export function speedUp(c: City, bd: BuildTimer | ResearchQueue, kind: SpeedKind): boolean {
+/** A building's timer (`slot` = its id) or the research queue (`'research'`). */
+export const speedTarget = (c: City, slot: string): BuildTimer | ResearchQueue | null =>
+  slot === 'research' ? c.resQ : (c.B[slot]?.build ?? null);
+
+/**
+ * Speed up the timer of `slot` (a building id, or `'research'`). The timer is looked up now, not
+ * held: an online city replaces its timer objects whenever it adopts the server state.
+ */
+export function speedUp(c: City, slot: string, kind: SpeedKind): boolean {
+  const bd = speedTarget(c, slot);
+  if (!bd) return false;
   const r = remainMs(c, bd);
   const S = CITY.speedups;
   if (kind === 'free' && r <= freeMs(c)) bd.endAt = c.now();
@@ -147,8 +157,7 @@ export function speedUp(c: City, bd: BuildTimer | ResearchQueue, kind: SpeedKind
     bd.endAt = c.now();
   } else return false;
   c.fx.sfx('coin');
-  const owner = Object.values(c.B).find((b) => b.build === bd);
-  c.onAction?.({ t: 'speedup', slot: owner ? owner.id : 'research', kind });
+  c.onAction?.({ t: 'speedup', slot, kind });
   updBuilds(c);
   return true;
 }

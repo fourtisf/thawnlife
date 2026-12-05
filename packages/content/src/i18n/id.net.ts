@@ -32,6 +32,7 @@ export const idNet: { [K in keyof typeof enNet]: string } = {
   'net.error.quest_incomplete': 'Misi belum selesai',
   'net.error.cooldown': 'Masih mengisi ulang',
   'net.error.no_fuel': 'Tidak ada batu bara untuk tungku',
+  'net.error.no_timer': 'Waktunya sudah selesai',
   'net.error.not_free_yet': 'Belum bisa diselesaikan gratis',
   'net.error.bad_request': 'Itu tidak diizinkan',
   'net.error.bad_name': 'Nama perlu 2–16 huruf atau angka',

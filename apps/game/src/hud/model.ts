@@ -241,6 +241,37 @@ export function guideTarget(c: City, locate: Locate | null): Point | null {
   return { x: tb.x, y: tb.y - (b.target === 'fishhut' ? 30 : 20) };
 }
 
+// ------------------------------------------------------------------ top row fit (wide screens)
+
+/** Space kept between the top-centre column and the corner panels (px). */
+export const TOP_GAP = 12;
+/**
+ * Where the storm pill goes: centred on the top row (`row`); there with the rates on the resource
+ * pills hidden (`compact`); or dropped under the pills when even that row is too full (`drop`).
+ */
+export type TopMode = 'row' | 'compact' | 'drop';
+export function topMode(b: {
+  /** Viewport width. */
+  w: number;
+  /** Right edge of the top-left panels. */
+  left: number;
+  /** Left edge of the resource pills, with and without their rates. */
+  pills: number;
+  compactPills: number;
+  /** Width of the storm pill. */
+  storm: number;
+}): TopMode {
+  const fits = (edge: number) =>
+    b.w / 2 - b.storm / 2 >= b.left + TOP_GAP && b.w / 2 + b.storm / 2 <= edge - TOP_GAP;
+  return fits(b.pills) ? 'row' : fits(b.compactPills) ? 'compact' : 'drop';
+}
+/** Centre of the dropped column: the screen's middle, nudged clear of the left panels and the right rail. */
+export const topAxis = (w: number, left: number, rail: number, storm: number): number =>
+  clamp(w / 2, left + TOP_GAP + storm / 2, Math.max(left + TOP_GAP + storm / 2, rail - TOP_GAP - storm / 2));
+/** Widest the timer chips may wrap around `axis` without running under the side panels. */
+export const topChipsWidth = (axis: number, left: number, rail: number): number =>
+  2 * Math.max(0, Math.min(axis - left - TOP_GAP, rail - TOP_GAP - axis));
+
 /** Timer chip label for the top row (prototype renderTrow). */
 export interface TimerChip {
   key: string;

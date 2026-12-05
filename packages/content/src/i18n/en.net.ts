@@ -30,6 +30,7 @@ export const enNet = {
   'net.error.quest_incomplete': 'Quest not finished yet',
   'net.error.cooldown': 'Still on cooldown',
   'net.error.no_fuel': 'No coal for the Furnace',
+  'net.error.no_timer': 'That timer already finished',
   'net.error.not_free_yet': 'Free finish is not ready yet',
   'net.error.bad_request': "You can't do that",
   'net.error.bad_name': 'Names need 2–16 letters or numbers',

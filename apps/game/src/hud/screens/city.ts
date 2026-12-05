@@ -85,10 +85,11 @@ function speedBtns(h: ScreenHost, bd: BuildTimer | ResearchQueue): string {
   return `<div class="row" style="margin-top:6px">${out.join('')}</div><div class="note">${esc(note)}</div>`;
 }
 
-function wireSpeed(h: ScreenHost, bd: BuildTimer | ResearchQueue, after: () => void): void {
+/** `slot`: the building id, or `'research'`. */
+function wireSpeed(h: ScreenHost, slot: string, after: () => void): void {
   for (const b of h.modal.all('[data-sp]'))
     b.onclick = () => {
-      speedUp(h.city, bd, b.dataset.sp as SpeedKind);
+      speedUp(h.city, slot, b.dataset.sp as SpeedKind);
       after();
     };
 }
@@ -162,6 +163,11 @@ export function openBuilding(h: ScreenHost, id: string): void {
             return;
           }
           const r = remainMs(c, b.build);
+          // the free finish unlocks on its own: swap the paid buttons for it
+          if (r <= freeMs(c) && !h.modal.all('[data-sp="free"]').length) {
+            reopen();
+            return;
+          }
           const tm = h.modal.$('bTime');
           if (tm) {
             tm.textContent = fmtT(r / 1000);
@@ -170,7 +176,7 @@ export function openBuilding(h: ScreenHost, id: string): void {
         }
       : null,
   );
-  if (bd) wireSpeed(h, bd, reopen);
+  if (bd) wireSpeed(h, id, reopen);
   const u = h.modal.$('bUp');
   if (u)
     u.onclick = () => {
@@ -294,6 +300,10 @@ export function openResearch(h: ScreenHost): void {
             return;
           }
           const r = remainMs(c, c.resQ);
+          if (r <= freeMs(c) && !h.modal.all('[data-sp="free"]').length) {
+            reopen();
+            return;
+          }
           const tm = h.modal.$('rTime');
           if (tm) {
             tm.textContent = t('city.research.left', { t: fmtT(r / 1000) });
@@ -302,7 +312,7 @@ export function openResearch(h: ScreenHost): void {
         }
       : null,
   );
-  if (q) wireSpeed(h, q, reopen);
+  if (q) wireSpeed(h, 'research', reopen);
   for (const b of h.modal.all('[data-rs]'))
     b.onclick = () => {
       startResearch(c, b.dataset.rs as ResearchId);

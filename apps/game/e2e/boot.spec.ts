@@ -63,3 +63,34 @@ test('begin starts the run and the chief walks', async ({ page, isMobile }) => {
   }
   expect(errors).toEqual([]);
 });
+
+test('skills light up when they would help and say why; holding one explains it', async ({ page }) => {
+  type SkillThaw = {
+    THAW: { game: { started: boolean }; city: { bliz: { t: number }; coal: number; cds: { flare: number } } };
+  };
+  const errors = await boot(page);
+  await page.locator('#btnBegin').click();
+  await page.waitForFunction(() => (window as unknown as SkillThaw).THAW.game.started);
+  await expect(page.locator('#start')).toBeHidden({ timeout: 15_000 });
+  await expect(page.locator('#skOver')).not.toHaveClass(/ready/);
+  // a blizzard is seconds away: HEAT UP lights up and the bubble says why
+  await page.evaluate(() => {
+    const c = (window as unknown as SkillThaw).THAW.city;
+    c.bliz.t = 6;
+    c.coal = Math.max(c.coal, 100);
+  });
+  await expect(page.locator('#skOver')).toHaveClass(/ready/);
+  await expect(page.locator('#skTip')).toContainText('Blizzard! Tap HEAT UP');
+  // holding BLAST shows what it does and when to use it; that press is not a tap
+  const flare = page.locator('#skFlare');
+  await flare.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
+  await expect(page.locator('#skTip')).toContainText('When to use', { timeout: 3_000 });
+  await expect(page.locator('#skTip')).toContainText('BLAST');
+  await flare.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true });
+  await flare.dispatchEvent('click');
+  expect(await page.evaluate(() => (window as unknown as SkillThaw).THAW.city.cds.flare)).toBe(0);
+  // a quick tap uses it
+  await flare.dispatchEvent('click');
+  expect(await page.evaluate(() => (window as unknown as SkillThaw).THAW.city.cds.flare)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

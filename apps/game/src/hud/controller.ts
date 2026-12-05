@@ -8,7 +8,7 @@
  * live events (their badges come from `city.live`). The daily gift button keeps the prototype
  * layout and opens a "coming in a later update" sheet.
  */
-import { dataText, t, type AnalyticsEventName } from '@thawline/content';
+import { CITY, dataText, t, type AnalyticsEventName } from '@thawline/content';
 import {
   clamp,
   lerp,
@@ -27,6 +27,8 @@ import {
   type SpriteAtlasSPR,
 } from '../render/painters';
 import { bLvlMax, remainMs, useSkill, type SkillId } from '../sim/actions';
+import { skillHints, skillInfo, type SkillCtx } from './skill-model';
+import { browserStore } from '../net/storage';
 import type { City } from '../sim/city';
 import { COLPOS, type ColossusEnd } from '../sim/colossus';
 import type { BannerKind, ToastKind } from '../sim/presenter';
@@ -133,6 +135,14 @@ type Feature = 'city.feature.daily' | 'city.feature.rank' | 'city.feature.fishin
 
 const HUD_TICK = 0.08;
 const MINI_TICK = 0.25;
+/** A skill hint's reason is spelled out until the player has followed it this many times. */
+const SKILL_HINT_TEXT_MAX = 3;
+const SKILL_HINT_KEY = 'thaw.skHint';
+/** A hint bubble stays at least this long (s), so it does not flicker. */
+const SKILL_TIP_HOLD = 1.2;
+/** Holding a skill button this long (ms) shows what it does instead of using it. */
+const SKILL_HOLD_MS = 420;
+const SKILL_BTN: Record<SkillId, string> = { flare: 'skFlare', over: 'skOver', ult: 'skUlt' };
 /** Coal used is shown on its pill at most this often (s); smaller uses add up. */
 const COAL_FX_SEC = 0.6;
 const TROW_TICK = 0.5;
@@ -162,6 +172,15 @@ export class Hud implements ScreenHost {
   private locate: Locate | null = null;
   private ctxB: Building | null = null;
   private disp = { w: 0, c: 0, g: 0, m: 0 };
+  /** Skills worth pressing now (lit buttons), times each hint was followed, the bubble's state. */
+  private skHints: SkillId[] = [];
+  private skUses: Partial<Record<SkillId, number>> | null = null;
+  private skTipT = 0;
+  private skTipKey = '';
+  /** The skill whose "what it does" card is up (held or hovered), and a hold that ate the tap. */
+  private skInfo: SkillId | null = null;
+  private skHeld = false;
+  private skHoldTimer: ReturnType<typeof setTimeout> | null = null;
   /** Coal seen last frame (-1 until the game starts), coal used since the last pill effect. */
   private coalSeen = -1;
   private coalUsed = 0;
@@ -625,7 +644,158 @@ export class Hud implements ScreenHost {
   /** Skills from buttons or hotkeys (ignored while paused, on the map or before start). */
   skill(k: SkillId): void {
     if (!this.started || this.paused || this.mapOpen) return;
-    useSkill(this.city, k);
+    const hinted = this.skHints.includes(k);
+    if (!useSkill(this.city, k) || !hinted) return;
+    const uses = this.skillUses();
+    uses[k] = (uses[k] ?? 0) + 1;
+    browserStore.set(SKILL_HINT_KEY, JSON.stringify(uses));
+  }
+
+  private skillUses(): Partial<Record<SkillId, number>> {
+    if (this.skUses) return this.skUses;
+    let u: Partial<Record<SkillId, number>> = {};
+    try {
+      const raw = JSON.parse(browserStore.get(SKILL_HINT_KEY) ?? '{}') as unknown;
+      if (raw && typeof raw === 'object') u = raw as Partial<Record<SkillId, number>>;
+    } catch {
+      /* start counting again */
+    }
+    this.skUses = u;
+    return u;
+  }
+
+  /** The moment for the skill hints. */
+  private skillCtx(storm: boolean): SkillCtx {
+    const c = this.city;
+    const P = c.P;
+    const reach = CITY.skills.flare.radius;
+    let near = 0;
+    let around = 0;
+    for (const e of c.enemies) {
+      if (e.dead) continue;
+      const d2 = (e.x - P.x) ** 2 + (e.y - P.y) ** 2;
+      if (d2 < reach * reach) near++;
+      if (d2 < 300 * 300) around++;
+    }
+    const col = c.col.actor;
+    const colD2 = col ? (col.x - P.x) ** 2 + (col.y - P.y) ** 2 : Infinity;
+    if (colD2 < (reach + 80) ** 2) near++;
+    const up = P.down <= 0;
+    return {
+      ready: {
+        flare: up && c.cds.flare <= 0,
+        over: up && c.cds.over <= 0,
+        ult: up && c.cds.ult <= 0 && !!c.hero,
+      },
+      hero: c.hero,
+      near,
+      around,
+      colossus: colD2 < 420 * 420,
+      storm,
+      stormIn: storm ? 0 : c.bliz.t,
+      overdrive: c.overdrive > 0,
+      coal: c.coal,
+      fuel: c.fuel,
+      fuelMax: c.fuelMax(),
+      hp: P.maxhp > 0 ? P.hp / P.maxhp : 1,
+      sick: c.workers.filter((w) => w.sick).length,
+      building: Object.values(c.B).some((b) => !!b.build) || !!c.resQ,
+    };
+  }
+
+  /** The bubble over the skills: the card of a held skill, else the most urgent hint. */
+  private skillTip(hints: readonly { id: SkillId; why: string }[], dt: number): void {
+    const el = this.$('skTip');
+    if (!el) return;
+    if (this.skInfo) return;
+    const uses = this.skillUses();
+    const h = hints.find((x) => (uses[x.id] ?? 0) < SKILL_HINT_TEXT_MAX);
+    if (h) {
+      this.skTipT = SKILL_TIP_HOLD;
+      const first = Object.values(uses).every((n) => !n);
+      const html = `<b>${esc(h.why)}</b>` + (first ? `<small>${esc(t('hud.skill.info.hold'))}</small>` : '');
+      this.placeTip(h.id, html);
+      return;
+    }
+    this.skTipT -= dt;
+    if (this.skTipT <= 0 && this.skTipKey) {
+      this.skTipKey = '';
+      el.classList.add('hide');
+    }
+  }
+
+  /** Show the bubble with this markup, its arrow over that skill's button. */
+  private placeTip(k: SkillId, html: string): void {
+    const el = this.$('skTip');
+    const btn = this.$(SKILL_BTN[k]);
+    const row = el?.parentElement;
+    if (!el || !btn || !row) return;
+    const key = k + html;
+    if (key !== this.skTipKey) {
+      this.skTipKey = key;
+      el.innerHTML = html;
+    }
+    el.style.setProperty(
+      '--ar',
+      `${Math.round(row.offsetWidth - btn.offsetLeft - btn.offsetWidth / 2 - 7)}px`,
+    );
+    el.classList.toggle('info', !!this.skInfo);
+    el.classList.remove('hide');
+  }
+
+  /** Hold (touch) or hover (mouse) a skill: what it does and when to use it. */
+  private showSkillInfo(k: SkillId): void {
+    const c = this.city;
+    this.skInfo = k;
+    const v = skillInfo(k, c.hero, c.cdMax[k]);
+    this.placeTip(
+      k,
+      `<b>${esc(v.title)}</b><p>${esc(v.what)}</p>` +
+        (v.when ? `<p class="sk-when"><i>${esc(t('hud.skill.whenLabel'))}</i> ${esc(v.when)}</p>` : ''),
+    );
+  }
+
+  private hideSkillInfo(): void {
+    if (this.skHoldTimer) clearTimeout(this.skHoldTimer);
+    this.skHoldTimer = null;
+    if (!this.skInfo) return;
+    this.skInfo = null;
+    this.skTipKey = '';
+    this.skTipT = 0;
+    this.$('skTip')?.classList.add('hide');
+  }
+
+  private wireSkill(k: SkillId): void {
+    const el = this.$(SKILL_BTN[k]);
+    if (!el) return;
+    el.onclick = () => {
+      // a hold showed the card: that press was not a tap
+      if (this.skHeld) {
+        this.skHeld = false;
+        return;
+      }
+      this.skill(k);
+    };
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      if (this.skHoldTimer) clearTimeout(this.skHoldTimer);
+      this.skHoldTimer = setTimeout(() => this.showSkillInfo(k), 350);
+    });
+    el.addEventListener('pointerleave', () => this.hideSkillInfo());
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      this.skHeld = false;
+      if (this.skHoldTimer) clearTimeout(this.skHoldTimer);
+      this.skHoldTimer = setTimeout(() => {
+        this.skHeld = true;
+        this.showSkillInfo(k);
+      }, SKILL_HOLD_MS);
+    });
+    for (const ev of ['pointerup', 'pointercancel'] as const)
+      el.addEventListener(ev, (e) => {
+        if (e.pointerType !== 'mouse') this.hideSkillInfo();
+      });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   toggleSound(): void {
@@ -780,12 +950,10 @@ export class Hud implements ScreenHost {
     // a phone hides the bar while the Chief is unhurt (CSS)
     this.toggle('php', 'full', c.P.hp >= c.P.maxhp);
 
-    // skills
-    const col = c.col.actor;
-    const threat =
-      storm ||
-      c.enemies.some((e) => !e.dead && (e.x - c.P.x) ** 2 + (e.y - c.P.y) ** 2 < 300 * 300) ||
-      (!!col && (col.x - c.P.x) ** 2 + (col.y - c.P.y) ** 2 < 420 * 420);
+    // skills: light up the ones worth pressing now and say why
+    const hints = skillHints(this.skillCtx(storm));
+    this.skHints = hints.map((h) => h.id);
+    this.skillTip(hints, HUD_TICK);
     for (const [id, key] of [
       ['skFlare', 'flare'],
       ['skOver', 'over'],
@@ -795,7 +963,7 @@ export class Hud implements ScreenHost {
       if (!el) continue;
       const p = clamp(c.cds[key] / c.cdMax[key], 0, 1);
       el.querySelector<HTMLElement>('.cd')?.style.setProperty('--p', String(p));
-      el.classList.toggle('ready', p === 0 && threat && (key !== 'ult' || !!c.hero));
+      el.classList.toggle('ready', this.skHints.includes(key));
     }
     if (c.hero !== this.shownHero) {
       this.shownHero = c.hero;
@@ -814,7 +982,7 @@ export class Hud implements ScreenHost {
     this.$('profDot')?.classList.toggle('hide', prog.ach <= 0);
     this.$('passDot')?.classList.toggle('hide', !dots.pass);
     this.$('shopDot')?.classList.toggle('hide', !dots.shop);
-    this.$('evDot')?.classList.toggle('hide', !col && !dots.events);
+    this.$('evDot')?.classList.toggle('hide', !c.col.actor && !dots.events);
     this.toggle('btnFirst', 'hide', dots.first === 'hide');
     this.toggle('btnFirst', 'ready', dots.first === 'ready');
     const tier = passTierOf(c.live.passXp);
@@ -908,9 +1076,9 @@ export class Hud implements ScreenHost {
     on('btnBuild', () => this.openBuildMenu());
     on('ctxBtn', () => this.openContext());
     on('btnSound', () => this.toggleSound());
-    on('skFlare', () => this.skill('flare'));
-    on('skOver', () => this.skill('over'));
-    on('skUlt', () => this.skill('ult'));
+    this.wireSkill('flare');
+    this.wireSkill('over');
+    this.wireSkill('ult');
     on('btnShop', () => this.openShop());
     on('gemPlus', () => this.openShop('topup'));
     on('btnGift', () => this.openDaily());

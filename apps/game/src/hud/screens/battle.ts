@@ -4,16 +4,25 @@
  * animation. The Cross-State Arena tab (M6) fights other states' teams on the server; local play
  * shows it greyed out under a "needs a connection" note.
  */
-import { GAME_DATA, t } from '@thawline/content';
-import type { ArenaBattleResultBody, ExpeditionResult, HeroId } from '@thawline/shared';
+import { ARMY, GAME_DATA, t } from '@thawline/content';
+import {
+  stagePow,
+  teamPow,
+  type ArenaBattleResultBody,
+  type ArmyData,
+  type ExpeditionResult,
+  type HeroId,
+} from '@thawline/shared';
 import {
   BATTLE_TICK_MS,
   afkView,
   battleScript,
   battleView,
+  pickCards,
   stageBeasts,
-  swapSlot,
+  strongestTeam,
   teamSlots,
+  togglePick,
   type BeastKind,
 } from '../army-model';
 import { BattleStage, type Fighter, type Side } from '../battle-stage';
@@ -22,7 +31,7 @@ import { arenaView } from '../pvp-model';
 import type { ScreenHost } from './host';
 
 type Tab = 'exp' | 'arena';
-const ui = { tab: 'exp' as Tab, busy: false };
+const ui = { tab: 'exp' as Tab, busy: false, draft: null as HeroId[] | null };
 
 const BEAST_KEY: Record<BeastKind, 'army.beast.wolf' | 'army.beast.wraith' | 'army.beast.titan'> = {
   wolf: 'army.beast.wolf',
@@ -65,7 +74,7 @@ export function openBattle(h: ScreenHost, load = true): void {
     const kv = (a: string, b: string | number, st = '') =>
       `<div><span>${esc(a)}</span><b${st ? ` style="${st}"` : ''}>${esc(b)}</b></div>`;
     body = `${afkBox(h)}<div class="kv">${kv(t('army.battle.stage'), v.stage + (v.boss ? ' · ' + t('army.battle.boss') : ''))}${kv(t('army.battle.energy'), `${v.energy} / ${v.cap}`)}${kv(t('army.battle.teamPower'), fmtN(v.teamPow))}${kv(t('army.battle.beasts'), fmtN(v.enemyPow), `color:${v.teamPow >= v.enemyPow ? '#b8ffe0' : '#ff9cad'}`)}</div>
-    <div class="sec">${esc(t('army.battle.team'))}</div><div class="team">${teamHtml(h)}</div><div class="row" style="margin-top:14px"><button class="btn ember" id="goExp" ${!v.canBattle || ui.busy ? 'disabled' : ''}>${esc(t('army.battle.go'))}</button></div>
+    <div class="sec sec-row"><span>${esc(t('army.battle.team'))}</span><button class="btn ghost sm" id="teamEdit">${esc(t('army.team.edit'))}</button></div><div class="team">${teamHtml(h)}</div><div class="row" style="margin-top:14px"><button class="btn ember" id="goExp" ${!v.canBattle || ui.busy ? 'disabled' : ''}>${esc(t('army.battle.go'))}</button></div>
     <div class="note">${esc(t(v.boss ? 'army.battle.rewardsBoss' : 'army.battle.rewards', { t: fmtT(v.regenSec) }))}</div>`;
   } else body = arenaHtml(h);
   const html = `<div class="m-kicker">${esc(t('army.battle.kicker'))}</div><h2>${esc(t(tab === 'exp' ? 'army.battle.expTitle' : 'army.battle.arenaTitle'))}</h2>${tabs}${body}`;
@@ -91,14 +100,85 @@ export function openBattle(h: ScreenHost, load = true): void {
       h.toast(t('army.toast.afk', { r: itemsHtml(r.loot) }), 'ember');
       reopen();
     };
-  for (const el of h.modal.all('[data-slot]'))
-    el.onclick = () => {
-      const ids = swapSlot(c.army, Number(el.dataset.slot));
-      if (ids && h.army.act({ t: 'heroes.team', ids })) reopen();
-    };
+  // the team is the player's pick: a slot or the button opens the team picker
+  for (const el of [...h.modal.all('[data-slot]'), h.modal.$('teamEdit')])
+    if (el) el.onclick = () => openTeamPicker(h);
   const g = h.modal.$('goExp');
   if (g) g.onclick = () => goExpedition(h);
   if (tab === 'arena') wireArena(h, load);
+}
+
+// ------------------------------------------------------------------ team picker
+
+/**
+ * Choose the battle team: the chosen heroes in their slots on top, every owned hero below
+ * (strongest first) to tap in or out, the team's power against the next stage, a one-tap
+ * "strongest" suggestion, then confirm (saved as the team for trips and the arena).
+ */
+export function openTeamPicker(h: ScreenHost): void {
+  const A: ArmyData = h.city.army;
+  const size = ARMY.heroes.teamSize;
+  const draft = (ui.draft ??= teamSlots(A).filter((x): x is HeroId => !!x));
+  const cards = pickCards(A, draft);
+  const pow = teamPow(A, draft);
+  const foe = stagePow(A.stage);
+  const slots = Array.from({ length: size }, (_, i) => {
+    const id = draft[i];
+    return id
+      ? `<button class="tp-slot on" data-unpick="${id}"><canvas data-hero="${id}" width="112" height="112"></canvas><span class="tp-n">${i + 1}</span><b>${esc(heroName(id).split(' ')[0] ?? id)}</b></button>`
+      : `<div class="tp-slot"><span class="tp-plus">+</span><b>${esc(t('army.team.empty'))}</b></div>`;
+  }).join('');
+  const grid = cards
+    .map(
+      (k) =>
+        `<button class="hcard tp-card${k.pick ? ' sel' : ''}${!k.pick && draft.length >= size ? ' dim' : ''}" data-pick="${k.id}"><div class="hp"><canvas data-hero="${k.id}" width="160" height="160"></canvas></div>${k.pick ? `<span class="tp-n">${k.pick}</span>` : ''}<span class="rar ${k.rar}">${k.rar}</span><h5>${esc(k.name)}</h5><div class="role">${esc(k.role)} · ${esc(t('city.lv', { lvl: k.lvl }))}</div><div class="st">${'★'.repeat(k.stars)}</div><div class="tp-pow">⚔ ${fmtN(k.pow)}</div></button>`,
+    )
+    .join('');
+  const note =
+    cards.length < size
+      ? t('army.team.recruit')
+      : draft.length >= size
+        ? t('army.team.full')
+        : t('army.team.sub', { n: size });
+  const html = `<div class="m-kicker">${esc(t('army.team.kicker', { n: A.stage }))}</div><h2>${esc(t('army.team.title'))}</h2>
+    <div class="tp-slots">${slots}</div>
+    <div class="kv"><div><span>${esc(t('army.battle.teamPower'))}</span><b id="tpPow">${esc(fmtN(pow))}</b></div><div><span>${esc(t('army.battle.beasts'))}</span><b style="color:${pow >= foe ? '#b8ffe0' : '#ff9cad'}">${esc(fmtN(foe))}</b></div></div>
+    <p class="wc-sm tp-note">${esc(note)}</p>
+    <div class="heroes tp-grid">${grid}</div>
+    <div class="row"><button class="btn ghost" id="tpBack">${esc(t('army.team.back'))}</button><button class="btn ghost" id="tpAuto">${esc(t('army.team.auto'))}</button><button class="btn ember" id="tpOk" ${draft.length ? '' : 'disabled'}>${esc(t('army.team.ok'))}</button></div>`;
+  h.modal.open(html);
+  const redraw = () => h.modal.reopen(() => openTeamPicker(h));
+  const set = (ids: HeroId[]) => {
+    ui.draft = ids;
+    redraw();
+  };
+  for (const el of h.modal.all('[data-pick]'))
+    el.onclick = () => {
+      const id = el.dataset.pick as HeroId;
+      if (!draft.includes(id) && draft.length >= size) {
+        h.toast(t('army.team.full'), 'bad');
+        return;
+      }
+      set(togglePick(draft, id, size));
+    };
+  for (const el of h.modal.all('[data-unpick]'))
+    el.onclick = () => set(draft.filter((x) => x !== el.dataset.unpick));
+  const auto = h.modal.$('tpAuto');
+  if (auto) auto.onclick = () => set(strongestTeam(A));
+  const back = h.modal.$('tpBack');
+  if (back)
+    back.onclick = () => {
+      ui.draft = null;
+      h.modal.reopen(() => openBattle(h, false));
+    };
+  const ok = h.modal.$('tpOk');
+  if (ok)
+    ok.onclick = () => {
+      if (!draft.length || !h.army.act({ t: 'heroes.team', ids: draft })) return;
+      ui.draft = null;
+      h.toast(t('army.team.saved'), 'ember');
+      h.modal.reopen(() => openBattle(h, false));
+    };
 }
 
 // ------------------------------------------------------------------ arena (M6)
@@ -122,6 +202,7 @@ function arenaHtml(h: ScreenHost): string {
   return `<div class="kv" id="arenaKv">${kv(t('arena.rank'), v.rank)}${kv(t('arena.points'), v.points)}${kv(t('arena.tickets'), v.tickets + (v.refill ? ' · ' + v.refill : ''), 'arenaTk')}${kv(t('army.battle.teamPower'), v.teamPow)}</div>
     <p class="wc-sm">${esc(v.record)}</p>
     ${v.noTeam ? `<div class="wc-tip">💡 ${esc(t('arena.noTeam'))}</div>` : ''}
+    <div class="row" style="margin:8px 0 0"><button class="btn ghost sm" id="teamEdit">${esc(t('army.team.edit'))}</button></div>
     <div class="sec">${esc(t('arena.opps'))}</div><div class="list" id="arenaOpps">${opps}</div>
     <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="refOpp" ${v.refreshIn > 0 ? 'disabled' : ''}>${esc(refresh)}</button></div><div class="note">${esc(t('arena.note'))}</div>`;
 }

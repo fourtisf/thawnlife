@@ -157,6 +157,52 @@ export function teamSlots(A: ArmyData): (HeroId | null)[] {
   return Array.from({ length: ARMY.heroes.teamSize }, (_, i) => t0[i] ?? null);
 }
 
+// ------------------------------------------------------------------ team picker
+
+/** Tap a hero in the team picker: add it while there is room, take it out when it is in. */
+export function togglePick(
+  team: readonly HeroId[],
+  id: HeroId,
+  size: number = ARMY.heroes.teamSize,
+): HeroId[] {
+  if (team.includes(id)) return team.filter((x) => x !== id);
+  return team.length < size ? [...team, id] : [...team];
+}
+
+/** The strongest team the roster can field (the picker's one-tap suggestion). */
+export const strongestTeam = (A: ArmyData): HeroId[] =>
+  ownedHeroes(A)
+    .sort((a, b) => heroPowerOf(A, b) - heroPowerOf(A, a))
+    .slice(0, ARMY.heroes.teamSize);
+
+export interface PickCard {
+  id: HeroId;
+  name: string;
+  role: string;
+  rar: HeroRarity;
+  stars: number;
+  lvl: number;
+  pow: number;
+  /** The hero's place in the team being picked (1-based), 0 when not picked. */
+  pick: number;
+}
+
+/** Every owned hero to pick from, strongest first, with its place in `team`. */
+export function pickCards(A: ArmyData, team: readonly HeroId[]): PickCard[] {
+  return ownedHeroes(A)
+    .map((id) => ({
+      id,
+      name: GAME_DATA.heroes[id].name,
+      role: dataText.heroRole(id),
+      rar: GAME_DATA.heroes[id].rar as HeroRarity,
+      stars: A.heroes[id]?.stars ?? 0,
+      lvl: A.heroes[id]?.lvl ?? 1,
+      pow: heroPowerOf(A, id),
+      pick: team.indexOf(id) + 1,
+    }))
+    .sort((a, b) => b.pow - a.pow);
+}
+
 /** Tap a team slot: cycle it to the next owned hero not already in the team (prototype `wireSlots`). */
 export function swapSlot(A: ArmyData, i: number): HeroId[] | null {
   const owned = ownedHeroes(A);

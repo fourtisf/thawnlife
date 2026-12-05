@@ -107,6 +107,16 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
   await expect(sheet(page).locator('h2')).toHaveText('Trip');
   await expect(sheet(page).locator('.afk')).toBeVisible();
   await expect(sheet(page).locator('[data-slot]').first()).toContainText('Sera');
+  // the team is the player's pick: open the picker, take Sera out and back in, confirm
+  await sheet(page).locator('#teamEdit').click();
+  await expect(sheet(page).locator('h2')).toHaveText('Choose heroes');
+  await expect(sheet(page).locator('.tp-card')).toHaveCount(1);
+  await sheet(page).locator('.tp-card').first().click();
+  await expect(sheet(page).locator('#tpOk')).toBeDisabled();
+  await sheet(page).locator('.tp-card').first().click();
+  await expect(sheet(page).locator('.tp-slot.on')).toHaveCount(1);
+  await sheet(page).locator('#tpOk').click();
+  await expect(sheet(page).locator('#goExp')).toBeVisible();
   await sheet(page).locator('#goExp').click();
   await expect(sheet(page).locator('.battle')).toBeVisible();
   // the replay runs on timers; software WebGL on CI starves them, so allow a long playback

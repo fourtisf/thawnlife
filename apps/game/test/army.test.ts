@@ -10,11 +10,14 @@ import {
   heroDetail,
   heroDotOn,
   oddsText,
+  pickCards,
   pickHero,
   powerParts,
   stageBeasts,
+  strongestTeam,
   swapSlot,
   teamSlots,
+  togglePick,
   trainView,
 } from '../src/hud/army-model';
 import { powerBreakdown } from '../src/hud/model';
@@ -107,6 +110,25 @@ describe('army view-models', () => {
     expect(next).toEqual(['sera', 'bram', 'dax']);
     c.army.team = ['sera'];
     expect(swapSlot(c.army, 1)).toEqual(['sera', 'bram']);
+  });
+
+  it('the team picker: tap to add while there is room, tap again to take out; strongest suggestion', () => {
+    expect(togglePick([], 'sera')).toEqual(['sera']);
+    expect(togglePick(['sera', 'bram'], 'nika')).toEqual(['sera', 'bram', 'nika']);
+    expect(togglePick(['sera', 'bram', 'nika'], 'dax')).toEqual(['sera', 'bram', 'nika']); // full
+    expect(togglePick(['sera', 'bram', 'nika'], 'bram')).toEqual(['sera', 'nika']);
+    const { c } = setup();
+    for (const id of ['sera', 'bram', 'nika', 'dax'] as const) armyGrantHero(c.army, id);
+    c.army.heroes.dax!.lvl = 40; // the strongest now
+    expect(strongestTeam(c.army)[0]).toBe('dax');
+    expect(strongestTeam(c.army)).toHaveLength(3);
+    const cards = pickCards(c.army, ['bram', 'dax']);
+    expect(cards.map((k) => k.id)).toHaveLength(4); // every owned hero, strongest first
+    expect(cards[0]!.id).toBe('dax');
+    expect(cards.find((k) => k.id === 'bram')!.pick).toBe(1);
+    expect(cards.find((k) => k.id === 'dax')!.pick).toBe(2);
+    expect(cards.find((k) => k.id === 'sera')!.pick).toBe(0);
+    expect(cards.every((k, i) => i === 0 || cards[i - 1]!.pow >= k.pow)).toBe(true);
   });
 
   it('battle view compares team power with the stage beasts', () => {

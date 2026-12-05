@@ -1985,6 +1985,102 @@ canvas.ici {
 #bSkip {
   margin-top: 6px;
 }
+/* team picker */
+.sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tp-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+.tp-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 92px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font: inherit;
+}
+.tp-slot.on {
+  border: 1.5px solid rgba(255, 170, 100, 0.7);
+  background: linear-gradient(180deg, rgba(255, 150, 80, 0.14), rgba(255, 255, 255, 0.03));
+  color: var(--text);
+  cursor: pointer;
+}
+.tp-slot canvas {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+.tp-slot b {
+  font:
+    800 11.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.tp-plus {
+  font:
+    300 30px/1 Inter,
+    system-ui,
+    sans-serif;
+  opacity: 0.6;
+}
+.tp-n {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  background: #ff8a3d;
+  color: #1a0d05;
+  font:
+    900 11px/20px Inter,
+    system-ui,
+    sans-serif;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(255, 120, 40, 0.45);
+  z-index: 1;
+}
+.tp-card {
+  font: inherit;
+  color: inherit;
+}
+.tp-card .rar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+}
+.tp-card.sel {
+  border-color: rgba(255, 170, 100, 0.9);
+  box-shadow: 0 0 16px rgba(255, 140, 60, 0.3);
+}
+.tp-card.dim {
+  opacity: 0.55;
+}
+.tp-pow {
+  font:
+    800 11px Inter,
+    system-ui,
+    sans-serif;
+  color: #ffd6b0;
+}
+.tp-note {
+  margin: 6px 0 0;
+}
 .unit.slot {
   cursor: pointer;
 }

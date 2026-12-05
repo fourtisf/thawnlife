@@ -38,6 +38,7 @@ import {
   drawFlies,
   drawGroundFx,
   drawIce,
+  drawMarcher,
   drawPipes,
   drawPlot,
   drawPod,
@@ -47,6 +48,7 @@ import {
   drawWorker,
   drawZaps,
   hpBar,
+  marcherPos,
 } from './actors';
 import { Fx, drawParticles, type AmbientEnv, type Particle } from './fx';
 import { GroundLayer } from './ground';
@@ -286,6 +288,7 @@ export class WorldView {
       ring: (r) => fx.ring(r),
       zap: (x, y) => fx.zap(x, y),
       corpse: (e: Enemy) => fx.corpse(e.x, e.y, e.kind, e.raid, e.flip),
+      march: (o) => fx.march(o),
       footprint: (x, y, a, cold) => fx.footprint(x, y, a, 7, cold),
       melt: (x, y) => {
         fx.melts.push({ x, y, t: 0.9 });
@@ -782,6 +785,11 @@ export class WorldView {
     for (const t of c.tents) if (vis(t.x, t.y, 80)) this.dl(t.y, 8, t);
     for (const w of c.workers) if (vis(w.x, w.y, 50)) this.dl(w.y, 9, this.workerViews.get(w));
     for (const e of c.enemies) if (vis(e.x, e.y, 60)) this.dl(e.y, 10, e);
+    for (const m of this.fx.marchers)
+      if (m.t >= 0) {
+        const p = marcherPos(m);
+        if (vis(p.x, p.y, 60)) this.dl(p.y, 13, m);
+      }
     if (c.P.down <= 0) this.dl(c.P.y, 11, this.chief);
     const col = this.colView();
     if (col && vis(col.x, col.y - 120, 260)) this.dl(col.y, 12, col);
@@ -834,6 +842,9 @@ export class WorldView {
           break;
         case 12:
           drawColossus(g, o);
+          break;
+        case 13:
+          drawMarcher(g, o, F);
           break;
       }
     }

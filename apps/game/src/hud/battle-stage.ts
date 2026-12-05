@@ -1,7 +1,7 @@
 /**
  * The battle stage: the fight as an animated army battle above the unit cards. Every hero leads a
  * squad of troops in their colours (Shieldwall infantry in front, Lancer cavalry on the flank,
- * Crossbows at the back; painters in `battle-art.ts`), frost beasts come with their packs
+ * Crossbows at the back; painters in `render/painters/fighters.ts`), frost beasts come with their packs
  * (wolves, wisps, ice golems) and arena rivals with troops of their own.
  *
  * The armies march in, then each hit of the replayed battle script becomes an attack: the leader
@@ -30,7 +30,7 @@ import {
   rr,
   type Kit,
   type Pose,
-} from './battle-art';
+} from '../render/painters/fighters';
 
 export type { Fighter, SquadSpec } from './army-model';
 

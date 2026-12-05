@@ -18,6 +18,7 @@ import {
   type ChiefLevelUp,
   type HeroId,
   type Wallet,
+  HX,
 } from '@thawline/shared';
 import type { City } from './city';
 
@@ -128,6 +129,23 @@ export function announceTrained(c: City, k: string, tier: number, n: number): vo
   const name = dataText.troopName(k) || k;
   c.fx.toast(tr('army.toast.trained', { n, tier: dataText.troopTier(tier), name }), 'ember');
   c.fx.sfx('done');
+  recruitMarch(c, k, tier, n, 'out');
+}
+
+/**
+ * Soldiers on the map (cosmetic): new recruits march from the Furnace into the War Camp to train
+ * (`in`), and a trained batch comes out of the camp, forms up in front of it and cheers (`out`).
+ */
+export function recruitMarch(c: City, k: string, tier: number, n: number, mode: 'in' | 'out'): void {
+  const b = c.B.camp;
+  if (!b?.built) return;
+  // the gate is at the front of the camp (its base); the road runs along the front, from the side
+  // the Furnace is on, so the soldiers never walk through the palisade behind it
+  const door = { x: b.x, y: b.y + 6 };
+  const side = HX < b.x ? -1 : 1;
+  if (mode === 'in')
+    c.fx.fx.march({ k, tier, n, x0: door.x + side * 170, y0: door.y + 52, x1: door.x, y1: door.y, mode });
+  else c.fx.fx.march({ k, tier, n, x0: door.x, y0: door.y, x1: door.x + side * 120, y1: door.y + 46, mode });
 }
 
 export function announceHealed(c: City, n: number): void {

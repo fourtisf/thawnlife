@@ -1,10 +1,13 @@
 /**
- * Painters for the battle stage: heroes, the troops they lead (Shieldwall infantry, Lancer
- * cavalry, Crossbows) and the frost beasts with their packs, in a cartoon style with dark
- * outlines, plus the battlefield behind them. Each figure painter draws one figure standing at
- * (0, 0) and facing +x, in its own units (a hero is about 76 tall); the stage scales, mirrors
- * and places it.
+ * Fighters: heroes, troops (Shieldwall infantry, Lancer cavalry, Crossbows) and frost beasts with
+ * their packs, in a cartoon style with dark outlines, plus the battlefield behind them. The
+ * battle stage, the War Camp's cards and yard, and the recruits marching on the city map all
+ * draw with them. Each figure painter draws one figure standing at (0, 0) and facing +x, in its
+ * own units (a hero is about 76 tall); the caller scales, mirrors and places it.
  */
+import { GAME_DATA } from '@thawline/content';
+import type { Ctx2D } from '../ctx';
+
 const TAU = Math.PI * 2;
 const INK = 'rgba(12,18,30,0.9)';
 const SKIN = '#f2c9a0';
@@ -50,7 +53,7 @@ export function shade(hex: string, k: number): string {
   return v;
 }
 
-export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+export function rr(g: Ctx2D, x: number, y: number, w: number, h: number, r: number): void {
   g.beginPath();
   g.moveTo(x + r, y);
   g.arcTo(x + w, y, x + w, y + h, r);
@@ -60,29 +63,21 @@ export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.closePath();
 }
 
-function outline(g: CanvasRenderingContext2D, w = 1.5): void {
+function outline(g: Ctx2D, w = 1.5): void {
   g.strokeStyle = INK;
   g.lineWidth = w;
   g.lineJoin = 'round';
   g.stroke();
 }
 
-function fillOut(g: CanvasRenderingContext2D, col: string, w = 1.5): void {
+function fillOut(g: Ctx2D, col: string, w = 1.5): void {
   g.fillStyle = col;
   g.fill();
   outline(g, w);
 }
 
 /** A limb or pole: a thick line with a dark outline. */
-function seg(
-  g: CanvasRenderingContext2D,
-  w: number,
-  col: string,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-): void {
+function seg(g: Ctx2D, w: number, col: string, x0: number, y0: number, x1: number, y1: number): void {
   g.lineCap = 'round';
   g.strokeStyle = INK;
   g.lineWidth = w + 2.2;
@@ -97,7 +92,7 @@ function seg(
 
 /** A bent limb (hip-knee-foot), outlined. */
 function seg2(
-  g: CanvasRenderingContext2D,
+  g: Ctx2D,
   w: number,
   col: string,
   x0: number,
@@ -121,12 +116,12 @@ function seg2(
   g.stroke();
 }
 
-function boot(g: CanvasRenderingContext2D, x: number, y: number, s = 1): void {
+function boot(g: Ctx2D, x: number, y: number, s = 1): void {
   rr(g, x - 3.2 * s, y - 2 * s, 7.4 * s, 4.4 * s, 1.8 * s);
   fillOut(g, '#262a33', 1.2);
 }
 
-function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, col: string): void {
+function dot(g: Ctx2D, x: number, y: number, r: number, col: string): void {
   g.fillStyle = col;
   g.beginPath();
   g.arc(x, y, r, 0, TAU);
@@ -159,7 +154,7 @@ export function armAngle(p: number, melee: boolean): number {
 
 const LONG_HAIR = new Set(['sera', 'lyra', 'kaia']);
 
-export function drawHero(g: CanvasRenderingContext2D, id: string, K: Kit, o: Pose, melee: boolean): void {
+export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean): void {
   const { t, p } = o;
   const run = o.walk ? Math.sin(t * 12 + o.ph) : 0;
   const stride = o.walk ? run * 4.5 : p >= 0 && melee ? Math.sin(p * TAU * 2) * 4 : 0;
@@ -247,7 +242,7 @@ export function drawHero(g: CanvasRenderingContext2D, id: string, K: Kit, o: Pos
   fillOut(g, SKIN, 1.1);
 }
 
-function heroHead(g: CanvasRenderingContext2D, id: string, K: Kit): void {
+function heroHead(g: Ctx2D, id: string, K: Kit): void {
   g.fillStyle = SKIN_D;
   g.fillRect(-2.6, -50.5, 5.2, 5);
   if (LONG_HAIR.has(id)) {
@@ -388,7 +383,7 @@ function heroHead(g: CanvasRenderingContext2D, id: string, K: Kit): void {
 }
 
 /** The hero's weapon in the hand, pointing along +x. */
-function heroWeapon(g: CanvasRenderingContext2D, id: string, K: Kit, p: number): void {
+function heroWeapon(g: Ctx2D, id: string, K: Kit, p: number): void {
   switch (id) {
     case 'bram':
       rr(g, -4.5, -1.7, 6.5, 3.4, 1);
@@ -480,7 +475,7 @@ function heroWeapon(g: CanvasRenderingContext2D, id: string, K: Kit, p: number):
 // ------------------------------------------------------------------ troops
 
 /** A soldier's head and helmet by tier, the face at (x, y). */
-function helmHead(g: CanvasRenderingContext2D, tier: number, K: Kit, x: number, y: number, r: number): void {
+function helmHead(g: Ctx2D, tier: number, K: Kit, x: number, y: number, r: number): void {
   const M = metal(tier);
   g.beginPath();
   g.arc(x + 1, y, r, 0, TAU);
@@ -526,7 +521,7 @@ function helmHead(g: CanvasRenderingContext2D, tier: number, K: Kit, x: number, 
 }
 
 /** Shieldwall: a tower shield and a spear; thrusts on the attack. */
-export function drawInfantry(g: CanvasRenderingContext2D, K: Kit, tier: number, o: Pose): void {
+export function drawInfantry(g: Ctx2D, K: Kit, tier: number, o: Pose): void {
   const M = metal(tier);
   const { t, p } = o;
   const run = o.walk ? Math.sin(t * 12 + o.ph) : 0;
@@ -610,13 +605,7 @@ export function drawInfantry(g: CanvasRenderingContext2D, K: Kit, tier: number, 
 }
 
 /** Lancers: a rider on a horse with a lance; `charge` 0..1 lowers the lance and gallops. */
-export function drawCavalry(
-  g: CanvasRenderingContext2D,
-  K: Kit,
-  tier: number,
-  o: Pose,
-  charge: number,
-): void {
+export function drawCavalry(g: Ctx2D, K: Kit, tier: number, o: Pose, charge: number): void {
   const M = metal(tier);
   const T = Math.max(0, Math.min(3, tier));
   const HORSE = ['#8a5c3a', '#5a3a26', '#a8b2bc', '#f2f6fa'][T]!;
@@ -760,7 +749,7 @@ export function drawCavalry(
 }
 
 /** Crossbows: aims, shoots, cranks the string back. */
-export function drawCrossbow(g: CanvasRenderingContext2D, K: Kit, tier: number, o: Pose): void {
+export function drawCrossbow(g: Ctx2D, K: Kit, tier: number, o: Pose): void {
   const M = metal(tier);
   const { t, p } = o;
   const run = o.walk ? Math.sin(t * 12 + o.ph) : 0;
@@ -848,6 +837,56 @@ export function drawCrossbow(g: CanvasRenderingContext2D, K: Kit, tier: number, 
   seg(g, 3.8, K.col2, 3, -35, cx + 7 * ca, cy + 7 * sa);
 }
 
+/** Troops without a hero to follow wear their type's colour (Shieldwall blue, Lancers amber, Crossbows green). */
+export function troopKit(k: string): Kit {
+  const col =
+    (GAME_DATA.troops.types as Readonly<Record<string, { col: string } | undefined>>)[k]?.col ?? '#9fb6cc';
+  return { col, col2: shade(col, -0.62), hair: '#5a3a24', proj: '#ffffff' };
+}
+
+/** One soldier of troop type `k` ('shield' | 'lance' | 'bow'). */
+export function drawTroop(g: Ctx2D, k: string, K: Kit, tier: number, o: Pose, charge = 0): void {
+  if (k === 'lance') drawCavalry(g, K, tier, o, charge);
+  else if (k === 'bow') drawCrossbow(g, K, tier, o);
+  else drawInfantry(g, K, tier, o);
+}
+
+/** A troop card portrait (`v` = "type:tier"): the soldier in that tier's armour, on their colour. */
+export function troopPortrait(cv: HTMLCanvasElement, v: string): void {
+  const g = cv.getContext('2d');
+  if (!g) return;
+  const [k = 'shield', ts = '0'] = v.split(':');
+  const tier = Math.max(0, Math.min(3, Number(ts) || 0));
+  const K = troopKit(k);
+  const W = cv.width;
+  const H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const bg = g.createRadialGradient(W * 0.5, H * 0.38, W * 0.05, W * 0.5, H * 0.55, W * 0.75);
+  bg.addColorStop(0, shade(K.col, -0.25));
+  bg.addColorStop(1, shade(K.col, -0.82));
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  // gold dust for Champions, a lighter glow for Elites
+  if (tier >= 2) {
+    g.fillStyle = tier >= 3 ? 'rgba(255,214,107,0.5)' : 'rgba(255,255,255,0.28)';
+    for (let i = 0; i < 9; i++) {
+      g.beginPath();
+      g.arc(((i * 37) % 100) * W * 0.01, ((i * 53) % 70) * H * 0.01, W * 0.018, 0, TAU);
+      g.fill();
+    }
+  }
+  g.fillStyle = 'rgba(230,242,255,0.22)';
+  g.beginPath();
+  g.ellipse(W * 0.5, H * 0.88, W * 0.38, H * 0.08, 0, 0, TAU);
+  g.fill();
+  const sc = H / (k === 'lance' ? 86 : 74);
+  g.save();
+  g.translate(W * (k === 'lance' ? 0.47 : 0.45), H * 0.88);
+  g.scale(sc, sc);
+  drawTroop(g, k, K, tier, { t: 0.4, p: -1, walk: false, cheer: false, ph: 0 }, k === 'lance' ? 0.45 : 0);
+  g.restore();
+}
+
 // ------------------------------------------------------------------ beasts
 
 interface Fur {
@@ -859,7 +898,7 @@ interface Fur {
 export const WOLF_FUR: Fur = { body: '#a9bccf', belly: '#dfe8f0', dark: '#7f93a6', head: '#b6c8d9' };
 export const PACK_FUR: Fur = { body: '#8a9eb2', belly: '#c6d4e0', dark: '#5d7287', head: '#97adc1' };
 
-export function drawWolf(g: CanvasRenderingContext2D, o: Pose, busy: boolean, F: Fur = WOLF_FUR): void {
+export function drawWolf(g: Ctx2D, o: Pose, busy: boolean, F: Fur = WOLF_FUR): void {
   const t = o.t + o.ph;
   const p = o.p;
   const run = busy || o.walk ? Math.sin(t * 22) : Math.sin(t * 2) * 0.15;
@@ -940,7 +979,7 @@ export function drawWolf(g: CanvasRenderingContext2D, o: Pose, busy: boolean, F:
   dot(g, 26, -34, 1.9, '#9ff0ff');
 }
 
-export function drawWraith(g: CanvasRenderingContext2D, o: Pose, small = false): void {
+export function drawWraith(g: Ctx2D, o: Pose, small = false): void {
   const t = o.t + o.ph;
   const p = o.p;
   g.translate(0, -12 + Math.sin(t * 2.2) * 4);
@@ -1014,7 +1053,7 @@ export const GOLEM_ICE: Ice = {
   fist: '#6b8ea8',
 };
 
-export function drawTitan(g: CanvasRenderingContext2D, o: Pose, I: Ice = TITAN_ICE): void {
+export function drawTitan(g: Ctx2D, o: Pose, I: Ice = TITAN_ICE): void {
   const p = o.p;
   const bob = Math.sin(o.t * 2.2 + o.ph) * 1.2;
   const raise = p < 0 ? 0 : p < 0.45 ? ease(p / 0.45) : p < 0.55 ? 1 - ease((p - 0.45) / 0.1) : 0;
@@ -1087,7 +1126,7 @@ export function drawTitan(g: CanvasRenderingContext2D, o: Pose, I: Ice = TITAN_I
 const EMBLEM: Readonly<Record<string, string>> = { shield: 'shield', lance: 'horse', bow: 'bow' };
 
 /** A squad's banner on a pole held at (0, 0): the leader's colours and the troop emblem. */
-export function drawBanner(g: CanvasRenderingContext2D, K: Kit, troop: string, t: number, ph: number): void {
+export function drawBanner(g: Ctx2D, K: Kit, troop: string, t: number, ph: number): void {
   seg(g, 1.8, '#6b4a2b', 0, 0, 0, -50);
   dot(g, 0, -51, 2.2, '#ffcf5a');
   const w = Math.sin(t * 4 + ph) * 2.4;
@@ -1145,7 +1184,7 @@ export function paintField(w: number, h: number, dpr: number, rivals: boolean): 
   const c = document.createElement('canvas');
   c.width = Math.round(w * dpr);
   c.height = Math.round(h * dpr);
-  const g = c.getContext('2d');
+  const g: CanvasRenderingContext2D | null = c.getContext('2d');
   if (!g) return null;
   g.scale(dpr, dpr);
   const horizon = h * 0.5;

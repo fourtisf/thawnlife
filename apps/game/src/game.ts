@@ -78,6 +78,7 @@ class Relay implements Presenter {
     ring: (...a) => this.world?.sink.ring(...a),
     zap: (...a) => this.world?.sink.zap(...a),
     corpse: (...a) => this.world?.sink.corpse(...a),
+    march: (...a) => this.world?.sink.march(...a),
     footprint: (...a) => this.world?.sink.footprint(...a),
     melt: (...a) => this.world?.sink.melt(...a),
     particle: (...a) => this.world?.sink.particle(...a),

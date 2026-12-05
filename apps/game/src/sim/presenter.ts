@@ -33,6 +33,26 @@ export interface FxSink {
   particle(p: Record<string, unknown> & { k: string; x: number; y: number }): void;
   /** Resource icon arcing from the world into the Chief's pack / the furnace / a plot. */
   fly(type: Item | 'gem' | 'meat', x0: number, y0: number, x1: number, y1: number, o: FlyOpts): void;
+  /** Soldiers marching on the map (cosmetic). */
+  march(o: MarchOrder): void;
+}
+
+/**
+ * A column of soldiers on the map: `in` walks from (x0, y0) into a building at (x1, y1) and
+ * disappears inside; `out` comes out of the building at (x0, y0), forms up at (x1, y1), cheers
+ * and leaves.
+ */
+export interface MarchOrder {
+  /** Troop type: 'shield' | 'lance' | 'bow'. */
+  k: string;
+  tier: number;
+  /** Troops in the batch (more troops, a longer column). */
+  n: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  mode: 'in' | 'out';
 }
 
 export interface FlyOpts {
@@ -73,6 +93,7 @@ export function nullPresenter(): Presenter {
       ring: noop,
       zap: noop,
       corpse: noop,
+      march: noop,
       footprint: noop,
       melt: noop,
       particle: noop,

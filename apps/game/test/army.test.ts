@@ -28,10 +28,11 @@ import { powerBreakdown } from '../src/hud/model';
 import { LocalArmyPort } from '../src/net/army-port';
 import { applyServerState } from '../src/net/reconcile';
 import { useSkill } from '../src/sim/actions';
-import { chiefMul, leaderMul, updArmy } from '../src/sim/army';
+import { Fx } from '../src/render/world/fx';
+import { chiefMul, leaderMul, recruitMarch, updArmy } from '../src/sim/army';
 import { City } from '../src/sim/city';
 import { localColossusCap } from '../src/sim/colossus';
-import { nullPresenter, type Presenter } from '../src/sim/presenter';
+import { nullPresenter, type MarchOrder, type Presenter } from '../src/sim/presenter';
 import { restore, snapshot } from '../src/sim/save';
 import { grantHero, spawnWolf } from '../src/sim/systems';
 import type { CityAction } from '../src/sim/types';
@@ -256,6 +257,43 @@ describe('LocalArmyPort', () => {
     expect(port.speedup('train', 's5')).toBe(true);
     expect(c.sp5).toBe(0);
     expect(c.army.trainQ?.endAt ?? 0).toBeLessThan(end);
+  });
+
+  it('marches recruits into the War Camp and the trained batch back out in front of it', () => {
+    const marches: MarchOrder[] = [];
+    const base = nullPresenter();
+    const fx: Presenter = { ...base, fx: { ...base.fx, march: (o) => void marches.push(o) } };
+    const c = new City(99, fx, 'production');
+    const clock = { now: T0 };
+    c.now = () => clock.now;
+    // no camp, no soldiers on the map
+    recruitMarch(c, 'shield', 0, 10, 'in');
+    expect(marches).toHaveLength(0);
+    buildCamp(c);
+    c.wood = c.coal = c.meat = 1e6;
+    const b = c.B.camp!;
+    recruitMarch(c, 'bow', 2, 40, 'in');
+    const into = marches.at(-1)!;
+    // along the front of the camp (never through the palisade behind it), ending at its gate
+    expect(into).toMatchObject({ k: 'bow', tier: 2, n: 40, mode: 'in', x1: b.x });
+    expect(into.y0).toBeGreaterThan(into.y1);
+    expect(into.y1).toBeGreaterThanOrEqual(b.y);
+    // a finished batch comes out and forms up in front
+    const port = new LocalArmyPort(c, () => undefined, mulberry32(1));
+    const q = port.act<{ endAt: number }>({ t: 'troops.train', k: 'lance', tier: 0, n: 12 })!;
+    clock.now = q.endAt;
+    c.armyT = 0;
+    updArmy(c, 0.1);
+    const out = marches.at(-1)!;
+    expect(out).toMatchObject({ k: 'lance', tier: 0, n: 12, mode: 'out', x0: b.x });
+    expect(out.y1).toBeGreaterThan(out.y0);
+    // the map draws a handful of soldiers for any batch size, walking in step and then gone
+    const f = new Fx(mulberry32(3));
+    f.march(into);
+    f.march({ ...out, n: 5000 });
+    expect(f.marchers.filter((m) => m.inward)).toHaveLength(Math.round(Math.sqrt(40) * 0.9));
+    expect(f.marchers.filter((m) => !m.inward)).toHaveLength(8);
+    expect(f.marchers.every((m) => m.walk > 0 && m.t <= 0)).toBe(true);
   });
 
   it('runs an expedition battle and announces Chief level-ups locally', async () => {

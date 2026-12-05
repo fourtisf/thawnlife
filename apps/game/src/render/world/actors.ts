@@ -14,7 +14,8 @@ import {
   tierSprite,
   type Tier,
 } from '../painters/tiers';
-import type { Bird, Footprint, TimedSpot } from './fx';
+import { drawTroop, troopKit, type Kit, type Pose } from '../painters/fighters';
+import { MARCH_FADE, type Bird, type Footprint, type Marcher, type TimedSpot } from './fx';
 import {
   iconOf,
   sprOf,
@@ -1785,6 +1786,48 @@ export function drawWorker(g: Surface, w: WorkerView, f: FrameInfo): void {
 }
 
 // ------------------------------------------------------------------ beasts
+
+// ------------------------------------------------------------------ marching troops
+
+const marchKits = new Map<string, Kit>();
+const marchPose: Pose = { t: 0, p: -1, walk: false, cheer: false, ph: 0 };
+
+/** Where a marching soldier is now. */
+export function marcherPos(m: Marcher): { x: number; y: number } {
+  const p = clamp(m.t / m.walk, 0, 1);
+  return { x: lerp(m.ax, m.bx, p), y: lerp(m.ay, m.by, p) };
+}
+
+/** A soldier marching into the War Camp, or out of it to cheer (painters shared with battles). */
+export function drawMarcher(g: Surface, m: Marcher, f: FrameInfo): void {
+  if (m.t < 0) return;
+  const walking = m.t < m.walk;
+  const a = m.inward
+    ? 1 - clamp((m.t - m.walk) / MARCH_FADE, 0, 1)
+    : Math.min(clamp(m.t / MARCH_FADE, 0, 1), 1 - clamp((m.t - m.walk - m.hold) / MARCH_FADE, 0, 1));
+  if (a <= 0.01) return;
+  const p = marcherPos(m);
+  let K = marchKits.get(m.k);
+  if (!K) {
+    K = troopKit(m.k);
+    marchKits.set(m.k, K);
+  }
+  const k = m.k === 'lance' ? 0.56 : 0.64;
+  g.save();
+  g.globalAlpha *= a;
+  g.fillStyle = 'rgba(20,35,55,0.26)';
+  g.beginPath();
+  g.ellipse(p.x, p.y + 1, (m.k === 'lance' ? 13 : 7.5) * (k / 0.58), 3, 0, 0, TAU);
+  g.fill();
+  g.translate(p.x, p.y);
+  g.scale(m.bx < m.ax ? -k : k, k);
+  marchPose.t = f.time;
+  marchPose.walk = walking;
+  marchPose.cheer = !walking && !m.inward;
+  marchPose.ph = m.ph;
+  drawTroop(g, m.k, K, m.tier, marchPose);
+  g.restore();
+}
 
 export function stunStars(g: Surface, x: number, y: number, time: number): void {
   g.fillStyle = '#ffe28a';

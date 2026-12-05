@@ -4,6 +4,7 @@
  */
 import { clamp } from '@thawline/shared';
 import { TAU, type Surface } from '../ctx';
+import type { MarchOrder } from '../../sim/presenter';
 import type { Corpse, Fly, PylonPipe, Ring, Zap } from './views';
 
 export type ParticleKind =
@@ -43,6 +44,29 @@ export interface Particle {
   /** Ground line to bounce on. */
   gy?: number;
 }
+
+/** One soldier of a march on the map (see `MarchOrder`). */
+export interface Marcher {
+  k: string;
+  tier: number;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Time since setting off (s); negative while waiting for their turn in the column. */
+  t: number;
+  /** Seconds on the road, then standing (cheering) at the end. */
+  walk: number;
+  hold: number;
+  /** Walking into a building (vanishes there) rather than out of it. */
+  inward: boolean;
+  ph: number;
+}
+
+/** Walking pace of a marching soldier (world units/s). */
+const MARCH_SPEED = 42;
+/** Fading in at a door, or out of it (s). */
+export const MARCH_FADE = 0.35;
 
 export interface Footprint {
   x: number;
@@ -127,6 +151,7 @@ export class Fx {
   readonly floats: FloatText[] = [];
   readonly zaps: Zap[] = [];
   readonly corpses: Corpse[] = [];
+  readonly marchers: Marcher[] = [];
   private pulseT = 0;
   private birdT = 6;
 
@@ -353,6 +378,37 @@ export class Fx {
     this.zaps.push({ x, y, l: 0.4 });
   }
 
+  /** A column of soldiers, two abreast: more troops, a longer column (3–8). */
+  march(o: MarchOrder): void {
+    const n = Math.max(3, Math.min(8, Math.round(Math.sqrt(Math.max(1, o.n)) * 0.9)));
+    const d = Math.max(1, Math.hypot(o.x1 - o.x0, o.y1 - o.y0));
+    // across the road, for the second file
+    const px = -(o.y1 - o.y0) / d;
+    const py = (o.x1 - o.x0) / d;
+    const ux = (o.x1 - o.x0) / d;
+    const uy = (o.y1 - o.y0) / d;
+    for (let i = 0; i < n; i++) {
+      const file = (i % 2) * 2 - 1;
+      const row = Math.floor(i / 2);
+      const side = file * (o.k === 'lance' ? 11 : 8);
+      // going out, the column forms up in rows at the end; going in, it follows one road
+      const back = o.mode === 'out' ? row * (o.k === 'lance' ? 26 : 16) : 0;
+      this.marchers.push({
+        k: o.k,
+        tier: o.tier,
+        ax: o.x0 + px * side,
+        ay: o.y0 + py * side,
+        bx: o.x1 + px * side - ux * back,
+        by: o.y1 + py * side - uy * back,
+        t: -(row * (o.k === 'lance' ? 0.7 : 0.5) + (i % 2) * 0.12),
+        walk: Math.max(0.6, (d - back) / MARCH_SPEED),
+        hold: o.mode === 'out' ? 2.6 : 0,
+        inward: o.mode === 'in',
+        ph: this.r(0, TAU),
+      });
+    }
+  }
+
   corpse(x: number, y: number, kind: Corpse['kind'], raid: boolean, flip: boolean): void {
     this.corpses.push({ x, y, kind, raid, flip, t: 0, sh: false });
   }
@@ -442,6 +498,11 @@ export class Fx {
         this.shards(c.x, c.y - 12, c.kind === 'wraith' ? 12 : 8);
       }
       if (c.t > 0.9) this.corpses.splice(i, 1);
+    }
+    for (let i = this.marchers.length - 1; i >= 0; i--) {
+      const m = this.marchers[i]!;
+      m.t += dt;
+      if (m.t > m.walk + m.hold + MARCH_FADE) this.marchers.splice(i, 1);
     }
     const hw = env.viewW / 2;
     const hh = env.viewH / 2;

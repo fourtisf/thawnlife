@@ -33,6 +33,7 @@ import {
 import { BattleStage, type Side } from '../battle-stage';
 import { esc, fmtN, fmtT, itemsHtml } from '../format';
 import { arenaView } from '../pvp-model';
+import { guideCard, wireGuide } from './guide';
 import type { ScreenHost } from './host';
 
 type Tab = 'exp' | 'arena';
@@ -78,7 +79,13 @@ export function openBattle(h: ScreenHost, load = true): void {
     const v = battleView(c.army, c.vipLv(), c.pacing);
     const kv = (a: string, b: string | number, st = '') =>
       `<div><span>${esc(a)}</span><b${st ? ` style="${st}"` : ''}>${esc(b)}</b></div>`;
-    body = `${afkBox(h)}<div class="kv">${kv(t('army.battle.stage'), v.stage + (v.boss ? ' · ' + t('army.battle.boss') : ''))}${kv(t('army.battle.energy'), `${v.energy} / ${v.cap}`)}${kv(t('army.battle.teamPower'), fmtN(v.teamPow))}${kv(t('army.battle.beasts'), fmtN(v.enemyPow), `color:${v.teamPow >= v.enemyPow ? '#b8ffe0' : '#ff9cad'}`)}</div>
+    const guide = guideCard('battle', t('army.guide.battle.title'), [
+      { ic: '👥', text: t('army.guide.battle.1', { n: ARMY.heroes.teamSize }), go: 'team' },
+      { ic: '⚡', text: t('army.guide.battle.2') },
+      { ic: '🎁', text: t('army.guide.battle.3', { k: ARMY.expedition.bossEvery }) },
+      { ic: '⬆️', text: t('army.guide.battle.4'), go: 'heroes' },
+    ]);
+    body = `${guide}${afkBox(h)}<div class="kv">${kv(t('army.battle.stage'), v.stage + (v.boss ? ' · ' + t('army.battle.boss') : ''))}${kv(t('army.battle.energy'), `${v.energy} / ${v.cap}`)}${kv(t('army.battle.teamPower'), fmtN(v.teamPow))}${kv(t('army.battle.beasts'), fmtN(v.enemyPow), `color:${v.teamPow >= v.enemyPow ? '#b8ffe0' : '#ff9cad'}`)}</div>
     <div class="sec sec-row"><span>${esc(t('army.battle.team'))}</span><button class="btn ghost sm" id="teamEdit">${esc(t('army.team.edit'))}</button></div><div class="team">${teamHtml(h)}</div><div class="row" style="margin-top:14px"><button class="btn ember" id="goExp" ${!v.canBattle || ui.busy ? 'disabled' : ''}>${esc(t('army.battle.go'))}</button></div>
     <div class="note">${esc(t(v.boss ? 'army.battle.rewardsBoss' : 'army.battle.rewards', { t: fmtT(v.regenSec) }))}</div>`;
   } else body = arenaHtml(h);
@@ -90,6 +97,17 @@ export function openBattle(h: ScreenHost, load = true): void {
     if (ui.tab === 'arena') arenaTick(h);
   });
   const reopen = () => h.modal.reopen(() => openBattle(h));
+  wireGuide(
+    h.modal,
+    {
+      team: () => openTeamPicker(h),
+      heroes: () => {
+        h.sfx('ui');
+        h.openHeroes();
+      },
+    },
+    reopen,
+  );
   for (const b of h.modal.all('[data-btab]'))
     b.onclick = () => {
       ui.tab = b.dataset.btab as Tab;

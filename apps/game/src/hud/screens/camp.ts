@@ -20,6 +20,7 @@ import { campLv, infirmaryLv, recruitMarch, type QueueSlot, type QueueSpeedKind 
 import { campCaps, healView, tierName, trainView, troopName, typeTotals } from '../army-model';
 import { CampYard } from '../camp-yard';
 import { costHtml, esc, fmtN, fmtT, ic, icI } from '../format';
+import { guideCard, wireGuide } from './guide';
 import type { ScreenHost } from './host';
 
 const ui = {
@@ -100,11 +101,39 @@ export function openCamp(h: ScreenHost): void {
       `<div class="ov">${tPort(x, bestTier(A.troops[x]), 44)}<div><b>${fmtN(tot[x].n)}</b><span>${esc(troopName(x))}</span><div class="ov-st">${atkHp(tot[x].atk, tot[x].hp)}</div></div></div>`,
   ).join('');
   const cap = campCaps(A, L);
-  const html = `<div class="m-kicker">${esc(L ? t('army.camp.kicker', { lvl: L }) : t('army.camp.kickerNone'))}</div><h2>${esc(t('army.camp.title'))}</h2><p class="sub">${esc(t('army.camp.sub'))}</p>
+  const html = `<div class="m-kicker">${esc(L ? t('army.camp.kicker', { lvl: L }) : t('army.camp.kickerNone'))}</div><h2>${esc(t('army.camp.title'))}</h2>${guideCard(
+    'camp',
+    t('army.guide.camp.title'),
+    [
+      { ic: ic('wood'), text: t('army.guide.camp.1'), go: 'camp', done: L > 0 },
+      { ic: '⚔️', text: t('army.guide.camp.2') },
+      { ic: '🗺️', text: t('army.guide.camp.3'), go: 'map' },
+      { ic: ic('person'), text: t('army.guide.camp.4') },
+    ],
+  )}
     <div class="ovgrid">${ov}</div><div class="kv capkv" style="margin-top:8px">${kv(t('army.camp.troopPower'), fmtN(troopPow(A.troops)))}${kv(t('army.camp.inCamp'), t('army.camp.troops', { n: fmtN(cap.inCamp) }))}<div id="cArmyCap"><span>${esc(t('army.camp.armyCap'))}</span><b>${esc(t('army.camp.troops', { n: fmtN(cap.army) }))}</b></div>${L ? `<div id="cBatchCap"><span>${esc(t('army.camp.batchCap'))}</span><b>${esc(t('army.camp.troops', { n: fmtN(cap.batch) }))}</b></div>` : ''}</div>
     <p class="wc-sm capnote">${esc(t('army.camp.capGrow', { a: cap.armyPerCamp, b: cap.batchPerCamp, c: cap.armyPerChief }))}</p>
     ${L ? '<canvas class="yard" id="cYard" aria-hidden="true"></canvas>' : ''}${L && !tq ? tabs + `<div class="tiers">${tiers}</div>` : ''}${trainBox}<div class="sec">${esc(t('army.camp.infirmary'))}</div>${healBox}`;
   const reopen = () => h.modal.reopen(() => openCamp(h));
+  const guideGo = () =>
+    wireGuide(
+      h.modal,
+      {
+        camp: () => {
+          const b = c.B.camp;
+          if (!b) return;
+          h.sfx('ui');
+          h.locateAt(b.x, b.y - 20, 30);
+          h.modal.close();
+          h.toast(t('city.toast.arrowTo', { name: esc(b.name) }), 'good');
+        },
+        map: () => {
+          h.sfx('ui');
+          h.openMap();
+        },
+      },
+      reopen,
+    );
   h.modal.open(
     html,
     null,
@@ -131,6 +160,7 @@ export function openCamp(h: ScreenHost): void {
         }
       : null,
   );
+  guideGo();
   // the yard: the batch in training marches in; the one just done cheers; otherwise the selection drills
   const yard = h.modal.$('cYard') as HTMLCanvasElement | null;
   if (yard) {

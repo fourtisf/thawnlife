@@ -24,6 +24,35 @@ export const enArmy = {
   'army.heroes.odds':
     'Rates: SSR {ssr} · SR {sr} · R {r} · banner hero: {banner} of SSR pulls · banner SSR for sure in {pity} pulls · you have {gems} gems',
 
+  // how-it-works guides
+  'guide.ok': 'GOT IT',
+  'army.guide.heroes.title': 'How to get heroes',
+  'army.guide.heroes.1':
+    'Recruit with gems: {c1} gems for 1 hero, {c10} for 10. In {pity} recruits you surely get the banner SSR hero.',
+  'army.guide.heroes.2': 'Sign in 7 days in a row: day 7 gives {hero} (SSR) for free.',
+  'army.guide.heroes.3':
+    'Need gems? Win BATTLE stages, finish quests and daily tasks, and level up your Chief.',
+  'army.guide.heroes.4':
+    'Shards add stars (★) to a hero you own. A hero you already have turns into {n} shards; boss stages give shards too.',
+  'army.guide.heroes.5':
+    'XP books level heroes up. Make your best hero LEADER: it makes all your troops stronger.',
+  'army.heroes.howGet': 'How to get: recruit with gems (button above).',
+  'army.heroes.howGetSign': 'How to get: recruit with gems, or free on sign-in day 7.',
+  'army.heroes.signGift': 'DAY-7 GIFT',
+  'army.guide.camp.title': 'How troops work',
+  'army.guide.camp.1': 'Build the War Camp, then train troops here with wood, coal and meat.',
+  'army.guide.camp.2':
+    'Shieldwall beats Lancers, Lancers beat Crossbows, Crossbows beat Shieldwall. Bring a mix.',
+  'army.guide.camp.3': 'Send troops on the WORLD map to beat monster camps and gather resources.',
+  'army.guide.camp.4':
+    'Wounded troops heal at the Hospital. A higher War Camp level means bigger armies and stronger troops.',
+  'army.guide.battle.title': 'How Battle works',
+  'army.guide.battle.1': 'Pick up to {n} heroes with ✎ Choose team. Stronger heroes win more often.',
+  'army.guide.battle.2': 'Every fight costs 1 energy. Energy refills by itself over time.',
+  'army.guide.battle.3':
+    'Wins give XP books and gems. Every {k}th stage is a boss that also gives hero shards.',
+  'army.guide.battle.4': 'Lost? Level up your heroes with XP books in HEROES, then try again.',
+
   'army.reveal.kicker': 'Recruit result',
   'army.reveal.legend': 'SSR HERO!',
   'army.reveal.allies': 'New heroes!',

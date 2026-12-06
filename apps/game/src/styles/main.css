@@ -352,7 +352,7 @@ svg.i {
 }
 @keyframes tgo {
   50% {
-    transform: scale(1.07);
+    filter: brightness(1.18);
   }
 }
 .q-tasks {
@@ -5844,6 +5844,207 @@ input[type='range']::-moz-range-thumb {
     900 12px Inter,
     system-ui,
     sans-serif;
+}
+/* how-it-works guide cards (heroes, troops, battle) */
+.gd {
+  margin: 4px 0 14px;
+  padding: 12px 12px 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 190, 110, 0.38);
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 150, 70, 0.16), transparent 60%), rgba(255, 255, 255, 0.04);
+}
+.gd-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font:
+    900 14px Inter,
+    system-ui,
+    sans-serif;
+  color: #ffe2c2;
+}
+.gd-q {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #8fe3ff, #3a9fd6);
+  color: #062033;
+  font:
+    900 13px Inter,
+    system-ui,
+    sans-serif;
+}
+.gd ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gd li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.18);
+  color: #e4f1fa;
+  font:
+    600 12.5px/1.35 Inter,
+    system-ui,
+    sans-serif;
+}
+.gd li.done {
+  opacity: 0.6;
+}
+.gd-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffb06a, #f06a1c);
+  color: #3a1204;
+  font:
+    900 12px Inter,
+    system-ui,
+    sans-serif;
+}
+.gd li.done .gd-n {
+  background: linear-gradient(180deg, #b8f56f, #4fb62f);
+  color: #0f2a06;
+}
+.gd-ic {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font-size: 17px;
+  line-height: 1;
+}
+.gd-ic canvas {
+  width: 22px;
+  height: 22px;
+  display: block;
+  margin: 0 auto;
+}
+.gd-t {
+  flex: 1;
+  min-width: 0;
+}
+.gd-go {
+  flex: none;
+  border: 0;
+  cursor: pointer;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font:
+    900 11px/1 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.06em;
+  color: #3a1a06;
+  background: linear-gradient(#ffd98a, #ff9a3c);
+  box-shadow: 0 2px 0 #b5561b;
+}
+.gd-go:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #b5561b;
+}
+.gd-ok {
+  display: block;
+  margin: 10px auto 0;
+  border: 1px solid rgba(143, 227, 255, 0.4);
+  background: rgba(143, 227, 255, 0.12);
+  color: #d8f4ff;
+  border-radius: 10px;
+  padding: 7px 22px;
+  cursor: pointer;
+  font:
+    900 12px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+}
+.gd-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 2px 0 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d8f4ff;
+  cursor: pointer;
+  text-align: left;
+  font:
+    800 12.5px Inter,
+    system-ui,
+    sans-serif;
+}
+.gd-bar .gd-q {
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+}
+.gd-more {
+  margin-left: auto;
+  font-size: 18px;
+  color: #ffc27a;
+}
+/* the recruit box sits on top of the roster; a GO to it makes it glow */
+.recbox {
+  margin-bottom: 14px;
+  border-radius: 16px;
+}
+.recbox .banner2 {
+  margin-top: 0;
+}
+.recbox .note {
+  margin-top: 8px;
+}
+.recbox.flash {
+  animation: recflash 1.6s ease-out;
+}
+@keyframes recflash {
+  0%,
+  40% {
+    box-shadow:
+      0 0 0 3px #ffd27a,
+      0 0 24px rgba(255, 190, 90, 0.7);
+  }
+  100% {
+    box-shadow:
+      0 0 0 3px transparent,
+      0 0 0 transparent;
+  }
+}
+.btn.pulse {
+  animation: btnpulse 1.2s ease-out infinite;
+}
+@keyframes btnpulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(143, 227, 255, 0.8);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(143, 227, 255, 0);
+  }
+}
+.howget {
+  margin: 6px 0 8px;
+  font:
+    700 12px/1.35 Inter,
+    system-ui,
+    sans-serif;
+  color: #ffd9a8;
 }
 /* each chest's reward: what the points are for */
 .tk-chests {

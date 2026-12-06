@@ -26,6 +26,37 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.heroes.odds':
     'Peluang: SSR {ssr} · SR {sr} · R {r} · pahlawan banner {banner} dari tarikan SSR · SSR banner dijamin pada {pity} tarikan · permatamu {gems}',
 
+  // panduan cara main
+  'guide.ok': 'MENGERTI',
+  'army.guide.heroes.title': 'Cara dapat pahlawan',
+  'army.guide.heroes.1':
+    'Rekrut pakai permata: {c1} permata untuk 1 pahlawan, {c10} untuk 10. Dalam {pity} kali rekrut kamu pasti dapat pahlawan SSR banner.',
+  'army.guide.heroes.2': 'Absen 7 hari berturut-turut: hari ke-7 dapat {hero} (SSR) gratis.',
+  'army.guide.heroes.3':
+    'Butuh permata? Menang stage TEMPUR, selesaikan misi dan tugas harian, dan naikkan level Chief.',
+  'army.guide.heroes.4':
+    'Pecahan menambah bintang (★) pahlawan yang sudah kamu punya. Pahlawan yang sudah dimiliki berubah jadi {n} pecahan; stage bos juga memberi pecahan.',
+  'army.guide.heroes.5':
+    'Kitab XP menaikkan level pahlawan. Jadikan pahlawan terbaikmu PEMIMPIN: semua pasukanmu jadi lebih kuat.',
+  'army.heroes.howGet': 'Cara dapat: rekrut pakai permata (tombol di atas).',
+  'army.heroes.howGetSign': 'Cara dapat: rekrut pakai permata, atau gratis di absen hari ke-7.',
+  'army.heroes.signGift': 'HADIAH HARI KE-7',
+  'army.guide.camp.title': 'Cara kerja pasukan',
+  'army.guide.camp.1': 'Bangun Kamp Perang, lalu latih pasukan di sini pakai kayu, batu bara, dan daging.',
+  'army.guide.camp.2':
+    'Dinding Perisai mengalahkan Penombak, Penombak mengalahkan Pemanah Silang, Pemanah Silang mengalahkan Dinding Perisai. Bawa campuran.',
+  'army.guide.camp.3':
+    'Kirim pasukan di peta DUNIA untuk mengalahkan kamp monster dan mengumpulkan sumber daya.',
+  'army.guide.camp.4':
+    'Pasukan terluka sembuh di Rumah Sakit. Level Kamp Perang lebih tinggi = pasukan lebih besar dan lebih kuat.',
+  'army.guide.battle.title': 'Cara kerja Tempur',
+  'army.guide.battle.1':
+    'Pilih sampai {n} pahlawan lewat ✎ Pilih tim. Pahlawan lebih kuat lebih sering menang.',
+  'army.guide.battle.2': 'Setiap pertarungan memakai 1 energi. Energi terisi sendiri seiring waktu.',
+  'army.guide.battle.3':
+    'Menang memberi kitab XP dan permata. Setiap stage ke-{k} ada bos yang juga memberi pecahan pahlawan.',
+  'army.guide.battle.4': 'Kalah? Naikkan level pahlawanmu pakai kitab XP di PAHLAWAN, lalu coba lagi.',
+
   'army.reveal.kicker': 'Hasil rekrut',
   'army.reveal.legend': 'SANG LEGENDA MENJAWAB!',
   'army.reveal.allies': 'Sekutu baru tiba',

@@ -4,15 +4,51 @@
  * shown, and the recruit reveal.
  */
 import { GAME_DATA, t } from '@thawline/content';
-import { GACHA_ODDS, recruitCost, type HeroId, type RecruitResult } from '@thawline/shared';
+import { GACHA_ODDS, SIGNIN_DAYS, recruitCost, type HeroId, type RecruitResult } from '@thawline/shared';
 import { bannerView, canRecruit, heroCards, heroDetail, oddsText, pickHero } from '../army-model';
-import { esc, fmtT, icI } from '../format';
+import { esc, fmtT, ic, icI } from '../format';
+import { guideCard, wireGuide, type GuideStep } from './guide';
 import type { ScreenHost } from './host';
 
 const ui = { sel: null as HeroId | null, busy: false };
 const FONT = 'Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif';
 
 const stars = (n: number, of = 0): string => '★'.repeat(n) + '☆'.repeat(Math.max(0, of - n));
+
+/** The hero the 7-day sign-in gives on its last day. */
+export const signinHero = (): HeroId | null => {
+  const last = GAME_DATA.economy.dailySignIn.at(-1) as { hero?: string } | undefined;
+  return last?.hero && last.hero in GAME_DATA.heroes ? (last.hero as HeroId) : null;
+};
+
+/** The "How to get heroes" steps. */
+export function heroGuide(signinDay: number): GuideStep[] {
+  const sh = signinHero();
+  const steps: GuideStep[] = [
+    {
+      ic: ic('gem'),
+      text: t('army.guide.heroes.1', {
+        c1: recruitCost(1),
+        c10: recruitCost(10),
+        pity: GAME_DATA.heroRules.gacha.pity,
+      }),
+      go: 'rec',
+    },
+  ];
+  if (sh)
+    steps.push({
+      ic: '📅',
+      text: t('army.guide.heroes.2', { hero: GAME_DATA.heroes[sh].name }),
+      go: 'sign',
+      done: signinDay >= SIGNIN_DAYS(),
+    });
+  steps.push(
+    { ic: '⚔️', text: t('army.guide.heroes.3'), go: 'battle' },
+    { ic: ic('shard'), text: t('army.guide.heroes.4', { n: GACHA_ODDS.duplicateShards }) },
+    { ic: ic('tome'), text: t('army.guide.heroes.5') },
+  );
+  return steps;
+}
 
 export function openHeroes(h: ScreenHost, sel?: string | null): void {
   const c = h.city;
@@ -26,17 +62,22 @@ export function openHeroes(h: ScreenHost, sel?: string | null): void {
     )
     .join('');
   const d = heroDetail(A, id, c.tomes);
+  const signFree = c.signin.day < SIGNIN_DAYS();
   const owned = d.owned
     ? `<div style="font:700 12px ${FONT};color:#ffcf9f">${stars(d.stars, 5)} · ${esc(t('army.heroes.level', { lvl: d.lvl, cap: d.cap }))} · ${esc(t('army.heroes.power', { n: d.pow }))}</div>
     <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn ember sm" id="hLv" ${d.canLevel ? '' : 'disabled'}>${esc(t('army.heroes.levelUp'))} · ${icI('tome')} ${d.tomeCost}</button><button class="btn ice sm" id="hStar" ${d.canStar ? '' : 'disabled'}>${esc(t('army.heroes.starUp'))} · ${icI('shard')} ${d.shards}/${d.starNeed === null ? esc(t('army.heroes.max')) : d.starNeed}</button>${d.leader ? `<span class="pill2 good">${esc(t('army.heroes.leader'))}</span>` : `<button class="btn ghost sm" id="hEq">${esc(t('army.heroes.setLeader'))}</button>`}</div>`
-    : `<div style="font:700 12px ${FONT};color:var(--muted)">${esc(t('army.heroes.locked', { n: d.shards }))}</div>`;
+    : `<div style="font:700 12px ${FONT};color:var(--muted)">${esc(t('army.heroes.locked', { n: d.shards }))}</div>${lockedHow(id, signFree)}`;
   const det = `<div class="hdet"><div class="port"><canvas data-hero="${id}" width="168" height="168"></canvas></div><div class="grow"><span class="rar ${d.rar}">${d.rar} · ${esc(d.role)}</span><h4 style="margin-top:4px">${esc(d.name)}</h4><p>${esc(d.desc)}</p>${owned}</div></div>`;
   const bn = bannerView(A, c.now(), c.pacing.bannerRotationSec);
   const busy = ui.busy;
-  const html = `<div class="m-kicker">${esc(t('army.heroes.kicker'))} · ${icI('tome')} ${esc(t('army.heroes.tomes', { n: c.tomes }))}</div><h2>${esc(t('army.heroes.title'))}</h2><div class="heroes">${cards}</div>${det}
-  <div class="banner2"><div class="port" style="width:64px;height:64px"><canvas data-hero="${bn.hero}" width="128" height="128"></canvas></div><div style="flex:1"><span class="rar SSR">${esc(t('army.heroes.banner'))}</span><div style="font:900 16px Cinzel,Georgia,serif;margin-top:3px">${esc(bn.name)}</div><div style="font:600 11.5px ${FONT};color:var(--muted)">${esc(t('army.heroes.bannerShare', { p: Math.round(GACHA_ODDS.bannerShareOfSSR * 100) }))} · ${esc(t('army.heroes.endsIn'))} <b id="bnEnd">${fmtT(bn.endsInSec)}</b> · <span id="bnPity">${esc(t('army.heroes.pity', { n: bn.pity, max: bn.pityMax }))}</span></div></div></div>
-  <div class="row"><button class="btn ice" id="rec1" ${busy ? 'disabled' : ''}>${esc(t('army.heroes.recruit1'))} · ${icI('gem')} ${recruitCost(1)}</button><button class="btn ember" id="rec10" ${busy ? 'disabled' : ''}>${esc(t('army.heroes.recruit10'))} · ${icI('gem')} ${recruitCost(10)}</button></div>
-  <div class="note" id="odds">${esc(oddsText(c.gems))}</div>`;
+  // early on (few heroes, gems for a recruit) the recruit button pulses
+  const ownedN = heroCards(A).filter((o) => o.owned).length;
+  const nudge = ownedN < 3 && canRecruit(c.gems, 1) && !busy;
+  const html = `<div class="m-kicker">${esc(t('army.heroes.kicker'))} · ${icI('tome')} ${esc(t('army.heroes.tomes', { n: c.tomes }))}</div><h2>${esc(t('army.heroes.title'))}</h2>${guideCard('heroes', t('army.guide.heroes.title'), heroGuide(c.signin.day))}
+  <div class="recbox" id="recBox"><div class="banner2"><div class="port" style="width:64px;height:64px"><canvas data-hero="${bn.hero}" width="128" height="128"></canvas></div><div style="flex:1"><span class="rar SSR">${esc(t('army.heroes.banner'))}</span><div style="font:900 16px Cinzel,Georgia,serif;margin-top:3px">${esc(bn.name)}</div><div style="font:600 11.5px ${FONT};color:var(--muted)">${esc(t('army.heroes.bannerShare', { p: Math.round(GACHA_ODDS.bannerShareOfSSR * 100) }))} · ${esc(t('army.heroes.endsIn'))} <b id="bnEnd">${fmtT(bn.endsInSec)}</b> · <span id="bnPity">${esc(t('army.heroes.pity', { n: bn.pity, max: bn.pityMax }))}</span></div></div></div>
+  <div class="row"><button class="btn ice${nudge ? ' pulse' : ''}" id="rec1" ${busy ? 'disabled' : ''}>${esc(t('army.heroes.recruit1'))} · ${icI('gem')} ${recruitCost(1)}</button><button class="btn ember" id="rec10" ${busy ? 'disabled' : ''}>${esc(t('army.heroes.recruit10'))} · ${icI('gem')} ${recruitCost(10)}</button></div>
+  <div class="note" id="odds">${esc(oddsText(c.gems))}</div></div>
+  <div class="heroes">${cards}</div>${det}`;
   h.modal.open(html, null, () => {
     const b = bannerView(c.army, c.now(), c.pacing.bannerRotationSec);
     const e = h.modal.$('bnEnd');
@@ -78,6 +119,39 @@ export function openHeroes(h: ScreenHost, sel?: string | null): void {
     const b = h.modal.$(n === 1 ? 'rec1' : 'rec10');
     if (b) b.onclick = () => doRecruit(h, n);
   }
+  const toRecruit = () => {
+    const box = h.modal.$('recBox');
+    if (!box) return;
+    h.sfx('ui');
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.classList.remove('flash');
+    void box.offsetWidth;
+    box.classList.add('flash');
+  };
+  const toSign = () => {
+    h.sfx('ui');
+    h.openDaily('sign');
+  };
+  wireGuide(
+    h.modal,
+    {
+      rec: toRecruit,
+      sign: toSign,
+      battle: () => {
+        h.sfx('ui');
+        h.openBattle();
+      },
+    },
+    reopen,
+  );
+  const sg = h.modal.$('hSign');
+  if (sg) sg.onclick = toSign;
+}
+
+/** Under a locked hero: how to get them (the sign-in hero also has its free gift). */
+function lockedHow(id: HeroId, signFree: boolean): string {
+  const gift = signFree && id === signinHero();
+  return `<p class="howget">${esc(t(gift ? 'army.heroes.howGetSign' : 'army.heroes.howGet'))}</p>${gift ? `<button class="btn ember sm" id="hSign">📅 ${esc(t('army.heroes.signGift'))}</button>` : ''}`;
 }
 
 function doRecruit(h: ScreenHost, n: 1 | 10): void {

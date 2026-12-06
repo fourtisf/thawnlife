@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import vm from 'node:vm';
-import { ARMY, DEMO_PACING, GAME_DATA, PRODUCTION_PACING } from '@thawline/content';
+import { ARMY, CITY, DEMO_PACING, GAME_DATA, PRODUCTION_PACING } from '@thawline/content';
 import {
   addChiefXp,
   adoptPet,
@@ -52,7 +52,9 @@ import {
   rollHero,
   setTeam,
   settleQueues,
+  protoStagePow,
   stagePow,
+  stageRamp,
   starUpHero,
   startHeal,
   startTrain,
@@ -390,7 +392,16 @@ describe('battle model', () => {
 
 describe('expedition, AFK, Chief and gear tables', () => {
   it('match the prototype stage power, AFK loot, XP curve and gear costs', () => {
-    for (let s = 1; s <= 80; s++) expect(stagePow(s)).toBe(P.stagePow(s));
+    for (let s = 1; s <= 80; s++) expect(protoStagePow(s)).toBe(P.stagePow(s));
+    // the first stages are softer than the prototype (a lone starting hero can win them), then match it
+    expect([1, 2, 3, 4, 5].map(stagePow)).toEqual([88, 123, 169, 228, 304]);
+    expect(stageRamp(1)).toBe(ARMY.expedition.earlyRamp.start);
+    for (let s = 1; s < 80; s++) expect(stagePow(s + 1)).toBeGreaterThan(stagePow(s));
+    for (let s = ARMY.expedition.earlyRamp.stages; s <= 80; s++) expect(stagePow(s)).toBe(P.stagePow(s));
+    // the first hero (an SR at Lv.2) is the favourite on stage 1 and has a fair shot at stage 2
+    const first = heroPow(CITY.pod.hero as HeroId, 2, 1);
+    expect(winChance(first, stagePow(1))).toBeGreaterThan(0.9);
+    expect(winChance(first, stagePow(2))).toBeGreaterThan(0.6);
     for (let L = 1; L <= 60; L++) expect(xpNeed(L)).toBe(P.xpNeed(L));
     expect(GAME_DATA.chief.xpPerLevel.length).toBe(30);
     for (let lv = 0; lv < 40; lv++) {
@@ -547,7 +558,7 @@ describe('expedition & AFK actions', () => {
     const W = wallet();
     const ctx = ctxOf();
     const r = expeditionBattle(ctx, A, W, () => 0.01);
-    expect(r).toMatchObject({ stage: 1, win: true, teamPow: heroPow('sera', 20, 1), enemyPow: 220 });
+    expect(r).toMatchObject({ stage: 1, win: true, teamPow: heroPow('sera', 20, 1), enemyPow: stagePow(1) });
     expect(r.reward).toMatchObject({ t: 12, g: 5, xp: 15 });
     expect(A.stage).toBe(2);
     expect(A.energy).toBe(9);

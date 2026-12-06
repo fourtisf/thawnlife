@@ -110,6 +110,10 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.battle.tabArena': 'ARENA',
   'army.battle.stage': 'Tahap',
   'army.battle.boss': 'BOS',
+  'army.battle.chance': 'Peluang menang',
+  'army.battle.weak':
+    'Timmu lebih lemah dari musuh. Naikkan level pahlawan pakai kitab XP (kamu punya {n}) atau rekrut pahlawan lagi.',
+  'army.battle.strengthen': 'PERKUAT PAHLAWAN',
   'army.battle.energy': 'Energi',
   'army.battle.teamPower': 'Kekuatan timmu',
   'army.battle.beasts': 'Monster es',

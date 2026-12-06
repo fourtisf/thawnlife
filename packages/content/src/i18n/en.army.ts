@@ -104,6 +104,10 @@ export const enArmy = {
   'army.battle.tabArena': 'ARENA',
   'army.battle.stage': 'Stage',
   'army.battle.boss': 'BOSS',
+  'army.battle.chance': 'Win chance',
+  'army.battle.weak':
+    'Your team is weaker than the enemy. Level up your heroes with XP books (you have {n}) or recruit more heroes.',
+  'army.battle.strengthen': 'MAKE HEROES STRONGER',
   'army.battle.energy': 'Energy',
   'army.battle.teamPower': 'Your team power',
   'army.battle.beasts': 'Enemy power',

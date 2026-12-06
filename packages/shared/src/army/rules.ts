@@ -357,9 +357,22 @@ export function replayOf(
 
 // ------------------------------------------------------------------ expedition & AFK
 
-/** Frost-beast power at an expedition stage (GAME_DATA `expedition.enemyPower`). */
-export const stagePow = (stage: number): number =>
+/** The prototype's frost-beast power at an expedition stage (GAME_DATA `expedition.enemyPower`). */
+export const protoStagePow = (stage: number): number =>
   Math.round(ARMY.expedition.enemyPow.base * Math.pow(ARMY.expedition.enemyPow.growth, stage - 1));
+
+/** Share of the full stage power on the early, softer stages (1 from `earlyRamp.stages` on). */
+export function stageRamp(stage: number): number {
+  const R = ARMY.expedition.earlyRamp;
+  if (stage >= R.stages) return 1;
+  return R.start + ((1 - R.start) * (Math.max(1, stage) - 1)) / (R.stages - 1);
+}
+
+/** Frost-beast power at an expedition stage: the prototype's curve, softer on the first stages. */
+export const stagePow = (stage: number): number =>
+  Math.round(
+    ARMY.expedition.enemyPow.base * Math.pow(ARMY.expedition.enemyPow.growth, stage - 1) * stageRamp(stage),
+  );
 
 export const isBossStage = (stage: number): boolean => stage % ARMY.expedition.bossEvery === 0;
 

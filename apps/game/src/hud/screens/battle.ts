@@ -8,6 +8,7 @@ import { ARMY, GAME_DATA, t } from '@thawline/content';
 import {
   stagePow,
   teamPow,
+  winChance,
   type ArenaBattleResultBody,
   type ArmyData,
   type ExpeditionResult,
@@ -85,7 +86,7 @@ export function openBattle(h: ScreenHost, load = true): void {
       { ic: '🎁', text: t('army.guide.battle.3', { k: ARMY.expedition.bossEvery }) },
       { ic: '⬆️', text: t('army.guide.battle.4'), go: 'heroes' },
     ]);
-    body = `${guide}${afkBox(h)}<div class="kv">${kv(t('army.battle.stage'), v.stage + (v.boss ? ' · ' + t('army.battle.boss') : ''))}${kv(t('army.battle.energy'), `${v.energy} / ${v.cap}`)}${kv(t('army.battle.teamPower'), fmtN(v.teamPow))}${kv(t('army.battle.beasts'), fmtN(v.enemyPow), `color:${v.teamPow >= v.enemyPow ? '#b8ffe0' : '#ff9cad'}`)}</div>
+    body = `${guide}${afkBox(h)}<div class="kv">${kv(t('army.battle.stage'), v.stage + (v.boss ? ' · ' + t('army.battle.boss') : ''))}${kv(t('army.battle.energy'), `${v.energy} / ${v.cap}`)}${kv(t('army.battle.teamPower'), fmtN(v.teamPow))}${kv(t('army.battle.beasts'), fmtN(v.enemyPow), `color:${v.teamPow >= v.enemyPow ? '#b8ffe0' : '#ff9cad'}`)}${kv(t('army.battle.chance'), pctOf(v.chance), `color:${chanceCol(v.chance)}`)}</div>${v.team.length && v.chance < 0.5 ? weakTip(c.tomes) : ''}
     <div class="sec sec-row"><span>${esc(t('army.battle.team'))}</span><button class="btn ghost sm" id="teamEdit">${esc(t('army.team.edit'))}</button></div><div class="team">${teamHtml(h)}</div><div class="row" style="margin-top:14px"><button class="btn ember" id="goExp" ${!v.canBattle || ui.busy ? 'disabled' : ''}>${esc(t('army.battle.go'))}</button></div>
     <div class="note">${esc(t(v.boss ? 'army.battle.rewardsBoss' : 'army.battle.rewards', { t: fmtT(v.regenSec) }))}</div>`;
   } else body = arenaHtml(h);
@@ -128,8 +129,23 @@ export function openBattle(h: ScreenHost, load = true): void {
     if (el) el.onclick = () => openTeamPicker(h);
   const g = h.modal.$('goExp');
   if (g) g.onclick = () => goExpedition(h);
+  const wk = h.modal.$('weakGo');
+  if (wk)
+    wk.onclick = () => {
+      h.sfx('ui');
+      h.openHeroes();
+    };
   if (tab === 'arena') wireArena(h, load);
 }
+
+/** A win chance as a whole percent. */
+const pctOf = (p: number): string => `${Math.round(p * 100)}%`;
+/** Green when the team is the favourite, amber for a fair fight, red when it will likely lose. */
+const chanceCol = (p: number): string => (p >= 0.6 ? '#b8ffe0' : p >= 0.35 ? '#ffd98a' : '#ff9cad');
+
+/** Under a team that will likely lose: how to make it stronger, with a way there. */
+const weakTip = (tomes: number): string =>
+  `<div class="weak-tip"><p>${esc(t('army.battle.weak', { n: fmtN(tomes) }))}</p><button class="btn ember sm" id="weakGo">${esc(t('army.battle.strengthen'))}</button></div>`;
 
 // ------------------------------------------------------------------ team picker
 
@@ -145,6 +161,7 @@ export function openTeamPicker(h: ScreenHost): void {
   const cards = pickCards(A, draft);
   const pow = teamPow(A, draft);
   const foe = stagePow(A.stage);
+  const chance = draft.length ? winChance(pow, foe) : 0;
   const slots = Array.from({ length: size }, (_, i) => {
     const id = draft[i];
     return id
@@ -165,7 +182,7 @@ export function openTeamPicker(h: ScreenHost): void {
         : t('army.team.sub', { n: size });
   const html = `<div class="m-kicker">${esc(t('army.team.kicker', { n: A.stage }))}</div><h2>${esc(t('army.team.title'))}</h2>
     <div class="tp-slots">${slots}</div>
-    <div class="kv"><div><span>${esc(t('army.battle.teamPower'))}</span><b id="tpPow">${esc(fmtN(pow))}</b></div><div><span>${esc(t('army.battle.beasts'))}</span><b style="color:${pow >= foe ? '#b8ffe0' : '#ff9cad'}">${esc(fmtN(foe))}</b></div></div>
+    <div class="kv"><div><span>${esc(t('army.battle.teamPower'))}</span><b id="tpPow">${esc(fmtN(pow))}</b></div><div><span>${esc(t('army.battle.beasts'))}</span><b style="color:${pow >= foe ? '#b8ffe0' : '#ff9cad'}">${esc(fmtN(foe))}</b></div><div><span>${esc(t('army.battle.chance'))}</span><b id="tpChance" style="color:${chanceCol(chance)}">${pctOf(chance)}</b></div></div>
     <p class="wc-sm tp-note">${esc(note)}</p>
     <div class="heroes tp-grid">${grid}</div>
     <div class="row"><button class="btn ghost" id="tpBack">${esc(t('army.team.back'))}</button><button class="btn ghost" id="tpAuto">${esc(t('army.team.auto'))}</button><button class="btn ember" id="tpOk" ${draft.length ? '' : 'disabled'}>${esc(t('army.team.ok'))}</button></div>`;

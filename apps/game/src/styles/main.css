@@ -5845,6 +5845,35 @@ input[type='range']::-moz-range-thumb {
     system-ui,
     sans-serif;
 }
+/* Battle: how to make a weak team stronger */
+.weak-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 140, 160, 0.4);
+  background: rgba(255, 90, 110, 0.1);
+}
+.weak-tip p {
+  flex: 1;
+  margin: 0;
+  font:
+    600 12.5px/1.35 Inter,
+    system-ui,
+    sans-serif;
+  color: #ffd6dc;
+}
+.weak-tip .btn {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .weak-tip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
 /* how-it-works guide cards (heroes, troops, battle) */
 .gd {
   margin: 4px 0 14px;

@@ -72,6 +72,11 @@ export const ARMY = {
   expedition: {
     /** Stage power = round(base × growth^(stage − 1)). */
     enemyPow: { base: 220, growth: 1.2 },
+    /**
+     * Early stages are softer so a new Chief with one hero can win them: stage 1 has `start` × the
+     * stage power above, rising evenly to the full power at stage `stages` (later stages unchanged).
+     */
+    earlyRamp: { start: 0.4, stages: 10 },
     /** Win chance = clamp(0.5 + (team/enemy − 1) × slope, min, max). */
     chance: { slope: 1.6, min: 0.04, max: 0.97 },
     bossEvery: 5,

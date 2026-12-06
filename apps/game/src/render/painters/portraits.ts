@@ -6,6 +6,7 @@ import { GAME_DATA, type HeroId } from '@thawline/content';
 import { TAU, rr, type SpriteDef } from '../ctx';
 import { petPortrait, skinPortrait } from './army';
 import { troopPortrait } from './fighters';
+import { paintHeroBust } from './hero-art';
 import { skinPalette } from './skins';
 import type { SpriteAtlas } from './sprites';
 import { tierSprite, type Tier } from './tiers';
@@ -65,171 +66,15 @@ export function chiefPortrait(cv: HTMLCanvasElement, skinId?: string | null): vo
   g.restore();
 }
 
-/** A hero's card portrait. Unknown ids leave the canvas cleared. */
+/** A hero's card portrait (a shaded cartoon bust, see `hero-art.ts`). Unknown ids leave the canvas cleared. */
 export function heroPortrait(cv: HTMLCanvasElement, id: string): void {
   if (!isHeroId(id)) {
     cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
     return;
   }
-  const H_ = GAME_DATA.heroes[id];
   const g = begin(cv);
   if (!g) return;
-  const bg = g.createRadialGradient(50, 30, 5, 50, 55, 75);
-  bg.addColorStop(0, H_.col);
-  bg.addColorStop(1, H_.col2);
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 100, 100);
-  g.globalAlpha = 0.25;
-  g.fillStyle = '#fff';
-  for (let k = 0; k < 12; k++) {
-    g.beginPath();
-    g.arc((k * 37) % 100, (k * 53) % 100, 1.4, 0, TAU);
-    g.fill();
-  }
-  g.globalAlpha = 1;
-  g.fillStyle = H_.col2;
-  g.beginPath();
-  g.moveTo(14, 100);
-  g.quadraticCurveTo(18, 70, 50, 66);
-  g.quadraticCurveTo(82, 70, 86, 100);
-  g.closePath();
-  g.fill();
-  g.fillStyle = H_.col;
-  g.beginPath();
-  g.moveTo(30, 100);
-  g.lineTo(38, 72);
-  g.lineTo(50, 80);
-  g.lineTo(62, 72);
-  g.lineTo(70, 100);
-  g.closePath();
-  g.fill();
-  g.fillStyle = H_.hair;
-  g.beginPath();
-  g.arc(50, 42, 22, Math.PI, 0);
-  g.lineTo(74, 62);
-  g.lineTo(26, 62);
-  g.closePath();
-  g.fill();
-  g.fillStyle = '#f0c8a4';
-  g.beginPath();
-  g.ellipse(50, 48, 15, 18, 0, 0, TAU);
-  g.fill();
-  g.fillStyle = H_.hair;
-  g.beginPath();
-  g.moveTo(34, 40);
-  g.quadraticCurveTo(50, 22, 68, 38);
-  g.quadraticCurveTo(56, 34, 46, 40);
-  g.closePath();
-  g.fill();
-  g.fillStyle = '#1d1416';
-  g.beginPath();
-  g.ellipse(44, 49, 2, 2.6, 0, 0, TAU);
-  g.ellipse(56, 49, 2, 2.6, 0, 0, TAU);
-  g.fill();
-  g.strokeStyle = '#9a5a44';
-  g.lineWidth = 1.6;
-  g.beginPath();
-  g.moveTo(46, 58);
-  g.quadraticCurveTo(50, 60, 54, 58);
-  g.stroke();
-  switch (id) {
-    case 'bram':
-      g.fillStyle = '#8a5a3a';
-      g.beginPath();
-      g.moveTo(35, 48);
-      g.quadraticCurveTo(35, 72, 50, 74);
-      g.quadraticCurveTo(65, 72, 65, 48);
-      g.quadraticCurveTo(60, 58, 50, 59);
-      g.quadraticCurveTo(40, 58, 35, 48);
-      g.fill();
-      g.strokeStyle = '#5a3a24';
-      g.lineWidth = 1.6;
-      g.beginPath();
-      g.moveTo(46, 61);
-      g.lineTo(54, 61);
-      g.stroke();
-      g.fillStyle = '#9fb6cc';
-      rr(g, 18, 72, 18, 22, 4);
-      g.fill();
-      break;
-    case 'sera': {
-      g.globalCompositeOperation = 'lighter';
-      const f = g.createRadialGradient(78, 78, 0, 78, 78, 18);
-      f.addColorStop(0, 'rgba(255,230,180,1)');
-      f.addColorStop(0.5, 'rgba(255,120,40,.8)');
-      f.addColorStop(1, 'rgba(255,60,10,0)');
-      g.fillStyle = f;
-      g.fillRect(58, 58, 40, 40);
-      g.globalCompositeOperation = 'source-over';
-      break;
-    }
-    case 'nika':
-      g.strokeStyle = '#d9fff0';
-      g.lineWidth = 2.4;
-      g.beginPath();
-      g.arc(82, 64, 20, -1.3, 1.3);
-      g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,.7)';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(86, 45);
-      g.lineTo(86, 83);
-      g.stroke();
-      break;
-    case 'oren':
-      g.fillStyle = '#c27a42';
-      rr(g, 32, 34, 36, 8, 3);
-      g.fill();
-      g.fillStyle = '#8fe3ff';
-      g.beginPath();
-      g.arc(42, 38, 3.6, 0, TAU);
-      g.arc(58, 38, 3.6, 0, TAU);
-      g.fill();
-      break;
-    case 'kaia':
-      g.globalCompositeOperation = 'lighter';
-      g.strokeStyle = 'rgba(220,200,255,.95)';
-      g.lineWidth = 2.2;
-      g.beginPath();
-      g.moveTo(80, 40);
-      g.lineTo(72, 58);
-      g.lineTo(80, 58);
-      g.lineTo(70, 80);
-      g.stroke();
-      g.globalCompositeOperation = 'source-over';
-      g.fillStyle = '#b48cff';
-      g.beginPath();
-      g.moveTo(34, 30);
-      g.lineTo(40, 18);
-      g.lineTo(44, 30);
-      g.closePath();
-      g.fill();
-      break;
-    case 'lyra':
-      g.strokeStyle = '#ffe8b0';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.ellipse(50, 24, 16, 4, 0, 0, TAU);
-      g.stroke();
-      g.fillStyle = 'rgba(255,240,200,.6)';
-      g.beginPath();
-      g.arc(80, 74, 7, 0, TAU);
-      g.fill();
-      break;
-    case 'dax':
-      g.fillStyle = '#c27a42';
-      g.beginPath();
-      g.moveTo(32, 36);
-      g.quadraticCurveTo(50, 18, 68, 36);
-      g.closePath();
-      g.fill();
-      g.fillStyle = '#7a8592';
-      rr(g, 72, 60, 8, 30, 2);
-      g.fill();
-      rr(g, 66, 56, 20, 10, 2);
-      g.fill();
-      break;
-  }
+  paintHeroBust(g, id);
   g.restore();
 }
 

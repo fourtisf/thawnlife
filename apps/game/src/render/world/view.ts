@@ -536,6 +536,13 @@ export class WorldView {
       pylons: c.pylons(),
       player: c.P,
       colossus: c.col.actor,
+      trees: c.trees,
+      rocks: c.rocks,
+      coals: c.coals,
+      chests: c.chests,
+      buildings: Object.values(c.B),
+      workers: c.workers,
+      time: c.time,
       view: {
         x: this.cam.x - this.vw / 2 / Z,
         y: this.cam.y - this.vh / 2 / Z,

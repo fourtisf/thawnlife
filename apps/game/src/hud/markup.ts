@@ -49,7 +49,11 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
       <div class="q-head"><span class="q-tag">${tx('hud.quest.tag')} <span id="qNum">1</span></span><span class="q-rew" id="qRew"></span></div>
       <div class="q-text" id="qText">—</div>
       <div class="bar"><i id="qBar"></i></div>
-      <div class="q-prog"><span id="qProg">0/0</span><span id="qHint">${tx('hud.quest.followArrow')}</span></div>
+      <div class="q-prog"><span id="qProg">0/0</span><span id="qHint">${tx('hud.quest.followArrow')}</span><button class="q-go" id="qGo">${tx('hud.go')}</button></div>
+      <div class="q-tasks">
+        <button class="q-task hide" id="tkB"><span class="q-ti"><canvas id="tkBc" width="64" height="64"></canvas></span><span class="q-tl"><small>${tx('hud.task.build')}</small><b id="tkBt">—</b><em id="tkBs"></em></span><span class="q-tgo">${tx('hud.go')}</span></button>
+        <button class="q-task q-daily hide" id="tkD"><span class="q-ti"><canvas data-spr="chest" width="64" height="64"></canvas></span><span class="q-tl"><small id="tkDk">${tx('hud.task.daily')}</small><b id="tkDt">—</b><span class="q-tbar"><i id="tkDb"></i></span></span><span class="q-tgo">${tx('hud.go')}</span></button>
+      </div>
     </div>
     <div class="glass vpanel">
       <div class="vp-row"><span class="vp-title">${tx('hud.valley.title')}</span><span class="vp-pct" id="vPct">0%</span></div>

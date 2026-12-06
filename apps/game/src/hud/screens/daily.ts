@@ -44,7 +44,14 @@ const GO: Record<string, (h: ScreenHost) => void> = {
 };
 
 /** What to do for a task, in a few words (`daily.hint.<id>`). */
-const hintOf = (id: string): string => tk(`daily.hint.${id}`);
+export const hintOf = (id: string): string => tk(`daily.hint.${id}`);
+
+/** GO for a daily task: open its screen, or (for tasks done out in the city) say what to do. */
+export function goDailyTask(h: ScreenHost, id: string): void {
+  const go = GO[id];
+  if (go) go(h);
+  else h.toast(esc(hintOf(id)), 'ember');
+}
 
 /** The three steps: do tasks, claim their points, open the chests. */
 const howHtml = (): string =>
@@ -197,9 +204,7 @@ export function openDaily(h: ScreenHost, tab?: DailyTab): void {
         const id = b.dataset.go ?? '';
         h.sfx('ui');
         h.modal.close();
-        const go = GO[id];
-        if (go) go(h);
-        else h.toast(esc(hintOf(id)), 'ember');
+        goDailyTask(h, id);
       };
     for (const b of h.modal.all('[data-ch]'))
       b.onclick = () => {

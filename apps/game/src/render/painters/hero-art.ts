@@ -2148,3 +2148,428 @@ export function paintHeroBust(g: G, id: HeroId, t = 0): void {
   glance = 0;
   flash = 0;
 }
+
+// ------------------------------------------------------------------ survivors
+
+/** What a survivor looks like comes from their name (stable), their city colour and trait. */
+export interface SurvivorLook {
+  name: string;
+  /** Their colour in the city: hat, hood or earmuffs, and the scarf. */
+  col: string;
+  trait: string;
+  sick?: boolean;
+}
+
+/** FNV-1a: the same name always gives the same face. */
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** `a` blended toward `b` by `k` (both #rrggbb), as #rrggbb. */
+function mixHex(a: string, b: string, k: number): string {
+  const p = (h: string) => {
+    const n = parseInt(h.slice(1, 7), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const x = p(a);
+  const y = p(b);
+  return (
+    '#' +
+    x
+      .map((v, i) =>
+        Math.round(v + ((y[i] ?? v) - v) * k)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
+}
+
+const SURV_SKIN = [SKIN.fair, SKIN.warm, SKIN.tan, SKIN.deep, '#c98a62', '#f0c4a0'] as const;
+const SURV_HAIR = ['#2a1d18', '#4a2e1c', '#7a4a2a', '#b8541e', '#e0b860', '#d8d4cc', '#1c1c24'] as const;
+const SURV_IRIS = ['#4a8ae0', '#3fae7a', '#8a5a2a', '#5a3a22', '#6a8aa8', '#2e9a9a'] as const;
+type Hat = 'beanie' | 'ushanka' | 'hood' | 'muffs';
+const SURV_HAT: readonly Hat[] = ['beanie', 'ushanka', 'hood', 'muffs'];
+const MOUTH_OF: Record<string, MouthKind> = {
+  Cheerful: 'laugh',
+  Strong: 'grin',
+  Swift: 'smile',
+  Frugal: 'smirk',
+  Hardy: 'set',
+};
+
+/**
+ * A survivor's round avatar: a villager bundled up against the cold, their face, hair, hat and
+ * scarf picked from their name and city colour, their look from their trait (a laugh when
+ * Cheerful, a grin when Strong…), pale and worried when sick. It idles like the heroes.
+ */
+export function paintSurvivorBust(g: G, o: SurvivorLook, t = 0): void {
+  T = Math.max(0, t);
+  const h = hashStr(o.name);
+  const pick = <X>(arr: readonly X[], shift: number): X => arr[(h >>> shift) % arr.length] as X;
+  const ph = (h % 997) / 240;
+  shut = T ? blinkAt(T, ph) : 0;
+  glance = T ? glanceAt(T, ph * 1.3) : 0;
+  flash = 0;
+  const col = /^#[0-9a-f]{6}$/i.test(o.col) ? o.col : '#7fb8e6';
+  const skin = o.sick ? mixHex(pick(SURV_SKIN, 0), '#c8dcb8', 0.4) : pick(SURV_SKIN, 0);
+  const hair = pick(SURV_HAIR, 3);
+  const iris = pick(SURV_IRIS, 6);
+  const hat = pick(SURV_HAT, 9);
+  const long = (h >>> 12) % 2 === 0;
+  const beard = !long && (h >>> 14) % 3 === 0;
+  const freckles = (h >>> 16) % 3 === 0;
+  const jaw = ((h >>> 18) % 5) / 5;
+  const scarf = mixHex(col, '#ffffff', 0.15);
+  const coat = mixHex(col, '#1c2430', 0.55);
+  g.save();
+  // a soft backdrop in their colour, snow drifting past
+  g.fillStyle = rad(g, 50, 40, 72, [
+    [0, mixHex(col, '#ffffff', 0.55)],
+    [0.6, mixHex(col, '#ffffff', 0.15)],
+    [1, mixHex(col, '#0b1a28', 0.45)],
+  ]);
+  g.fillRect(0, 0, 100, 100);
+  const r = rnd(h % 100000);
+  g.fillStyle = 'rgba(255,255,255,0.7)';
+  for (let k = 0; k < 9; k++) {
+    const x = r() * 100 + 2 * wave(0.8, k);
+    const y = ((((r() * 100 + T * (4 + (k % 3) * 2)) % 104) + 104) % 104) - 2;
+    ellipse(g, x, y, 0.8 + r() * 0.8, 0.8 + r() * 0.8);
+    g.fill();
+  }
+  rim = mixHex(col, '#ffffff', 0.6);
+  const br = T ? wave(1.9, ph) : 0;
+  // a close-up: the face fills the round frame (y 44 lands at 52), breathing from below
+  const Z = 1.45;
+  g.translate(50, 52 + 68 * Z);
+  g.scale(Z * (1 + 0.006 * br), Z * (1 + 0.018 * br));
+  g.translate(-50, -112);
+
+  const headO = { rx: 16.5, ry: 18.5, jaw };
+  // hood or long hair behind the head
+  if (hat === 'hood') {
+    g.beginPath();
+    g.moveTo(24, 78);
+    g.bezierCurveTo(16, 52, 20, 20, 50, 16);
+    g.bezierCurveTo(80, 20, 84, 52, 76, 78);
+    g.closePath();
+    fill(
+      g,
+      lin(g, 20, 16, 80, 78, [
+        [0, mixHex(col, '#ffffff', 0.2)],
+        [1, mixHex(col, '#0b1a28', 0.35)],
+      ]),
+      1.6,
+    );
+  } else if (long) {
+    g.beginPath();
+    g.moveTo(29, 72);
+    g.bezierCurveTo(24, 54, 26, 30, 36, 22);
+    g.bezierCurveTo(46, 15, 56, 15, 64, 22);
+    g.bezierCurveTo(74, 30, 76, 54, 71, 72);
+    g.closePath();
+    fill(g, shade(hair, -0.2), 1.5);
+  }
+  // a padded parka, a scarf wound twice
+  torso(g, coat, 3);
+  g.beginPath();
+  g.moveTo(50, 74);
+  g.lineTo(50, 101);
+  ink(g, 1.2, 'rgba(0,0,0,0.35)');
+  neck(g, skin, 7);
+  const scarfP = (): void => {
+    g.beginPath();
+    g.moveTo(33, 66);
+    g.bezierCurveTo(40, 72, 60, 72, 67, 66);
+    g.lineTo(69, 75);
+    g.bezierCurveTo(60, 82, 40, 82, 31, 75);
+    g.closePath();
+  };
+  scarfP();
+  fill(
+    g,
+    lin(g, 31, 66, 69, 82, [
+      [0, mixHex(scarf, '#ffffff', 0.25)],
+      [1, mixHex(scarf, '#1c2430', 0.3)],
+    ]),
+    1.4,
+  );
+  g.save();
+  scarfP();
+  g.clip();
+  g.strokeStyle = 'rgba(255,255,255,0.45)';
+  g.lineWidth = 1.6;
+  for (const x of [38, 46, 54, 62]) {
+    g.beginPath();
+    g.moveTo(x, 64);
+    g.lineTo(x - 2, 84);
+    g.stroke();
+  }
+  g.restore();
+  // the tail of the scarf
+  g.beginPath();
+  g.moveTo(56, 76);
+  g.lineTo(60, 96);
+  g.lineTo(66, 95);
+  g.lineTo(63, 74);
+  g.closePath();
+  fill(g, mixHex(scarf, '#1c2430', 0.15), 1.3);
+
+  head(g, { ...headO, skin, ears: hat === 'beanie' || hat === 'muffs' ? true : false });
+  // cold cheeks and nose
+  g.fillStyle = o.sick ? 'rgba(160,200,150,0.25)' : 'rgba(255,90,90,0.25)';
+  for (const sd of [-1, 1]) {
+    ellipse(g, 50 + sd * 9.5, 51, 3.6, 2.4);
+    g.fill();
+  }
+  if (freckles) {
+    g.fillStyle = 'rgba(170,90,50,0.5)';
+    for (const [x, y] of [
+      [41, 50.5],
+      [43.5, 52],
+      [59, 50.5],
+      [56.5, 52],
+    ] as const) {
+      ellipse(g, x, y, 0.5, 0.5);
+      g.fill();
+    }
+  }
+  const worried = o.sick ? -1 : 0;
+  brow(g, 43, 38.5, -1, { col: shade(hair, -0.1), tilt: worried || 0.2, len: 7.5, th: 2 });
+  brow(g, 57, 38.5, 1, { col: shade(hair, -0.1), tilt: worried || 0.2, len: 7.5, th: 2 });
+  const eo: EyeOpts = { iris, lid: o.sick ? 0.42 : 0.14, size: 0.95, lash: long };
+  eye(g, 43, 46, -1, eo, skin);
+  eye(g, 57, 46, 1, eo, skin);
+  nose(g, 50, 52.5, skin, (h >>> 20) % 3 === 0 ? 0.4 : 0);
+  if (beard) {
+    g.beginPath();
+    g.moveTo(34, 48);
+    g.bezierCurveTo(34, 60, 39, 66, 50, 68);
+    g.bezierCurveTo(61, 66, 66, 60, 66, 48);
+    g.bezierCurveTo(63, 55, 58, 56, 50, 56);
+    g.bezierCurveTo(42, 56, 37, 55, 34, 48);
+    g.closePath();
+    fill(
+      g,
+      lin(g, 0, 48, 0, 68, [
+        [0, shade(hair, 0.15)],
+        [1, shade(hair, -0.25)],
+      ]),
+      1.4,
+    );
+  }
+  mouth(g, 50, 58, o.sick ? 'set' : (MOUTH_OF[o.trait] ?? 'smile'), 7);
+
+  // hair under the hat: a fringe, and long locks down the sides
+  const fringe = (): void => {
+    g.beginPath();
+    g.moveTo(33, 44);
+    g.bezierCurveTo(31, 32, 38, 26, 50, 26);
+    g.bezierCurveTo(62, 26, 69, 32, 67, 44);
+    g.lineTo(64, 37);
+    g.lineTo(60, 40);
+    g.lineTo(57, 34);
+    g.lineTo(52, 38);
+    g.lineTo(48, 33.5);
+    g.lineTo(43, 38.5);
+    g.lineTo(40, 34.5);
+    g.lineTo(36, 40);
+    g.closePath();
+  };
+  if (hat !== 'hood') {
+    hairShadow(g, headO, fringe);
+    fringe();
+    fill(
+      g,
+      lin(g, 30, 26, 68, 44, [
+        [0, shade(hair, 0.3)],
+        [1, shade(hair, -0.2)],
+      ]),
+      1.5,
+    );
+    if (long)
+      for (const sd of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(50 + sd * 15.5, 38);
+        g.bezierCurveTo(50 + sd * 19, 50, 50 + sd * 20, 60, 50 + sd * 17, 70);
+        g.bezierCurveTo(50 + sd * 14.5, 62, 50 + sd * 14, 54, 50 + sd * 14, 44);
+        g.closePath();
+        fill(
+          g,
+          lin(g, 0, 38, 0, 70, [
+            [0, hair],
+            [1, shade(hair, -0.3)],
+          ]),
+          1.3,
+        );
+      }
+  } else {
+    g.save();
+    headPath(g, 50, 44, 16.5, 18.5, jaw);
+    g.clip();
+    fringe();
+    fill(g, shade(hair, 0.1), 1.3);
+    g.restore();
+  }
+
+  // the headwear, in their colour
+  const knit = lin(g, 30, 10, 70, 40, [
+    [0, mixHex(col, '#ffffff', 0.35)],
+    [0.5, col],
+    [1, mixHex(col, '#1c2430', 0.35)],
+  ]);
+  if (hat === 'beanie' || hat === 'ushanka') {
+    const dome = (): void => {
+      g.beginPath();
+      g.moveTo(31.5, 36);
+      g.bezierCurveTo(30.5, 18, 41, 11.5, 50, 11.5);
+      g.bezierCurveTo(59, 11.5, 69.5, 18, 68.5, 36);
+      g.closePath();
+    };
+    hairShadow(g, headO, dome);
+    dome();
+    fill(g, knit, 1.6);
+    g.save();
+    dome();
+    g.clip();
+    shine(g, 50, 26, 14, 11, -0.2, 0.4);
+    if (hat === 'beanie') {
+      g.strokeStyle = 'rgba(0,0,0,0.16)';
+      g.lineWidth = 0.9;
+      for (let x = 34; x <= 66; x += 4) {
+        g.beginPath();
+        g.moveTo(x, 36);
+        g.quadraticCurveTo(50 + (x - 50) * 0.6, 20, 50 + (x - 50) * 0.2, 12);
+        g.stroke();
+      }
+    }
+    g.restore();
+    if (hat === 'beanie') {
+      // folded cuff and a bobbing pompom
+      g.beginPath();
+      g.moveTo(30.5, 31);
+      g.quadraticCurveTo(50, 26, 69.5, 31);
+      g.lineTo(69.5, 37.5);
+      g.quadraticCurveTo(50, 32.5, 30.5, 37.5);
+      g.closePath();
+      fill(g, mixHex(col, '#ffffff', 0.2), 1.4);
+      const bob = T ? 0.8 * wave(3.2, ph) : 0;
+      ellipse(g, 50 + bob * 0.4, 10 - Math.abs(bob) * 0.3, 5.6, 5.4);
+      fill(
+        g,
+        rad(
+          g,
+          50,
+          10,
+          6,
+          [
+            [0, '#ffffff'],
+            [1, mixHex(col, '#ffffff', 0.5)],
+          ],
+          48.5,
+          8.5,
+          0,
+        ),
+        1.3,
+      );
+    } else {
+      // fur front and earflaps
+      const fur = '#efe2c8';
+      for (const sd of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(50 + sd * 18.5, 32);
+        g.bezierCurveTo(50 + sd * 21, 40, 50 + sd * 21, 52, 50 + sd * 18, 58);
+        g.bezierCurveTo(50 + sd * 15, 58, 50 + sd * 14, 50, 50 + sd * 15, 36);
+        g.closePath();
+        fill(g, knit, 1.4);
+        g.beginPath();
+        g.moveTo(50 + sd * 20.2, 50);
+        g.bezierCurveTo(50 + sd * 20.5, 54, 50 + sd * 19.5, 57, 50 + sd * 18, 58);
+        g.bezierCurveTo(50 + sd * 15.5, 58, 50 + sd * 14.6, 55, 50 + sd * 14.6, 51);
+        g.closePath();
+        fill(g, fur, 1.1);
+      }
+      g.beginPath();
+      g.moveTo(30, 30.5);
+      g.quadraticCurveTo(50, 22.5, 70, 30.5);
+      g.lineTo(70.5, 37);
+      g.quadraticCurveTo(50, 30, 29.5, 37);
+      g.closePath();
+      fill(
+        g,
+        lin(g, 0, 24, 0, 37, [
+          [0, '#fff8ea'],
+          [1, '#cdb89a'],
+        ]),
+        1.4,
+      );
+    }
+  } else if (hat === 'hood') {
+    // the hood's fur trim around the face
+    g.beginPath();
+    g.ellipse(50, 45, 19.5, 23, 0, 0, TAU);
+    g.lineWidth = 7;
+    g.strokeStyle = INK;
+    g.stroke();
+    g.lineWidth = 5.2;
+    g.strokeStyle = '#efe6d6';
+    g.stroke();
+    g.strokeStyle = 'rgba(150,130,110,0.55)';
+    g.lineWidth = 0.7;
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * TAU;
+      g.beginPath();
+      g.moveTo(50 + Math.cos(a) * 17.8, 45 + Math.sin(a) * 21.2);
+      g.lineTo(50 + Math.cos(a) * 21, 45 + Math.sin(a) * 24.6);
+      g.stroke();
+    }
+  } else {
+    // earmuffs on a band
+    g.beginPath();
+    g.moveTo(33.5, 42);
+    g.bezierCurveTo(31, 18, 69, 18, 66.5, 42);
+    ink(g, 4, INK);
+    g.beginPath();
+    g.moveTo(33.5, 42);
+    g.bezierCurveTo(31, 18, 69, 18, 66.5, 42);
+    ink(g, 2.4, mixHex(col, '#1c2430', 0.2));
+    for (const sd of [-1, 1]) {
+      ellipse(g, 50 + sd * 17.5, 46, 5.4, 6.2);
+      fill(
+        g,
+        rad(
+          g,
+          50 + sd * 17.5,
+          46,
+          6.4,
+          [
+            [0, mixHex(col, '#ffffff', 0.6)],
+            [1, col],
+          ],
+          50 + sd * 16.5,
+          44.5,
+          0,
+        ),
+        1.4,
+      );
+    }
+  }
+  if (o.sick) {
+    // a cold sweat
+    g.beginPath();
+    g.moveTo(63.5, 33);
+    g.quadraticCurveTo(66, 37, 63.5, 38.5);
+    g.quadraticCurveTo(61, 37, 63.5, 33);
+    fill(g, '#9fd8ff', 0.9);
+  }
+  g.restore();
+  T = 0;
+  shut = 0;
+  glance = 0;
+}

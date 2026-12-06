@@ -148,6 +148,8 @@ export interface ShopPort {
   claimAchievement(id: string): Promise<AchievementClaim | null>;
   /** Badges: sign-in, tasks and chests ready (DAILY); achievement tiers ready (the profile). */
   progressDots(): { daily: number; ach: number };
+  /** Today's tasks as last known, with the progress made since (null online until the first read). */
+  dailyNow?(): DailyBody | null;
   /** Called by the HUD's refresh (local play recomputes the badges about once a second). */
   tick(): void;
 }
@@ -355,16 +357,22 @@ export class LocalShopPort implements ShopPort {
   }
 
   private dots = { daily: 0, ach: 0 };
+  private dailyBody: DailyBody | null = null;
 
   tick(): void {
     const now = this.c.now();
     if (now - this.tickAt < 1000) return;
     this.tickAt = now;
     this.c.live = localLiveSync(this.c);
+    this.dailyBody = localDailyBody(this.c);
     this.dots = {
-      daily: dailyClaimable(localDailyBody(this.c)) + (canSignin(this.c.signin, now) ? 1 : 0),
+      daily: dailyClaimable(this.dailyBody) + (canSignin(this.c.signin, now) ? 1 : 0),
       ach: achievementsClaimable(localAchievements(this.c)),
     };
+  }
+
+  dailyNow(): DailyBody | null {
+    return (this.dailyBody ??= localDailyBody(this.c));
   }
 
   progressDots(): { daily: number; ach: number } {
@@ -756,22 +764,26 @@ export class ServerShopPort implements ShopPort {
     return r;
   }
 
+  dailyNow(): DailyBody | null {
+    const d = this.dailyView;
+    if (!d || d.v.day !== dayOf(this.c.now())) return null;
+    // progress since the read, from the synced counters (the server counts the same ones)
+    const cs = countersOf(this.c) as unknown as Record<string, number>;
+    return {
+      ...d.v,
+      tasks: d.v.tasks.map((t) => ({
+        ...t,
+        progress: t.progress + Math.max(0, (cs[t.id] ?? 0) - (d.cs[t.id] ?? 0)),
+      })),
+    };
+  }
+
   progressDots(): { daily: number; ach: number } {
     const c = this.c;
     const now = c.now();
     let daily = canSignin(c.signin, now) ? 1 : 0;
-    const d = this.dailyView;
-    if (d && d.v.day === dayOf(now)) {
-      // progress since the read, from the synced counters (the server counts the same ones)
-      const cs = countersOf(c) as unknown as Record<string, number>;
-      daily += dailyClaimable({
-        ...d.v,
-        tasks: d.v.tasks.map((t) => ({
-          ...t,
-          progress: t.progress + Math.max(0, (cs[t.id] ?? 0) - (d.cs[t.id] ?? 0)),
-        })),
-      });
-    }
+    const live = this.dailyNow();
+    if (live) daily += dailyClaimable(live);
     const rows = this.achievementsNow();
     return { daily, ach: rows ? achievementsClaimable(rows) : 0 };
   }

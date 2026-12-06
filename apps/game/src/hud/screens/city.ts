@@ -25,6 +25,7 @@ import {
   upTime,
   type SpeedKind,
 } from '../../sim/actions';
+import { survivorKey } from '../../render/painters';
 import type { BuildTimer, Item, ResearchQueue } from '../../sim/types';
 import { buildingTier, lookStep } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
@@ -356,7 +357,7 @@ export function openSurvivors(h: ScreenHost): void {
               : t('city.surv.walking');
       const job = (r: Item, key: 'city.surv.wood' | 'city.surv.coal') =>
         `<button class="${w.role === r ? 'on' : ''}" data-job="${k}:${r}">${icI(r)} ${esc(t(key))}</button>`;
-      return `<div class="li sv"><span class="sv-av" style="background:${esc(w.col)}">${esc(w.name[0] ?? '?')}</span><div class="grow"><h4>${esc(w.name)} <span class="trait">${esc(traitName(w.trait))}</span></h4><p>${esc(traitDesc(w.trait))} · <b class="${w.sick || k >= cap ? 'bad' : ''}">${esc(st)}</b></p></div><div class="seg">${job('wood', 'city.surv.wood')}${job('coal', 'city.surv.coal')}</div></div>`;
+      return `<div class="li sv"><canvas class="sv-av" data-surv="${esc(survivorKey(w))}" width="96" height="96" aria-hidden="true"></canvas><div class="grow"><h4>${esc(w.name)} <span class="trait">${esc(traitName(w.trait))}</span></h4><p>${esc(traitDesc(w.trait))} · <b class="${w.sick || k >= cap ? 'bad' : ''}">${esc(st)}</b></p></div><div class="seg">${job('wood', 'city.surv.wood')}${job('coal', 'city.surv.coal')}</div></div>`;
     })
     .join('');
   const sick = c.workers.filter((w) => w.sick).length;

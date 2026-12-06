@@ -6,7 +6,7 @@ import { GAME_DATA, type HeroId } from '@thawline/content';
 import { TAU, rr, type SpriteDef } from '../ctx';
 import { petPortrait, skinPortrait } from './army';
 import { troopPortrait } from './fighters';
-import { paintHeroBust } from './hero-art';
+import { paintHeroBust, paintSurvivorBust } from './hero-art';
 import { animatePortrait, stillPortrait } from './portrait-anim';
 import { skinPalette } from './skins';
 import type { SpriteAtlas } from './sprites';
@@ -82,6 +82,23 @@ export function heroPortrait(cv: HTMLCanvasElement, id: string): void {
     const g = begin(cv);
     if (!g) return;
     paintHeroBust(g, id, t);
+    g.restore();
+  };
+  if (cv.hasAttribute('data-still')) stillPortrait(cv, paint);
+  else animatePortrait(cv, paint);
+}
+
+/** The `data-surv` value for a survivor: name, city colour, trait and `1` when sick. */
+export const survivorKey = (w: { name: string; col: string; trait: string; sick?: unknown }): string =>
+  [w.name, w.col, w.trait, w.sick ? '1' : '0'].map((v) => String(v).replace(/\|/g, '')).join('|');
+
+/** A survivor's round avatar (see `paintSurvivorBust`), idling like the heroes. */
+export function survivorPortrait(cv: HTMLCanvasElement, key: string): void {
+  const [name = '?', col = '', trait = '', sick = '0'] = key.split('|');
+  const paint = (t: number): void => {
+    const g = begin(cv);
+    if (!g) return;
+    paintSurvivorBust(g, { name, col, trait, sick: sick === '1' }, t);
     g.restore();
   };
   if (cv.hasAttribute('data-still')) stillPortrait(cv, paint);
@@ -207,7 +224,7 @@ export function sprCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, name: strin
 
 /**
  * Paint every not-yet-painted
- * `canvas[data-ic|data-hero|data-spr|data-beast|data-pet|data-skin|data-chief|data-troop]`
+ * `canvas[data-ic|data-hero|data-spr|data-beast|data-pet|data-skin|data-chief|data-troop|data-surv]`
  * under `root`
  * (prototype `fillIcons`). Painted canvases are marked with `data-done` and skipped next time.
  */
@@ -228,4 +245,5 @@ export function fillIcons(root: ParentNode, atlas: SpriteAtlas): void {
   each('skin', (c, v) => skinPortrait(c, v));
   each('chief', (c, v) => chiefPortrait(c, v));
   each('troop', (c, v) => troopPortrait(c, v));
+  each('surv', (c, v) => survivorPortrait(c, v));
 }

@@ -312,6 +312,232 @@ svg.i {
     box-shadow: 0 0 0 14px rgba(255, 161, 85, 0);
   }
 }
+/* guided tasks: the quest's GO, the next build and today's daily task */
+.q-prog {
+  align-items: center;
+}
+#qHint {
+  flex: 1;
+  text-align: right;
+}
+.q-go,
+.q-tgo {
+  flex: none;
+  font:
+    900 11px/1 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.06em;
+  color: #3a1a06;
+  background: linear-gradient(#ffd98a, #ff9a3c);
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  box-shadow:
+    0 2px 0 #b5561b,
+    0 0 10px rgba(255, 150, 60, 0.35);
+  cursor: pointer;
+}
+.q-go {
+  animation: tgo 1.4s ease-in-out infinite;
+}
+.q-go:active,
+.q-task:active .q-tgo {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #b5561b;
+}
+@keyframes tgo {
+  50% {
+    transform: scale(1.07);
+  }
+}
+.q-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  position: relative;
+}
+.q-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 7px 6px 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: background 0.15s;
+}
+.q-task:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.q-ti {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 35%, #3d6f94, #142a3e);
+  border: 1px solid rgba(143, 227, 255, 0.28);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.q-ti canvas {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+.q-tl {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.q-tl small {
+  font:
+    800 9px/1 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.14em;
+  color: #9fdcff;
+  white-space: nowrap;
+}
+.q-task.q-daily .q-tl small {
+  color: #ffcf8a;
+}
+.q-tl b {
+  font:
+    700 12.5px/1.2 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.q-tl em {
+  font:
+    600 10.5px/1.2 Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  font-style: normal;
+  color: #ffb08a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.q-task.ok .q-tl em {
+  color: #a6f29a;
+}
+.q-task.busy .q-tl em,
+.q-task.frozen .q-tl em {
+  color: #9fdcff;
+}
+.q-tbar {
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  position: relative;
+}
+.q-tbar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ffa24d, #ffe0a0);
+  transition: width 0.25s;
+}
+.q-task.ok .q-tgo {
+  color: #0f2a06;
+  background: linear-gradient(#c4f77d, #55c23a);
+  box-shadow:
+    0 2px 0 #2e7a1f,
+    0 0 10px rgba(110, 220, 80, 0.4);
+  animation: tgo 1.2s ease-in-out infinite;
+}
+.q-task.busy .q-tgo,
+.q-task.frozen .q-tgo {
+  color: #e8f4ff;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+/* the HUD button a quest needs: a pulsing ring and a bouncing arrow */
+.guide {
+  animation: gring 1.2s ease-out infinite;
+}
+.guide::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -20px;
+  margin-left: -9px;
+  border: 9px solid transparent;
+  border-top: 12px solid #ffd27a;
+  border-bottom: 0;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+  animation: gbob 0.8s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 3;
+}
+.av.guide::before,
+.iconbtn.guide::before {
+  top: auto;
+  bottom: -20px;
+  border-top: 0;
+  border-bottom: 12px solid #ffd27a;
+}
+@keyframes gring {
+  0% {
+    box-shadow:
+      0 0 0 2px #ffd27a,
+      0 0 0 0 rgba(255, 200, 100, 0.7);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px #ffd27a,
+      0 0 0 14px rgba(255, 200, 100, 0);
+  }
+}
+@keyframes gbob {
+  to {
+    transform: translateY(-6px);
+  }
+}
+.av.guide::before,
+.iconbtn.guide::before {
+  animation-name: gbobU;
+}
+@keyframes gbobU {
+  to {
+    transform: translateY(6px);
+  }
+}
 .vpanel {
   padding: 11px 14px;
 }
@@ -2883,9 +3109,64 @@ canvas.ici {
     font-size: 12.5px;
     margin-bottom: 7px;
   }
-  .q-prog span:last-child {
+  #qHint {
     display: none;
   }
+  .q-prog {
+    justify-content: space-between;
+  }
+  .q-go {
+    padding: 5px 9px;
+    font-size: 10px;
+  }
+  .q-tasks {
+    margin-top: 7px;
+  }
+  .q-task.q-daily {
+    display: none;
+  }
+  .q-task {
+    padding: 4px 5px;
+    gap: 6px;
+  }
+  .q-ti {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .q-ti canvas {
+    width: 26px;
+    height: 26px;
+  }
+  .q-tl b {
+    font-size: 11px;
+  }
+  .q-tl small {
+    display: none;
+  }
+  .q-task .q-tgo {
+    display: none;
+  }
+  .q-task::after {
+    content: '›';
+    flex: none;
+    font:
+      900 18px/1 system-ui,
+      sans-serif;
+    color: #ffc27a;
+    margin-left: -2px;
+  }
+  .q-task.ok {
+    border-color: rgba(140, 230, 110, 0.6);
+    background: rgba(90, 190, 70, 0.14);
+  }
+  .q-task.ok::after {
+    color: #a6f29a;
+  }
+  .q-tl em {
+    font-size: 9.5px;
+  }
+
   .tl .vpanel {
     display: none;
   }
@@ -5731,18 +6012,16 @@ input[type='range']::-moz-range-thumb {
   background: linear-gradient(90deg, #ff6a8a, #ffd0dc);
 }
 .sv-av {
-  width: 36px;
-  height: 36px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font:
-    900 15px Inter,
-    system-ui,
-    sans-serif;
-  color: #0b1a28;
+  display: block;
   flex: none;
-  border: 2px solid rgba(255, 255, 255, 0.4);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  background: #1a2a3a;
 }
 .trait {
   font:

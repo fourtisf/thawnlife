@@ -50,7 +50,7 @@ import type { MapView } from '../render/map/view';
 import { allyDotOn } from './alliance-model';
 import { batDotOn, heroDotOn } from './army-model';
 import { FlyLayer } from './fly';
-import { esc, fmtDec, fmtInt, fmtN, fmtT, rewardHtml } from './format';
+import { esc, fmtDec, fmtInt, fmtN, fmtT, icI, rewardHtml } from './format';
 import { Modal } from './modal';
 import {
   contextBuilding,
@@ -75,7 +75,18 @@ import { openHeroes } from './screens/heroes';
 import type { ScreenHost } from './screens/host';
 import { openEvents, showColossusResult } from './screens/events';
 import { openFest, openHall, openWheel } from './screens/live';
-import { openDaily, type DailyTab } from './screens/daily';
+import { goDailyTask, hintOf, openDaily, type DailyTab } from './screens/daily';
+import { taskViews, type TaskView } from './daily-model';
+import {
+  dailySpot,
+  nextBuild,
+  questButton,
+  questGo,
+  type GuideAct,
+  type NextBuild,
+  type Screen,
+} from './guide-model';
+import { buildingTier } from '../sim/tier';
 import { openPass } from './screens/pass';
 import { openFirstBuy, openOffer, openShop, openVip, type ShopTab } from './screens/shop';
 import { boostIcon } from './screens/items';
@@ -945,6 +956,7 @@ export class Hud implements ScreenHost {
       fillIcons(qr, this.deps.atlas);
     }
     this.$('qSkip')?.classList.toggle('hide', !q.skippable);
+    this.paintTasks(c);
 
     // valley
     const pct = c.pct();
@@ -1133,6 +1145,9 @@ export class Hud implements ScreenHost {
     on('btnShop', () => this.openShop());
     on('gemPlus', () => this.openShop('topup'));
     on('btnGift', () => this.openDaily());
+    on('qGo', () => this.go(this.qAct));
+    on('tkB', () => this.go(this.nb?.act ?? null));
+    on('tkD', () => this.goDaily());
     on('btnHeroes', () => this.openHeroes());
     on('btnEvents', () => this.openEvents());
     on('btnPass', () => this.openPass());
@@ -1189,6 +1204,146 @@ export class Hud implements ScreenHost {
     const av = this.$('avC');
     if (av instanceof HTMLCanvasElement) chiefPortrait(av, skin);
     this.deps.setSkin?.(skin);
+  }
+
+  // ------------------------------------------------------------------ guided tasks
+
+  private nb: NextBuild | null = null;
+  private qAct: GuideAct | null = null;
+  private dTask: TaskView | null = null;
+  private tkIcon = '';
+  private tkNeed = '';
+  private guideEl: HTMLElement | null = null;
+
+  /** The quest's GO, the next-build and daily-task rows, and the pointer on the button a quest needs. */
+  private paintTasks(c: City): void {
+    this.qAct = c.qDone ? null : questGo(c);
+    this.toggle('qGo', 'hide', !this.qAct || this.qAct.k === 'spot');
+
+    const nb = (this.nb = nextBuild(c));
+    const row = this.$('tkB');
+    row?.classList.toggle('hide', !nb);
+    if (nb && row) {
+      const v = { name: nb.name, lvl: nb.lvl };
+      this.text(
+        'tkBt',
+        nb.kind === 'busy'
+          ? t('hud.task.busy', v)
+          : nb.kind === 'upgrade'
+            ? t('hud.task.upgrade', v)
+            : t('hud.task.buildNew', v),
+      );
+      const st =
+        nb.kind === 'busy'
+          ? esc(t('hud.task.busyLeft', { time: fmtT(nb.left) }))
+          : nb.kind === 'frozen'
+            ? esc(t('hud.task.frozen'))
+            : nb.need
+              ? esc(t('hud.task.need', { res: '' })) +
+                [
+                  nb.need.w ? `${fmtN(nb.need.w)}${icI('wood')}` : '',
+                  nb.need.c ? `${fmtN(nb.need.c)}${icI('coal')}` : '',
+                  nb.need.m ? `${fmtN(nb.need.m)}${icI('meat')}` : '',
+                ].join(' ')
+              : esc(t('hud.task.ready'));
+      const em = this.$('tkBs');
+      if (em && st !== this.tkNeed) {
+        em.innerHTML = st;
+        this.tkNeed = st;
+        fillIcons(em, this.deps.atlas);
+      }
+      row.classList.toggle('ok', nb.ready);
+      row.classList.toggle('busy', nb.kind === 'busy');
+      row.classList.toggle('frozen', nb.kind === 'frozen');
+      const b = c.B[nb.id];
+      const lv = b ? (b.kind === 'furnace' ? c.furnace.lvl : b.lvl) : 0;
+      const key = `${nb.spr}@${b?.built ? buildingTier(lv) : 0}`;
+      const cv = this.$('tkBc');
+      if (cv && key !== this.tkIcon) {
+        this.tkIcon = key;
+        cv.setAttribute('data-spr', key);
+        delete cv.dataset.done;
+        fillIcons(row, this.deps.atlas);
+      }
+    }
+
+    const daily = this.shop.dailyNow?.() ?? null;
+    const views = daily ? taskViews(daily) : [];
+    const x = (this.dTask = views.find((v) => v.state !== 'done') ?? null);
+    const dr = this.$('tkD');
+    dr?.classList.toggle('hide', !daily || !views.length);
+    if (dr && views.length) {
+      const left = views.filter((v) => v.state !== 'done').length;
+      this.text('tkDk', `${t('hud.task.daily')} · ${views.length - left}/${views.length}`);
+      this.text(
+        'tkDt',
+        !x ? t('hud.task.dailyDone') : x.state === 'ready' ? t('hud.task.claim') : `${x.name} · ${x.prog}`,
+      );
+      this.width('tkDb', x ? x.pct : 100);
+      dr.classList.toggle('ok', !x || x.state === 'ready');
+    }
+
+    // the pulsing pointer on the HUD button the quest needs
+    const bid = questButton(c);
+    let el = bid ? this.$(bid) : null;
+    if (el instanceof HTMLCanvasElement) el = el.parentElement;
+    if (el !== this.guideEl) {
+      this.guideEl?.classList.remove('guide');
+      el?.classList.add('guide');
+      this.guideEl = el;
+    }
+  }
+
+  /** Follow a GO: open the building, lead the arrow to a plot, or open the screen. */
+  private go(a: GuideAct | null): void {
+    if (!a) return;
+    const c = this.city;
+    Snd.sfx('ui');
+    if (a.k === 'building') {
+      const b = c.B[a.id];
+      if (b) this.locateAt(b.x, b.y - 20, 12);
+      this.openBuilding(a.id);
+    } else if (a.k === 'plot') {
+      const b = c.B[a.id];
+      if (!b) return;
+      this.locateAt(b.x, b.y - 20, 30);
+      this.toast(t('hud.guide.plot', { name: esc(b.name) }), 'ember');
+    } else if (a.k === 'spot') {
+      this.toast(esc(t('hud.quest.followArrow')), 'ember');
+    } else this.openScreen(a.s);
+  }
+
+  private openScreen(s: Screen): void {
+    const open: Record<Screen, () => void> = {
+      alliance: () => this.openAlliance(),
+      heroes: () => this.openHeroes(),
+      battle: () => this.openBattle(),
+      camp: () => this.openCamp(),
+      map: () => this.openMap(),
+      profile: () => this.openProfile('gear'),
+      laws: () => this.openLaws(),
+      research: () => this.openResearch(),
+      fishing: () => this.openFishing(),
+      build: () => this.openBuildMenu(),
+      events: () => this.openEvents(),
+    };
+    open[s]();
+  }
+
+  /** The daily row's GO: claim when done, else lead to the task (arrow in the valley, or its screen). */
+  private goDaily(): void {
+    const x = this.dTask;
+    if (!x || x.state === 'ready') {
+      Snd.sfx('ui');
+      this.openDaily();
+      return;
+    }
+    const p = dailySpot(this.city, x.id);
+    Snd.sfx('ui');
+    if (p) {
+      this.locateAt(p.x, p.y, 25);
+      this.toast(esc(hintOf(x.id)), 'ember');
+    } else goDailyTask(this, x.id);
   }
 
   private addQuestSkip(): void {

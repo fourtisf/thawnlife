@@ -22,7 +22,7 @@ export function openHeroes(h: ScreenHost, sel?: string | null): void {
   const cards = heroCards(A)
     .map(
       (o) =>
-        `<div class="hcard ${o.owned ? '' : 'lock'} ${o.id === id ? 'sel' : ''} ${o.leader ? 'eq' : ''}" data-sel="${o.id}"><div class="hp"><canvas data-hero="${o.id}" width="140" height="140"></canvas></div><span class="rar ${o.rar}">${o.rar}</span><h5>${esc(o.name)}</h5><div class="st">${o.owned ? `${stars(o.stars)} · ${esc(t('city.lv', { lvl: o.lvl }))}` : esc(t('army.heroes.shards', { n: o.shards }))}</div></div>`,
+        `<div class="hcard ${o.owned ? '' : 'lock'} ${o.id === id ? 'sel' : ''} ${o.leader ? 'eq' : ''}" data-sel="${o.id}"><div class="hp"><canvas data-hero="${o.id}"${o.owned ? '' : ' data-still'} width="140" height="140"></canvas></div><span class="rar ${o.rar}">${o.rar}</span><h5>${esc(o.name)}</h5><div class="st">${o.owned ? `${stars(o.stars)} · ${esc(t('city.lv', { lvl: o.lvl }))}` : esc(t('army.heroes.shards', { n: o.shards }))}</div></div>`,
     )
     .join('');
   const d = heroDetail(A, id, c.tomes);

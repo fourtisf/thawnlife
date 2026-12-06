@@ -53,11 +53,52 @@ function ellipse(g: G, x: number, y: number, rx: number, ry: number, rot = 0): v
 
 /** A tiny deterministic random, so every portrait paints the same way each time. */
 function rnd(seed: number): () => number {
-  let s = seed;
+  let s = Math.max(1, Math.floor(seed) % 2147483646);
   return () => {
     s = (s * 16807) % 2147483647;
     return (s - 1) / 2147483646;
   };
+}
+
+// ------------------------------------------------------------------ the idle loop
+
+/** Seconds into the idle loop for the portrait being painted (0 = the still pose). */
+let T = 0;
+/** This frame: how far the eyelids are shut (0 open … 1 closed) and the extra sideways glance. */
+let shut = 0;
+let glance = 0;
+/** This frame's lightning flash (0 … 1), for the storm backdrop and Kaia's bolt. */
+let flash = 0;
+
+const wave = (speed: number, phase = 0): number => Math.sin(T * speed + phase);
+/** 0 … 1 through a cycle of `period` seconds. */
+const cyc = (period: number, phase = 0): number => ((((T + phase) % period) + period) % period) / period;
+/** A soft 0 → 1 → 0 bump while `u` (0 … 1) runs from `a` to `b`, else 0. */
+const bump = (u: number, a: number, b: number): number =>
+  u > a && u < b ? Math.sin(((u - a) / (b - a)) * Math.PI) : 0;
+
+/** A blink every ~4 s (a double blink every third time); `phase` keeps heroes out of step. */
+export function blinkAt(t: number, phase: number): number {
+  const period = 4.2;
+  const k = Math.floor((t + phase) / period);
+  const u = (t + phase) % period;
+  const one = (x: number): number => (x > 0 && x < 0.16 ? Math.sin((x / 0.16) * Math.PI) : 0);
+  return Math.max(one(u - 3.7), k % 3 === 2 ? one(u - 3.95) : 0);
+}
+
+/** Now and then the eyes slide to one side for a moment (alternating), then back. */
+function glanceAt(t: number, phase: number): number {
+  const period = 7.4;
+  const k = Math.floor((t + phase) / period);
+  const u = ((t + phase) % period) / period;
+  return Math.min(1, 2.5 * bump(u, 0.62, 0.84)) * (k % 2 ? 0.55 : -0.55);
+}
+
+/** Two quick strikes every ~5 s, fading out. */
+function flashAt(t: number): number {
+  const u = (t + 2.6) % 5.2;
+  if (u > 0.55) return 0;
+  return (1 - u / 0.55) * (u < 0.07 || (u > 0.14 && u < 0.26) ? 1 : 0.3);
 }
 
 // ------------------------------------------------------------------ background
@@ -72,10 +113,11 @@ function background(g: G, inner: string, outer: string, motif: Motif, rays: bool
   ]);
   g.fillRect(0, 0, 100, 100);
   if (rays) {
-    // a slow fan of light behind the head (the rarest heroes)
+    // a slowly turning fan of light behind the head (the rarest heroes)
     g.save();
     g.translate(50, 40);
-    g.globalAlpha = 0.16;
+    g.rotate(T * 0.12);
+    g.globalAlpha = 0.13 + 0.04 * wave(1.3);
     g.fillStyle = '#fff6da';
     for (let k = 0; k < 12; k++) {
       g.rotate(TAU / 12);
@@ -89,13 +131,21 @@ function background(g: G, inner: string, outer: string, motif: Motif, rays: bool
     g.restore();
   }
   const r = rnd(motif.length * 977 + inner.length);
+  /** `v` wrapped into −m … 100 + m (particles leave one edge and come back at the other). */
+  const wrap = (v: number, m: number): number =>
+    ((((v + m) % (100 + 2 * m)) + 100 + 2 * m) % (100 + 2 * m)) - m;
   g.save();
   switch (motif) {
     case 'embers':
+      // embers drifting up and flickering
       for (let k = 0; k < 16; k++) {
-        const x = r() * 100;
-        const y = r() * 100;
-        const s = 0.6 + r() * 1.6;
+        const x0 = r() * 100;
+        const y0 = r() * 100;
+        const s0 = 0.6 + r() * 1.6;
+        const sp = 5 + r() * 9;
+        const x = x0 + 2.2 * wave(1.1 + s0 * 0.3, k * 1.7);
+        const y = wrap(y0 - T * sp, 4);
+        const s = s0 * (0.8 + 0.25 * wave(6 + k * 0.4, k * 2.1));
         g.fillStyle = rad(g, x, y, s * 2.4, [
           [0, 'rgba(255,236,170,0.95)'],
           [0.4, 'rgba(255,140,50,0.7)'],
@@ -104,13 +154,17 @@ function background(g: G, inner: string, outer: string, motif: Motif, rays: bool
         g.fillRect(x - s * 2.4, y - s * 2.4, s * 4.8, s * 4.8);
       }
       break;
-    case 'storm':
-      g.strokeStyle = 'rgba(225,205,255,0.5)';
-      g.lineWidth = 1.2;
-      for (const [x, y] of [
+    case 'storm': {
+      // forks of lightning in the clouds, blazing on each strike
+      const strike = Math.floor((T + 2.6) / 5.2);
+      const fr = rnd(strike * 31 + 7);
+      g.strokeStyle = `rgba(235,220,255,${0.4 + 0.55 * flash})`;
+      g.lineWidth = 1.2 + 1.2 * flash;
+      for (const [bx, y] of [
         [12, 4],
         [86, 10],
       ] as const) {
+        const x = bx + (flash > 0 ? (fr() - 0.5) * 8 : 0);
         g.beginPath();
         g.moveTo(x, y);
         g.lineTo(x - 4, y + 12);
@@ -118,37 +172,50 @@ function background(g: G, inner: string, outer: string, motif: Motif, rays: bool
         g.lineTo(x - 5, y + 28);
         g.stroke();
       }
+      if (flash > 0) {
+        g.fillStyle = `rgba(225,210,255,${0.28 * flash})`;
+        g.fillRect(0, 0, 100, 100);
+      }
       g.fillStyle = 'rgba(235,225,255,0.7)';
       for (let k = 0; k < 14; k++) {
-        ellipse(g, r() * 100, r() * 100, 0.6 + r() * 0.8, 0.6 + r() * 0.8);
+        const x = wrap(r() * 100 + T * (1.5 + (k % 4)), 2);
+        const y = r() * 100 + 1.5 * wave(0.9, k);
+        ellipse(g, x, y, 0.6 + r() * 0.8, 0.6 + r() * 0.8);
         g.fill();
       }
       break;
+    }
     case 'snow':
+      // big crystals turning as they sink, small flakes falling and swaying
       g.strokeStyle = 'rgba(235,255,250,0.55)';
       g.lineWidth = 0.7;
       for (let k = 0; k < 9; k++) {
-        const x = r() * 100;
-        const y = r() * 100;
+        const x = r() * 100 + 2 * wave(0.7, k);
+        const y = wrap(r() * 100 + T * (2 + (k % 3)), 4);
         const s = 1.2 + r() * 1.6;
+        const spin = T * (k % 2 ? 0.5 : -0.4);
         for (let a = 0; a < 3; a++) {
+          const ang = a * 1.047 + spin;
           g.beginPath();
-          g.moveTo(x + Math.cos(a * 1.047) * s, y + Math.sin(a * 1.047) * s);
-          g.lineTo(x - Math.cos(a * 1.047) * s, y - Math.sin(a * 1.047) * s);
+          g.moveTo(x + Math.cos(ang) * s, y + Math.sin(ang) * s);
+          g.lineTo(x - Math.cos(ang) * s, y - Math.sin(ang) * s);
           g.stroke();
         }
       }
       g.fillStyle = 'rgba(255,255,255,0.6)';
       for (let k = 0; k < 16; k++) {
-        ellipse(g, r() * 100, r() * 100, 0.5 + r() * 0.7, 0.5 + r() * 0.7);
+        const x = r() * 100 + 2.5 * wave(0.9 + (k % 3) * 0.2, k * 1.3);
+        const y = wrap(r() * 100 + T * (5 + (k % 5) * 1.5), 2);
+        ellipse(g, x, y, 0.5 + r() * 0.7, 0.5 + r() * 0.7);
         g.fill();
       }
       break;
     case 'light':
+      // motes of light floating up and pulsing
       for (let k = 0; k < 14; k++) {
-        const x = r() * 100;
-        const y = r() * 100;
-        const s = 1 + r() * 2.4;
+        const x = r() * 100 + 2 * wave(0.6, k * 2.3);
+        const y = wrap(r() * 100 - T * (2 + (k % 4)), 5);
+        const s = (1 + r() * 2.4) * (0.75 + 0.3 * wave(2.2, k * 1.9));
         g.fillStyle = rad(g, x, y, s * 2, [
           [0, 'rgba(255,250,225,0.85)'],
           [1, 'rgba(255,230,160,0)'],
@@ -156,10 +223,10 @@ function background(g: G, inner: string, outer: string, motif: Motif, rays: bool
         g.fillRect(x - s * 2, y - s * 2, s * 4, s * 4);
       }
       break;
-    case 'sparks':
-      // a coal glow rising from below
+    case 'sparks': {
+      // a coal glow rising from below, sparks shooting up and fading
       g.fillStyle = lin(g, 0, 100, 0, 55, [
-        [0, 'rgba(255,120,40,0.55)'],
+        [0, `rgba(255,120,40,${0.5 + 0.12 * wave(2.6) + 0.05 * wave(7.3)})`],
         [1, 'rgba(255,120,40,0)'],
       ]);
       g.fillRect(0, 55, 100, 45);
@@ -169,15 +236,20 @@ function background(g: G, inner: string, outer: string, motif: Motif, rays: bool
         const x = r() * 100;
         const y = r() * 90;
         const a = -1.2 - r() * 0.7;
+        const u = cyc(1.4 + (k % 4) * 0.35, k * 0.83);
+        const d = u * 16;
+        g.globalAlpha = 1 - u;
         g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x + Math.cos(a) * 3, y + Math.sin(a) * 3);
+        g.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+        g.lineTo(x + Math.cos(a) * (d + 3), y + Math.sin(a) * (d + 3));
         g.stroke();
       }
+      g.globalAlpha = 1;
       break;
+    }
     case 'steel':
     case 'dust': {
-      // a faint blueprint / plate grid with glints
+      // a faint blueprint / plate grid with glints that twinkle
       g.strokeStyle = motif === 'dust' ? 'rgba(220,235,250,0.1)' : 'rgba(200,225,255,0.08)';
       g.lineWidth = 0.6;
       for (let x = 10; x < 100; x += 10) {
@@ -195,12 +267,14 @@ function background(g: G, inner: string, outer: string, motif: Motif, rays: bool
       g.fillStyle = 'rgba(255,255,255,0.55)';
       for (let k = 0; k < 10; k++) {
         const x = r() * 100;
-        const y = r() * 100;
+        const y0 = r() * 100;
+        const y = motif === 'dust' ? wrap(y0 + T * (1.5 + (k % 3)), 3) : y0;
+        const tw = T ? 0.35 + 0.85 * Math.max(0, wave(1.7 + (k % 3) * 0.4, k * 1.9)) : 1;
         g.beginPath();
-        g.moveTo(x, y - 2);
-        g.lineTo(x + 0.6, y);
-        g.lineTo(x, y + 2);
-        g.lineTo(x - 0.6, y);
+        g.moveTo(x, y - 2 * tw);
+        g.lineTo(x + 0.6 * tw, y);
+        g.lineTo(x, y + 2 * tw);
+        g.lineTo(x - 0.6 * tw, y);
         g.closePath();
         g.fill();
       }
@@ -398,7 +472,8 @@ function eye(g: G, x: number, y: number, side: -1 | 1, o: EyeOpts, skin: string)
   const s = o.size ?? 1;
   const rx = 4.2 * s;
   const ry = 4.8 * s;
-  const lid = o.lid ?? 0.12;
+  // while blinking the upper lid comes all the way down to the lower one
+  const lid = (o.lid ?? 0.12) + (1.22 - (o.lid ?? 0.12)) * shut;
   const slant = o.slant ?? 0;
   const outerX = x + side * (rx + 0.4);
   const innerX = x - side * (rx + 0.4);
@@ -415,7 +490,7 @@ function eye(g: G, x: number, y: number, side: -1 | 1, o: EyeOpts, skin: string)
   ]);
   g.fill();
   g.clip();
-  const ix = x + (o.look ?? 0) * 1.3;
+  const ix = x + Math.max(-1, Math.min(1, (o.look ?? 0) + glance)) * 1.3;
   const iy = y + 0.7 * s;
   if (o.glow) {
     g.fillStyle = rad(g, ix, iy, 5 * s, [
@@ -462,12 +537,14 @@ function eye(g: G, x: number, y: number, side: -1 | 1, o: EyeOpts, skin: string)
   g.fillStyle = skin;
   g.fill();
   g.restore();
-  // highlights
-  g.fillStyle = '#ffffff';
-  ellipse(g, ix - 1.2 * s, Math.max(iy - 1.3 * s, topY + 1.4), 1.15 * s, 1.15 * s);
-  g.fill();
-  ellipse(g, ix + 1.25 * s, iy + 1.25 * s, 0.55 * s, 0.55 * s);
-  g.fill();
+  // highlights (hidden by a closing lid)
+  if (shut < 0.4) {
+    g.fillStyle = '#ffffff';
+    ellipse(g, ix - 1.2 * s, Math.max(iy - 1.3 * s, topY + 1.4), 1.15 * s, 1.15 * s);
+    g.fill();
+    ellipse(g, ix + 1.25 * s, iy + 1.25 * s, 0.55 * s, 0.55 * s);
+    g.fill();
+  }
   // lower lid, then the strong upper lid line and the lashes
   g.beginPath();
   g.moveTo(x - rx * 0.75, y + ry * 0.72);
@@ -672,6 +749,19 @@ function rivet(g: G, x: number, y: number, r = 1.1): void {
   ink(g, 0.5);
 }
 
+/** A four-pointed star of light (a glint on metal or a gem). */
+function twinkle(g: G, x: number, y: number, r: number): void {
+  glowAt(g, x, y, r * 1.4, 'rgba(255,255,255,0.7)');
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.moveTo(x, y - r);
+  g.quadraticCurveTo(x, y, x + r * 0.7, y);
+  g.quadraticCurveTo(x, y, x, y + r);
+  g.quadraticCurveTo(x, y, x - r * 0.7, y);
+  g.quadraticCurveTo(x, y, x, y - r);
+  g.fill();
+}
+
 function glowAt(g: G, x: number, y: number, r: number, col: string, a = 1): void {
   g.save();
   g.globalCompositeOperation = 'lighter';
@@ -695,8 +785,9 @@ const SKIN = {
 
 function sera(g: G): void {
   const sk = SKIN.fair;
-  // a fire aura blazing up behind her head and shoulders
-  glowAt(g, 50, 30, 40, 'rgba(255,150,50,0.6)');
+  // a fire aura blazing up behind her head and shoulders, every tongue flickering on its own
+  glowAt(g, 50, 30, 40, 'rgba(255,150,50,0.6)', 0.85 + 0.15 * wave(5.2));
+  let fk = 0;
   for (const [x, y, s2, lean] of [
     [24, 52, 1.2, -0.5],
     [33, 30, 1.35, -0.25],
@@ -704,10 +795,15 @@ function sera(g: G): void {
     [67, 30, 1.35, 0.25],
     [76, 52, 1.2, 0.5],
   ] as const) {
+    const ph = fk++ * 1.9;
     g.save();
     g.translate(x, y);
-    g.rotate(lean);
+    g.rotate(lean + 0.07 * wave(3.1, ph));
     g.scale(s2, s2);
+    // flicker about the flame's base
+    g.translate(0, 8);
+    g.scale(1 + 0.04 * wave(9.4, ph), 1 + 0.1 * wave(7.3, ph) + 0.05 * wave(13.1, ph * 0.7));
+    g.translate(0, -8);
     g.beginPath();
     g.moveTo(-8, 8);
     g.bezierCurveTo(-10, -2, -3, -6, -2, -16);
@@ -778,7 +874,7 @@ function sera(g: G): void {
     ),
     1.3,
   );
-  glowAt(g, 50, 86, 7, 'rgba(255,190,90,0.6)');
+  glowAt(g, 50, 86, 7, 'rgba(255,190,90,0.6)', 0.7 + 0.3 * wave(2.4));
   head(g, { skin: sk, rx: 15.5, ry: 18.5, jaw: 0.1, ears: false });
   // freckles
   g.fillStyle = 'rgba(190,100,60,0.55)';
@@ -857,10 +953,20 @@ function sera(g: G): void {
   // gold earring
   ellipse(g, 34, 56, 1.6, 2.4);
   fill(g, '#ffd36a', 0.8);
-  // the fireball in her raised hand
+  // the fireball in her raised hand: it flickers, swells and throws off embers
   const fx = 84;
   const fy = 60;
-  glowAt(g, fx, fy - 4, 22, 'rgba(255,150,50,0.75)');
+  glowAt(g, fx, fy - 4, 22 * (1 + 0.08 * wave(6.1)), 'rgba(255,150,50,0.75)');
+  for (let k = 0; k < 4; k++) {
+    const u = cyc(1.1, k * 0.275);
+    const ex = fx + 3 * Math.sin(u * 7 + k * 2) + (k - 1.5) * 1.6;
+    const ey = fy - 12 - u * 20;
+    glowAt(g, ex, ey, 2.6 * (1 - u) + 0.4, 'rgba(255,210,120,0.95)', 1 - u);
+  }
+  g.save();
+  g.translate(fx, fy + 6);
+  g.scale(1 + 0.05 * wave(11.2), 1 + 0.1 * wave(8.6) + 0.04 * wave(17));
+  g.translate(-fx, -fy - 6);
   g.beginPath();
   g.moveTo(fx, fy - 18);
   g.bezierCurveTo(fx + 4, fy - 12, fx + 9, fy - 8, fx + 8, fy - 2);
@@ -888,9 +994,10 @@ function sera(g: G): void {
     ),
     1.2,
   );
-  ellipse(g, fx, fy, 3.6, 3.6);
+  ellipse(g, fx, fy, 3.6 + 0.5 * wave(9.3), 3.6 + 0.5 * wave(9.3));
   g.fillStyle = '#fffbe6';
   g.fill();
+  g.restore();
   hand(g, fx, fy + 12, sk, 1);
   // her sleeve
   g.beginPath();
@@ -1044,7 +1151,11 @@ function kaia(g: G): void {
   g.bezierCurveTo(27, 52, 29, 31, 50, 23.5);
   g.bezierCurveTo(71, 31, 73, 52, 69, 70);
   ink(g, 1.4, '#d4c0ff');
-  // a feather pin on the hood
+  // a feather pin on the hood, stirring in the wind
+  g.save();
+  g.translate(27, 32);
+  g.rotate(0.07 * wave(2.3) + 0.03 * wave(5.1));
+  g.translate(-27, -32);
   g.beginPath();
   g.moveTo(26, 34);
   g.quadraticCurveTo(14, 28, 12, 14);
@@ -1058,8 +1169,41 @@ function kaia(g: G): void {
     ]),
     1.1,
   );
-  // lightning crackling at her fingertips
-  glowAt(g, 84, 58, 20, 'rgba(190,150,255,0.8)');
+  g.restore();
+  // lightning crackling at her fingertips: it jitters, flares with each strike and throws arcs
+  const step = Math.floor(T * 14);
+  const cr = rnd(step * 13 + 5);
+  const buzz = T ? 0.7 + 0.3 * cr() : 1;
+  glowAt(
+    g,
+    84,
+    58,
+    T ? 20 * (0.9 + 0.15 * buzz + 0.35 * flash) : 20,
+    'rgba(190,150,255,0.8)',
+    Math.min(1, buzz + flash),
+  );
+  if (T) {
+    g.strokeStyle = 'rgba(240,230,255,0.9)';
+    g.lineWidth = 0.7;
+    for (let k = 0; k < 2; k++) {
+      if (cr() < 0.35) continue;
+      let x = 80 + cr() * 8;
+      let y = 40 + cr() * 22;
+      const dir = cr() < 0.5 ? -1 : 1;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let j = 0; j < 3; j++) {
+        x += dir * (2 + cr() * 2.5);
+        y += (cr() - 0.5) * 5;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+  }
+  g.save();
+  g.translate(82, 51);
+  g.scale(1, 1 + (T ? (cr() - 0.5) * 0.08 : 0));
+  g.translate(-82, -51);
   g.beginPath();
   g.moveTo(80, 36);
   g.lineTo(76, 50);
@@ -1073,10 +1217,11 @@ function kaia(g: G): void {
     g,
     lin(g, 76, 36, 88, 66, [
       [0, '#ffffff'],
-      [1, '#c8a8ff'],
+      [1, T && (buzz > 0.85 || flash > 0.5) ? '#efe4ff' : '#c8a8ff'],
     ]),
     1.2,
   );
+  g.restore();
   hand(g, 80, 74, sk, 0.95);
   g.beginPath();
   g.moveTo(73, 79);
@@ -1139,6 +1284,7 @@ function bram(g: G): void {
     ]),
     1.2,
   );
+  glowAt(g, 50, 92, 9, 'rgba(255,190,90,0.55)', 0.5 + 0.4 * wave(2.2));
   neck(g, sk, 8);
   head(g, { skin: sk, rx: 17.5, ry: 19, jaw: 1, cy: 43 });
   // short swept hair
@@ -1251,11 +1397,28 @@ function bram(g: G): void {
     ),
     1.1,
   );
+  glowAt(g, sx, sy, 8, 'rgba(255,190,90,0.6)', 0.4 + 0.35 * wave(2.2, 0.6));
   g.save();
   ellipse(g, sx, sy, 17, 17);
   g.clip();
   shine(g, sx, sy, 15, 15, -0.3, 0.45);
+  // a gleam sweeping across the steel every few seconds
+  const u = cyc(3.6, 1.2);
+  if (u < 0.22) {
+    const x = sx - 22 + (u / 0.22) * 44;
+    g.translate(x, sy);
+    g.rotate(0.5);
+    g.fillStyle = lin(g, -5, 0, 5, 0, [
+      [0, 'rgba(255,255,255,0)'],
+      [0.5, 'rgba(255,255,255,0.6)'],
+      [1, 'rgba(255,255,255,0)'],
+    ]);
+    g.fillRect(-5, -26, 10, 52);
+  }
   g.restore();
+  // and a star of light winking on the right pauldron
+  const tw = bump(cyc(3.6, 2.4), 0, 0.2);
+  if (tw > 0) twinkle(g, 86, 69, 4.5 * tw);
 }
 
 function nika(g: G): void {
@@ -1285,6 +1448,8 @@ function nika(g: G): void {
     g.closePath();
     fill(g, '#e8fffa', 0.8);
   }
+  const tw = bump(cyc(4.4, 0.8), 0, 0.16);
+  if (tw > 0) twinkle(g, 92, 18, 5 * tw);
   // braid behind
   const hair = '#f4f7f8';
   // teal tunic and a thick white fur collar
@@ -1425,8 +1590,10 @@ function nika(g: G): void {
     g.stroke();
   }
   g.restore();
+  // the braid swings a little, more toward its tip
+  const sway = 0.5 * wave(1.6);
   for (let k = 0; k < 4; k++) {
-    ellipse(g, 66 + k * 1.2, 54 + k * 6.3, 3.6, 3.8, 0.3);
+    ellipse(g, 66 + k * 1.2 + sway * k, 54 + k * 6.3, 3.6, 3.8, 0.3);
     fill(
       g,
       lin(g, 62, 50 + k * 6.3, 70, 58 + k * 6.3, [
@@ -1436,17 +1603,29 @@ function nika(g: G): void {
       1.3,
     );
   }
-  ellipse(g, 70.5, 78.5, 2.4, 1.6);
+  ellipse(g, 70.5 + sway * 4, 78.5, 2.4, 1.6);
   fill(g, '#1fb88e', 1);
+  // a puff of frosty breath now and then, drifting out and up as it fades
+  const u = cyc(3.4, 2);
+  if (u < 0.55) {
+    const v = u / 0.55;
+    for (let k = 0; k < 3; k++) {
+      const d = Math.max(0, v - k * 0.14);
+      if (d <= 0) continue;
+      ellipse(g, 54 + d * 13 + k * 1.2, 59.5 - d * 2.5 - k * 0.8, 1.8 + d * 3.8, 1.4 + d * 2.6);
+      g.fillStyle = `rgba(245,255,253,${0.85 * (1 - d) ** 1.2})`;
+      g.fill();
+    }
+  }
 }
 
 function lyra(g: G): void {
   const sk = SKIN.fair;
-  // a soft halo of light behind her head
-  glowAt(g, 50, 36, 34, 'rgba(255,240,190,0.7)');
+  // a soft halo of light behind her head, gently breathing
+  glowAt(g, 50, 36, 34 + 2 * wave(1.5), 'rgba(255,240,190,0.7)', 0.8 + 0.2 * wave(1.5));
   g.beginPath();
-  g.ellipse(50, 34, 24, 24, 0, 0, TAU);
-  ink(g, 1.4, 'rgba(255,248,215,0.85)');
+  g.ellipse(50, 34, 24 + 0.9 * wave(1.5), 24 + 0.9 * wave(1.5), 0, 0, TAU);
+  ink(g, 1.4, `rgba(255,248,215,${0.7 + 0.2 * wave(1.5)})`);
   // long golden hair behind
   const hair = '#ffd77a';
   g.beginPath();
@@ -1524,7 +1703,7 @@ function lyra(g: G): void {
   g.moveTo(34.5, 33);
   g.bezierCurveTo(42, 28.5, 58, 28.5, 65.5, 33);
   ink(g, 1, '#ffe7a0');
-  glowAt(g, 50, 30, 7, 'rgba(255,255,220,0.9)');
+  glowAt(g, 50, 30, 7, 'rgba(255,255,220,0.9)', 0.75 + 0.25 * wave(2.7));
   g.beginPath();
   g.moveTo(50, 26);
   g.lineTo(52.5, 30);
@@ -1548,9 +1727,10 @@ function lyra(g: G): void {
   g.moveTo(84, 101);
   g.lineTo(86, 46);
   ink(g, 2.4, '#c8903a');
-  glowAt(g, 86, 40, 18, 'rgba(255,240,170,0.95)');
+  glowAt(g, 86, 40, 18 * (1 + 0.1 * wave(2.9)), 'rgba(255,240,170,0.95)');
   g.save();
   g.translate(86, 40);
+  g.rotate(T * 0.7);
   for (let k = 0; k < 8; k++) {
     g.rotate(TAU / 8);
     g.beginPath();
@@ -1580,6 +1760,8 @@ function lyra(g: G): void {
     ),
     1.2,
   );
+  const tw = bump(cyc(3.9, 1.5), 0, 0.18);
+  if (tw > 0) twinkle(g, 88, 38, 5 * tw);
   hand(g, 85.5, 70, sk, 0.9);
 }
 
@@ -1614,9 +1796,10 @@ function oren(g: G): void {
     g.rect(50 + sd * 15 - 2, 72, 4, 3.4);
     fill(g, '#e8b64a', 0.9);
   }
-  // a brass gear badge
+  // a brass gear badge, slowly turning
   g.save();
   g.translate(50, 88);
+  g.rotate(T * 0.9);
   g.beginPath();
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * TAU;
@@ -1712,15 +1895,30 @@ function oren(g: G): void {
       ),
       1,
     );
-    glowAt(g, x, 31, 7, 'rgba(110,230,255,0.5)');
+    glowAt(g, x, 31, 7 + wave(3.3), 'rgba(110,230,255,0.5)', 0.65 + 0.35 * wave(3.3));
     g.fillStyle = 'rgba(255,255,255,0.8)';
     ellipse(g, x - 1.4, 29.8, 1.2, 0.8, -0.4);
     g.fill();
   }
+  // a light sweeping across both lenses now and then
+  const su = cyc(4.6, 2);
+  if (su < 0.25) {
+    const sx = 39 + (su / 0.25) * 22;
+    for (const sd of [-1, 1]) {
+      g.save();
+      ellipse(g, 50 + sd * 7.5, 31, 4.1, 3.4);
+      g.clip();
+      g.fillStyle = 'rgba(255,255,255,0.75)';
+      g.translate(sx, 31);
+      g.rotate(0.45);
+      g.fillRect(-1.2, -6, 2.4, 12);
+      g.restore();
+    }
+  }
   // a big wrench over his shoulder
   g.save();
   g.translate(18, 74);
-  g.rotate(-0.55);
+  g.rotate(-0.55 + 0.05 * wave(2.1));
   g.beginPath();
   g.rect(-2.8, -6, 5.6, 40);
   fill(g, metal(g, -3, 0, 3, 0, '#b8c2cc'), 1.4);
@@ -1841,7 +2039,7 @@ function dax(g: G): void {
   g.clip();
   shine(g, 50, 28, 15, 11, -0.2, 0.5);
   g.restore();
-  glowAt(g, 50, 22, 9, 'rgba(255,245,200,0.8)');
+  glowAt(g, 50, 22, 9 * (1 + 0.15 * wave(2.6)), 'rgba(255,245,200,0.8)', 0.75 + 0.25 * wave(2.6));
   ellipse(g, 50, 22, 4.2, 3.6);
   fill(
     g,
@@ -1861,10 +2059,16 @@ function dax(g: G): void {
     ),
     1.2,
   );
-  // the hammer, raised
+  // the hammer, raised: every couple of seconds he lifts it and gives it a tap
+  const hu = cyc(2.6, 1.5);
+  const lift = hu < 0.3 ? Math.sin((hu / 0.3) * Math.PI * 0.5) : hu < 0.4 ? 1 - (hu - 0.3) / 0.1 : 0;
   g.save();
   g.translate(84, 66);
   g.rotate(0.35);
+  // swung about his grip
+  g.translate(0, 6);
+  g.rotate(-0.34 * lift + (hu > 0.4 && hu < 0.47 ? 0.05 : 0));
+  g.translate(0, -6);
   g.beginPath();
   g.rect(-2.4, -10, 4.8, 44);
   fill(
@@ -1898,15 +2102,49 @@ const BACK: Record<HeroId, [string, string, Motif, boolean]> = {
 /** The figure is drawn a little larger than the frame, cropped at the chest (a chunky bust). */
 const ZOOM = 1.07;
 
-/** Paint hero `id`'s bust into the current 100×100 space of `g`. */
-export function paintHeroBust(g: G, id: HeroId): void {
+/** Each hero's offset into the idle loop, so they blink and breathe out of step. */
+const PHASE: Record<HeroId, number> = {
+  sera: 0.3,
+  kaia: 1.5,
+  bram: 2.6,
+  nika: 0.9,
+  lyra: 2.1,
+  oren: 3.1,
+  dax: 1.2,
+};
+
+/**
+ * Paint hero `id`'s bust into the current 100×100 space of `g`, `t` seconds into its idle loop:
+ * breathing, blinking, a glance now and then, the backdrop drifting (embers, storm, snow, motes,
+ * sparks, glints) and the hero's own effects. `t` = 0 is the still pose.
+ */
+export function paintHeroBust(g: G, id: HeroId, t = 0): void {
+  T = Math.max(0, t);
+  const ph = PHASE[id];
+  shut = T ? blinkAt(T, ph) : 0;
+  glance = T ? glanceAt(T, ph * 1.7) : 0;
+  flash = T ? flashAt(T) : 0;
   g.save();
   const [a, b, m, rays] = BACK[id];
   background(g, a, b, m, rays);
   rim = shade(a, 0.45);
+  // breathing: the bust swells from the bottom edge, so the head rises more than the shoulders
+  const br = T ? wave(1.9, ph) : 0;
   g.translate(50, 108);
-  g.scale(ZOOM, ZOOM);
+  g.scale(ZOOM * (1 + 0.006 * br), ZOOM * (1 + 0.016 * br));
   g.translate(-50, -108);
   PAINT[id](g);
   g.restore();
+  if (m === 'storm' && flash > 0) {
+    // the strike lights up the hero too
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = `rgba(190,170,255,${0.14 * flash})`;
+    g.fillRect(0, 0, 100, 100);
+    g.restore();
+  }
+  T = 0;
+  shut = 0;
+  glance = 0;
+  flash = 0;
 }

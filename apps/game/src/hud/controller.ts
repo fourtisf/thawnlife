@@ -23,6 +23,7 @@ import {
   chiefPortrait,
   fillIcons,
   heroPortrait,
+  setPortraitMotion,
   type IconAtlas,
   type SpriteAtlasSPR,
 } from '../render/painters';
@@ -213,6 +214,8 @@ export class Hud implements ScreenHost {
     this.account = deps.account;
     this.legalBase = deps.legalBase ?? '';
     this.quality = deps.quality ?? { tier: 'high', pref: 'high' };
+    // hero portraits idle at a lower rate on weak phones
+    setPortraitMotion(this.quality.tier === 'low' ? 15 : 30);
     this.modal = new Modal(root, deps.atlas);
     this.fly = new FlyLayer(root, deps.atlas);
     this.worldMap = new WorldMap({

@@ -7,6 +7,7 @@ import { TAU, rr, type SpriteDef } from '../ctx';
 import { petPortrait, skinPortrait } from './army';
 import { troopPortrait } from './fighters';
 import { paintHeroBust } from './hero-art';
+import { animatePortrait, stillPortrait } from './portrait-anim';
 import { skinPalette } from './skins';
 import type { SpriteAtlas } from './sprites';
 import { tierSprite, type Tier } from './tiers';
@@ -66,16 +67,25 @@ export function chiefPortrait(cv: HTMLCanvasElement, skinId?: string | null): vo
   g.restore();
 }
 
-/** A hero's card portrait (a shaded cartoon bust, see `hero-art.ts`). Unknown ids leave the canvas cleared. */
+/**
+ * A hero's card portrait (a shaded cartoon bust, see `hero-art.ts`), alive with its idle loop
+ * (`portrait-anim.ts`); a canvas marked `data-still` (a hero not owned yet) keeps the still pose.
+ * Unknown ids leave the canvas cleared.
+ */
 export function heroPortrait(cv: HTMLCanvasElement, id: string): void {
   if (!isHeroId(id)) {
+    stillPortrait(cv);
     cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
     return;
   }
-  const g = begin(cv);
-  if (!g) return;
-  paintHeroBust(g, id);
-  g.restore();
+  const paint = (t: number): void => {
+    const g = begin(cv);
+    if (!g) return;
+    paintHeroBust(g, id, t);
+    g.restore();
+  };
+  if (cv.hasAttribute('data-still')) stillPortrait(cv, paint);
+  else animatePortrait(cv, paint);
 }
 
 export type BeastPortraitKind = 'wolf' | 'wraith' | 'titan' | string;

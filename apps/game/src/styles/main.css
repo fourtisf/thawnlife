@@ -8560,6 +8560,13 @@ b.st-h {
   margin-top: 10px;
 }
 @media (max-width: 600px) and (orientation: portrait) {
+  /* the resource row is full on a phone: the builders sit on the storm timer's row, left of the
+     event buttons */
+  .tr .pill.bld {
+    position: absolute;
+    top: 36px;
+    right: 52px;
+  }
   .pill.bld svg {
     width: 18px;
     height: 18px;

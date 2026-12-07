@@ -61,8 +61,10 @@ for (const size of [
     await page.waitForTimeout(1200);
 
     const chief = await box(page, '.chief');
-    const pills = await boxes(page, '.tr .pill');
+    // wood, coal, meat, gems: one row
+    const pills = await boxes(page, '.tr .pill:not(.bld)');
     expect(pills.length).toBe(4);
+    for (const p of pills) expect(Math.abs(p.y - pills[0]!.y)).toBeLessThanOrEqual(1);
     const rcol = await boxes(page, '.rcol .iconbtn');
     const storm = await box(page, '#storm');
     const quest = await box(page, '#quest');
@@ -74,6 +76,10 @@ for (const size of [
       for (const r of rcol) expect(overlap(p, r), 'resource vs an event button').toBe(false);
     }
     for (const r of rcol) expect(overlap(storm, r), 'storm timer vs an event button').toBe(false);
+    // the builders sit on the storm timer's row, clear of it and of the event buttons
+    const bld = await box(page, '#bldPill');
+    expect(bld.x + bld.width).toBeLessThanOrEqual(size.width);
+    for (const o of [chief, storm, ...pills, ...rcol]) expect(overlap(bld, o), 'builders').toBe(false);
     for (const s of skills) {
       expect(overlap(quest, s), 'quest card vs a skill').toBe(false);
       expect(overlap(nav, s), 'bottom bar vs a skill').toBe(false);

@@ -4,7 +4,7 @@
  * deterministic: the server resolves every raid once (in the defender's transaction) and both
  * cities apply the same `RaidResult`.
  */
-import { PVP, type HeroId, type Pacing, type RankBoard } from '@thawline/content';
+import { CITY, PVP, type HeroId, type Pacing, type RankBoard } from '@thawline/content';
 import { clamp } from '../math';
 import { randInt, randRange, type Rng } from '../rng';
 import {
@@ -72,9 +72,13 @@ export function plunder(stock: Res3, load: number): Res3 {
 }
 
 /** Defence bonus: the city's own troop bonus plus Watchtowers (prototype `resolveRaid`). */
-export const defenceBonus = (base: Bonus, towerLevels: number): Bonus => ({
-  atk: base.atk + PVP.raid.towerPerLvl * towerLevels,
-  hp: base.hp + PVP.raid.towerPerLvl * towerLevels,
+/** Palisade: the attack and health it gives troops defending a raid (+4 % per level). */
+export const palisadeDef = (lvl: number): number =>
+  CITY.palisade.defPerLvl * clamp(lvl, 0, CITY.furnace.maxLevel);
+
+export const defenceBonus = (base: Bonus, towerLevels: number, palisadeLv = 0): Bonus => ({
+  atk: base.atk + PVP.raid.towerPerLvl * towerLevels + palisadeDef(palisadeLv),
+  hp: base.hp + PVP.raid.towerPerLvl * towerLevels + palisadeDef(palisadeLv),
 });
 
 /** Who fought (names as they were when the raid was resolved). */
@@ -272,9 +276,15 @@ export function npcRaid(
   towers: number,
   stock: Res3,
   hero: HeroId | null,
+  palisadeLv = 0,
 ): NpcRaidResult {
   const enemy = makeArmy(Math.round(rivalPow(r, myPow, now) * PVP.npcRaid.army), r.w, rivalTier(r));
-  const res = fight(cloneTroops(enemy), cloneTroops(home), rivalBonus(r), defenceBonus(defBonus, towers));
+  const res = fight(
+    cloneTroops(enemy),
+    cloneTroops(home),
+    rivalBonus(r),
+    defenceBonus(defBonus, towers, palisadeLv),
+  );
   const lostDef = cutTroops(cloneTroops(home), res.lossD);
   const lostEnemy = cutTroops(cloneTroops(enemy), res.lossA);
   const L = PVP.npcRaid.loss;

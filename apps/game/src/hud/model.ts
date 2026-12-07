@@ -150,6 +150,18 @@ export function buildingEffect(c: City, kind: string, L: number): string {
       return t('city.eff.wagon', { n: Math.round(CITY.wagon.gatherPerLvl * 100 * L) });
     case 'hall':
       return t('city.eff.hall', { n: CITY.hall.hopePerLvl * L });
+    case 'barracks':
+      return t('city.eff.barracks', { n: CITY.barracks.marchPerLvl * L });
+    case 'herohall':
+      return t('city.eff.herohall', { n: Math.round(CITY.herohall.tomesLessPerLvl * 100 * L) });
+    case 'palisade':
+      return t('city.eff.palisade', { n: Math.round(CITY.palisade.defPerLvl * 100 * L) });
+    case 'medtent':
+      return t('city.eff.medtent', { n: Math.round(CITY.medtent.healLessPerLvl * 100 * L) });
+    case 'petlodge':
+      return t('city.eff.petlodge', { n: Math.round(CITY.petlodge.cooldownLessPerLvl * 100 * L) });
+    case 'outpost':
+      return t('city.eff.outpost', { n: Math.round(CITY.outpost.lootPerLvl * 100 * L) });
     default:
       return '';
   }

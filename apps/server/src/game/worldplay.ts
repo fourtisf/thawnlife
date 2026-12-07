@@ -77,6 +77,7 @@ export function worldCtx(a: CityAgg, now: number): WorldCtx {
     furnaceLvl: a.city.furnaceLvl,
     hutLv: builtLvl(a, 'fishhut'),
     wagonLv: kindLvl(a, 'wagon'),
+    barracksLv: kindLvl(a, 'barracks'),
     home: w.home,
     roadsLv: a.ally?.tech.roads ?? 0,
     ironLv: a.ally?.tech.iron ?? 0,

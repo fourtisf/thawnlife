@@ -164,6 +164,12 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.eff.coalshed': 'Tungku menampung {n}% lebih banyak batu bara',
   'city.eff.wagon': 'Mengumpulkan di peta dunia {n}% lebih cepat',
   'city.eff.hall': 'Harapan +{n}',
+  'city.eff.barracks': '+{n} prajurit di setiap pasukan',
+  'city.eff.herohall': 'Naik level pahlawan butuh {n}% lebih sedikit kitab',
+  'city.eff.palisade': 'Pasukan yang bertahan dari serbuan +{n}% serangan dan nyawa',
+  'city.eff.medtent': 'Menyembuhkan pasukan terluka {n}% lebih cepat dan murah',
+  'city.eff.petlodge': 'Skill hewan peliharaan siap {n}% lebih cepat',
+  'city.eff.outpost': 'Kamp ekspedisi membawa pulang {n}% lebih banyak',
 
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Bangun',

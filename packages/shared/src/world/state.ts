@@ -236,6 +236,8 @@ export interface WorldCtx {
   hutLv: number;
   /** Wagon Yard level. */
   wagonLv?: number;
+  /** Barracks level. */
+  barracksLv?: number;
   home: Point;
   /** Alliance tech levels (M5): Swift Roads, Iron Discipline. */
   roadsLv: number;
@@ -503,7 +505,7 @@ function pickMarch(
   const tr = pickTroops(A.troops, n);
   const total = troopCount(tr);
   if (total <= 0) fail('no_troops');
-  if (total > marchCap(ctx.campLv, A.chiefLv)) fail('march_cap');
+  if (total > marchCap(ctx.campLv, A.chiefLv, ctx.barracksLv)) fail('march_cap');
   let hero: HeroId | null = null;
   if (reqHero) {
     if (!ownsHero(A, reqHero)) fail('hero_not_owned');

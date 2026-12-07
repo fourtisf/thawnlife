@@ -86,6 +86,10 @@ export function armyCtx(c: City): ArmyCtx {
     drills: c.law('drills'),
     vip: c.vipLv(),
     yardLv: c.kindLvl('yard'),
+    herohallLv: c.kindLvl('herohall'),
+    medtentLv: c.kindLvl('medtent'),
+    petlodgeLv: c.kindLvl('petlodge'),
+    outpostLv: c.kindLvl('outpost'),
   };
 }
 

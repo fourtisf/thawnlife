@@ -85,7 +85,7 @@ export const ARMY_IDEMPOTENT: ReadonlySet<ArmyIntentType> = new Set([
 export function applyArmyIntent(ctx: ArmyCtx, A: ArmyData, W: Wallet, i: ArmyIntent): unknown {
   switch (i.t) {
     case 'heroes.levelup':
-      return levelUpHero(A, W, i.id);
+      return levelUpHero(A, W, i.id, ctx.herohallLv);
     case 'heroes.starup':
       return starUpHero(A, i.id);
     case 'heroes.leader':

@@ -86,7 +86,13 @@ export type SprId =
   | 'yard'
   | 'coalshed'
   | 'wagon'
-  | 'hall';
+  | 'hall'
+  | 'barracks'
+  | 'herohall'
+  | 'palisade'
+  | 'medtent'
+  | 'petlodge'
+  | 'outpost';
 
 export type SpriteAtlasSPR = Record<SprId, SpriteDef> & {
   pine: [SpriteDef, SpriteDef];
@@ -2389,6 +2395,472 @@ function paintBuildings() {
       g.fill();
     }
   });
+  // the third wave: Barracks, Hero Hall, Palisade, Medic Tent, Pet Lodge, Scout Outpost
+  const warmWin = (g: G, x: number, y: number, w: number, h: number) => {
+    const wg = g.createLinearGradient(0, y, 0, y + h);
+    wg.addColorStop(0, '#fff1b8');
+    wg.addColorStop(1, '#ffae4a');
+    g.fillStyle = wg;
+    rr(g, x, y, w, h, 3);
+    g.fill();
+  };
+  const barracks = makeSprite(196, 146, 98, 132, (g) => {
+    const cx = 98;
+    const b = 132;
+    shadowE(g, cx, b, 90, 14);
+    // stone footing, a long log hall
+    const sb = g.createLinearGradient(0, b - 18, 0, b);
+    sb.addColorStop(0, '#9aa4ae');
+    sb.addColorStop(1, '#5f6873');
+    g.fillStyle = sb;
+    g.fillRect(cx - 80, b - 18, 160, 14);
+    planks(g, cx - 78, b - 66, 156, 48, '#7a5434', '#553821', 8);
+    // the door and two windows
+    g.fillStyle = '#2a1a10';
+    rr(g, cx - 12, b - 48, 24, 44, 3);
+    g.fill();
+    warmWin(g, cx - 60, b - 56, 18, 16);
+    warmWin(g, cx + 42, b - 56, 18, 16);
+    // a row of round shields on the wall
+    const shield = (x: number, col: string) => {
+      g.fillStyle = '#4a2f1c';
+      g.beginPath();
+      g.arc(x, b - 34, 8, 0, TAU);
+      g.fill();
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(x, b - 34, 6.4, 0, TAU);
+      g.fill();
+      g.fillStyle = '#d9a441';
+      g.beginPath();
+      g.arc(x, b - 34, 2, 0, TAU);
+      g.fill();
+    };
+    shield(cx - 34, '#3f6fa8');
+    shield(cx + 28, '#a8443f');
+    // long roof of dark red tiles and its snow
+    g.fillStyle = '#6a2f22';
+    poly(g, [cx - 92, b - 62, cx - 70, b - 98, cx + 70, b - 98, cx + 92, b - 62]);
+    g.strokeStyle = 'rgba(30,10,6,.35)';
+    g.lineWidth = 1;
+    for (let k = 1; k < 4; k++) {
+      const y = b - 62 - k * 9;
+      const inset = (k * 22) / 4;
+      g.beginPath();
+      g.moveTo(cx - 92 + inset, y);
+      g.lineTo(cx + 92 - inset, y);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    poly(g, [
+      cx - 74,
+      b - 94,
+      cx - 70,
+      b - 100,
+      cx + 70,
+      b - 100,
+      cx + 74,
+      b - 94,
+      cx + 60,
+      b - 92,
+      cx - 60,
+      b - 92,
+    ]);
+    // the banner pole on the ridge (the flag waves on top of it)
+    g.fillStyle = '#5a3c26';
+    g.fillRect(cx - 2, b - 132, 4, 34);
+    // a spear rack by the door
+    g.strokeStyle = '#8a603c';
+    g.lineWidth = 2;
+    g.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      const x = cx + 66 + k * 6;
+      g.beginPath();
+      g.moveTo(x, b - 4);
+      g.lineTo(x + 1, b - 50);
+      g.stroke();
+      g.fillStyle = '#d6dde4';
+      poly(g, [x - 2, b - 50, x + 1, b - 60, x + 4, b - 50]);
+    }
+    g.fillStyle = '#5a3c26';
+    g.fillRect(cx + 62, b - 22, 22, 3);
+  });
+  const herohall = makeSprite(196, 176, 98, 162, (g) => {
+    const cx = 98;
+    const b = 162;
+    shadowE(g, cx, b, 90, 14);
+    // stone steps
+    for (let k = 0; k < 3; k++) {
+      g.fillStyle = k % 2 ? '#8d97a3' : '#a3adb8';
+      g.fillRect(cx - 74 + k * 6, b - 6 - k * 6, 148 - k * 12, 6);
+    }
+    // pale stone hall with columns
+    const wall = g.createLinearGradient(0, b - 96, 0, b - 18);
+    wall.addColorStop(0, '#c9d1da');
+    wall.addColorStop(1, '#9aa4ae');
+    g.fillStyle = wall;
+    g.fillRect(cx - 64, b - 92, 128, 74);
+    g.fillStyle = '#2a1a10';
+    rr(g, cx - 14, b - 62, 28, 44, 12);
+    g.fill();
+    g.fillStyle = 'rgba(255,190,90,.55)';
+    rr(g, cx - 10, b - 56, 20, 38, 9);
+    g.fill();
+    for (const x of [-56, -32, 24, 48]) {
+      const col = g.createLinearGradient(cx + x, 0, cx + x + 10, 0);
+      col.addColorStop(0, '#eef2f6');
+      col.addColorStop(1, '#a9b3be');
+      g.fillStyle = col;
+      g.fillRect(cx + x, b - 88, 10, 70);
+      g.fillStyle = '#8d97a3';
+      g.fillRect(cx + x - 2, b - 92, 14, 5);
+      g.fillRect(cx + x - 2, b - 22, 14, 4);
+    }
+    // two hanging banners, gold on blue
+    for (const x of [-44, 36]) {
+      g.fillStyle = '#2f5d9a';
+      poly(g, [
+        cx + x - 6,
+        b - 86,
+        cx + x + 6,
+        b - 86,
+        cx + x + 6,
+        b - 50,
+        cx + x,
+        b - 56,
+        cx + x - 6,
+        b - 50,
+      ]);
+      g.fillStyle = '#ffd25a';
+      g.beginPath();
+      g.arc(cx + x, b - 72, 3, 0, TAU);
+      g.fill();
+    }
+    // the pediment, a star crest and snow
+    g.fillStyle = '#7d8792';
+    poly(g, [cx - 76, b - 90, cx, b - 136, cx + 76, b - 90]);
+    g.fillStyle = '#b8c1cb';
+    poly(g, [cx - 62, b - 94, cx, b - 128, cx + 62, b - 94]);
+    snowRoof(g, cx - 76, cx + 76, cx, b - 136, b - 90);
+    const star = (x: number, y: number, r: number) => {
+      g.fillStyle = '#ffd25a';
+      g.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        const rad = k % 2 ? r * 0.45 : r;
+        g.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+      }
+      g.closePath();
+      g.fill();
+    };
+    star(cx, b - 106, 10);
+    // a little statue on the roof top
+    g.fillStyle = '#d6dde4';
+    g.fillRect(cx - 4, b - 152, 8, 16);
+    g.beginPath();
+    g.arc(cx, b - 156, 5, 0, TAU);
+    g.fill();
+  });
+  const palisade = makeSprite(204, 146, 102, 132, (g) => {
+    const cx = 102;
+    const b = 132;
+    shadowE(g, cx, b, 94, 13);
+    // a run of sharpened logs on either side of the gate
+    const logs = (x0: number, n: number) => {
+      for (let k = 0; k < n; k++) {
+        const x = x0 + k * 11;
+        const h = 58 + ((k * 7) % 3) * 4;
+        const lg = g.createLinearGradient(x, 0, x + 10, 0);
+        lg.addColorStop(0, '#9a6a40');
+        lg.addColorStop(1, '#6a4628');
+        g.fillStyle = lg;
+        poly(g, [x, b - 4, x, b - h, x + 5, b - h - 10, x + 10, b - h, x + 10, b - 4]);
+        g.fillStyle = 'rgba(255,255,255,.9)';
+        poly(g, [x + 1, b - h - 1, x + 5, b - h - 9, x + 9, b - h - 1]);
+      }
+      g.fillStyle = '#4a2f1c';
+      g.fillRect(x0 - 2, b - 40, n * 11 + 2, 4);
+      g.fillRect(x0 - 2, b - 20, n * 11 + 2, 4);
+    };
+    logs(cx - 96, 6);
+    logs(cx + 32, 6);
+    // the gate towers
+    for (const x of [-34, 22]) {
+      planks(g, cx + x, b - 96, 14, 92, '#7a5434', '#553821', 10);
+      g.fillStyle = '#4a2f1c';
+      g.fillRect(cx + x - 3, b - 100, 20, 6);
+      g.fillStyle = 'rgba(255,255,255,.9)';
+      g.fillRect(cx + x - 3, b - 102, 20, 3);
+    }
+    // the gate: two plank doors under a beam
+    g.fillStyle = '#5a3c26';
+    g.fillRect(cx - 22, b - 84, 44, 8);
+    planks(g, cx - 20, b - 76, 40, 72, '#8a603c', '#5f3f26', 10);
+    g.strokeStyle = '#3a2414';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(cx, b - 76);
+    g.lineTo(cx, b - 4);
+    g.stroke();
+    g.strokeStyle = '#9aa4ae';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(cx - 18, b - 56);
+    g.lineTo(cx + 18, b - 56);
+    g.moveTo(cx - 18, b - 26);
+    g.lineTo(cx + 18, b - 26);
+    g.stroke();
+    // torches on the towers
+    for (const x of [-27, 29]) {
+      g.fillStyle = '#3a2414';
+      g.fillRect(cx + x - 1.5, b - 116, 3, 14);
+      const fl = g.createRadialGradient(cx + x, b - 120, 1, cx + x, b - 120, 7);
+      fl.addColorStop(0, '#fff1c2');
+      fl.addColorStop(0.5, '#ff9a3a');
+      fl.addColorStop(1, 'rgba(255,120,40,0)');
+      g.fillStyle = fl;
+      g.beginPath();
+      g.arc(cx + x, b - 120, 7, 0, TAU);
+      g.fill();
+    }
+  });
+  const medtent = makeSprite(184, 136, 92, 124, (g) => {
+    const cx = 92;
+    const b = 124;
+    shadowE(g, cx, b, 84, 13);
+    // the big canvas tent
+    const cv = g.createLinearGradient(0, b - 92, 0, b);
+    cv.addColorStop(0, '#f6f8fa');
+    cv.addColorStop(1, '#c9d3dc');
+    g.fillStyle = cv;
+    poly(g, [cx - 78, b - 4, cx - 58, b - 62, cx, b - 92, cx + 58, b - 62, cx + 78, b - 4]);
+    g.strokeStyle = 'rgba(80,100,120,.35)';
+    g.lineWidth = 1.4;
+    for (const x of [-40, 40]) {
+      g.beginPath();
+      g.moveTo(cx, b - 92);
+      g.lineTo(cx + x * 1.5, b - 4);
+      g.stroke();
+    }
+    // teal trim along the eaves
+    g.strokeStyle = '#2f9a8f';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(cx - 58, b - 62);
+    g.lineTo(cx, b - 92);
+    g.lineTo(cx + 58, b - 62);
+    g.stroke();
+    // the open flap and a warm lamp inside
+    const inner = g.createLinearGradient(0, b - 52, 0, b);
+    inner.addColorStop(0, '#6a4a2a');
+    inner.addColorStop(1, '#3a2414');
+    g.fillStyle = inner;
+    poly(g, [cx - 18, b - 4, cx, b - 54, cx + 18, b - 4]);
+    g.fillStyle = 'rgba(255,200,110,.6)';
+    g.beginPath();
+    g.arc(cx, b - 22, 6, 0, TAU);
+    g.fill();
+    // a green heart-and-leaf sign over the door
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(cx, b - 70, 11, 0, TAU);
+    g.fill();
+    g.fillStyle = '#2f9a8f';
+    g.beginPath();
+    g.moveTo(cx, b - 63);
+    g.bezierCurveTo(cx - 10, b - 70, cx - 7, b - 79, cx, b - 74);
+    g.bezierCurveTo(cx + 7, b - 79, cx + 10, b - 70, cx, b - 63);
+    g.fill();
+    // ropes and pegs
+    g.strokeStyle = '#8a7a62';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(cx - 58, b - 62);
+    g.lineTo(cx - 86, b - 2);
+    g.moveTo(cx + 58, b - 62);
+    g.lineTo(cx + 86, b - 2);
+    g.stroke();
+    // a cot with a blanket and a herb pot outside
+    g.fillStyle = '#7a5434';
+    g.fillRect(cx + 34, b - 14, 32, 4);
+    g.fillRect(cx + 36, b - 10, 3, 8);
+    g.fillRect(cx + 61, b - 10, 3, 8);
+    g.fillStyle = '#5a8fc0';
+    rr(g, cx + 36, b - 20, 26, 7, 3);
+    g.fill();
+    g.fillStyle = '#8a5a36';
+    poly(g, [cx - 66, b - 4, cx - 70, b - 18, cx - 50, b - 18, cx - 54, b - 4]);
+    g.fillStyle = '#5fbf6a';
+    for (const [x, y] of [
+      [-64, -24],
+      [-58, -28],
+      [-54, -22],
+    ] as const) {
+      g.beginPath();
+      g.ellipse(cx + x, b + y, 4, 7, (x + 60) / 10, 0, TAU);
+      g.fill();
+    }
+  });
+  const petlodge = makeSprite(188, 140, 94, 128, (g) => {
+    const cx = 94;
+    const b = 128;
+    shadowE(g, cx, b, 86, 13);
+    // the lodge: logs with a round doorway
+    planks(g, cx - 70, b - 60, 104, 56, '#8a603c', '#6a4628', 8);
+    g.fillStyle = '#2a1a10';
+    g.beginPath();
+    g.moveTo(cx - 40, b - 4);
+    g.lineTo(cx - 40, b - 28);
+    g.arc(cx - 26, b - 28, 14, Math.PI, 0);
+    g.lineTo(cx - 12, b - 4);
+    g.closePath();
+    g.fill();
+    warmWin(g, cx + 4, b - 48, 18, 16);
+    // a round roof of thatch with snow
+    g.fillStyle = '#b08a4a';
+    g.beginPath();
+    g.moveTo(cx - 80, b - 56);
+    g.quadraticCurveTo(cx - 18, b - 128, cx + 44, b - 56);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(90,60,20,.35)';
+    g.lineWidth = 1.2;
+    for (let k = 1; k < 5; k++) {
+      g.beginPath();
+      g.moveTo(cx - 80 + k * 6, b - 56 - k * 3);
+      g.quadraticCurveTo(cx - 18, b - 128 + k * 9, cx + 44 - k * 6, b - 56 - k * 3);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath();
+    g.moveTo(cx - 64, b - 74);
+    g.quadraticCurveTo(cx - 18, b - 130, cx + 28, b - 74);
+    g.quadraticCurveTo(cx - 18, b - 112, cx - 64, b - 74);
+    g.fill();
+    // a paw sign on a post
+    g.fillStyle = '#5a3c26';
+    g.fillRect(cx + 46, b - 70, 4, 66);
+    g.fillStyle = '#e8dcc6';
+    rr(g, cx + 34, b - 84, 28, 22, 4);
+    g.fill();
+    g.fillStyle = '#6a4628';
+    g.beginPath();
+    g.ellipse(cx + 48, b - 70, 5, 4, 0, 0, TAU);
+    g.fill();
+    for (const [x, y] of [
+      [-6, -78],
+      [-2, -81],
+      [2, -81],
+      [6, -78],
+    ] as const) {
+      g.beginPath();
+      g.arc(cx + 48 + x, b + y, 1.8, 0, TAU);
+      g.fill();
+    }
+    // a small kennel, a food bowl and hay
+    g.fillStyle = '#9a6a40';
+    g.fillRect(cx + 56, b - 26, 26, 22);
+    g.fillStyle = '#5a2e1e';
+    poly(g, [cx + 52, b - 24, cx + 69, b - 40, cx + 86, b - 24]);
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    poly(g, [cx + 56, b - 26, cx + 69, b - 39, cx + 82, b - 26, cx + 69, b - 32]);
+    g.fillStyle = '#2a1a10';
+    g.beginPath();
+    g.arc(cx + 69, b - 12, 6, Math.PI, 0);
+    g.fillRect(cx + 63, b - 12, 12, 8);
+    g.fill();
+    g.fillStyle = '#3f6fa8';
+    g.beginPath();
+    g.ellipse(cx + 30, b - 6, 8, 3.5, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = '#c4452e';
+    g.beginPath();
+    g.ellipse(cx + 30, b - 8, 5, 2, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = '#e6c46a';
+    poly(g, [cx - 84, b - 4, cx - 80, b - 18, cx - 72, b - 12, cx - 66, b - 20, cx - 60, b - 4]);
+  });
+  const outpost = makeSprite(176, 186, 88, 172, (g) => {
+    const cx = 88;
+    const b = 172;
+    shadowE(g, cx, b, 80, 13);
+    // the lookout: four legs, cross braces and a platform
+    g.strokeStyle = '#6a4628';
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx - 34, b - 4);
+    g.lineTo(cx - 20, b - 112);
+    g.moveTo(cx + 34, b - 4);
+    g.lineTo(cx + 20, b - 112);
+    g.stroke();
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(cx - 32, b - 20);
+    g.lineTo(cx + 28, b - 70);
+    g.moveTo(cx + 32, b - 20);
+    g.lineTo(cx - 28, b - 70);
+    g.moveTo(cx - 27, b - 70);
+    g.lineTo(cx + 23, b - 108);
+    g.moveTo(cx + 27, b - 70);
+    g.lineTo(cx - 23, b - 108);
+    g.stroke();
+    planks(g, cx - 32, b - 120, 64, 10, '#8a603c', '#5f3f26', 16);
+    // the lookout hut with a pointed roof
+    planks(g, cx - 22, b - 146, 44, 26, '#7a5434', '#553821', 8);
+    g.fillStyle = '#2a1a10';
+    g.fillRect(cx - 14, b - 142, 28, 12);
+    g.fillStyle = '#3f4a5a';
+    poly(g, [cx - 30, b - 144, cx, b - 168, cx + 30, b - 144]);
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    poly(g, [
+      cx - 24,
+      b - 146,
+      cx,
+      b - 166,
+      cx + 24,
+      b - 146,
+      cx + 14,
+      b - 146,
+      cx,
+      b - 158,
+      cx - 14,
+      b - 146,
+    ]);
+    // a brass spyglass out of the window
+    g.strokeStyle = '#c9a24a';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(cx + 6, b - 136);
+    g.lineTo(cx + 34, b - 144);
+    g.stroke();
+    g.fillStyle = '#e8c86a';
+    g.beginPath();
+    g.arc(cx + 35, b - 144, 3, 0, TAU);
+    g.fill();
+    // a map table and a small tent at its foot
+    g.fillStyle = '#e8dcc6';
+    poly(g, [cx - 76, b - 4, cx - 64, b - 30, cx - 44, b - 4]);
+    g.fillStyle = '#c4452e';
+    g.fillRect(cx - 66, b - 36, 2, 8);
+    g.fillStyle = '#7a5434';
+    g.fillRect(cx + 42, b - 18, 30, 4);
+    g.fillRect(cx + 44, b - 14, 3, 10);
+    g.fillRect(cx + 67, b - 14, 3, 10);
+    g.fillStyle = '#e8dcc6';
+    g.save();
+    g.translate(cx + 57, b - 22);
+    g.rotate(-0.08);
+    g.fillRect(-12, -4, 24, 6);
+    g.restore();
+    g.strokeStyle = '#c4452e';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(cx + 48, b - 24);
+    g.lineTo(cx + 54, b - 21);
+    g.lineTo(cx + 62, b - 25);
+    g.stroke();
+  });
   return {
     furnace,
     sawmill,
@@ -2409,6 +2881,12 @@ function paintBuildings() {
     coalshed,
     wagon,
     hall,
+    barracks,
+    herohall,
+    palisade,
+    medtent,
+    petlodge,
+    outpost,
   };
 }
 

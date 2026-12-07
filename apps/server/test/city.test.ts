@@ -15,6 +15,7 @@ import {
 import { loadCity } from '../src/game/state';
 import { hopeInputsOf } from '../src/game/tick';
 import { worldCtx } from '../src/game/worldplay';
+import { armyCtx } from '../src/game/army';
 import { makeApp, type Harness } from './support/harness';
 import { warmInfo } from './support/world';
 
@@ -551,6 +552,63 @@ describe('later buildings (opened by the Furnace level)', () => {
     expect(hopeInputsOf(a1, h.clock.t).hallLvl).toBe(5);
     expect(hopeTarget({ ...hopeInputsOf(a0, h.clock.t), hallLvl: 5 })).toBe(
       Math.min(100, hopeTarget(hopeInputsOf(a0, h.clock.t)) + 5),
+    );
+  });
+  it('the third wave: Barracks, Hero Hall, Palisade, Medic Tent, Pet Lodge, Scout Outpost', async () => {
+    const g = await h.guest();
+    await g.get('/me/sync');
+    await warmAll(g);
+    const furnace = async (lvl: number) => {
+      await h.db.city.update({ where: { playerId: g.playerId }, data: { furnaceLvl: lvl } });
+      await h.db.building.updateMany({ where: { cityId: g.playerId, slot: 'furnace' }, data: { lvl } });
+    };
+    // the Barracks waits for Furnace Lv.6, the Scout Outpost for Lv.14
+    await furnace(5);
+    expect((await g.post('/build/start', { slot: 'barracks' })).body.error).toBe('furnace_level_required');
+    await furnace(13);
+    expect((await g.post('/build/start', { slot: 'outpost' })).body.error).toBe('furnace_level_required');
+    await furnace(14);
+    const r0 = await g.post('/build/start', { slot: 'outpost' });
+    expect(r0.status, JSON.stringify(r0.body)).toBe(200);
+    const load = () => h.db.$transaction((tx) => loadCity(tx, g.playerId));
+    const a0 = await load();
+    expect(worldCtx(a0, h.clock.t).barracksLv).toBe(0);
+    expect(armyCtx(a0, h.clock.t)).toMatchObject({
+      herohallLv: 0,
+      medtentLv: 0,
+      petlodgeLv: 0,
+      outpostLv: 0,
+    });
+    await set(g, 'barracks', { built: true, lvl: 4 });
+    await set(g, 'herohall', { built: true, lvl: 5 });
+    await set(g, 'palisade', { built: true, lvl: 3 });
+    await set(g, 'medtent', { built: true, lvl: 10 });
+    await set(g, 'petlodge', { built: true, lvl: 10 });
+    await set(g, 'outpost', { built: true, lvl: 8 });
+    const a1 = await load();
+    expect(worldCtx(a1, h.clock.t).barracksLv).toBe(4);
+    expect(armyCtx(a1, h.clock.t)).toMatchObject({
+      herohallLv: 5,
+      medtentLv: 10,
+      petlodgeLv: 10,
+      outpostLv: 8,
+    });
+    // Medic Tent: healing 50 troops costs and takes 30 % less
+    await h.db.army.update({
+      where: { playerId: g.playerId },
+      data: { wounded: { shield: [0, 50, 0, 0], lance: [0, 0, 0, 0], bow: [0, 0, 0, 0] } },
+    });
+    const before = (await g.get('/me/sync')).body;
+    const heal = await g.post('/troops/heal', {});
+    expect(heal.status, JSON.stringify(heal.body)).toBe(200);
+    expect(before.city.wood - heal.body.state.city.wood).toBe(Math.round(50 * 10 * 0.4 * 0.7));
+    expect(before.city.meat - heal.body.state.city.meat).toBe(Math.round(50 * 8 * 0.4 * 0.7));
+    expect(heal.body.result.totalMs).toBeLessThan(50 * 0.25 * 1000);
+    // Pet Lodge: the fox's skill is ready again 30 % sooner
+    const pet = await g.post('/pets/skill', { id: 'fox' }, { 'idempotency-key': `lodge-${g.playerId}` });
+    expect(pet.status, JSON.stringify(pet.body)).toBe(200);
+    expect(pet.body.state.army.pets.fox.readyAt).toBe(
+      h.clock.t + Math.round(GAME_DATA.pets.fox.cd * 1000 * 0.7),
     );
   });
 });

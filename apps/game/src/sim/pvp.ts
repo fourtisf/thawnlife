@@ -291,7 +291,17 @@ export function landNpcRaid(c: City, raid: IncomingRaid): void {
   const towers = towerLevels(c);
   // the Storehouse keeps its share out of reach
   const stock = raidableStock({ w: c.wood, c: c.coal, m: c.meat }, c.kindLvl('storehouse'));
-  const res = npcRaid(r, cityPower(c), at, cloneTroops(A.troops), base, towers, stock, hero);
+  const res = npcRaid(
+    r,
+    cityPower(c),
+    at,
+    cloneTroops(A.troops),
+    base,
+    towers,
+    stock,
+    hero,
+    c.kindLvl('palisade'),
+  );
   addTroops(A.troops, res.lostDef, -1);
   const wounded = addWounded(A, infirmaryLv(c), res.lostDef, PVP.raid.woundedDefend);
   const lost = res.loss ?? { w: 0, c: 0, m: 0 };

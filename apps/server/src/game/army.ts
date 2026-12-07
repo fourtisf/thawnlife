@@ -84,6 +84,10 @@ export function armyCtx(a: CityAgg, now: number): ArmyCtx {
     drills: a.laws.has('drills'),
     vip: vipLv(a),
     yardLv: kindLvl(a, 'yard'),
+    herohallLv: kindLvl(a, 'herohall'),
+    medtentLv: kindLvl(a, 'medtent'),
+    petlodgeLv: kindLvl(a, 'petlodge'),
+    outpostLv: kindLvl(a, 'outpost'),
   };
 }
 

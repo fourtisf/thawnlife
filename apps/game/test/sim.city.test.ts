@@ -20,7 +20,9 @@ import {
 import { restore, snapshot, type CitySave } from '../src/sim/save';
 import { armyCtx } from '../src/sim/army';
 import { worldCtx } from '../src/sim/world';
-import { cityHopeTarget } from '../src/hud/model';
+import { buildingEffect, cityHopeTarget } from '../src/hud/model';
+import { dialogCap } from '../src/hud/world-model';
+import { campCaps, healView } from '../src/hud/army-model';
 
 const T0 = 1_750_000_000_000;
 
@@ -289,6 +291,60 @@ describe('later buildings (opened by the Furnace level)', () => {
     lv('sawmill2', 3);
     lv('sawmill3', 4);
     expect(c.kindLvl('sawmill')).toBe(9);
+  });
+
+  it('the third wave: Barracks, Hero Hall, Palisade, Medic Tent, Pet Lodge, Scout Outpost', () => {
+    const { c } = makeCity();
+    c.quest = 30;
+    const ids = ['barracks', 'herohall', 'palisade', 'medtent', 'petlodge', 'outpost'];
+    const open = (lvl: number) => {
+      c.furnace.lvl = lvl;
+      return ids.filter((id) => c.plotUnlocked(c.B[id]!));
+    };
+    expect(open(5)).toEqual([]);
+    expect(open(6)).toEqual(['barracks']);
+    expect(open(8)).toEqual(['barracks', 'herohall']);
+    expect(open(10)).toEqual(['barracks', 'herohall', 'palisade']);
+    expect(open(11)).toHaveLength(4);
+    expect(open(12)).toHaveLength(5);
+    expect(open(13)).toHaveLength(5);
+    expect(open(14)).toEqual(ids);
+    // each is a kind of its own, built from nothing
+    for (const id of ids) {
+      expect(c.B[id]!.kind).toBe(id);
+      expect(c.B[id]!.built).toBe(false);
+      expect(c.kindLvl(id)).toBe(0);
+    }
+    const lv = (id: string, lvl: number) => Object.assign(c.B[id]!, { built: true, lvl });
+    // Barracks → bigger armies, in the march dialog and the camp
+    const army = dialogCap(c);
+    expect(worldCtx(c).barracksLv).toBe(0);
+    lv('barracks', 4);
+    expect(worldCtx(c).barracksLv).toBe(4);
+    expect(dialogCap(c)).toBe(army + 120);
+    expect(campCaps(c.army, 1, 4).army).toBe(campCaps(c.army, 1).army + 120);
+    // the rest reach the army through its context
+    const ctx0 = armyCtx(c);
+    expect([ctx0.herohallLv, ctx0.medtentLv, ctx0.petlodgeLv, ctx0.outpostLv]).toEqual([0, 0, 0, 0]);
+    lv('herohall', 5);
+    lv('medtent', 6);
+    lv('petlodge', 7);
+    lv('outpost', 8);
+    lv('palisade', 3);
+    const ctx = armyCtx(c);
+    expect([ctx.herohallLv, ctx.medtentLv, ctx.petlodgeLv, ctx.outpostLv]).toEqual([5, 6, 7, 8]);
+    expect(c.kindLvl('palisade')).toBe(3);
+    // a frozen copy gives nothing
+    c.B.medtent!.frozen = true;
+    expect(armyCtx(c).medtentLv).toBe(0);
+    c.B.medtent!.frozen = false;
+    // healing gets cheaper and faster with the Medic Tent
+    c.army.wounded.shield[0] = 200;
+    expect(healView(c.army, 6).seconds).toBeCloseTo(healView(c.army).seconds * 0.82);
+    // the building card says what each one gives
+    for (const id of ids) expect(buildingEffect(c, id, 2)).not.toBe('');
+    expect(buildingEffect(c, 'barracks', 2)).toContain('60');
+    expect(buildingEffect(c, 'outpost', 3)).toContain('15');
   });
 });
 

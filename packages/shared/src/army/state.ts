@@ -154,6 +154,11 @@ export interface ArmyCtx {
   vip: number;
   /** Training Ground level. */
   yardLv?: number;
+  /** Hero Hall, Medic Tent, Pet Lodge and Scout Outpost levels. */
+  herohallLv?: number;
+  medtentLv?: number;
+  petlodgeLv?: number;
+  outpostLv?: number;
 }
 
 export interface ChiefLevelUp {
@@ -284,11 +289,11 @@ export function recruit(ctx: ArmyCtx, A: ArmyData, W: Wallet, n: 1 | 10, rng: Rn
   return { ids, news, pity: A.pity, banner };
 }
 
-export function levelUpHero(A: ArmyData, W: Wallet, id: HeroId): HeroState {
+export function levelUpHero(A: ArmyData, W: Wallet, id: HeroId, hallLv = 0): HeroState {
   const h = hero(A, id);
   if (h.stars <= 0) fail('hero_not_owned');
   if (h.lvl >= heroLvCap(h.stars)) fail('hero_max_level');
-  const c = levelUpTomes(h.lvl);
+  const c = levelUpTomes(h.lvl, hallLv);
   if (W.tomes < c) fail('not_enough_tomes');
   W.tomes -= c;
   h.lvl++;
@@ -351,7 +356,7 @@ export function startTrain(
 
 export function startHeal(ctx: ArmyCtx, A: ArmyData, W: Wallet): HealQueue {
   if (A.healQ) fail('heal_busy');
-  const h = healCost(A.wounded);
+  const h = healCost(A.wounded, ctx.medtentLv);
   if (!h.n) fail('nothing_to_heal');
   pay(W, h.cost);
   const ms = Math.round(h.seconds * 1000);
@@ -454,7 +459,7 @@ export function expeditionBattle(ctx: ArmyCtx, A: ArmyData, W: Wallet, rng: Rng)
 }
 
 export function collectAfk(ctx: ArmyCtx, A: ArmyData, W: Wallet): { loot: ArmyReward; hours: number } {
-  const { loot, hours } = afkLoot(A.stage, A.afkAt, ctx.now, ctx.pacing.afkMaxHours);
+  const { loot, hours } = afkLoot(A.stage, A.afkAt, ctx.now, ctx.pacing.afkMaxHours, ctx.outpostLv);
   if (!Object.keys(loot).length) fail('nothing_to_collect');
   giveReward(A, W, loot);
   A.afkAt = ctx.now;
@@ -562,7 +567,7 @@ export interface PetSkillResult {
 export function usePetSkill(ctx: ArmyCtx, A: ArmyData, W: Wallet, id: PetId): PetSkillResult {
   const p = A.pets[id] ?? fail('pet_not_owned');
   if (p.readyAt > ctx.now) fail('cooldown');
-  p.readyAt = ctx.now + petCooldownMs(id);
+  p.readyAt = ctx.now + petCooldownMs(id, ctx.petlodgeLv);
   if (id === 'fox') {
     const n = ARMY.pets.foragePerLevel * p.lv;
     const reward = { w: n, c: n };

@@ -360,6 +360,85 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     name: 'Coal Drill III',
     desc: 'A third drill: even more coal',
   },
+  // ---- the third wave: a building for each of the army's systems (appended)
+  {
+    id: 'barracks',
+    kind: 'barracks',
+    dx: -344,
+    dy: 386,
+    spr: 'barracks',
+    fw: 120,
+    fh: 36,
+    unlockQ: 0,
+    unlockF: 6,
+    name: 'Barracks',
+    desc: 'Bigger armies on the world map',
+  },
+  {
+    id: 'herohall',
+    kind: 'herohall',
+    dx: -20,
+    dy: -676,
+    spr: 'herohall',
+    fw: 120,
+    fh: 38,
+    unlockQ: 0,
+    unlockF: 8,
+    name: 'Hero Hall',
+    desc: 'Heroes level up for fewer tomes',
+  },
+  {
+    id: 'palisade',
+    kind: 'palisade',
+    dx: -642,
+    dy: -270,
+    spr: 'palisade',
+    fw: 120,
+    fh: 34,
+    unlockQ: 0,
+    unlockF: 10,
+    name: 'Palisade',
+    desc: 'Defenders fight harder in raids',
+  },
+  {
+    id: 'medtent',
+    kind: 'medtent',
+    dx: -540,
+    dy: -498,
+    spr: 'medtent',
+    fw: 110,
+    fh: 34,
+    unlockQ: 0,
+    unlockF: 11,
+    name: 'Medic Tent',
+    desc: 'Wounded troops heal faster and cheaper',
+  },
+  {
+    id: 'petlodge',
+    kind: 'petlodge',
+    dx: -438,
+    dy: 624,
+    spr: 'petlodge',
+    fw: 110,
+    fh: 36,
+    unlockQ: 0,
+    unlockF: 12,
+    name: 'Pet Lodge',
+    desc: 'Pet skills recharge faster',
+  },
+  {
+    id: 'outpost',
+    kind: 'outpost',
+    dx: 606,
+    dy: -528,
+    spr: 'outpost',
+    fw: 110,
+    fh: 36,
+    unlockQ: 0,
+    unlockF: 14,
+    name: 'Scout Outpost',
+    desc: 'The trip camp brings back more',
+  },
 ];
 
 /**
@@ -415,6 +494,12 @@ export const BUILDING_SPRITES: Record<BuildingKind, string> = {
   coalshed: 'coalshed',
   wagon: 'wagon',
   hall: 'hall',
+  barracks: 'barracks',
+  herohall: 'herohall',
+  palisade: 'palisade',
+  medtent: 'medtent',
+  petlodge: 'petlodge',
+  outpost: 'outpost',
 };
 
 export const CITY = {
@@ -667,6 +752,18 @@ export const CITY = {
   wagon: { gatherPerLvl: 0.04 },
   /** Lantern Hall: this much Hope per level. */
   hall: { hopePerLvl: 1 },
+  /** Barracks: this many more troops in each army (march) per level. */
+  barracks: { marchPerLvl: 30 },
+  /** Hero Hall: a hero level costs this much fewer tomes per level (rounded up). */
+  herohall: { tomesLessPerLvl: 0.03 },
+  /** Palisade: troops defending a raid get this much attack and health per level. */
+  palisade: { defPerLvl: 0.04 },
+  /** Medic Tent: healing wounded troops takes this much less time and goods per level. */
+  medtent: { healLessPerLvl: 0.03 },
+  /** Pet Lodge: pet skills recharge this much faster per level. */
+  petlodge: { cooldownLessPerLvl: 0.03 },
+  /** Scout Outpost: the trip (AFK) camp brings back this much more per level. */
+  outpost: { lootPerLvl: 0.05 },
   infirmary: { noInfirmarySec: 45, baseSec: 30, perLvl: 0.6, minSec: 6 },
 } as const;
 

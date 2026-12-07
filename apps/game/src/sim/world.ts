@@ -118,6 +118,7 @@ export function worldCtx(c: City): WorldCtx {
     furnaceLvl: c.furnace.lvl,
     hutLv: hutLv(c),
     wagonLv: c.kindLvl('wagon'),
+    barracksLv: c.kindLvl('barracks'),
     home: c.worldInfo.home,
     roadsLv: c.allyTech().roads,
     ironLv: c.allyTech().iron,

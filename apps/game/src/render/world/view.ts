@@ -967,6 +967,10 @@ export class WorldView {
       'coalshed',
       'wagon',
       'hall',
+      'barracks',
+      'herohall',
+      'medtent',
+      'petlodge',
     ]) {
       const b = B[id];
       if (b?.built) this.light(b.x, b.y - 40, 100, 0.55, id === 'lab' ? L_ICE : L_HOUSE, 0.1);

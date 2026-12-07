@@ -9,7 +9,7 @@ import {
   steadyWarm,
   thawStep,
 } from '../src/city/heat';
-import { HX, HY, N, cellAt, countWarm, packWarm, unpackWarm } from '../src/city/grid';
+import { H, HX, HY, N, W, cellAt, countWarm, packWarm, unpackWarm } from '../src/city/grid';
 import { mulberry32 } from '../src/rng';
 import { prototypeWorld } from './support/prototype';
 
@@ -92,6 +92,17 @@ describe('the town', () => {
     for (const p of CITY_PLOTS)
       for (const q of CITY_PLOTS)
         if (q !== p) expect(Math.hypot(p.dx - q.dx, p.dy - q.dy), `${p.id}/${q.id}`).toBeGreaterThan(160);
+  });
+
+  it("keeps every plot's ground clear of the map's edge", () => {
+    // a tree slid away from the Furnace stops at the edge; it must be out of every plot by then
+    for (const p of CITY_PLOTS) {
+      const z = plotZone(p, true);
+      expect(z.x0, p.id).toBeGreaterThan(40 + 24);
+      expect(z.x1, p.id).toBeLessThan(W - 40 - 24);
+      expect(z.y0, p.id).toBeGreaterThan(60 + 24);
+      expect(z.y1, p.id).toBeLessThan(H - 30 - 24);
+    }
   });
 
   for (const seed of SEEDS)

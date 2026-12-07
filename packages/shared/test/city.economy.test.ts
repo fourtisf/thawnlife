@@ -35,7 +35,20 @@ import {
   vipLevel,
   workshopTimeMul,
 } from '../src/city/economy';
-import { trainSeconds, yardTrainMul } from '../src/army/rules';
+import {
+  afkLoot,
+  afkRate,
+  emptyTroops,
+  healCost,
+  levelUpTomes,
+  marchCap,
+  medtentHealMul,
+  outpostLootMul,
+  petCooldownMs,
+  trainSeconds,
+  yardTrainMul,
+} from '../src/army/rules';
+import { defenceBonus, palisadeDef } from '../src/pvp/rules';
 import { gatherRate, wagonGatherMul } from '../src/world/rules';
 import { protoBlock, protoLine } from './support/prototype';
 
@@ -84,6 +97,12 @@ const LATER_KINDS: readonly BuildingKindOther[] = [
   'coalshed',
   'wagon',
   'hall',
+  'barracks',
+  'herohall',
+  'palisade',
+  'medtent',
+  'petlodge',
+  'outpost',
 ];
 const RESEARCH_IDS = Object.keys(GAME_DATA.research) as ResearchId[];
 
@@ -191,6 +210,59 @@ describe('building formulas', () => {
     expect(hopeTarget({ ...town, laws: new Set(['festival', 'ration']), storyHope: 30, hallLvl: 15 })).toBe(
       100,
     );
+  });
+
+  it('the third wave: Barracks, Hero Hall, Palisade, Medic Tent, Pet Lodge, Scout Outpost', () => {
+    // Barracks: +30 troops in each army per level
+    expect(marchCap(1, 0)).toBe(180);
+    expect(marchCap(1, 0, 0)).toBe(marchCap(1, 0));
+    expect(marchCap(1, 0, 5)).toBe(330);
+    expect(marchCap(3, 4, 99)).toBe(marchCap(3, 4) + 450);
+    // Hero Hall: 3 % fewer tomes per level (whole tomes, rounded up)
+    expect(levelUpTomes(5)).toBe(40);
+    expect(levelUpTomes(5, 0)).toBe(40);
+    expect(levelUpTomes(5, 10)).toBe(28);
+    expect(levelUpTomes(3, 5)).toBe(21);
+    expect(levelUpTomes(1, 15)).toBe(5);
+    expect(levelUpTomes(10, 99)).toBe(44);
+    // Palisade: raid defenders +4 % attack and health per level, on top of the towers
+    expect(palisadeDef(0)).toBe(0);
+    expect(palisadeDef(5)).toBeCloseTo(0.2);
+    const base = { atk: 0.1, hp: 0.05 };
+    const withWall = defenceBonus(base, 2, 5);
+    expect(withWall.atk).toBeCloseTo(defenceBonus(base, 2).atk + 0.2);
+    expect(withWall.hp).toBeCloseTo(defenceBonus(base, 2).hp + 0.2);
+    expect(defenceBonus(base, 2, 99).atk).toBeCloseTo(defenceBonus(base, 2).atk + 0.6);
+    // Medic Tent: healing takes 3 % less time and goods per level, never under the minimum
+    expect(medtentHealMul(10)).toBeCloseTo(0.7);
+    const hurt = emptyTroops();
+    hurt.shield[0] = 100;
+    hurt.bow[2] = 40;
+    const h0 = healCost(hurt);
+    const h10 = healCost(hurt, 10);
+    expect(healCost(hurt, 0)).toEqual(h0);
+    expect(h10.n).toBe(h0.n);
+    expect(h10.seconds).toBeCloseTo(h0.seconds * 0.7);
+    expect(Math.abs(h10.cost.w - h0.cost.w * 0.7)).toBeLessThanOrEqual(1);
+    expect(Math.abs(h10.cost.m - h0.cost.m * 0.7)).toBeLessThanOrEqual(1);
+    const one = emptyTroops();
+    one.lance[0] = 1;
+    expect(healCost(one, 15).seconds).toBe(healCost(one).seconds);
+    // Pet Lodge: pet skills recharge 3 % faster per level
+    expect(petCooldownMs('fox')).toBe(600_000);
+    expect(petCooldownMs('fox', 10)).toBe(420_000);
+    expect(petCooldownMs('owl', 15)).toBe(495_000);
+    expect(petCooldownMs('fox', 99)).toBe(petCooldownMs('fox', 15));
+    // Scout Outpost: the trip camp brings back 5 % more per level
+    expect(outpostLootMul(10)).toBeCloseTo(1.5);
+    const H = 3_600_000;
+    expect(afkLoot(6, 0, 5 * H, 8, 0)).toEqual(afkLoot(6, 0, 5 * H, 8));
+    const more = afkLoot(6, 0, 5 * H, 8, 10).loot;
+    for (const [k, r] of Object.entries(afkRate(6)) as ['w' | 'c' | 'm' | 't' | 'a', number][]) {
+      const v = Math.floor(r * 5 * 1.5);
+      if (v > 0) expect(more[k]).toBe(v);
+    }
+    expect(afkLoot(6, 0, 20 * H, 8, 15).hours).toBe(8);
   });
 
   it('fuel tank, heal time, speed-up gems match the prototype', () => {

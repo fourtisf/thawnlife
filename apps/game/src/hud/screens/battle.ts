@@ -51,7 +51,7 @@ const shardName = (id: string): string => heroName(id).split(' ')[0] ?? id;
 
 function afkBox(h: ScreenHost): string {
   const c = h.city;
-  const v = afkView(c.army, c.now(), c.pacing.afkMaxHours);
+  const v = afkView(c.army, c.now(), c.pacing.afkMaxHours, c.kindLvl('outpost'));
   const status = v.full ? t('army.afk.full') : t('army.afk.loot', { t: fmtT(v.hours * 3600) });
   return `<div class="afk"><div class="afk-l"><span class="m-kicker">${esc(t('army.afk.kicker'))}</span><b>${esc(status)}</b><div class="tbar"><i style="width:${v.pct}%"></i></div><small>${esc(t('army.afk.sub', { stage: c.army.stage, h: c.pacing.afkMaxHours }))}</small></div><div class="afk-r"><div class="items" style="margin:0">${itemsHtml(v.loot) || `<span class="wc-sm">${esc(t('army.afk.nothing'))}</span>`}</div><button class="btn ember sm" id="afkGo" ${v.any ? '' : 'disabled'}>${esc(t('army.afk.collect'))}</button></div></div>`;
 }

@@ -50,7 +50,14 @@ export function heroMul(lvl: number, stars: number): number {
 }
 
 /** Tomes to go from level `lvl` to `lvl + 1`. */
-export const levelUpTomes = (lvl: number): number => ARMY.heroes.tomesPerLevel * lvl;
+/** Tomes for the next hero level; the Hero Hall takes 3 % off per level (rounded up). */
+export const levelUpTomes = (lvl: number, hallLv = 0): number =>
+  Math.ceil(
+    ARMY.heroes.tomesPerLevel *
+      lvl *
+      (1 - CITY.herohall.tomesLessPerLvl * clamp(hallLv, 0, CITY.furnace.maxLevel)) -
+      1e-9,
+  );
 
 /** Shards to go from `stars` to `stars + 1` (prototype `STARNEED[hStar]`). */
 export const starUpShards = (stars: number): number => STAR_NEED[stars] ?? Infinity;
@@ -154,10 +161,12 @@ export const batchMax = (campLv: number): number =>
   ARMY.troops.batch.base + ARMY.troops.batch.perCamp * Math.max(1, campLv);
 export const woundCap = (infirmaryLv: number): number =>
   ARMY.troops.woundCap.base + ARMY.troops.woundCap.perInfirmary * infirmaryLv;
-export const marchCap = (campLv: number, chiefLv: number): number =>
+/** Troops in one army (march); the Barracks add 30 per level. */
+export const marchCap = (campLv: number, chiefLv: number, barracksLv = 0): number =>
   ARMY.troops.marchCap.base +
   ARMY.troops.marchCap.perCamp * Math.max(1, campLv) +
-  ARMY.troops.marchCap.perChief * chiefLv;
+  ARMY.troops.marchCap.perChief * chiefLv +
+  CITY.barracks.marchPerLvl * clamp(barracksLv, 0, CITY.furnace.maxLevel);
 
 export interface Cost3 {
   w: number;
@@ -195,9 +204,14 @@ export function trainSeconds(
   );
 }
 
-/** Healing every wounded troop (prototype `healCost`). */
-export function healCost(wounded: Troops): { cost: Cost3; n: number; seconds: number } {
+/** Medic Tent: what healing's time and cost are multiplied by (−3 % per level). */
+export const medtentHealMul = (lvl: number): number =>
+  1 - CITY.medtent.healLessPerLvl * clamp(lvl, 0, CITY.furnace.maxLevel);
+
+/** Healing every wounded troop (prototype `healCost`), with the Medic Tent's cut. */
+export function healCost(wounded: Troops, medtentLv = 0): { cost: Cost3; n: number; seconds: number } {
   const H = ARMY.troops.heal;
+  const mul = medtentHealMul(medtentLv);
   let w = 0;
   let m = 0;
   let n = 0;
@@ -209,9 +223,9 @@ export function healCost(wounded: Troops): { cost: Cost3; n: number; seconds: nu
       m += v * TIERS[t]!.cost.m * H.costShare;
     }
   return {
-    cost: { w: Math.round(w), c: 0, m: Math.round(m) },
+    cost: { w: Math.round(w * mul), c: 0, m: Math.round(m * mul) },
     n,
-    seconds: Math.max(H.minSec, n * H.secPerTroop),
+    seconds: Math.max(H.minSec, n * H.secPerTroop * mul),
   };
 }
 
@@ -404,16 +418,21 @@ export const afkRate = (stage: number) => ({
 });
 
 /** Loot waiting in the AFK camp (prototype `afkLoot`); `maxHours` comes from the pacing profile. */
+/** Scout Outpost: what the trip camp's loot is multiplied by (+5 % per level). */
+export const outpostLootMul = (lvl: number): number =>
+  1 + CITY.outpost.lootPerLvl * clamp(lvl, 0, CITY.furnace.maxLevel);
+
 export function afkLoot(
   stage: number,
   afkAt: number,
   now: number,
   maxHours: number,
+  outpostLv = 0,
 ): { loot: Partial<Record<'w' | 'c' | 'm' | 't' | 'a', number>>; hours: number } {
   const hours = Math.min(maxHours * 3_600_000, Math.max(0, now - afkAt)) / 3_600_000;
   const loot: Partial<Record<'w' | 'c' | 'm' | 't' | 'a', number>> = {};
   for (const [k, r] of Object.entries(afkRate(stage)) as ['w' | 'c' | 'm' | 't' | 'a', number][]) {
-    const v = Math.floor(r * hours);
+    const v = Math.floor(r * hours * outpostLootMul(outpostLv));
     if (v > 0) loot[k] = v;
   }
   return { loot, hours };
@@ -479,7 +498,13 @@ export const SKIN_IDS: readonly SkinId[] = [
 export const petFeedCost = (lv: number): number => ARMY.pets.feed.perLevel * lv + ARMY.pets.feed.base;
 /** Passive bonus as a fraction (prototype `petBon`). */
 export const petBonus = (id: PetId, lv: number): number => (lv * GAME_DATA.pets[id].per) / 100;
-export const petCooldownMs = (id: PetId): number => GAME_DATA.pets[id].cd * 1000;
+/** A pet skill's recharge; the Pet Lodge takes 3 % off per level. */
+export const petCooldownMs = (id: PetId, lodgeLv = 0): number =>
+  Math.round(
+    GAME_DATA.pets[id].cd *
+      1000 *
+      (1 - CITY.petlodge.cooldownLessPerLvl * clamp(lodgeLv, 0, CITY.furnace.maxLevel)),
+  );
 export const skinPrice = (id: SkinId): number => GAME_DATA.skins[id].price;
 export const skinRarity = (id: SkinId): SkinRarity => GAME_DATA.skins[id].rarity;
 

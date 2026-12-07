@@ -91,7 +91,7 @@ export function openCamp(h: ScreenHost): void {
       <div class="tb-each">${esc(t('army.camp.perTroop'))}</div><div class="kv" style="margin:4px 0 6px">${kv(t('army.camp.attack'), sel.atk)}${kv(t('army.camp.health'), sel.hp)}${kv(t('army.camp.power'), sel.power)}${kv(t('army.camp.load'), sel.load)}</div></div>
       <div class="tb-r"><label class="rng"><span>${esc(t('army.camp.amount'))}</span><b><span id="cN">${tv.n}</span><em> / ${fmtN(tv.max)}</em></b></label><input type="range" id="cR" min="1" max="${tv.max}" value="${tv.n}" aria-label="${esc(t('army.camp.amount'))}"><div class="tb-add"><span>${esc(t('army.camp.batchAdds'))}</span><b id="cAdd">${atkHp(sel.atk * tv.n, sel.hp * tv.n)}</b></div><div class="costs" id="cCost">${costHtml(tv.cost, have(h))}</div>
       <div class="row"><button class="btn ember" id="cGo">${esc(t('army.camp.train'))} · <span id="cT">${fmtT(tv.seconds)}</span></button></div></div></div>`;
-  const hc = healView(A);
+  const hc = healView(A, c.kindLvl('medtent'));
   const healBox = hq
     ? `<div class="li">${ic('person')}<div class="grow"><h4>${esc(t('army.camp.healing', { n: fmtN(hq.n) }))}</h4><div class="tbar"><i id="hBar" style="width:${(1 - queueRemainMs(hq, now) / hq.totalMs) * 100}%"></i></div><p id="hTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(hq, now) / 1000) }))}</p></div></div>${speedBtns(h, hq, 'heal')}`
     : `<div class="li wrapm">${ic('person')}<div class="grow"><h4>${esc(t('army.camp.wounded', { n: fmtN(hc.n), cap: fmtN(woundCap(infirmaryLv(c))) }))}</h4><p>${esc(t(hc.n ? 'army.camp.woundedHint' : 'army.camp.noWounded'))}</p></div>${hc.n ? `<div class="costs" style="margin:0">${costHtml(hc.cost, have(h))}</div><button class="btn ice sm" id="hGo">${esc(t('army.camp.heal'))} · ${fmtT(hc.seconds)}</button>` : ''}</div>`;
@@ -100,7 +100,7 @@ export function openCamp(h: ScreenHost): void {
     (x) =>
       `<div class="ov">${tPort(x, bestTier(A.troops[x]), 44)}<div><b>${fmtN(tot[x].n)}</b><span>${esc(troopName(x))}</span><div class="ov-st">${atkHp(tot[x].atk, tot[x].hp)}</div></div></div>`,
   ).join('');
-  const cap = campCaps(A, L);
+  const cap = campCaps(A, L, c.kindLvl('barracks'));
   const html = `<div class="m-kicker">${esc(L ? t('army.camp.kicker', { lvl: L }) : t('army.camp.kickerNone'))}</div><h2>${esc(t('army.camp.title'))}</h2>${guideCard(
     'camp',
     t('army.guide.camp.title'),

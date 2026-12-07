@@ -154,7 +154,8 @@ async function defend(tx: Tx, a: CityAgg, r: RaidRow, at: number, from: Who): Pr
     r.bonus as { atk: number; hp: number },
     {
       troops: cloneTroops(A.troops),
-      bonus: defenceBonus(base, towers),
+      // the Palisade stiffens the defence
+      bonus: defenceBonus(base, towers, kindLvl(a, 'palisade')),
       // the Storehouse keeps its share out of reach
       stock: raidableStock({ w: C.wood, c: C.coal, m: C.meat }, kindLvl(a, 'storehouse')),
       towers,

@@ -86,10 +86,10 @@ export interface HeroDetailView extends HeroCardView {
   canStar: boolean;
 }
 
-export function heroDetail(A: ArmyData, id: HeroId, tomes: number): HeroDetailView {
+export function heroDetail(A: ArmyData, id: HeroId, tomes: number, hallLv = 0): HeroDetailView {
   const card = heroCards(A).find((h) => h.id === id)!;
   const cap = heroLvCap(card.stars);
-  const tomeCost = levelUpTomes(card.lvl);
+  const tomeCost = levelUpTomes(card.lvl, hallLv);
   const atCap = card.lvl >= cap;
   const maxStars = card.stars >= ARMY.heroes.maxStars;
   const starNeed = maxStars ? null : starUpShards(card.stars);
@@ -376,8 +376,8 @@ export interface AfkView {
   any: boolean;
 }
 
-export function afkView(A: ArmyData, now: number, maxHours: number): AfkView {
-  const { loot, hours } = afkLoot(A.stage, A.afkAt, now, maxHours);
+export function afkView(A: ArmyData, now: number, maxHours: number, outpostLv = 0): AfkView {
+  const { loot, hours } = afkLoot(A.stage, A.afkAt, now, maxHours, outpostLv);
   return {
     loot,
     hours,
@@ -438,11 +438,11 @@ export interface CampCaps {
   batchPerCamp: number;
 }
 
-export function campCaps(A: ArmyData, campLv: number): CampCaps {
+export function campCaps(A: ArmyData, campLv: number, barracksLv = 0): CampCaps {
   const R = ARMY.troops;
   return {
     inCamp: troopCount(A.troops),
-    army: marchCap(campLv, A.chiefLv),
+    army: marchCap(campLv, A.chiefLv, barracksLv),
     batch: batchMax(campLv),
     armyPerCamp: R.marchCap.perCamp,
     armyPerChief: R.marchCap.perChief,
@@ -466,7 +466,7 @@ export function leadBonus(A: ArmyData, id: HeroId): { atk: number; hp: number } 
   return { atk: Math.round(b.atk * 100), hp: Math.round(b.hp * 100) };
 }
 
-export const healView = (A: ArmyData) => healCost(A.wounded);
+export const healView = (A: ArmyData, medtentLv = 0) => healCost(A.wounded, medtentLv);
 
 export const troopName = (k: TroopType): string => dataText.troopName(k);
 export const tierName = (t0: number): string => dataText.troopTier(t0);

@@ -163,6 +163,12 @@ export const enCity = {
   'city.eff.coalshed': 'The Furnace holds {n}% more coal',
   'city.eff.wagon': 'Gathering on the world map is {n}% faster',
   'city.eff.hall': 'Hope +{n}',
+  'city.eff.barracks': '+{n} troops in each army',
+  'city.eff.herohall': 'Hero levels cost {n}% fewer tomes',
+  'city.eff.palisade': 'Troops defending a raid +{n}% attack and health',
+  'city.eff.medtent': 'Healing wounded troops takes {n}% less time and goods',
+  'city.eff.petlodge': 'Pet skills recharge {n}% faster',
+  'city.eff.outpost': 'The trip camp brings back {n}% more',
 
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Build',

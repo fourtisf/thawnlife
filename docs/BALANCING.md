@@ -49,10 +49,11 @@ point for real players:
   - Furnace: wood `40·1.72^(L−1)`, coal `15·1.78^(L−1)`, meat from L3. Time is `15·L^1.7`.
   - The tables in GAME_DATA were generated from these curves; tests assert they still agree.
 - **Later buildings** (`unlockF` on `CITY_PLOTS`): each needs a Furnace level as well as its quest.
-  - Furnace Lv.4 Workshop, Lv.5 Sawmill II and Training Ground, Lv.6 Storehouse, Lv.7 Hunting Hut
-    II and Coal Shed, Lv.8 Cookhouse, Lv.9 Shelter II and Wagon Yard, Lv.10 Coal Drill II, Lv.11
-    Sawmill III, Lv.12 Watchtower III, Lv.13 Lantern Hall, Lv.14 Hunting Hut III, Lv.15 Coal Drill
-    III. Every Furnace level from 4 opens at least one building.
+  - Furnace Lv.4 Workshop, Lv.5 Sawmill II and Training Ground, Lv.6 Storehouse and Barracks, Lv.7
+    Hunting Hut II and Coal Shed, Lv.8 Cookhouse and Hero Hall, Lv.9 Shelter II and Wagon Yard, Lv.10
+    Coal Drill II and Palisade, Lv.11 Sawmill III and Medic Tent, Lv.12 Watchtower III and Pet Lodge,
+    Lv.13 Lantern Hall, Lv.14 Hunting Hut III and Scout Outpost, Lv.15 Coal Drill III. Every Furnace
+    level from 4 opens at least one building.
   - Copies add their level to the first (production, beds, tower levels).
   - Workshop: building and Furnace upgrades −2% time per level. Storehouse: 4% per level of wood,
     coal and meat out of raiders' and scouts' reach. Cookhouse: survivors eat 3% less per level
@@ -61,11 +62,20 @@ point for real players:
     tank holds 5% more per level, rounded down, and keeps it while the shed's ground is frozen
     (`CITY.coalshed`). Wagon Yard: gathering on the world map is 4% faster per level (`CITY.wagon`).
     Lantern Hall: Hope +1 per level (`CITY.hall`). Client and server apply each.
+  - A building for each of the army's systems: Barracks +30 troops in each army per level
+    (`CITY.barracks`, march cap); Hero Hall −3% tomes per hero level, rounded up (`CITY.herohall`);
+    Palisade +4% attack and health per level for troops defending a raid, on top of the towers
+    (`CITY.palisade`); Medic Tent −3% heal time and goods per level, never under the minimum
+    (`CITY.medtent`); Pet Lodge −3% pet skill cooldown per level (`CITY.petlodge`); Scout Outpost +5%
+    trip (AFK) camp loot per level (`CITY.outpost`). Client and server apply each.
   - Base costs: Workshop 200 wood / 60 coal, Storehouse 240 / 80, Cookhouse 300 / 90, Training
-    Ground 220 / 70, Coal Shed 280 / 90, Wagon Yard 340 / 110, Lantern Hall 420 / 140; copies cost
-    what the first one does.
+    Ground 220 / 70, Coal Shed 280 / 90, Wagon Yard 340 / 110, Lantern Hall 420 / 140, Barracks
+    260 / 80, Hero Hall 320 / 100, Palisade 380 / 120, Medic Tent 400 / 130, Pet Lodge 440 / 140,
+    Scout Outpost 480 / 160; copies cost what the first one does.
 - **Town layout** (`CITY_PLOTS`, `TOWN_SPOTS`): the town is laid out wide, with room between the
-  buildings. Each plot opens on warm ground at its Furnace level (tests check this for several seeds):
+  buildings, and every plot's ground stays clear of the map's edge (so what slides off a plot never
+  sticks at the edge). Each plot opens on warm ground at its Furnace level (tests check this for
+  several seeds):
   - quests 4–11 at Lv.2, the Lab at Lv.3, the Infirmary, Coal Drill and Watchtower II at Lv.4, the
     later buildings at their `unlockF`;
   - the four trees for the first wood are warm at Lv.1; two frozen survivors thaw at Lv.2, the first

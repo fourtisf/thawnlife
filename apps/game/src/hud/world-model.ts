@@ -579,7 +579,7 @@ export interface MarchDialogInput {
   join?: RallyWire | null;
 }
 
-export const dialogCap = (c: City): number => marchCap(campLv(c), c.army.chiefLv);
+export const dialogCap = (c: City): number => marchCap(campLv(c), c.army.chiefLv, c.kindLvl('barracks'));
 
 /** Free heroes first choice: the last one picked, the leader, then the first free (prototype). */
 export function defaultHero(c: City, last: string | null): HeroId | null {

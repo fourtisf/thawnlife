@@ -214,7 +214,7 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
   const slots = Array.from({ length: size }, (_, i) => {
     const sl = v.slots[i];
     if (!sl)
-      return `<div class="lp-slot empty"><span class="tp-plus">+</span><b>${esc(t('army.team.empty'))}</b></div>`;
+      return `<button class="lp-slot empty" data-add="${i}"><span class="tp-plus">+</span><b>${esc(t(cards.length > draft.length ? 'army.prep.add' : 'army.team.empty'))}</b></button>`;
     const pills = TROOP_TYPES.map(
       (k) =>
         `<button class="lp-tr${k === sl.troop ? ' on' : ''}${v.counts[k] > 0 ? '' : ' none'}${beats.has(k) ? ' beats' : ''}" data-tr="${sl.id}:${k}" aria-pressed="${k === sl.troop}"><canvas data-troop="${k}:${troopTier(A, k)}" width="52" height="52"></canvas><span>${esc(troopName(k))}</span><em>${esc(fmtN(v.counts[k]))}</em></button>`,
@@ -241,14 +241,18 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
     mode === 'fight'
       ? `<button class="btn ember" id="lpFight" ${canFight ? '' : 'disabled'}>${esc(t('army.prep.fight'))}</button>`
       : `<button class="btn ember" id="tpOk" ${draft.length ? '' : 'disabled'}>${esc(t('army.prep.save'))}</button>`;
+  // the heroes to pick sit right under the slots; with none yet, a way to get some
+  const recruit = cards.length
+    ? ''
+    : `<button class="btn ice sm" id="lpRecruit">${esc(t('army.prep.recruitGo'))}</button>`;
   const html = `<div class="m-kicker">${esc(t(v.boss ? 'army.prep.kickerBoss' : 'army.prep.kicker', { n: v.stage }))}</div><h2>${esc(t('army.prep.title'))}</h2>
     <div class="sec">${esc(t('army.prep.enemies'))}</div><div class="lp-foes">${foes}</div>
     <div class="sec">${esc(t('army.prep.team'))}</div><div class="lp-slots">${slots}</div>
+    <div class="sec" id="lpPick">${esc(t('army.prep.heroes'))}</div><p class="wc-sm tp-note">${esc(note)}</p>${recruit}
+    <div class="heroes tp-grid" id="lpGrid">${grid}</div>
     <div class="kv lp-kv">${kv(t('army.battle.teamPower'), fmtN(v.pow), '', 'tpPow')}${kv(t('army.battle.beasts'), fmtN(v.foe), v.pow >= v.foe ? '#b8ffe0' : '#ff9cad')}${kv(t('army.battle.chance'), pctOf(v.chance), chanceCol(v.chance), 'tpChance')}${kv(t('army.prep.bonus'), `+${v.bonus}%`, v.bonus > 0 ? '#b8ffe0' : '', 'lpBonus')}</div>
     ${v.bonus < maxBonus ? `<p class="wc-sm lp-tip">💡 ${esc(t('army.prep.tip', { n: maxBonus }))}</p>` : ''}
-    <div class="row lp-act"><button class="btn ghost" id="tpBack">${esc(t('army.team.back'))}</button><button class="btn ghost" id="tpAuto">${esc(t('army.prep.best'))}</button>${go}</div>
-    <div class="sec">${esc(t('army.prep.heroes'))}</div><p class="wc-sm tp-note">${esc(note)}</p>
-    <div class="heroes tp-grid">${grid}</div>`;
+    <div class="row lp-act"><button class="btn ghost" id="tpBack">${esc(t('army.team.back'))}</button><button class="btn ghost" id="tpAuto">${esc(t('army.prep.best'))}</button>${go}</div>`;
   h.modal.open(html);
   const redraw = () => h.modal.reopen(() => openLineup(h, mode));
   for (const el of h.modal.all('[data-pick]'))
@@ -258,9 +262,34 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
         h.toast(t('army.team.full'), 'bad');
         return;
       }
-      ui.draft = togglePick(draft, id, size);
+      const next = togglePick(draft, id, size);
+      ui.draft = next;
+      // a hero joins leading the troops that suit this stage best (the player can change them)
+      if (next.includes(id) && !troops[id]) {
+        const k = bestTroops(A, next, A.stage)[id];
+        if (k) ui.troops = { ...troops, [id]: k };
+      }
+      h.sfx('ui');
       redraw();
     };
+  // an empty slot: show the heroes to pick (or say how to get some)
+  for (const el of h.modal.all('[data-add]'))
+    el.onclick = () => {
+      // every hero is already in: more come from recruiting
+      if (cards.length <= draft.length) {
+        h.toast(t('army.team.recruit'), 'bad');
+        return;
+      }
+      const gridEl = h.modal.$('lpGrid');
+      h.modal.$('lpPick')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (gridEl) {
+        gridEl.classList.remove('flash');
+        void gridEl.offsetWidth;
+        gridEl.classList.add('flash');
+      }
+    };
+  const rec = h.modal.$('lpRecruit');
+  if (rec) rec.onclick = () => h.openHeroes();
   for (const el of h.modal.all('[data-unpick]'))
     el.onclick = () => {
       ui.draft = draft.filter((x) => x !== el.dataset.unpick);

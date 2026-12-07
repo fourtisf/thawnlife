@@ -116,6 +116,9 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
   await expect(sheet(page).locator('.tp-card')).toHaveCount(1);
   await sheet(page).locator('.tp-card').first().click();
   await expect(sheet(page).locator('#tpOk')).toBeDisabled();
+  // an empty slot can be tapped: it points at the heroes to pick (they sit right under the slots)
+  await sheet(page).locator('[data-add]').first().click();
+  await expect(sheet(page).locator('#lpGrid')).toHaveClass(/\bflash\b/);
   await sheet(page).locator('.tp-card').first().click();
   await expect(sheet(page).locator('.lp-slot:not(.empty)')).toHaveCount(1);
   await sheet(page).locator('[data-tr="sera:shield"]').click();

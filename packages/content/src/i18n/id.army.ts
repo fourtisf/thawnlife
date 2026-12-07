@@ -193,7 +193,9 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.prep.best': 'Pilihan terbaik',
   'army.prep.save': 'Simpan',
   'army.prep.fight': 'TEMPUR · 1 ENERGI',
-  'army.prep.heroes': 'Pahlawan (ketuk untuk tambah/lepas)',
+  'army.prep.add': 'Tambah pahlawan',
+  'army.prep.recruitGo': 'Dapatkan pahlawan',
+  'army.prep.heroes': 'Pilih pahlawan (ketuk untuk tambah/lepas)',
   'army.prep.saved': 'Pasukan disimpan',
   'army.arena.title': 'Hadir bersama PvP',
   'army.arena.text':

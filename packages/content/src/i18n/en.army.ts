@@ -185,7 +185,9 @@ export const enArmy = {
   'army.prep.best': 'Best pick',
   'army.prep.save': 'Save',
   'army.prep.fight': 'FIGHT · 1 ENERGY',
-  'army.prep.heroes': 'Heroes (tap to add or remove)',
+  'army.prep.add': 'Add a hero',
+  'army.prep.recruitGo': 'Get heroes',
+  'army.prep.heroes': 'Choose heroes (tap to add or remove)',
   'army.prep.saved': 'Army saved',
   'army.arena.title': 'Coming with PvP',
   'army.arena.text':

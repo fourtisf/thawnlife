@@ -74,7 +74,7 @@ test('daily local: tasks, a chest, the sign-in, the Events row and an achievemen
   await expect(sheet(page).locator('.actv [data-ch="day:0"]')).toHaveClass(/got/);
   expect(await thaw(page, (t) => t.city.wood)).toBeGreaterThan(wood);
   await sheet(page).locator('.actv [data-ch="day:1"]').click();
-  await expect(page.locator('#toasts')).toContainText('40');
+  await expect(page.locator('#mtoasts')).toContainText('40');
 
   // the week counts the same points
   await sheet(page).locator('[data-dt="week"]').click();

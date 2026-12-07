@@ -266,7 +266,8 @@ export class Hud implements ScreenHost {
 
   /** A toast (HTML; buttons inside stay clickable). `ms`: how long it stays (default 2.9 s). */
   toast(html: string, kind: ToastKind = '', ms = 2900): void {
-    const box = this.$('toasts');
+    // over an open screen the HUD's toast row is hidden behind it: use a layer on top instead
+    const box = this.modal.isOpen ? this.overToasts() : this.$('toasts');
     if (!box) return;
     const d = document.createElement('div');
     d.className = 'glass toast ' + (kind || '');
@@ -278,6 +279,18 @@ export class Hud implements ScreenHost {
       d.classList.add('out');
       setTimeout(() => d.remove(), 400);
     }, ms);
+  }
+
+  /** The toast row shown above open screens (made on first use). */
+  private overToasts(): HTMLElement {
+    let box = document.getElementById('mtoasts');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'mtoasts';
+      box.setAttribute('aria-live', 'polite');
+      document.body.appendChild(box);
+    }
+    return box;
   }
 
   banner(title: string, sub: string, kind: BannerKind = ''): void {

@@ -726,6 +726,24 @@ svg.i {
   align-items: center;
   gap: 6px;
 }
+/* toasts over an open screen (the HUD row is behind its backdrop) */
+#mtoasts {
+  position: fixed;
+  left: 50%;
+  top: max(14px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+#mtoasts .toast {
+  pointer-events: auto;
+}
 .toast {
   padding: 8px 14px;
   border-radius: 12px;
@@ -5844,6 +5862,72 @@ input[type='range']::-moz-range-thumb {
     900 12px Inter,
     system-ui,
     sans-serif;
+}
+/* building screen: every builder is busy */
+.busy-box {
+  margin: 12px 0 4px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 200, 120, 0.4);
+  background: rgba(255, 170, 80, 0.09);
+}
+.bb-h {
+  font:
+    900 14px Inter,
+    system-ui,
+    sans-serif;
+  color: #ffe2c2;
+  margin-bottom: 8px;
+}
+.bb-job {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+  margin-bottom: 6px;
+}
+.bb-job canvas {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.bb-job .grow {
+  flex: 1;
+  min-width: 0;
+}
+.bb-job b {
+  display: block;
+  font:
+    800 13px Inter,
+    system-ui,
+    sans-serif;
+}
+.bb-job small {
+  font:
+    700 12px Inter,
+    system-ui,
+    sans-serif;
+  color: #9fdcff;
+}
+.bb-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.bb-foot p {
+  flex: 1;
+  margin: 0;
+  font:
+    600 12px/1.35 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.bb-foot .btn {
+  flex: none;
 }
 /* Battle: how to make a weak team stronger */
 .weak-tip {

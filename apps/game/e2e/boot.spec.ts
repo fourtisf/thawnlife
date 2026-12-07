@@ -94,3 +94,56 @@ test('skills light up when they would help and say why; holding one explains it'
   expect(await page.evaluate(() => (window as unknown as SkillThaw).THAW.city.cds.flare)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test('a building waits for a busy builder: the job, its time, SPEED UP, then UPGRADE again', async ({
+  page,
+}) => {
+  type BuildThaw = {
+    THAW: {
+      game: { started: boolean };
+      city: {
+        wood: number;
+        coal: number;
+        meat: number;
+        now(): number;
+        furnace: {
+          lvl: number;
+          build: { toLvl: number; startAt: number; endAt: number; total: number } | null;
+        };
+        B: Record<string, { built: boolean; lvl: number }>;
+      };
+      hud: { openBuilding(id: string): void; toast(html: string, kind: string): void };
+    };
+  };
+  const errors = await boot(page);
+  await page.locator('#btnBegin').click();
+  await page.waitForFunction(() => (window as unknown as BuildThaw).THAW.game.started);
+  await expect(page.locator('#start')).toBeHidden({ timeout: 15_000 });
+  // the only builder works on the Furnace; the Sawmill could go up a level
+  await page.evaluate(() => {
+    const t = (window as unknown as BuildThaw).THAW;
+    const c = t.city;
+    Object.assign(c, { wood: 5000, coal: 3000, meat: 2000 });
+    Object.assign(c.B.sawmill!, { built: true, lvl: 4 });
+    c.furnace.lvl = 6;
+    const now = c.now();
+    c.furnace.build = { toLvl: 7, startAt: now, endAt: now + 60_000, total: 60_000 };
+    t.hud.openBuilding('sawmill');
+  });
+  const up = page.locator('#bUp');
+  await expect(up).toBeDisabled();
+  await expect(up).toContainText('BUILDER BUSY');
+  await expect(page.locator('.busy-box')).toContainText('Furnace → Lv.7');
+  await expect(page.locator('.busy-box [data-job]')).toBeVisible();
+  // a toast while a screen is open shows above it
+  await page.evaluate(() => (window as unknown as BuildThaw).THAW.hud.toast('All builders are busy', 'bad'));
+  await expect(page.locator('#mtoasts .toast')).toBeVisible();
+  // once the Furnace is done, the Sawmill screen offers the upgrade again
+  await page.evaluate(() => {
+    const c = (window as unknown as BuildThaw).THAW.city;
+    c.furnace.build!.endAt = c.now() + 300;
+  });
+  await expect(up).toBeEnabled({ timeout: 10_000 });
+  await expect(up).toContainText('UPGRADE TO LV.5');
+  expect(errors).toEqual([]);
+});

@@ -26,7 +26,8 @@ import {
   type SpeedKind,
 } from '../../sim/actions';
 import { survivorKey } from '../../render/painters';
-import type { BuildTimer, Item, ResearchQueue } from '../../sim/types';
+import type { City } from '../../sim/city';
+import type { BuildTimer, Building, Item, ResearchQueue } from '../../sim/types';
 import { buildingTier, lookStep } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
 import { buildingEffect, cityHopeMul, cityHopeTarget } from '../model';
@@ -98,6 +99,30 @@ function wireSpeed(h: ScreenHost, slot: string, after: () => void): void {
 
 // ------------------------------------------------------------------ building
 
+/** The buildings under construction, the one done first on top. */
+const busyJobs = (c: City): Building[] =>
+  Object.values(c.B)
+    .filter((x) => x.build)
+    .sort((a, z) => (a.build?.endAt ?? 0) - (z.build?.endAt ?? 0));
+
+/** Every builder is busy: what they are building, how long is left, and how to get going. */
+function busyBox(c: City): string {
+  const jobs = busyJobs(c)
+    .map((j) => {
+      const bd = j.build!;
+      const what = bd.first
+        ? t('city.building.busyNew', { name: j.name })
+        : t('city.building.busyJob', { name: j.name, lvl: bd.toLvl });
+      return `<div class="bb-job"><canvas data-spr="${esc(j.spr)}" width="64" height="64"></canvas><div class="grow"><b>${esc(what)}</b><small id="bbT-${esc(j.id)}">${esc(t('city.building.busyLeft', { time: fmtT(remainMs(c, bd) / 1000) }))}</small></div><button class="btn ice sm" data-job="${esc(j.id)}">${esc(t('city.building.speedUp'))}</button></div>`;
+    })
+    .join('');
+  const more =
+    maxBuilders(c) < 2
+      ? `<button class="btn ghost sm" id="bAddB">${esc(t('city.building.addBuilder'))}</button>`
+      : '';
+  return `<div class="busy-box"><div class="bb-h">🔨 ${esc(t('city.building.busyTitle'))}</div>${jobs}<div class="bb-foot"><p>${esc(t('city.building.busyHint'))}</p>${more}</div></div>`;
+}
+
 export function openBuilding(h: ScreenHost, id: string): void {
   const c = h.city;
   const b = c.B[id];
@@ -154,8 +179,9 @@ export function openBuilding(h: ScreenHost, id: string): void {
           : t('city.building.lookMax'));
     body = `<div class="kv">${kv(t('city.building.now', { lvl: b.lvl }), buildingEffect(c, b.kind, b.lvl))}${kv(at ? t('city.building.maxLevel') : t('city.building.next', { lvl: b.lvl + 1 }), next)}${extra}${b.built ? kv(t('city.building.look'), look) : ''}</div>`;
     if (!at && cost) {
-      body += `<div class="sec">${esc(t('city.building.upgradeCost'))}</div><div class="costs">${costHtml(cost, have(h))}<span class="cost">⏱ ${fmtT(upTime(c, b))}</span></div>
-    <div class="row"><button class="btn ember" id="bUp" ${canAffordHave(cost, have(h)) ? '' : 'disabled'}>${esc(t('city.building.upgradeTo', { lvl: b.lvl + 1 }))}</button>${featureBtns()}</div>
+      const busy = busyBuilders(c) >= maxBuilders(c);
+      body += `<div class="sec">${esc(t('city.building.upgradeCost'))}</div><div class="costs">${costHtml(cost, have(h))}<span class="cost">⏱ ${fmtT(upTime(c, b))}</span></div>${busy ? busyBox(c) : ''}
+    <div class="row"><button class="btn ember" id="bUp" ${!busy && canAffordHave(cost, have(h)) ? '' : 'disabled'}>${esc(busy ? t('city.building.busyBtn') : t('city.building.upgradeTo', { lvl: b.lvl + 1 }))}</button>${featureBtns()}</div>
     <div class="note">${esc(t('city.building.builders', { busy: busyBuilders(c), max: maxBuilders(c) }))}${b.kind !== 'furnace' ? esc(t('city.building.capNote')) : ''}</div>`;
     } else {
       const fb = featureBtns();
@@ -167,34 +193,59 @@ export function openBuilding(h: ScreenHost, id: string): void {
   const desc = b.desc || (b.kind === 'furnace' ? t('city.building.furnaceDesc') : '');
   const html = `<div style="display:flex;gap:14px;align-items:center">${icon}<div><div class="m-kicker">${esc(kicker)}</div><h2>${title}</h2><p class="sub">${esc(desc)}</p></div></div>${body}`;
   const bd = b.build;
+  // every builder busy: tick the jobs' time left, and come back to UPGRADE once one is free
+  const waiting = !bd && busyJobs(c).length > 0 && busyBuilders(c) >= maxBuilders(c);
   h.modal.open(
     html,
     null,
-    bd
+    waiting
       ? () => {
-          if (!b.build) {
+          if (busyBuilders(c) < maxBuilders(c)) {
             reopen();
             return;
           }
-          const r = remainMs(c, b.build);
-          // the free finish unlocks on its own: swap the paid buttons for it
-          if (r <= freeMs(c) && !h.modal.all('[data-sp="free"]').length) {
-            reopen();
-            return;
-          }
-          const tm = h.modal.$('bTime');
-          if (tm) {
-            tm.textContent = fmtT(r / 1000);
-            h.modal.$('bBar')!.style.width = (1 - r / b.build.total) * 100 + '%';
+          for (const j of busyJobs(c)) {
+            const el = h.modal.$(`bbT-${j.id}`);
+            if (el && j.build)
+              el.textContent = t('city.building.busyLeft', { time: fmtT(remainMs(c, j.build) / 1000) });
           }
         }
-      : null,
+      : bd
+        ? () => {
+            if (!b.build) {
+              reopen();
+              return;
+            }
+            const r = remainMs(c, b.build);
+            // the free finish unlocks on its own: swap the paid buttons for it
+            if (r <= freeMs(c) && !h.modal.all('[data-sp="free"]').length) {
+              reopen();
+              return;
+            }
+            const tm = h.modal.$('bTime');
+            if (tm) {
+              tm.textContent = fmtT(r / 1000);
+              h.modal.$('bBar')!.style.width = (1 - r / b.build.total) * 100 + '%';
+            }
+          }
+        : null,
   );
   if (bd) wireSpeed(h, id, reopen);
   const u = h.modal.$('bUp');
   if (u)
     u.onclick = () => {
       if (startUpgrade(c, b)) reopen();
+    };
+  for (const el of h.modal.all('[data-job]'))
+    el.onclick = () => {
+      h.sfx('ui');
+      h.openBuilding(el.dataset.job ?? '');
+    };
+  const ab = h.modal.$('bAddB');
+  if (ab)
+    ab.onclick = () => {
+      h.sfx('ui');
+      h.openShop();
     };
   const rs = h.modal.$('bRes');
   if (rs) rs.onclick = () => h.openResearch();

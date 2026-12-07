@@ -32,6 +32,7 @@ import {
   stormReward,
   thawStep,
   type HeroId,
+  neverFreezes,
 } from '@thawline/shared';
 import { chiefMul, leaderMul, updArmy } from './army';
 import { isColossus, scoreColossus, targets, updColossus } from './colossus';
@@ -1061,7 +1062,7 @@ function updReveal(c: City, dt: number): void {
   }
   for (const id in c.B) {
     const b = c.B[id]!;
-    if (b.built && id !== 'furnace' && b.kind !== 'tower') {
+    if (b.built && !neverFreezes(b.kind)) {
       const f = !c.isWarm(b.x, b.y - 6);
       if (f && !b.frozen && c.near(b.x, b.y)) c.fx.fx.puff(b.x, b.y - 30, 8);
       b.frozen = f;

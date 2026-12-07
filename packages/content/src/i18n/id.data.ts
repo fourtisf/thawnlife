@@ -87,7 +87,7 @@ export const idData: { [K in keyof typeof enData]: string } = {
   'data.plot.herohall.name': 'Balai Pahlawan',
   'data.plot.herohall.desc': 'Pahlawan naik level dengan lebih sedikit kitab',
   'data.plot.palisade.name': 'Pagar Benteng',
-  'data.plot.palisade.desc': 'Pertahanan lebih kuat saat diserbu',
+  'data.plot.palisade.desc': 'Pagar kayu keliling kota. Pertahanan lebih kuat saat diserbu',
   'data.plot.medtent.name': 'Tenda Medis',
   'data.plot.medtent.desc': 'Pasukan terluka sembuh lebih cepat dan murah',
   'data.plot.petlodge.name': 'Pondok Hewan',

@@ -793,6 +793,29 @@ export interface HouseOpts {
   snow?: number;
   /** A gilded finial on the ridge (default on; off where the ridge carries something else). */
   finial?: boolean;
+  /** Corner boards in this colour (a painted house's white trim); none by default. */
+  trimCol?: string;
+}
+
+/** Corner boards up the front corners and the side's far edge, over the footing. */
+function cornerBoards(g: G, front: Quad, side: Quad, found: number, col: string): void {
+  const t = 3.4;
+  const [bl, br, , tl] = front;
+  const lit = g.createLinearGradient(bl[0], 0, bl[0] + t, 0);
+  lit.addColorStop(0, shade(col, 0.1));
+  lit.addColorStop(1, shade(col, -0.12));
+  g.fillStyle = lit;
+  g.fillRect(bl[0], tl[1], t, bl[1] - found - tl[1]);
+  const rt = g.createLinearGradient(br[0] - t, 0, br[0], 0);
+  rt.addColorStop(0, shade(col, 0.05));
+  rt.addColorStop(1, shade(col, -0.2));
+  g.fillStyle = rt;
+  g.fillRect(br[0] - t, tl[1], t, br[1] - found - tl[1]);
+  // the far corner, in the side's shade
+  const fb = side[1];
+  const ft = side[2];
+  g.fillStyle = shade(col, -0.32);
+  g.fillRect(fb[0] - t * 0.8, ft[1], t * 0.8, fb[1] - found - ft[1]);
 }
 
 /** A small gilded finial: a spike with a ball, lit from the upper left. */
@@ -885,6 +908,7 @@ export function gableHouse(g: G, o: HouseOpts): HouseShape {
       '#9aa3ac',
       seed + 8,
     );
+  if (o.trimCol) cornerBoards(g, front, side, found, o.trimCol);
   clipTo(g, gable, () =>
     boards(
       g,
@@ -961,6 +985,7 @@ export function longHouse(g: G, o: HouseOpts): HouseShape {
       '#9aa3ac',
       seed + 5,
     );
+  if (o.trimCol) cornerBoards(g, front, side, found, o.trimCol);
   const ug = g.createLinearGradient(0, e - 2, 0, e + 10);
   ug.addColorStop(0, 'rgba(14,20,36,0.42)');
   ug.addColorStop(1, 'rgba(14,20,36,0)');

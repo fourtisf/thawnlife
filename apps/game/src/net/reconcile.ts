@@ -21,6 +21,7 @@ import {
   type SyncPayload,
   type WorldData,
   type WorldWire,
+  neverFreezes,
 } from '@thawline/shared';
 import { createPylon } from '../sim/actions';
 import type { City } from '../sim/city';
@@ -214,7 +215,7 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
   else c.invalidateHeat();
   if (deep)
     for (const b of Object.values(c.B))
-      if (b.built && b.id !== 'furnace' && b.kind !== 'tower') b.frozen = !c.isWarm(b.x, b.y - 6);
+      if (b.built && !neverFreezes(b.kind)) b.frozen = !c.isWarm(b.x, b.y - 6);
 }
 
 /** The wire army without its derived fields; `xpBase` is server bookkeeping (local XP is off). */

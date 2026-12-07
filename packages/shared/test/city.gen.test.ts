@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { CITY_PLOTS, TOWN_SPOTS } from '@thawline/content';
-import { DRILL_COAL_INDEX, generateCity, coalCapacity, plotZone, pylonClearOfPlots } from '../src/city/gen';
+import {
+  DRILL_COAL_INDEX,
+  GATE_CLEAR,
+  WALL_ROOM,
+  generateCity,
+  coalCapacity,
+  onWallLine,
+  plotZone,
+  pylonClearOfPlots,
+} from '../src/city/gen';
 import {
   createHeatField,
   heatSources,
@@ -11,6 +20,8 @@ import {
 } from '../src/city/heat';
 import { H, HX, HY, N, W, cellAt, countWarm, packWarm, unpackWarm } from '../src/city/grid';
 import { mulberry32 } from '../src/rng';
+import { needsWarmLand } from '../src/city/economy';
+import { wallFrontDy, wallPath, wallReach } from '../src/city/wall';
 import { prototypeWorld } from './support/prototype';
 
 const SEEDS = [1, 42, 1337, 987654321, 2147483646, 20261203];
@@ -88,6 +99,40 @@ describe('the town', () => {
   const nearStarter = (o: { x: number; y: number }) =>
     starters.some((s) => Math.hypot(o.x - s.x, o.y - s.y) < 64);
 
+  it('rings every plot with the town wall, the Palisade on it as the gate', () => {
+    for (const p of CITY_PLOTS) {
+      if (p.kind === 'palisade') {
+        // on the front side, where the gate faces the camera
+        expect(Math.abs(p.dy - wallFrontDy(p.dx))).toBeLessThan(2);
+        expect(wallReach(p.dx, p.dy)).toBeCloseTo(1, 2);
+        continue;
+      }
+      // the building, its roof and the room in front of its door stay inside
+      for (const [x, y] of [
+        [p.dx - p.fw / 2 - 40, p.dy + 90],
+        [p.dx + p.fw / 2 + 40, p.dy + 90],
+        [p.dx - p.fw / 2 - 40, p.dy - 40],
+        [p.dx + p.fw / 2 + 40, p.dy - 40],
+      ] as const)
+        expect(wallReach(x, y), p.id).toBeLessThan(1);
+    }
+    // the wall stays on the map
+    const path = wallPath(13.5);
+    expect(path.length).toBeGreaterThan(300);
+    for (const q of path) {
+      expect(q.x).toBeGreaterThan(100);
+      expect(q.x).toBeLessThan(W - 100);
+      expect(q.y).toBeGreaterThan(100);
+      expect(q.y).toBeLessThan(H - 100);
+    }
+    // evenly spaced, and it closes on itself
+    for (let i = 1; i < path.length; i++)
+      expect(Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.y - path[i - 1]!.y)).toBeCloseTo(13.5, 0);
+    const a = path[0]!;
+    const z = path[path.length - 1]!;
+    expect(Math.hypot(a.x - z.x, a.y - z.y)).toBeLessThan(13.5 * 1.6);
+  });
+
   it('has room between its buildings', () => {
     expect(CITY_PLOTS.filter((p) => p.unlockF !== undefined).length).toBeGreaterThanOrEqual(8);
     for (const p of CITY_PLOTS)
@@ -129,12 +174,17 @@ describe('the town', () => {
           const was = proto[k][i]!;
           expect({ ...o, x: 0, y: 0 }).toEqual({ ...was, x: 0, y: 0 });
           if (i < first[k]) return;
-          expect(inside(o, tall) || nearStarter(o), `${k}[${i}]`).toBe(false);
-          if (!inside(was, tall) && !nearStarter(was)) expect(o).toEqual(was);
+          // coal, ice and chests keep off the town wall's line too
+          const wall = (p: { x: number; y: number }) => !tall && onWallLine(p.x, p.y, WALL_ROOM.small);
+          expect(inside(o, tall) || nearStarter(o) || wall(o), `${k}[${i}]`).toBe(false);
+          if (!inside(was, tall) && !nearStarter(was) && !wall(was)) expect(o).toEqual(was);
         });
       }
-      expect(city.rocks.every((r) => !inside(r, true))).toBe(true);
-      expect(city.dens.every((d) => !inside(d, true))).toBe(true);
+      expect(city.rocks.every((r) => !inside(r, true) && !onWallLine(r.x, r.y, WALL_ROOM.rock))).toBe(true);
+      expect(city.dens.every((d) => !inside(d, true) && !onWallLine(d.x, d.y, WALL_ROOM.den))).toBe(true);
+      const gate = CITY_PLOTS.find((p) => p.kind === 'palisade')!;
+      for (const d of city.dens)
+        expect(Math.hypot(d.x - HX - gate.dx, d.y - HY - gate.dy)).toBeGreaterThanOrEqual(GATE_CLEAR);
       // the ground itself is the prototype's
       expect(city.deeps).toEqual(proto.deeps);
       expect(Array.from(city.hard)).toEqual(Array.from(proto.hard));
@@ -152,6 +202,8 @@ describe('the town', () => {
       const W = (lvl: number) => warm.get(lvl) ?? warm.set(lvl, warmAtLevel(city, lvl)).get(lvl)!;
       const isWarm = (lvl: number, o: { x: number; y: number }) => W(lvl)[cellAt(o.x, o.y)] === 1;
       for (const p of CITY_PLOTS) {
+        // the wall's gate stands in the snow
+        if (!needsWarmLand(p.kind)) continue;
         const x = HX + p.dx;
         const y = HY + p.dy - 6;
         for (const px of [x - p.fw / 2, x, x + p.fw / 2])

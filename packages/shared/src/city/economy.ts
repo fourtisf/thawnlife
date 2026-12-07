@@ -306,6 +306,16 @@ export function raidableStock(stock: { w: number; c: number; m: number }, storeh
   return { w: Math.floor(stock.w * k), c: Math.floor(stock.c * k), m: Math.floor(stock.m * k) };
 }
 
+/**
+ * Buildings that stand in the cold: the Furnace, the watchtowers and the town wall (the Palisade,
+ * whose gate is out at the edge of town) never freeze.
+ */
+export const neverFreezes = (kind: string): boolean =>
+  kind === 'furnace' || kind === 'tower' || kind === 'palisade';
+
+/** Whether a plot must stand on warm ground to be built. The wall's gate is built in the snow. */
+export const needsWarmLand = (kind: string): boolean => kind !== 'palisade';
+
 /** Whether a plot is open to build: its quest is reached and, for the later buildings, the Furnace. */
 export const plotOpen = (
   p: { unlockQ: number | null; unlockF?: number },

@@ -10,6 +10,7 @@ import {
   fuelMax,
   heatSignature,
   heatSources,
+  neverFreezes,
   prodMul,
   productionRates,
   recomputeHeat,
@@ -38,11 +39,14 @@ export const builtLvl = (a: CityAgg, slot: string): number => {
   const b = a.buildings.get(slot);
   return b && b.built ? b.lvl : 0;
 };
-/** Built and standing on warm ground (prototype `!b.frozen`). The furnace and towers never freeze. */
+/**
+ * Built and standing on warm ground (prototype `!b.frozen`). The furnace, towers and the wall never
+ * freeze.
+ */
 export function activeBuilding(a: CityAgg, slot: string): boolean {
   const b = a.buildings.get(slot);
   if (!b || !b.built) return false;
-  if (slot === 'furnace' || b.kind === 'tower') return true;
+  if (slot === 'furnace' || neverFreezes(b.kind)) return true;
   return isWarmAt(a, b.x, b.y - 6);
 }
 /**

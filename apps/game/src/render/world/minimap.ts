@@ -6,8 +6,11 @@
  * coal, chests, survivors frozen in ice, wolf dens, raiders, heaters, the Frost Colossus, the
  * Furnace, workers and the Chief, and the frame of what is on screen.
  */
-import { H, HX, HY, W } from '@thawline/shared';
+import { H, HX, HY, W, wallPath, type WallPoint } from '@thawline/shared';
 import { TAU } from '../ctx';
+
+/** The town wall's line, sampled once. */
+let wallLine: WallPoint[] | null = null;
 
 type P = { x: number; y: number };
 
@@ -336,6 +339,20 @@ export function drawMinimap(
     g.fillStyle = '#ff9a4a';
     circle(g, x + 0.3 * k, y - 0.1 * k, 0.8 * k);
     g.fill();
+  }
+
+  // the town wall, once the Palisade stands
+  if (s.buildings?.some((b) => b.kind === 'palisade' && b.built)) {
+    const path = (wallLine ??= wallPath(36));
+    g.beginPath();
+    path.forEach((q, i) => (i ? g.lineTo(q.x * sx, q.y * sy) : g.moveTo(q.x * sx, q.y * sy)));
+    g.closePath();
+    g.strokeStyle = 'rgba(58,36,20,0.85)';
+    g.lineWidth = 2.2 * k;
+    g.stroke();
+    g.strokeStyle = 'rgba(214,160,104,0.9)';
+    g.lineWidth = 1 * k;
+    g.stroke();
   }
 
   // buildings: little roofs; an empty plot is a dashed outline

@@ -89,6 +89,7 @@ import {
   type WorkerView,
 } from './views';
 import { fmtN } from '../../hud/format';
+import { TownWall } from './wall';
 
 export interface WorldViewOptions {
   app: Application;
@@ -175,6 +176,8 @@ export class WorldView {
   private readonly coalViews = new WeakMap<Coal, CoalView>();
   private readonly workerViews = new WeakMap<Worker, WorkerView>();
   private readonly buildingViews = new Map<string, BuildingView>();
+  /** The Palisade's ring round the town. */
+  private readonly wall = new TownWall();
   private readonly allWorkerViews: WorkerView[] = [];
   private readonly dlPool: DlEntry[] = [];
   private readonly order: DlEntry[] = [];
@@ -437,6 +440,8 @@ export class WorldView {
     const pylons = c.pylons();
     drawPipes(gp, pylons, F);
     drawStockpile(gp, F);
+    this.wall.update(c.B.palisade, c.P.x, c.P.y);
+    this.wall.drawGround(gp);
     const z = c.feedZone();
     const act = Math.abs(c.P.x - z.x) < z.w / 2 && Math.abs(c.P.y - z.y) < z.h / 2;
     zoneCaption(gp, this.groundText, drawFeedZone(gp, z, act, F), this.t('dropResources'));
@@ -823,6 +828,7 @@ export class WorldView {
       if ((b.built || b.build) && vis(b.x, b.y, 320)) this.dl(b.y, 7, this.buildingView(b));
     }
     for (const t of c.tents) if (vis(t.x, t.y, 80)) this.dl(t.y, 8, t);
+    for (const p of this.wall.visible(vis)) this.dl(p.y, 14, p);
     for (const w of c.workers) if (vis(w.x, w.y, 50)) this.dl(w.y, 9, this.workerViews.get(w));
     for (const e of c.enemies) if (vis(e.x, e.y, 60)) this.dl(e.y, 10, e);
     for (const m of this.fx.marchers)
@@ -885,6 +891,9 @@ export class WorldView {
           break;
         case 13:
           drawMarcher(g, o, F);
+          break;
+        case 14:
+          this.wall.draw(g, o, F.time, F.night);
           break;
       }
     }
@@ -964,6 +973,7 @@ export class WorldView {
       if (b.built)
         this.light(b.x, b.y - 140, b.buf > 0 ? 170 * fl : 40, 0.85, L_FURNACE, b.buf > 0 ? 0.28 : 0);
     for (const b of c.towers()) if (b.built) this.light(b.x, b.y - 110, 150 * fl, 0.8, L_TOWER, 0.24);
+    this.wall.lights((x, y, r) => this.light(x, y, r * fl, 0.7, L_TOWER, 0.18), this.vis);
     const B = c.B;
     for (const b of [B.sawmill, B.sawmill2, B.sawmill3])
       if (b?.built) this.light(b.x, b.y - 40, 90, 0.5, L_SAW, 0.08);

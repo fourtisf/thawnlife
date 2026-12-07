@@ -390,15 +390,16 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'palisade',
     kind: 'palisade',
-    dx: -642,
-    dy: -270,
+    // the main gate of the wall around the town (render/world/wall.ts draws the ring through it)
+    dx: -220,
+    dy: 786,
     spr: 'palisade',
     fw: 120,
     fh: 34,
     unlockQ: 0,
     unlockF: 10,
     name: 'Palisade',
-    desc: 'Defenders fight harder in raids',
+    desc: 'A log wall around your town. Defenders fight harder in raids',
   },
   {
     id: 'medtent',

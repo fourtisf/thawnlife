@@ -14,6 +14,7 @@ import {
   freeFinishSec,
   lawBlockedBy,
   lawDef,
+  needsWarmLand,
   plotOpen,
   pylonCost,
   pylonLimit,
@@ -55,6 +56,7 @@ export const busyBuilders = (a: CityAgg): number =>
 export const maxBuilders = (a: CityAgg): number => buildersMax(vipLv(a), a.meta.builder2);
 
 function plotLand(a: CityAgg, b: BuildingRow): boolean {
+  if (!needsWarmLand(b.kind)) return true;
   const def = PLOT_DEFS.get(b.slot);
   const fw = def?.fw ?? 60;
   return (

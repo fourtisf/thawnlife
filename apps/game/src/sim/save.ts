@@ -22,6 +22,7 @@ import {
   type SigninState,
   type PvpSync,
   type WorldData,
+  neverFreezes,
 } from '@thawline/shared';
 import { City, type LocalProgress } from './city';
 import { createPylon } from './actions';
@@ -321,7 +322,7 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
   c.rebuildSolids();
   c.updateHeatField(true);
   for (const b of Object.values(c.B))
-    if (b.built && b.id !== 'furnace' && b.kind !== 'tower') b.frozen = !c.isWarm(b.x, b.y - 6);
+    if (b.built && !neverFreezes(b.kind)) b.frozen = !c.isWarm(b.x, b.y - 6);
 
   // Offline earnings (prototype applySave): production while away, capped and scaled.
   const ow = offlineWindow(c.vipLv());

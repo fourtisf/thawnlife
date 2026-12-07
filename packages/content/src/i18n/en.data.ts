@@ -82,7 +82,7 @@ export const enData = {
   'data.plot.herohall.name': 'Hero Hall',
   'data.plot.herohall.desc': 'Heroes level up for fewer tomes',
   'data.plot.palisade.name': 'Palisade',
-  'data.plot.palisade.desc': 'Defenders fight harder in raids',
+  'data.plot.palisade.desc': 'A log wall around your town. Defenders fight harder in raids',
   'data.plot.medtent.name': 'Medic Tent',
   'data.plot.medtent.desc': 'Wounded troops heal faster and cheaper',
   'data.plot.petlodge.name': 'Pet Lodge',

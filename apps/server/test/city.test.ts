@@ -13,6 +13,7 @@ import {
   upgradeStep,
 } from '@thawline/shared';
 import { loadCity } from '../src/game/state';
+import { isWarmAt, kindLvl } from '../src/game/model';
 import { hopeInputsOf } from '../src/game/tick';
 import { worldCtx } from '../src/game/worldplay';
 import { armyCtx } from '../src/game/army';
@@ -582,6 +583,41 @@ describe('later buildings (opened by the Furnace level)', () => {
     expect(hopeTarget({ ...hopeInputsOf(a0, h.clock.t), hallLvl: 5 })).toBe(
       Math.min(100, hopeTarget(hopeInputsOf(a0, h.clock.t)) + 5),
     );
+  });
+  it('builds the town wall gate out in the snow; the wall never freezes', async () => {
+    const g = await h.guest();
+    await g.get('/me/sync');
+    // every cell cold, Furnace Lv.10: the Palisade's plot is open
+    const row = await h.db.city.findUniqueOrThrow({ where: { playerId: g.playerId } });
+    await h.db.city.update({
+      where: { playerId: g.playerId },
+      data: {
+        warmBits: Buffer.alloc(row.warmBits.length, 0),
+        warmSig: 'x',
+        furnaceLvl: 10,
+        wood: 1e6,
+        coal: 1e6,
+      },
+    });
+    await h.db.building.updateMany({ where: { cityId: g.playerId, slot: 'furnace' }, data: { lvl: 10 } });
+    // the gate stands on the wall, out at the edge of town
+    const gate = CITY_PLOTS.find((p) => p.id === 'palisade')!;
+    const s = (await g.get('/me/sync')).body;
+    expect(s.buildings.find((b: { slot: string }) => b.slot === 'palisade')).toMatchObject({
+      x: HX + gate.dx,
+      y: HY + gate.dy,
+    });
+    const r = await g.post('/build/start', { slot: 'palisade' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    // built, it counts for raids however cold the ground is
+    await set(g, 'palisade', { built: true, lvl: 4 });
+    await h.db.building.updateMany({
+      where: { cityId: g.playerId, slot: 'palisade' },
+      data: { buildEndsAt: null, buildToLvl: null, buildTotalMs: null, buildFirst: false },
+    });
+    const a = await h.db.$transaction((tx) => loadCity(tx, g.playerId));
+    expect(isWarmAt(a, HX + gate.dx, HY + gate.dy - 6)).toBe(false);
+    expect(kindLvl(a, 'palisade')).toBe(4);
   });
   it('the third wave: Barracks, Hero Hall, Palisade, Medic Tent, Pet Lodge, Scout Outpost', async () => {
     const g = await h.guest();

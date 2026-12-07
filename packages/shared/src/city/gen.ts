@@ -8,6 +8,7 @@ import { CITY, CITY_PLOTS, TOWN_SPOTS } from '@thawline/content';
 import { mulberry32, type Rng } from '../rng';
 import { D2, TAU, lerp } from '../math';
 import { C, GH, GW, H, HX, HY, N, W, idx } from './grid';
+import { wallReach } from './wall';
 
 export interface TreeSpot {
   x: number;
@@ -302,8 +303,20 @@ export function plotZone(
   const x = HX + p.dx;
   const y = HY + p.dy;
   const side = tall ? 64 : 36;
-  return { x0: x - p.fw / 2 - side, x1: x + p.fw / 2 + side, y0: y - 124, y1: y + (tall ? 160 : 40) };
+  // the Palisade's gate stands out on the town wall: its front room ends where things can slide to
+  const y1 = Math.min(y + (tall ? 160 : 40), SLIDE.y1 - 25);
+  return { x0: x - p.fw / 2 - side, x1: x + p.fw / 2 + side, y0: y - 124, y1 };
 }
+/** How far `layOutTown` slides things: never past these. */
+const SLIDE = { x0: 40, x1: W - 40, y0: 60, y1: H - 30 } as const;
+
+/** Room kept in front of the wall's gate (the Palisade) free of wolf dens, world px. */
+export const GATE_CLEAR = 220;
+/** Room kept clear either side of the town wall's line (`TOWN_WALL`), world px. */
+export const WALL_ROOM = { small: 36, den: 56, rock: 24 } as const;
+/** Whether a point is within `room` px of the town wall's line (roughly: the wall is ~800 px out). */
+export const onWallLine = (x: number, y: number, room: number): boolean =>
+  Math.abs(wallReach(x - HX, y - HY) - 1) * 800 < room;
 const ZONES = {
   tall: CITY_PLOTS.map((p) => plotZone(p, true)),
   short: CITY_PLOTS.map((p) => plotZone(p, false)),
@@ -338,24 +351,38 @@ function layOutTown(L: CityLayout): CityLayout {
   L.tents = T.tents.map(([dx, dy]) => ({ x: HX + dx, y: HY + dy }));
 
   const starters: Spot[] = [L.coals[0]!, L.ices[0]!, L.ices[1]!, L.ices[2]!, L.chests[0]!, L.pod, ...L.tents];
-  const blocked = (x: number, y: number, tall: boolean, pad: number): boolean =>
-    inZone(x, y, tall, pad) || starters.some((s) => D2(x, y, s.x, s.y) < (STARTER_CLEAR + pad) ** 2);
-  const slide = (o: Spot, tall: boolean, pad = 0): void => {
-    if (!blocked(o.x, o.y, tall, pad)) return;
+  // coal, ice, chests and dens also keep off the town wall's line (trees may stand by it)
+  const blocked = (x: number, y: number, tall: boolean, pad: number, wall = 0): boolean =>
+    inZone(x, y, tall, pad) ||
+    starters.some((s) => D2(x, y, s.x, s.y) < (STARTER_CLEAR + pad) ** 2) ||
+    (wall > 0 && onWallLine(x, y, wall));
+  const slide = (o: Spot, tall: boolean, pad = 0, wall = 0): void => {
+    if (!blocked(o.x, o.y, tall, pad, wall)) return;
     const d = Math.hypot(o.x - HX, o.y - HY) || 1;
     const ux = (o.x - HX) / d;
     const uy = (o.y - HY) / d;
-    for (let k = 1; k <= 120 && blocked(o.x, o.y, tall, pad); k++) {
-      o.x = Math.round(Math.min(W - 40, Math.max(40, o.x + ux * 8)));
-      o.y = Math.round(Math.min(H - 30, Math.max(60, o.y + uy * 8)));
+    for (let k = 1; k <= 120 && blocked(o.x, o.y, tall, pad, wall); k++) {
+      o.x = Math.round(Math.min(SLIDE.x1, Math.max(SLIDE.x0, o.x + ux * 8)));
+      o.y = Math.round(Math.min(SLIDE.y1, Math.max(SLIDE.y0, o.y + uy * 8)));
     }
   };
+  const R = WALL_ROOM;
+  // and no wolf den right outside the wall's gate
+  const gate = CITY_PLOTS.find((p) => p.kind === 'palisade');
+  const atGate = (o: Spot): boolean =>
+    !!gate && D2(o.x, o.y, HX + gate.dx, HY + gate.dy) < GATE_CLEAR * GATE_CLEAR;
   L.trees.forEach((o, i) => i >= T.trees.length && slide(o, true));
-  L.coals.forEach((o, i) => i > DRILL_COAL_INDEX && slide(o, false));
-  L.ices.forEach((o, i) => i >= T.ices.length && slide(o, false));
-  L.chests.forEach((o, i) => i > 0 && slide(o, false));
-  for (const d of L.dens) slide(d, true, 60);
-  L.rocks = L.rocks.filter((r) => !blocked(r.x, r.y, true, 0));
+  L.coals.forEach((o, i) => i > DRILL_COAL_INDEX && slide(o, false, 0, R.small));
+  L.ices.forEach((o, i) => i >= T.ices.length && slide(o, false, 0, R.small));
+  L.chests.forEach((o, i) => i > 0 && slide(o, false, 0, R.small));
+  for (const d of L.dens) {
+    slide(d, true, 60, R.den);
+    // slide a den at the gate sideways along the wall's outside until clear
+    const side = gate && d.x < HX + gate.dx ? -1 : 1;
+    for (let k = 1; k <= 80 && atGate(d); k++)
+      d.x = Math.round(Math.min(SLIDE.x1, Math.max(SLIDE.x0, d.x + side * 8)));
+  }
+  L.rocks = L.rocks.filter((r) => !blocked(r.x, r.y, true, 0, R.rock));
   return L;
 }
 

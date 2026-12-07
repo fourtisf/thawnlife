@@ -61,6 +61,7 @@ import {
   type HeatSource,
   type PvpEvent,
   type PvpSync,
+  needsWarmLand,
 } from '@thawline/shared';
 import { newFight, type ColossusEnd, type ColossusFight } from './colossus';
 import type { Presenter } from './presenter';
@@ -532,6 +533,7 @@ export class City {
     return plotOpen(b, this.quest, this.furnace.lvl);
   }
   plotLand(b: Building): boolean {
+    if (!needsWarmLand(b.kind)) return true;
     return (
       this.isWarm(b.x, b.y - 6) &&
       this.isWarm(b.x - b.fw / 2, b.y - 6) &&

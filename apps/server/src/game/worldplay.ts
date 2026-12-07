@@ -23,7 +23,7 @@ import {
 } from '@thawline/shared';
 import type { Tx } from '../db';
 import { addStat2, auditSince, pushLevelUps, snapWallet, wallet, type WalletSnap } from './army';
-import { builtLvl, fuelMaxOf, pacing, refreshWarm, vipLv } from './model';
+import { builtLvl, fuelMaxOf, kindLvl, pacing, refreshWarm, vipLv } from './model';
 import { addSurvivor } from './spots';
 import { placeCity, slotHome, type StateInfo } from './states';
 import { objSig, lockObjects, saveObject, sectorOfObj } from './worldobjs';
@@ -76,6 +76,7 @@ export function worldCtx(a: CityAgg, now: number): WorldCtx {
     infirmaryLv: builtLvl(a, 'infirmary'),
     furnaceLvl: a.city.furnaceLvl,
     hutLv: builtLvl(a, 'fishhut'),
+    wagonLv: kindLvl(a, 'wagon'),
     home: w.home,
     roadsLv: a.ally?.tech.roads ?? 0,
     ironLv: a.ally?.tech.iron ?? 0,

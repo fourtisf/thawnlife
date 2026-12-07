@@ -10,9 +10,11 @@ import {
 import {
   buildersMax,
   carryCap,
+  coalShedMul,
   cookhouseEatMul,
   formula,
   fuelMax,
+  hallHope,
   hopeMul,
   hopeStep,
   hopeTarget,
@@ -33,6 +35,8 @@ import {
   vipLevel,
   workshopTimeMul,
 } from '../src/city/economy';
+import { trainSeconds, yardTrainMul } from '../src/army/rules';
+import { gatherRate, wagonGatherMul } from '../src/world/rules';
 import { protoBlock, protoLine } from './support/prototype';
 
 /** Prototype curves evaluated by the prototype's own source. */
@@ -72,7 +76,15 @@ const proto = (() => {
 })();
 
 const OTHER_KINDS = Object.keys(GAME_DATA.buildings.others) as BuildingKindOther[];
-const LATER_KINDS: readonly BuildingKindOther[] = ['workshop', 'storehouse', 'cookhouse'];
+const LATER_KINDS: readonly BuildingKindOther[] = [
+  'workshop',
+  'storehouse',
+  'cookhouse',
+  'yard',
+  'coalshed',
+  'wagon',
+  'hall',
+];
 const RESEARCH_IDS = Object.keys(GAME_DATA.research) as ResearchId[];
 
 describe('building formulas', () => {
@@ -138,6 +150,47 @@ describe('building formulas', () => {
     expect(plotOpen({ unlockQ: null }, 99, 15)).toBe(false);
     expect(plotOpen({ unlockQ: 0, unlockF: 6 }, 40, 5)).toBe(false);
     expect(plotOpen({ unlockQ: 0, unlockF: 6 }, 0, 6)).toBe(true);
+  });
+
+  it('the second wave: Training Ground, Coal Shed, Wagon Yard, Lantern Hall', () => {
+    // Training Ground: troops train 3 % faster per level, never under the minimum
+    expect(yardTrainMul(0)).toBe(1);
+    expect(yardTrainMul(10)).toBeCloseTo(0.7);
+    expect(yardTrainMul(99)).toBeCloseTo(0.55);
+    const each = PRODUCTION_PACING.troopTrainSecondsEach;
+    expect(trainSeconds(1, 40, 5, false, each, 10)).toBeCloseTo(trainSeconds(1, 40, 5, false, each) * 0.7);
+    expect(trainSeconds(1, 40, 5, false, each)).toBe(trainSeconds(1, 40, 5, false, each, 0));
+    expect(trainSeconds(0, 1, 15, true, DEMO_PACING.troopTrainSecondsEach, 15)).toBe(
+      trainSeconds(0, 1, 15, true, DEMO_PACING.troopTrainSecondsEach),
+    );
+    // Coal Shed: the Furnace holds 5 % more coal per level (whole units)
+    expect(coalShedMul(10)).toBeCloseTo(1.5);
+    expect(fuelMax(6, 0)).toBe(fuelMax(6));
+    expect(fuelMax(6, 10)).toBe(Math.floor(fuelMax(6) * 1.5));
+    expect(fuelMax(15, 99)).toBe(Math.floor(fuelMax(15) * 1.75));
+    // Wagon Yard: gathering on the world map is 4 % faster per level
+    expect(wagonGatherMul(5)).toBeCloseTo(1.2);
+    const m = { fox: 0, mineSet: false };
+    expect(gatherRate('wood', 3, { ...m, wagonLv: 5 })).toBeCloseTo(gatherRate('wood', 3, m) * 1.2);
+    expect(gatherRate('alloy', 2, { ...m, wagonLv: 15 })).toBeCloseTo(gatherRate('alloy', 2, m) * 1.6);
+    // Lantern Hall: Hope +1 per level, inside 0..100
+    expect(hallHope(7)).toBe(7);
+    const town = {
+      laws: new Set<string>(),
+      survivors: 4,
+      cheerful: 0,
+      sick: 0,
+      beds: 4,
+      fuel: 10,
+      meat: 10,
+      storm: false,
+      overdrive: false,
+      storyHope: 0,
+    };
+    expect(hopeTarget({ ...town, hallLvl: 7 })).toBe(hopeTarget(town) + 7);
+    expect(hopeTarget({ ...town, laws: new Set(['festival', 'ration']), storyHope: 30, hallLvl: 15 })).toBe(
+      100,
+    );
   });
 
   it('fuel tank, heal time, speed-up gems match the prototype', () => {

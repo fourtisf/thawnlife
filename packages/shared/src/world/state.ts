@@ -234,6 +234,8 @@ export interface WorldCtx {
   furnaceLvl: number;
   /** Ice Fishing Hut level. */
   hutLv: number;
+  /** Wagon Yard level. */
+  wagonLv?: number;
   home: Point;
   /** Alliance tech levels (M5): Swift Roads, Iron Discipline. */
   roadsLv: number;
@@ -858,6 +860,7 @@ function arrive(
     const rate = gatherRate(nt, o.lv, {
       fox: petBonus('fox', petLv(A, 'fox')),
       mineSet: setDone(D.arts, 'mine'),
+      wagonLv: ctx.wagonLv,
     });
     m.st = 'work';
     m.tw = t + Math.round(gatherMs(m.want, rate));

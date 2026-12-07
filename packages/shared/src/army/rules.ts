@@ -6,6 +6,7 @@
  */
 import {
   ARMY,
+  CITY,
   GAME_DATA,
   type BoostDef,
   type BoostId,
@@ -168,9 +169,13 @@ export function trainCost(tier: number, n: number): Cost3 {
   return { w: c.w * n, c: c.c * n, m: c.m * n };
 }
 
+/** Training Ground: what training time is multiplied by (−3 % per level). */
+export const yardTrainMul = (lvl: number): number =>
+  1 - CITY.yard.trainTimePerLvl * clamp(lvl, 0, CITY.furnace.maxLevel);
+
 /**
  * Training seconds (prototype `trainTime`). `secsEach` is the pacing profile's per-tier time
- * (demo = the prototype's 1.2–4 s, production 6–40 s).
+ * (demo = the prototype's 1.2–4 s, production 6–40 s). `yardLv`: the Training Ground's level.
  */
 export function trainSeconds(
   tier: number,
@@ -178,13 +183,15 @@ export function trainSeconds(
   campLv: number,
   drills: boolean,
   secsEach: readonly number[],
+  yardLv = 0,
 ): number {
   const R = ARMY.troops;
   return Math.max(
     R.minTrainSec,
-    (n * secsEach[tier]!) /
+    ((n * secsEach[tier]!) /
       (1 + R.trainCampBonus * (Math.max(1, campLv) - 1)) /
-      (drills ? R.drillsDivisor : 1),
+      (drills ? R.drillsDivisor : 1)) *
+      yardTrainMul(yardLv),
   );
 }
 

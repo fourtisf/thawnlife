@@ -82,7 +82,11 @@ export type SprId =
   | 'fishhut'
   | 'workshop'
   | 'storehouse'
-  | 'cookhouse';
+  | 'cookhouse'
+  | 'yard'
+  | 'coalshed'
+  | 'wagon'
+  | 'hall';
 
 export type SpriteAtlasSPR = Record<SprId, SpriteDef> & {
   pine: [SpriteDef, SpriteDef];
@@ -1995,6 +1999,396 @@ function paintBuildings() {
     g.lineTo(cx + 78, b - 4);
     g.stroke();
   });
+  // the second wave: Training Ground, Coal Shed, Wagon Yard, Lantern Hall
+  const yard = makeSprite(172, 140, 86, 128, (g) => {
+    const cx = 86;
+    const b = 128;
+    shadowE(g, cx, b - 2, 78, 15);
+    // trampled snow of the drill square
+    const pad = g.createRadialGradient(cx, b - 16, 6, cx, b - 16, 76);
+    pad.addColorStop(0, '#d9cdb8');
+    pad.addColorStop(1, 'rgba(217,205,184,0.15)');
+    g.fillStyle = pad;
+    g.beginPath();
+    g.ellipse(cx, b - 16, 74, 20, 0, 0, TAU);
+    g.fill();
+    // back fence: posts and two rails
+    g.fillStyle = '#6a4628';
+    for (let k = 0; k < 6; k++) g.fillRect(cx - 74 + k * 29, b - 52, 6, 34);
+    g.fillStyle = '#8a603c';
+    g.fillRect(cx - 76, b - 46, 152, 5);
+    g.fillRect(cx - 76, b - 32, 152, 5);
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    for (let k = 0; k < 6; k++) g.fillRect(cx - 75 + k * 29, b - 54, 8, 3);
+    // banner pole with a pennant (the flag waves on top of it)
+    g.fillStyle = '#5a3c26';
+    g.fillRect(cx - 62, b - 120, 4, 100);
+    g.fillStyle = '#d9a441';
+    g.beginPath();
+    g.arc(cx - 60, b - 121, 3.5, 0, TAU);
+    g.fill();
+    // weapon rack: an A-frame with spears
+    g.strokeStyle = '#5a3c26';
+    g.lineWidth = 3;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx - 50, b - 8);
+    g.lineTo(cx - 40, b - 40);
+    g.lineTo(cx - 30, b - 8);
+    g.moveTo(cx - 47, b - 22);
+    g.lineTo(cx - 33, b - 22);
+    g.stroke();
+    for (let k = 0; k < 3; k++) {
+      const x = cx - 46 + k * 6;
+      g.strokeStyle = '#8a603c';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x, b - 6);
+      g.lineTo(x + 2, b - 62);
+      g.stroke();
+      g.fillStyle = '#d6dde4';
+      poly(g, [x - 1, b - 62, x + 2, b - 74, x + 5, b - 62]);
+    }
+    // the straw dummy
+    const dx = cx - 4;
+    g.fillStyle = '#5a3c26';
+    g.fillRect(dx - 2, b - 70, 5, 66);
+    g.strokeStyle = '#6a4628';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(dx - 18, b - 58);
+    g.lineTo(dx + 20, b - 58);
+    g.stroke();
+    const sack = g.createLinearGradient(dx - 14, 0, dx + 14, 0);
+    sack.addColorStop(0, '#c9a46a');
+    sack.addColorStop(1, '#a8834e');
+    g.fillStyle = sack;
+    g.beginPath();
+    g.ellipse(dx + 0.5, b - 44, 13, 20, 0, 0, TAU);
+    g.fill();
+    g.beginPath();
+    g.arc(dx + 0.5, b - 72, 9, 0, TAU);
+    g.fill();
+    g.strokeStyle = 'rgba(90,60,30,.5)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(dx - 10, b - 52);
+    g.lineTo(dx + 11, b - 52);
+    g.moveTo(dx - 11, b - 36);
+    g.lineTo(dx + 12, b - 36);
+    g.stroke();
+    g.fillStyle = '#c4452e';
+    g.beginPath();
+    g.arc(dx + 0.5, b - 45, 5, 0, TAU);
+    g.fill();
+    g.fillStyle = '#f2e6d0';
+    g.beginPath();
+    g.arc(dx + 0.5, b - 45, 2, 0, TAU);
+    g.fill();
+    // the archery target on its stand
+    const tx = cx + 44;
+    g.strokeStyle = '#5a3c26';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(tx - 9, b - 6);
+    g.lineTo(tx - 1, b - 46);
+    g.moveTo(tx + 9, b - 6);
+    g.lineTo(tx + 1, b - 46);
+    g.stroke();
+    const rings = ['#e8dcc6', '#c4452e', '#e8dcc6', '#c4452e', '#ffd25a'];
+    rings.forEach((col, k) => {
+      g.fillStyle = col;
+      g.beginPath();
+      g.ellipse(tx, b - 44, 16 - k * 3.2, 17 - k * 3.4, 0, 0, TAU);
+      g.fill();
+    });
+    g.strokeStyle = '#4a2f1c';
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.moveTo(tx + 2, b - 46);
+    g.lineTo(tx + 17, b - 55);
+    g.stroke();
+    g.fillStyle = '#e8e0ff';
+    poly(g, [tx + 15, b - 57, tx + 22, b - 59, tx + 18, b - 52]);
+    // low front rails at both corners
+    g.fillStyle = '#7a5434';
+    g.fillRect(cx - 78, b - 16, 4, 14);
+    g.fillRect(cx + 74, b - 16, 4, 14);
+    g.fillRect(cx - 78, b - 12, 26, 4);
+    g.fillRect(cx + 52, b - 12, 26, 4);
+  });
+  const coalshed = makeSprite(176, 146, 88, 132, (g) => {
+    const cx = 88;
+    const b = 132;
+    shadowE(g, cx + 4, b, 82, 13);
+    // back wall of dark planks
+    planks(g, cx - 64, b - 74, 112, 70, '#5f4630', '#3f2d1d', 9);
+    // the heaped coal inside
+    g.fillStyle = '#1d2026';
+    poly(g, [
+      cx - 60,
+      b - 4,
+      cx - 44,
+      b - 34,
+      cx - 22,
+      b - 46,
+      cx + 2,
+      b - 40,
+      cx + 24,
+      b - 50,
+      cx + 42,
+      b - 30,
+      cx + 46,
+      b - 4,
+    ]);
+    g.fillStyle = '#353a43';
+    for (const [x, y, r] of [
+      [-36, -24, 6],
+      [-16, -36, 7],
+      [8, -28, 6],
+      [26, -38, 5],
+      [-2, -14, 7],
+      [30, -16, 6],
+      [-46, -10, 5],
+    ] as const) {
+      g.beginPath();
+      g.arc(cx + x, b + y, r, 0, TAU);
+      g.fill();
+    }
+    g.fillStyle = 'rgba(160,190,230,.45)';
+    for (const [x, y] of [
+      [-18, -40],
+      [6, -32],
+      [24, -42],
+      [-38, -27],
+      [0, -18],
+    ] as const)
+      g.fillRect(cx + x, b + y, 3, 2);
+    // posts and the lean-to roof, high at the back
+    g.fillStyle = '#6a4628';
+    g.fillRect(cx - 70, b - 82, 8, 80);
+    g.fillRect(cx + 50, b - 70, 8, 68);
+    const rf = g.createLinearGradient(0, b - 104, 0, b - 66);
+    rf.addColorStop(0, '#59616c');
+    rf.addColorStop(1, '#3d434c');
+    g.fillStyle = rf;
+    poly(g, [cx - 80, b - 80, cx - 66, b - 104, cx + 72, b - 84, cx + 66, b - 66]);
+    g.strokeStyle = 'rgba(20,24,30,.35)';
+    g.lineWidth = 1;
+    for (let k = 1; k < 8; k++) {
+      const u = k / 8;
+      g.beginPath();
+      g.moveTo(cx - 80 + 146 * u, b - 80 + 14 * u);
+      g.lineTo(cx - 66 + 138 * u, b - 104 + 20 * u);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    poly(g, [
+      cx - 70,
+      b - 100,
+      cx - 66,
+      b - 106,
+      cx + 74,
+      b - 86,
+      cx + 70,
+      b - 80,
+      cx + 60,
+      b - 82,
+      cx - 60,
+      b - 98,
+    ]);
+    // a full cart out front
+    g.fillStyle = '#2b2f36';
+    g.beginPath();
+    g.arc(cx + 30, b - 6, 7, 0, TAU);
+    g.arc(cx + 62, b - 6, 7, 0, TAU);
+    g.fill();
+    g.fillStyle = '#9aa4ae';
+    g.beginPath();
+    g.arc(cx + 30, b - 6, 2.5, 0, TAU);
+    g.arc(cx + 62, b - 6, 2.5, 0, TAU);
+    g.fill();
+    const cart = g.createLinearGradient(0, b - 34, 0, b - 10);
+    cart.addColorStop(0, '#7d8792');
+    cart.addColorStop(1, '#4c545e');
+    g.fillStyle = cart;
+    poly(g, [cx + 18, b - 32, cx + 74, b - 32, cx + 68, b - 10, cx + 24, b - 10]);
+    g.fillStyle = '#1d2026';
+    poly(g, [cx + 20, b - 32, cx + 30, b - 42, cx + 46, b - 46, cx + 62, b - 40, cx + 72, b - 32]);
+    g.fillStyle = '#c9ced4';
+    for (const x of [24, 46, 68]) g.fillRect(cx + x - 1, b - 28, 2, 2);
+    // a shovel against the wall
+    g.strokeStyle = '#8a603c';
+    g.lineWidth = 2.4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx - 74, b - 4);
+    g.lineTo(cx - 88 + 4, b - 54);
+    g.stroke();
+    g.fillStyle = '#9aa4ae';
+    poly(g, [cx - 80, b - 10, cx - 70, b - 12, cx - 70, b + 2, cx - 78, b + 2]);
+  });
+  const wagon = makeSprite(200, 150, 100, 136, (g) => {
+    const cx = 100;
+    const b = 136;
+    shadowE(g, cx + 2, b, 92, 14);
+    // the barn: plank walls, a tall gable and a wide door
+    planks(g, cx - 86, b - 70, 108, 66, '#8a5a36', '#603c22', 9);
+    const door = g.createLinearGradient(0, b - 56, 0, b);
+    door.addColorStop(0, '#2a1a10');
+    door.addColorStop(1, '#4a2a16');
+    g.fillStyle = door;
+    rr(g, cx - 58, b - 56, 52, 52, 4);
+    g.fill();
+    g.strokeStyle = '#c9a77a';
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(cx - 58, b - 56);
+    g.lineTo(cx - 6, b - 4);
+    g.moveTo(cx - 6, b - 56);
+    g.lineTo(cx - 58, b - 4);
+    g.stroke();
+    // hay in the loft window
+    g.fillStyle = '#3a2414';
+    rr(g, cx - 44, b - 92, 24, 16, 3);
+    g.fill();
+    g.fillStyle = '#e6c46a';
+    poly(g, [
+      cx - 44,
+      b - 76,
+      cx - 40,
+      b - 86,
+      cx - 34,
+      b - 80,
+      cx - 28,
+      b - 88,
+      cx - 22,
+      b - 78,
+      cx - 20,
+      b - 76,
+    ]);
+    g.fillStyle = '#5a2e1e';
+    poly(g, [cx - 96, b - 66, cx - 32, b - 118, cx + 32, b - 66]);
+    snowRoof(g, cx - 96, cx + 32, cx - 32, b - 118, b - 66);
+    // the sled wagon in front of it: runners, bed and a canvas hood
+    g.strokeStyle = '#3c434c';
+    g.lineWidth = 3;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx + 6, b - 4);
+    g.lineTo(cx + 84, b - 4);
+    g.quadraticCurveTo(cx + 94, b - 4, cx + 94, b - 14);
+    g.stroke();
+    g.fillStyle = '#5a3c26';
+    for (const x of [16, 40, 64, 80]) g.fillRect(cx + x, b - 14, 4, 10);
+    planks(g, cx + 8, b - 30, 82, 16, '#9a6a40', '#6a4628', 8);
+    const hood = g.createLinearGradient(0, b - 76, 0, b - 30);
+    hood.addColorStop(0, '#f4ead6');
+    hood.addColorStop(1, '#cdbf9f');
+    g.fillStyle = hood;
+    g.beginPath();
+    g.moveTo(cx + 12, b - 30);
+    g.bezierCurveTo(cx + 12, b - 82, cx + 86, b - 82, cx + 86, b - 30);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(120,100,70,.55)';
+    g.lineWidth = 1.6;
+    for (const x of [30, 49, 68]) {
+      g.beginPath();
+      g.moveTo(cx + x, b - 30);
+      g.quadraticCurveTo(cx + x + (x - 49) * 0.12, b - 76, cx + x, b - 30);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    g.beginPath();
+    g.ellipse(cx + 49, b - 69, 26, 5, 0, Math.PI, TAU);
+    g.fill();
+    // crates and a sack by the door
+    g.fillStyle = '#a8784a';
+    g.fillRect(cx - 82, b - 22, 20, 18);
+    g.fillRect(cx - 78, b - 38, 16, 16);
+    g.strokeStyle = '#6a4628';
+    g.lineWidth = 1.6;
+    g.strokeRect(cx - 82, b - 22, 20, 18);
+    g.strokeRect(cx - 78, b - 38, 16, 16);
+    g.fillStyle = '#cdb88e';
+    g.beginPath();
+    g.ellipse(cx - 2, b - 12, 9, 10, 0, 0, TAU);
+    g.fill();
+  });
+  const hall = makeSprite(184, 186, 92, 172, (g) => {
+    const cx = 92;
+    const b = 172;
+    shadowE(g, cx + 4, b, 86, 14);
+    // stone footing and tall log walls
+    const sb = g.createLinearGradient(0, b - 22, 0, b);
+    sb.addColorStop(0, '#9aa4ae');
+    sb.addColorStop(1, '#5f6873');
+    g.fillStyle = sb;
+    g.fillRect(cx - 70, b - 22, 140, 18);
+    g.strokeStyle = 'rgba(30,36,44,.35)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 7; k++) g.strokeRect(cx - 70 + k * 20, b - 22 + (k % 2) * 9, 20, 9);
+    planks(g, cx - 66, b - 80, 132, 58, '#8a603c', '#6a4628', 9);
+    // warm double door and tall windows
+    const warm = (x: number, y: number, w: number, h: number) => {
+      const wg = g.createLinearGradient(0, y, 0, y + h);
+      wg.addColorStop(0, '#fff1b8');
+      wg.addColorStop(1, '#ffae4a');
+      g.fillStyle = wg;
+      rr(g, x, y, w, h, 4);
+      g.fill();
+    };
+    warm(cx - 16, b - 54, 32, 50);
+    g.strokeStyle = '#4a2f1c';
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(cx, b - 54);
+    g.lineTo(cx, b - 4);
+    g.stroke();
+    for (const x of [-52, 32]) {
+      warm(cx + x, b - 66, 20, 26);
+      g.beginPath();
+      g.moveTo(cx + x + 10, b - 66);
+      g.lineTo(cx + x + 10, b - 40);
+      g.moveTo(cx + x, b - 53);
+      g.lineTo(cx + x + 20, b - 53);
+      g.stroke();
+    }
+    // the steep roof and its snow
+    g.fillStyle = '#3f4a5a';
+    poly(g, [cx - 80, b - 76, cx, b - 132, cx + 80, b - 76]);
+    snowRoof(g, cx - 80, cx + 80, cx, b - 132, b - 76);
+    // the lantern tower on the ridge
+    g.fillStyle = '#6a4628';
+    g.fillRect(cx - 14, b - 150, 28, 26);
+    const lg = g.createRadialGradient(cx, b - 138, 1, cx, b - 138, 12);
+    lg.addColorStop(0, '#fffbe0');
+    lg.addColorStop(0.5, '#ffd25a');
+    lg.addColorStop(1, '#ff8a3a');
+    g.fillStyle = lg;
+    rr(g, cx - 9, b - 147, 18, 20, 5);
+    g.fill();
+    g.fillStyle = '#3f4a5a';
+    poly(g, [cx - 20, b - 148, cx, b - 172, cx + 20, b - 148]);
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    poly(g, [cx - 16, b - 150, cx, b - 170, cx + 16, b - 150, cx + 8, b - 150, cx, b - 162, cx - 8, b - 150]);
+    // a string of lanterns across the front
+    g.strokeStyle = '#3a2a1c';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(cx - 66, b - 80);
+    g.quadraticCurveTo(cx, b - 58, cx + 66, b - 80);
+    g.stroke();
+    for (let k = 1; k < 8; k++) {
+      const u = k / 8;
+      const x = cx - 66 + 132 * u;
+      const y = b - 80 + 44 * u * (1 - u) + 4;
+      g.fillStyle = k % 2 ? '#ffb347' : '#ff7a3a';
+      rr(g, x - 3, y - 2, 6, 8, 2);
+      g.fill();
+    }
+  });
   return {
     furnace,
     sawmill,
@@ -2011,6 +2405,10 @@ function paintBuildings() {
     workshop,
     storehouse,
     cookhouse,
+    yard,
+    coalshed,
+    wagon,
+    hall,
   };
 }
 

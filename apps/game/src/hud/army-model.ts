@@ -409,6 +409,7 @@ export function trainView(
   pacing: Pacing,
   tier: number | null,
   n: number | null,
+  yardLv = 0,
 ): TrainView {
   const unlocked = tiersUnlocked(campLv);
   const t0 = Math.max(0, Math.min(tier ?? unlocked - 1, unlocked - 1));
@@ -420,7 +421,7 @@ export function trainView(
     max,
     n: amount,
     cost: trainCost(t0, amount),
-    seconds: trainSeconds(t0, amount, campLv, drills, pacing.troopTrainSecondsEach),
+    seconds: trainSeconds(t0, amount, campLv, drills, pacing.troopTrainSecondsEach, yardLv),
   };
 }
 

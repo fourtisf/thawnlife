@@ -932,9 +932,11 @@ export class WorldView {
         this.light(b.x, b.y - 140, b.buf > 0 ? 170 * fl : 40, 0.85, L_FURNACE, b.buf > 0 ? 0.28 : 0);
     for (const b of c.towers()) if (b.built) this.light(b.x, b.y - 110, 150 * fl, 0.8, L_TOWER, 0.24);
     const B = c.B;
-    for (const b of [B.sawmill, B.sawmill2]) if (b?.built) this.light(b.x, b.y - 40, 90, 0.5, L_SAW, 0.08);
+    for (const b of [B.sawmill, B.sawmill2, B.sawmill3])
+      if (b?.built) this.light(b.x, b.y - 40, 90, 0.5, L_SAW, 0.08);
     for (const b of [B.shelter, B.shelter2]) if (b?.built) this.light(b.x, b.y - 30, 110, 0.6, L_HOUSE, 0.1);
-    for (const b of [B.drill, B.drill2]) if (b?.built) this.light(b.x, b.y - 50, 90, 0.55, L_WARM, 0.1);
+    for (const b of [B.drill, B.drill2, B.drill3])
+      if (b?.built) this.light(b.x, b.y - 50, 90, 0.55, L_WARM, 0.1);
     const P = c.P;
     this.light(P.x + (P.flip ? -12 : 12), P.y - 50, night > 0.25 || ti > 0.2 ? 160 : 100, 0.75, L_WARM, 0.18);
     if (c.seraAura > 0) this.light(P.x, P.y - 40, 220, 0.6, hexNum(GAME_DATA.heroes.sera.proj), 0.3);
@@ -952,7 +954,20 @@ export class WorldView {
         L_BEAST,
         e.kind === 'wraith' ? 0.25 : 0.1,
       );
-    for (const id of ['hunter', 'hunter2', 'lab', 'infirmary', 'workshop', 'storehouse', 'cookhouse']) {
+    for (const id of [
+      'hunter',
+      'hunter2',
+      'hunter3',
+      'lab',
+      'infirmary',
+      'workshop',
+      'storehouse',
+      'cookhouse',
+      'yard',
+      'coalshed',
+      'wagon',
+      'hall',
+    ]) {
       const b = B[id];
       if (b?.built) this.light(b.x, b.y - 40, 100, 0.55, id === 'lab' ? L_ICE : L_HOUSE, 0.1);
     }

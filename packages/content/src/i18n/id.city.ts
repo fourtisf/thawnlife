@@ -160,6 +160,10 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.eff.workshop': 'Upgrade bangunan dan Tungku {n}% lebih singkat',
   'city.eff.storehouse': '{n}% kayu, batu bara, dan dagingmu aman dari serangan',
   'city.eff.cookhouse': 'Penyintas makan {n}% lebih sedikit daging',
+  'city.eff.yard': 'Pasukan berlatih {n}% lebih cepat',
+  'city.eff.coalshed': 'Tungku menampung {n}% lebih banyak batu bara',
+  'city.eff.wagon': 'Mengumpulkan di peta dunia {n}% lebih cepat',
+  'city.eff.hall': 'Harapan +{n}',
 
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Bangun',

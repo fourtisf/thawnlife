@@ -1,6 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CITY, CITY_PLOTS, GAME_DATA, pacingFor } from '@thawline/content';
-import { HX, HY, formula, secondsPerFuel, stormReward, upgradeSeconds, upgradeStep } from '@thawline/shared';
+import {
+  HX,
+  HY,
+  formula,
+  fuelMax,
+  hopeTarget,
+  secondsPerFuel,
+  stormReward,
+  trainSeconds,
+  upgradeSeconds,
+  upgradeStep,
+} from '@thawline/shared';
+import { loadCity } from '../src/game/state';
+import { hopeInputsOf } from '../src/game/tick';
+import { worldCtx } from '../src/game/worldplay';
 import { makeApp, type Harness } from './support/harness';
 import { warmInfo } from './support/world';
 
@@ -496,5 +510,47 @@ describe('later buildings (opened by the Furnace level)', () => {
     // no Hunting Hut here: the drop is all meals, 3 % less per Cookhouse level
     expect(cooked).toBeLessThan(plain);
     expect(cooked).toBeCloseTo(plain * 0.7, -1);
+  });
+
+  it('the second wave: Training Ground, Coal Shed, Wagon Yard, Lantern Hall', async () => {
+    const g = await h.guest();
+    await g.get('/me/sync');
+    await warmAll(g);
+    await h.db.city.update({
+      where: { playerId: g.playerId },
+      data: { furnaceLvl: 4, wood: 1_000_000, coal: 1_000_000, meat: 1_000_000 },
+    });
+    await h.db.building.updateMany({ where: { cityId: g.playerId, slot: 'furnace' }, data: { lvl: 4 } });
+    // each waits for its Furnace level: the Training Ground for Lv.5
+    expect((await g.post('/build/start', { slot: 'yard' })).body.error).toBe('furnace_level_required');
+    await h.db.city.update({ where: { playerId: g.playerId }, data: { furnaceLvl: 15 } });
+    await h.db.building.updateMany({ where: { cityId: g.playerId, slot: 'furnace' }, data: { lvl: 15 } });
+    const r0 = await g.post('/build/start', { slot: 'drill3' });
+    expect(r0.status, JSON.stringify(r0.body)).toBe(200);
+    const load = () => h.db.$transaction((tx) => loadCity(tx, g.playerId));
+    const a0 = await load();
+    const tank = (await g.get('/me/sync')).body.city.fuelMax;
+    expect(tank).toBe(fuelMax(15));
+    await set(g, 'camp', { built: true, lvl: 1 });
+    await set(g, 'yard', { built: true, lvl: 10 });
+    await set(g, 'coalshed', { built: true, lvl: 10 });
+    await set(g, 'wagon', { built: true, lvl: 6 });
+    await set(g, 'hall', { built: true, lvl: 5 });
+    // Coal Shed: a bigger tank in the state the client gets
+    expect((await g.get('/me/sync')).body.city.fuelMax).toBe(fuelMax(15, 10));
+    // Training Ground: training ends sooner
+    const r = await g.post('/troops/train', { k: 'shield', tier: 0, n: 10 });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const ms = trainSeconds(0, 10, 1, false, P.troopTrainSecondsEach, 10) * 1000;
+    expect(ms).toBeLessThan(trainSeconds(0, 10, 1, false, P.troopTrainSecondsEach) * 1000);
+    expect(r.body.result.endAt).toBe(h.clock.t + ms);
+    // Wagon Yard and Lantern Hall reach the world and Hope rules
+    const a1 = await load();
+    expect(worldCtx(a1, h.clock.t).wagonLv).toBe(6);
+    expect(worldCtx(a0, h.clock.t).wagonLv).toBe(0);
+    expect(hopeInputsOf(a1, h.clock.t).hallLvl).toBe(5);
+    expect(hopeTarget({ ...hopeInputsOf(a0, h.clock.t), hallLvl: 5 })).toBe(
+      Math.min(100, hopeTarget(hopeInputsOf(a0, h.clock.t)) + 5),
+    );
   });
 });

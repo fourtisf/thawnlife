@@ -49,13 +49,20 @@ point for real players:
   - Furnace: wood `40·1.72^(L−1)`, coal `15·1.78^(L−1)`, meat from L3. Time is `15·L^1.7`.
   - The tables in GAME_DATA were generated from these curves; tests assert they still agree.
 - **Later buildings** (`unlockF` on `CITY_PLOTS`): each needs a Furnace level as well as its quest.
-  - Furnace Lv.4 Workshop, Lv.5 Sawmill II, Lv.6 Storehouse, Lv.7 Hunting Hut II, Lv.8 Cookhouse,
-    Lv.9 Shelter II, Lv.10 Coal Drill II, Lv.12 Watchtower III.
+  - Furnace Lv.4 Workshop, Lv.5 Sawmill II and Training Ground, Lv.6 Storehouse, Lv.7 Hunting Hut
+    II and Coal Shed, Lv.8 Cookhouse, Lv.9 Shelter II and Wagon Yard, Lv.10 Coal Drill II, Lv.11
+    Sawmill III, Lv.12 Watchtower III, Lv.13 Lantern Hall, Lv.14 Hunting Hut III, Lv.15 Coal Drill
+    III. Every Furnace level from 4 opens at least one building.
   - Copies add their level to the first (production, beds, tower levels).
   - Workshop: building and Furnace upgrades −2% time per level. Storehouse: 4% per level of wood,
     coal and meat out of raiders' and scouts' reach. Cookhouse: survivors eat 3% less per level
     (`CITY.workshop` / `storehouse` / `cookhouse`).
-  - Base costs: Workshop 200 wood / 60 coal, Storehouse 240 / 80, Cookhouse 300 / 90; copies cost
+  - Training Ground: troops train 3% faster per level (`CITY.yard`). Coal Shed: the Furnace's coal
+    tank holds 5% more per level, rounded down, and keeps it while the shed's ground is frozen
+    (`CITY.coalshed`). Wagon Yard: gathering on the world map is 4% faster per level (`CITY.wagon`).
+    Lantern Hall: Hope +1 per level (`CITY.hall`). Client and server apply each.
+  - Base costs: Workshop 200 wood / 60 coal, Storehouse 240 / 80, Cookhouse 300 / 90, Training
+    Ground 220 / 70, Coal Shed 280 / 90, Wagon Yard 340 / 110, Lantern Hall 420 / 140; copies cost
     what the first one does.
 - **Town layout** (`CITY_PLOTS`, `TOWN_SPOTS`): the town is laid out wide, with room between the
   buildings. Each plot opens on warm ground at its Furnace level (tests check this for several seeds):

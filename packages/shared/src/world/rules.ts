@@ -4,6 +4,7 @@
  * the constants live in `@thawline/content` (`WORLD`).
  */
 import {
+  CITY,
   GAME_DATA,
   WORLD,
   type ArtifactId,
@@ -11,6 +12,7 @@ import {
   type BeastKind,
   type NodeKind,
 } from '@thawline/content';
+import { clamp } from '../math';
 import { randInt, type Rng } from '../rng';
 import {
   TIERS,
@@ -61,13 +63,23 @@ export interface GatherMods {
   fox: number;
   /** Miner's Legacy set complete. */
   mineSet: boolean;
+  /** Wagon Yard level. */
+  wagonLv?: number;
 }
+
+/** Wagon Yard: what the gathering rate is multiplied by (+4 % per level). */
+export const wagonGatherMul = (lvl: number): number =>
+  1 + CITY.wagon.gatherPerLvl * clamp(lvl, 0, CITY.furnace.maxLevel);
 
 /** Units per second at a node (prototype `arrive` gather rate). */
 export function gatherRate(t: NodeKind, lv: number, m: GatherMods): number {
   const G = WORLD.gather;
   return (
-    (t === 'alloy' ? G.alloyRate : G.rate) * (1 + G.perLvl * lv) * (1 + m.fox) * (m.mineSet ? G.mineSet : 1)
+    (t === 'alloy' ? G.alloyRate : G.rate) *
+    (1 + G.perLvl * lv) *
+    (1 + m.fox) *
+    (m.mineSet ? G.mineSet : 1) *
+    wagonGatherMul(m.wagonLv ?? 0)
   );
 }
 

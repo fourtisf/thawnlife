@@ -56,7 +56,8 @@ export function kindLvl(a: CityAgg, kind: string, warm = true): number {
   return n;
 }
 export const beds = (a: CityAgg): number => survivorBeds(kindLvl(a, 'shelter', false), a.laws.has('tents'));
-export const fuelMaxOf = (a: CityAgg): number => fuelMax(a.city.furnaceLvl);
+/** The Furnace's coal tank; a Coal Shed under the ice still holds its coal. */
+export const fuelMaxOf = (a: CityAgg): number => fuelMax(a.city.furnaceLvl, kindLvl(a, 'coalshed', false));
 
 export interface PylonState {
   buf: number;

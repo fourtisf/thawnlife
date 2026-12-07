@@ -1390,6 +1390,7 @@ export function hopeInputs(c: City) {
     storm: c.bliz.state === 'storm',
     overdrive: c.overdrive > 0,
     storyHope: worldPerks(c).storyHope,
+    hallLvl: c.kindLvl('hall'),
   };
 }
 

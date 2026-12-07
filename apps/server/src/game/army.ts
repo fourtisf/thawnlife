@@ -22,7 +22,7 @@ import {
   type Wallet,
 } from '@thawline/shared';
 import { GameError } from '../errors';
-import { builtLvl, fuelMaxOf, pacing, refreshWarm, vipLv } from './model';
+import { builtLvl, fuelMaxOf, kindLvl, pacing, refreshWarm, vipLv } from './model';
 import { finishTimers } from './tick';
 import type { CityAgg } from './types';
 
@@ -83,6 +83,7 @@ export function armyCtx(a: CityAgg, now: number): ArmyCtx {
     infirmaryLv: builtLvl(a, 'infirmary'),
     drills: a.laws.has('drills'),
     vip: vipLv(a),
+    yardLv: kindLvl(a, 'yard'),
   };
 }
 

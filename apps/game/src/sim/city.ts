@@ -522,7 +522,8 @@ export class City {
     return survivorBeds(this.kindLvl('shelter', false), this.law('tents'));
   }
   fuelMax(): number {
-    return fuelMax(this.furnace.lvl);
+    // a Coal Shed under the ice still holds its coal
+    return fuelMax(this.furnace.lvl, this.kindLvl('coalshed', false));
   }
   near(x: number, y: number): boolean {
     return D2(x, y, this.P.x, this.P.y) < 440 * 440;

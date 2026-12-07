@@ -85,6 +85,7 @@ export function armyCtx(c: City): ArmyCtx {
     infirmaryLv: infirmaryLv(c),
     drills: c.law('drills'),
     vip: c.vipLv(),
+    yardLv: c.kindLvl('yard'),
   };
 }
 

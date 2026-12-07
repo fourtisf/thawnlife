@@ -18,6 +18,9 @@ import {
   upTime,
 } from '../src/sim/actions';
 import { restore, snapshot, type CitySave } from '../src/sim/save';
+import { armyCtx } from '../src/sim/army';
+import { worldCtx } from '../src/sim/world';
+import { cityHopeTarget } from '../src/hud/model';
 
 const T0 = 1_750_000_000_000;
 
@@ -248,6 +251,44 @@ describe('later buildings (opened by the Furnace level)', () => {
     // 3 % less per level: about 70 % of the meals
     expect(after).toBeLessThan(before);
     expect(after).toBeCloseTo(before * 0.7, -1);
+  });
+
+  it('the second wave: Training Ground, Coal Shed, Wagon Yard, Lantern Hall', () => {
+    const { c } = makeCity();
+    c.quest = 30;
+    const open = (lvl: number) => {
+      c.furnace.lvl = lvl;
+      return ['yard', 'coalshed', 'wagon', 'sawmill3', 'hall', 'hunter3', 'drill3'].filter((id) =>
+        c.plotUnlocked(c.B[id]!),
+      );
+    };
+    expect(open(4)).toEqual([]);
+    expect(open(5)).toEqual(['yard']);
+    expect(open(11)).toEqual(['yard', 'coalshed', 'wagon', 'sawmill3']);
+    expect(open(15)).toHaveLength(7);
+    const lv = (id: string, lvl: number) => Object.assign(c.B[id]!, { built: true, lvl });
+    // Training Ground → shorter training, through the army context
+    expect(armyCtx(c).yardLv).toBe(0);
+    lv('yard', 10);
+    expect(armyCtx(c).yardLv).toBe(10);
+    // Coal Shed → a bigger tank, kept when its ground freezes
+    const tank = c.fuelMax();
+    lv('coalshed', 10);
+    expect(c.fuelMax()).toBe(Math.floor(tank * 1.5));
+    c.B.coalshed!.frozen = true;
+    expect(c.fuelMax()).toBe(Math.floor(tank * 1.5));
+    // Wagon Yard → faster gathering, through the world context
+    lv('wagon', 6);
+    expect(worldCtx(c).wagonLv).toBe(6);
+    // Lantern Hall → more Hope
+    const hope = cityHopeTarget(c);
+    lv('hall', 5);
+    expect(cityHopeTarget(c)).toBe(Math.min(100, hope + 5));
+    // the copies add their level to the first
+    lv('sawmill', 2);
+    lv('sawmill2', 3);
+    lv('sawmill3', 4);
+    expect(c.kindLvl('sawmill')).toBe(9);
   });
 });
 

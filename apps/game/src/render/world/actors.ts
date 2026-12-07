@@ -1161,6 +1161,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   if (b.kind === 'shelter') drawFlag(g, b.x - 6, b.y - 98, '#3fb8ea', 0.8, f);
   if (b.kind === 'hunter') drawFlag(g, b.x + 60, b.y - 50, '#c9a77a', 0.7, f);
   if (b.kind === 'lab') drawLabExtras(g, b, f);
+  if (b.kind === 'yard') drawFlag(g, b.x - 58, b.y - 116, '#3fb8ea', 0.75, f);
   if (b.kind === 'drill' && !b.frozen) {
     const y = b.y - 50 + Math.abs(Math.sin(f.time * 8)) * 4;
     g.fillStyle = '#ffa155';
@@ -1215,6 +1216,18 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     g.fillRect(x - 30, y - 30, 60, 60);
     g.restore();
     if (f.fx && f.rand() < 0.04) f.fx.embers(x, y - 6, 1, 30);
+  }
+  if (b.kind === 'hall' && !b.frozen) {
+    // the lantern on the ridge breathes
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const y = b.y - 138;
+    const gr = g.createRadialGradient(b.x, y, 0, b.x, y, 46);
+    gr.addColorStop(0, `rgba(255,214,120,${0.4 + 0.15 * Math.sin(f.time * 2.4)})`);
+    gr.addColorStop(1, 'rgba(255,170,80,0)');
+    g.fillStyle = gr;
+    g.fillRect(b.x - 46, y - 46, 92, 92);
+    g.restore();
   }
   if (b.kind === 'lab' && !b.frozen) {
     g.save();

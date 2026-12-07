@@ -24,6 +24,7 @@ import {
   storyHope,
   upgradeStep,
   type BuildingKind,
+  type HopeInputs,
 } from '@thawline/shared';
 import {
   activeBuilding,
@@ -192,23 +193,27 @@ function economyStep(a: CityAgg, dt: number, now: number): void {
   a.acc.hope += dt;
   while (a.acc.hope >= 1) {
     a.acc.hope -= 1;
-    C.hope = hopeStep(
-      C.hope,
-      hopeTarget({
-        laws: a.laws,
-        survivors: a.survivors.length,
-        cheerful: a.survivors.filter((s) => s.trait === 'Cheerful').length,
-        sick: a.survivors.filter((s) => s.sickUntil !== null && s.sickUntil > now).length,
-        beds: beds(a),
-        fuel: C.fuel,
-        meat: C.meat,
-        storm: !!a.bliz.active,
-        overdrive: overActive(a, now),
-        storyHope: a.world ? storyHope(a.world.data) : 0,
-      }),
-    );
+    C.hope = hopeStep(C.hope, hopeTarget(hopeInputsOf(a, now)));
   }
   if (fuelBefore > 0 !== C.fuel > 0 || pylonFlip) refreshWarm(a, now);
+}
+
+/** What the town's Hope moves toward depends on (the client's `hopeInputs`). */
+export function hopeInputsOf(a: CityAgg, now: number): HopeInputs {
+  const C = a.city;
+  return {
+    laws: a.laws,
+    survivors: a.survivors.length,
+    cheerful: a.survivors.filter((s) => s.trait === 'Cheerful').length,
+    sick: a.survivors.filter((s) => s.sickUntil !== null && s.sickUntil > now).length,
+    beds: beds(a),
+    fuel: C.fuel,
+    meat: C.meat,
+    storm: !!a.bliz.active,
+    overdrive: overActive(a, now),
+    storyHope: a.world ? storyHope(a.world.data) : 0,
+    hallLvl: kindLvl(a, 'hall'),
+  };
 }
 
 function flushAcc(a: CityAgg): void {

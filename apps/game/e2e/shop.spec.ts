@@ -387,7 +387,7 @@ test('buildings: the later ones wait for the Furnace level; Build and the Furnac
   await page.locator('#btnBuild').click();
   const s = sheet(page);
   const later = s.locator('#bmLater [data-plot]');
-  await expect(later).toHaveCount(8);
+  await expect(later).toHaveCount(15);
   await expect(s).toContainText('More buildings · your Furnace is Lv.3');
   // sorted by the level that opens them, each with what it does and costs
   const first = later.first();
@@ -396,7 +396,10 @@ test('buildings: the later ones wait for the Furnace level; Build and the Furnac
   await expect(first).toContainText('Opens at Furnace Lv.4');
   await expect(first).toContainText('Builds and upgrades go faster');
   await expect(first.locator('.cost')).toHaveCount(2);
-  await expect(later.last()).toContainText('Opens at Furnace Lv.12');
+  await expect(later.last()).toContainText('Opens at Furnace Lv.15');
+  // the second wave is there too, each with its effect
+  await expect(s.locator('#bmLater [data-plot="yard"]')).toContainText('Troops train faster');
+  await expect(s.locator('#bmLater [data-plot="hall"]')).toContainText('Opens at Furnace Lv.13');
   // the button leads to the Furnace, which names what its next level opens
   await s.locator('#bmFurn').click();
   await expect(s.locator('.f-opens')).toContainText('Lv.4 opens');
@@ -407,7 +410,7 @@ test('buildings: the later ones wait for the Furnace level; Build and the Furnac
     (window as unknown as LateThaw).THAW.city.furnace.lvl = 4;
   });
   await page.locator('#btnBuild').click();
-  await expect(later).toHaveCount(7);
+  await expect(later).toHaveCount(14);
   await expect(s.locator('[data-plot="workshop"]')).not.toHaveClass(/bm-locked/);
   await expect(later.first()).toContainText('Opens at Furnace Lv.5');
   await close(page);

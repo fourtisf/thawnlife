@@ -74,7 +74,7 @@ export function openCamp(h: ScreenHost): void {
   const tq = A.trainQ;
   const hq = A.healQ;
   const k = ui.k;
-  const tv = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n);
+  const tv = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n, c.kindLvl('yard'));
   const T = GAME_DATA.troops.types[k];
   const tabs = `<div class="tabs">${TROOP_TYPES.map((x) => `<button class="tab ${x === k ? 'on' : ''}" data-ct="${x}">${esc(troopName(x).toUpperCase())}</button>`).join('')}</div>`;
   const tiers = TIERS.map((d, i) => {
@@ -192,7 +192,7 @@ export function openCamp(h: ScreenHost): void {
   if (R)
     R.oninput = () => {
       ui.n = Number(R.value);
-      const v = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n);
+      const v = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n, c.kindLvl('yard'));
       h.modal.$('cN')!.textContent = String(v.n);
       const d = TIERS[v.tier]!;
       h.modal.$('cAdd')!.innerHTML = atkHp(d.atk * v.n, d.hp * v.n);
@@ -204,7 +204,7 @@ export function openCamp(h: ScreenHost): void {
   const go = h.modal.$('cGo');
   if (go)
     go.onclick = () => {
-      const v = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n);
+      const v = trainView(L, c.law('drills'), c.pacing, ui.tier, ui.n, c.kindLvl('yard'));
       if (h.army.act({ t: 'troops.train', k, tier: v.tier, n: v.n })) {
         h.sfx('build');
         recruitMarch(c, k, v.tier, v.n, 'in');

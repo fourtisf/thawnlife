@@ -159,6 +159,10 @@ export const enCity = {
   'city.eff.workshop': 'Building and Furnace upgrades take {n}% less time',
   'city.eff.storehouse': '{n}% of your wood, coal and meat is safe from raids',
   'city.eff.cookhouse': 'Survivors eat {n}% less meat',
+  'city.eff.yard': 'Troops train {n}% faster',
+  'city.eff.coalshed': 'The Furnace holds {n}% more coal',
+  'city.eff.wagon': 'Gathering on the world map is {n}% faster',
+  'city.eff.hall': 'Hope +{n}',
 
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Build',

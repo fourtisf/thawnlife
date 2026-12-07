@@ -63,7 +63,13 @@ const FURNACE = GAME_DATA.buildings.furnace;
 const OTHERS = GAME_DATA.buildings.others;
 export const FURNACE_MAX_LEVEL = CITY.furnace.maxLevel;
 
-export const fuelMax = (furnaceLvl: number): number => GAME_DATA.meta.fuelTank[clamp(furnaceLvl, 1, 15) - 1]!;
+/** Coal Shed: what the Furnace's coal tank is multiplied by (+5 % per level). */
+export const coalShedMul = (lvl: number): number =>
+  1 + CITY.coalshed.tankPerLvl * clamp(lvl, 0, FURNACE_MAX_LEVEL);
+
+/** The Furnace's coal tank, with the Coal Shed's extra room. */
+export const fuelMax = (furnaceLvl: number, shedLvl = 0): number =>
+  Math.floor(GAME_DATA.meta.fuelTank[clamp(furnaceLvl, 1, 15) - 1]! * coalShedMul(shedLvl));
 
 /** Highest level a building may reach given the furnace level. */
 export const buildingMaxLevel = (kind: BuildingKind, furnaceLvl: number): number =>
@@ -198,10 +204,16 @@ export interface HopeInputs {
   overdrive: boolean;
   /** Story chapter bonus (prototype `storyHope`). */
   storyHope: number;
+  /** Lantern Hall level. */
+  hallLvl?: number;
 }
+
+/** Lantern Hall: the Hope it adds (+1 per level). */
+export const hallHope = (lvl: number): number => CITY.hall.hopePerLvl * clamp(lvl, 0, FURNACE_MAX_LEVEL);
+
 export function hopeTarget(i: HopeInputs): number {
   const H = CITY.hope;
-  let t = H.base + i.storyHope;
+  let t = H.base + i.storyHope + hallHope(i.hallLvl ?? 0);
   for (const l of LAWS) if (i.laws.has(l.id)) t += l.hope;
   t += i.cheerful * H.cheerful;
   if (i.fuel <= 0) t += H.fireOut;

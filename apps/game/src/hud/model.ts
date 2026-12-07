@@ -11,6 +11,7 @@ import {
   HY,
   clamp,
   formula,
+  fuelMax,
   furnaceRadiusTiles,
   hopeMul,
   hopeTarget,
@@ -110,7 +111,7 @@ export function buildingEffect(c: City, kind: string, L: number): string {
       return t('city.eff.furnace', {
         r: Math.round(furnaceRadiusTiles(L) * C),
         p: L,
-        f: GAME_DATA.meta.fuelTank[clamp(L, 1, 15) - 1] ?? 0,
+        f: fuelMax(L, c.kindLvl('coalshed', false)),
       });
     case 'sawmill':
       return t('city.eff.sawmill', { n: perMin(P.sawmillPerSecPerLvl) });
@@ -141,6 +142,14 @@ export function buildingEffect(c: City, kind: string, L: number): string {
       return t('city.eff.storehouse', { n: Math.round(CITY.storehouse.safePerLvl * 100 * L) });
     case 'cookhouse':
       return t('city.eff.cookhouse', { n: Math.round(CITY.cookhouse.eatLessPerLvl * 100 * L) });
+    case 'yard':
+      return t('city.eff.yard', { n: Math.round(CITY.yard.trainTimePerLvl * 100 * L) });
+    case 'coalshed':
+      return t('city.eff.coalshed', { n: Math.round(CITY.coalshed.tankPerLvl * 100 * L) });
+    case 'wagon':
+      return t('city.eff.wagon', { n: Math.round(CITY.wagon.gatherPerLvl * 100 * L) });
+    case 'hall':
+      return t('city.eff.hall', { n: CITY.hall.hopePerLvl * L });
     default:
       return '';
   }

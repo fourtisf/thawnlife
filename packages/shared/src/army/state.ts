@@ -152,6 +152,8 @@ export interface ArmyCtx {
   /** Militia Drills law in force. */
   drills: boolean;
   vip: number;
+  /** Training Ground level. */
+  yardLv?: number;
 }
 
 export interface ChiefLevelUp {
@@ -341,7 +343,7 @@ export function startTrain(
   n = Math.max(1, Math.min(Math.floor(n), batchMax(ctx.campLv)));
   pay(W, trainCost(tier, n));
   const ms = Math.round(
-    trainSeconds(tier, n, ctx.campLv, ctx.drills, ctx.pacing.troopTrainSecondsEach) * 1000,
+    trainSeconds(tier, n, ctx.campLv, ctx.drills, ctx.pacing.troopTrainSecondsEach, ctx.yardLv) * 1000,
   );
   A.trainQ = { k, t: tier, n, startAt: ctx.now, endAt: ctx.now + ms, totalMs: ms };
   return A.trainQ;

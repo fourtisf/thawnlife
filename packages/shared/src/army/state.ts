@@ -27,6 +27,9 @@ import {
   heroRarity,
   isBossStage,
   leaderBonus,
+  stageBeasts,
+  TROOP_TYPES,
+  typeCount,
   levelUpTomes,
   petBonus,
   petCooldownMs,
@@ -59,6 +62,7 @@ import {
   type PetId,
   type SkinId,
   type Troops,
+  type BeastKind,
   type TroopType,
 } from './rules';
 
@@ -106,6 +110,8 @@ export interface ArmyData {
   heroes: Partial<Record<HeroId, HeroState>>;
   leader: HeroId | null;
   team: HeroId[];
+  /** The troops each hero leads into trip battles when the player picked (else their own kind). */
+  lineup: Partial<Record<HeroId, TroopType>>;
   pity: number;
   firstRecruit: boolean;
   troops: Troops;
@@ -173,6 +179,7 @@ export function newArmy(now: number): ArmyData {
     heroes: {},
     leader: null,
     team: [],
+    lineup: {},
     pity: 0,
     firstRecruit: false,
     troops: starterTroops(),
@@ -316,10 +323,15 @@ export function setLeader(A: ArmyData, id: HeroId): void {
   A.leader = id;
 }
 
-export function setTeam(A: ArmyData, ids: HeroId[]): void {
+/** The team, and (optionally) the troops each of its heroes leads into trip battles. */
+export function setTeam(A: ArmyData, ids: HeroId[], troops?: Partial<Record<HeroId, TroopType>>): void {
   if (ids.length > ARMY.heroes.teamSize || new Set(ids).size !== ids.length) fail('bad_team');
   if (!ids.every((id) => ownsHero(A, id))) fail('hero_not_owned');
+  const picks = Object.entries(troops ?? {}) as [HeroId, TroopType][];
+  if (picks.some(([id, k]) => !ids.includes(id) || !TROOP_TYPES.includes(k))) fail('bad_team');
   A.team = ids.slice();
+  A.lineup ??= {};
+  for (const [id, k] of picks) A.lineup[id] = k;
 }
 
 /** The expedition team (prototype `teamIds`): the chosen team, else the 3 strongest heroes. */
@@ -331,6 +343,34 @@ export function teamOf(A: ArmyData): HeroId[] {
 
 export const teamPow = (A: ArmyData, ids: HeroId[]): number =>
   ids.reduce((s, id) => s + heroPowerOf(A, id), 0);
+
+// ------------------------------------------------------------------ trip lineup
+
+/** The troops a hero leads into a trip battle: the player's pick, else their own kind. */
+export const heroTroop = (A: ArmyData, id: HeroId): TroopType =>
+  A.lineup?.[id] ?? ARMY.lineup.natural[id] ?? 'shield';
+
+/** The troop type that counters a beast (wolves fall to Shieldwall, wraiths to Lancers, titans to Crossbows). */
+export const counterOf = (b: BeastKind): TroopType =>
+  TROOP_TYPES.find((k) => ARMY.lineup.counters[k] === b) ?? 'shield';
+
+/** A hero's troops count in battle when the player has at least one soldier of that type. */
+export const leadsTroops = (A: ArmyData, id: HeroId): boolean => typeCount(A.troops, heroTroop(A, id)) > 0;
+
+/** Share of the stage's beast squads that the team counters (0..1). */
+export function counterShare(A: ArmyData, team: readonly HeroId[], stage: number): number {
+  const beasts = stageBeasts(stage);
+  const types = new Set(team.filter((id) => leadsTroops(A, id)).map((id) => heroTroop(A, id)));
+  return beasts.length ? beasts.filter((b) => types.has(counterOf(b))).length / beasts.length : 0;
+}
+
+/** The trip power bonus of the team's troops against this stage (+15% when every beast is countered). */
+export const counterBonus = (A: ArmyData, team: readonly HeroId[], stage: number): number =>
+  ARMY.lineup.counterBonus * counterShare(A, team, stage);
+
+/** Trip power: the heroes' power with their troops' counter bonus against the stage. */
+export const expeditionPow = (A: ArmyData, team: HeroId[], stage: number): number =>
+  Math.round(teamPow(A, team) * (1 + counterBonus(A, team, stage)));
 
 // ------------------------------------------------------------------ troops
 
@@ -439,7 +479,7 @@ export function expeditionBattle(ctx: ArmyCtx, A: ArmyData, W: Wallet, rng: Rng)
   A.energy--;
   const stage = A.stage;
   const boss = isBossStage(stage);
-  const tp = teamPow(A, team);
+  const tp = expeditionPow(A, team, stage);
   const ep = stagePow(stage);
   const chance = winChance(tp, ep);
   const win = rng() < chance;

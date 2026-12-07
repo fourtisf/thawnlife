@@ -11,8 +11,14 @@ import {
   bannerEndsAt,
   bannerHero,
   batchMax,
+  counterBonus,
+  counterOf,
   energyCap,
+  expeditionPow,
   healCost,
+  heroTroop,
+  leadsTroops,
+  stageBeasts,
   heroLvCap,
   heroPowerOf,
   isBossStage,
@@ -26,7 +32,6 @@ import {
   stagePow,
   starUpShards,
   teamOf,
-  teamPow,
   tiersUnlocked,
   trainCost,
   trainSeconds,
@@ -34,6 +39,7 @@ import {
   typeCount,
   winChance,
   type ArmyData,
+  type BeastKind,
   type HeroId,
   type HeroRarity,
   type PowerBreakdown,
@@ -208,7 +214,7 @@ export function pickCards(A: ArmyData, team: readonly HeroId[]): PickCard[] {
       lvl: A.heroes[id]?.lvl ?? 1,
       pow: heroPowerOf(A, id),
       pick: team.indexOf(id) + 1,
-      troop: heroTroop(id),
+      troop: heroTroop(A, id),
       bonus: leadBonus(A, id),
     }))
     .sort((a, b) => b.pow - a.pow);
@@ -243,7 +249,7 @@ export interface BattleView {
 
 export function battleView(A: ArmyData, vip: number, pacing: Pacing): BattleView {
   const team = teamOf(A);
-  const tp = teamPow(A, team);
+  const tp = expeditionPow(A, team, A.stage);
   const ep = stagePow(A.stage);
   return {
     stage: A.stage,
@@ -259,11 +265,121 @@ export function battleView(A: ArmyData, vip: number, pacing: Pacing): BattleView
   };
 }
 
-export type BeastKind = 'wolf' | 'wraith' | 'titan';
+export { stageBeasts, type BeastKind };
 
-/** The beasts on the enemy side of an expedition battle (prototype `goExp` units). */
-export const stageBeasts = (stage: number): BeastKind[] =>
-  isBossStage(stage) ? ['titan', 'wraith', 'wolf'] : ['wolf', 'wolf', stage > 3 ? 'wraith' : 'wolf'];
+// ------------------------------------------------------------------ trip lineup (the prep sheet)
+
+/** The army with the troops picked on the prep sheet (not saved yet) laid over its lineup. */
+export const withLineup = (A: ArmyData, troops: Partial<Record<HeroId, TroopType>>): ArmyData => ({
+  ...A,
+  lineup: { ...A.lineup, ...troops },
+});
+
+/** Soldiers of each type at home. */
+export const troopsAtHome = (A: ArmyData): Record<TroopType, number> => ({
+  shield: typeCount(A.troops, 'shield'),
+  lance: typeCount(A.troops, 'lance'),
+  bow: typeCount(A.troops, 'bow'),
+});
+
+export interface LineupSlot {
+  id: HeroId;
+  name: string;
+  troop: TroopType;
+  /** The player has soldiers of that type (else the squad cannot counter anything). */
+  has: boolean;
+  /** These troops counter one of the stage's beasts. */
+  counter: boolean;
+}
+
+export interface LineupView {
+  stage: number;
+  boss: boolean;
+  /** The beast squads, the troops that beat each, and whether the lineup brings them. */
+  beasts: { kind: BeastKind; weak: TroopType; covered: boolean }[];
+  slots: LineupSlot[];
+  counts: Record<TroopType, number>;
+  pow: number;
+  foe: number;
+  chance: number;
+  /** Counter bonus in whole percent. */
+  bonus: number;
+}
+
+/** The prep sheet: who fights, which troops each leads, and what that does against this stage. */
+export function lineupView(
+  A: ArmyData,
+  team: readonly HeroId[],
+  troops: Partial<Record<HeroId, TroopType>>,
+  stage: number = A.stage,
+): LineupView {
+  const T = withLineup(A, troops);
+  const counts = troopsAtHome(A);
+  const beasts = stageBeasts(stage);
+  const brought = new Set(team.filter((id) => leadsTroops(T, id)).map((id) => heroTroop(T, id)));
+  const pow = team.length ? expeditionPow(T, team.slice(), stage) : 0;
+  const foe = stagePow(stage);
+  return {
+    stage,
+    boss: isBossStage(stage),
+    beasts: beasts.map((kind) => ({ kind, weak: counterOf(kind), covered: brought.has(counterOf(kind)) })),
+    slots: team.map((id) => {
+      const troop = heroTroop(T, id);
+      const has = counts[troop] > 0;
+      return {
+        id,
+        name: GAME_DATA.heroes[id].name,
+        troop,
+        has,
+        counter: has && beasts.some((b) => counterOf(b) === troop),
+      };
+    }),
+    counts,
+    pow,
+    foe,
+    chance: team.length ? winChance(pow, foe) : 0,
+    bonus: Math.round(counterBonus(T, team, stage) * 100),
+  };
+}
+
+/**
+ * The prep sheet's one-tap suggestion for the troops: for each beast of the stage, a hero leads
+ * the troops that beat it (when there are any at home), a hero whose own troops they are first;
+ * everyone else keeps their pick, or takes the biggest troop type if theirs has no soldiers.
+ */
+export function bestTroops(
+  A: ArmyData,
+  team: readonly HeroId[],
+  stage: number,
+): Partial<Record<HeroId, TroopType>> {
+  const counts = troopsAtHome(A);
+  const beasts = stageBeasts(stage);
+  const need = [...new Set(beasts.map(counterOf))].sort(
+    (a, b) =>
+      beasts.filter((x) => counterOf(x) === b).length - beasts.filter((x) => counterOf(x) === a).length,
+  );
+  const out: Partial<Record<HeroId, TroopType>> = {};
+  const free = team.slice();
+  const take = (id: HeroId, k: TroopType) => {
+    out[id] = k;
+    free.splice(free.indexOf(id), 1);
+  };
+  // heroes whose own troops beat a beast lead them; the other beasts go to whoever is left
+  const left: TroopType[] = [];
+  for (const k of need) {
+    if (counts[k] <= 0) continue;
+    const id = free.find((h) => ARMY.lineup.natural[h] === k) ?? free.find((h) => heroTroop(A, h) === k);
+    if (id) take(id, k);
+    else left.push(k);
+  }
+  for (const k of left) if (free[0]) take(free[0], k);
+  const biggest = (Object.keys(counts) as TroopType[]).sort((a, b) => counts[b] - counts[a])[0]!;
+  for (const id of free) {
+    const k = heroTroop(A, id);
+    out[id] = counts[k] > 0 ? k : biggest;
+  }
+  return out;
+}
 
 // ------------------------------------------------------------------ the battle stage's armies
 
@@ -281,30 +397,28 @@ export interface SquadSpec {
   size: number;
 }
 
-/** The troops each hero leads into battle (purely how the battle looks). */
-export const HERO_TROOP: Readonly<Partial<Record<HeroId, TroopType>>> = {
-  bram: 'shield',
-  dax: 'shield',
-  lyra: 'shield',
-  sera: 'lance',
-  nika: 'lance',
-  kaia: 'bow',
-  oren: 'bow',
-};
-const heroTroop = (id: HeroId): TroopType => HERO_TROOP[id] ?? 'shield';
-
 /** Soldiers drawn behind a leader: more troops at home, a bigger squad (3–7). */
 export const squadSize = (troops: number): number =>
   Math.max(3, Math.min(7, Math.round(Math.sqrt(Math.max(0, troops)) / 1.5)));
 
-/** A player's hero with the troops of their type: the best tier owned, sized by the count. */
-export function heroSquad(A: ArmyData, id: HeroId): SquadSpec {
-  const k = heroTroop(id);
+/** The best tier of `k` the player has (0 with none). */
+export function troopTier(A: ArmyData, k: TroopType): number {
   let tier = 0;
   A.troops[k].forEach((n, i) => {
     if (n > 0) tier = i;
   });
-  return { lead: { kind: 'hero', id }, troop: k, tier, size: squadSize(typeCount(A.troops, k)) };
+  return tier;
+}
+
+/** A player's hero with the troops of their type: the best tier owned, sized by the count. */
+export function heroSquad(A: ArmyData, id: HeroId): SquadSpec {
+  const k = heroTroop(A, id);
+  return {
+    lead: { kind: 'hero', id },
+    troop: k,
+    tier: troopTier(A, k),
+    size: squadSize(typeCount(A.troops, k)),
+  };
 }
 
 const PACK: Readonly<Record<BeastKind, TroopKind>> = { wolf: 'wolf', wraith: 'wisp', titan: 'golem' };
@@ -320,7 +434,7 @@ export const beastSquad = (b: BeastKind, stage: number): SquadSpec => ({
 /** An arena rival's hero with troops of their type, armoured by the hero's level. */
 export const rivalSquad = (id: HeroId, lvl: number): SquadSpec => ({
   lead: { kind: 'hero', id },
-  troop: heroTroop(id),
+  troop: ARMY.lineup.natural[id] ?? 'shield',
   tier: Math.max(0, Math.min(3, Math.floor(lvl / 10))),
   size: 5,
 });

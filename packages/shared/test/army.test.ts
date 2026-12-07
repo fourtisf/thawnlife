@@ -20,6 +20,13 @@ import {
   colossusDamageCap,
   chiefPower,
   cityXp,
+  counterBonus,
+  counterOf,
+  counterShare,
+  expeditionPow,
+  heroTroop,
+  stageBeasts,
+  teamPow,
   collectAfk,
   cutTroops,
   emptyTroops,
@@ -74,6 +81,7 @@ import {
   type ArmyData,
   type Gear,
   type HeroId,
+  type TroopType,
   type Troops,
   type Wallet,
 } from '../src/index';
@@ -512,6 +520,44 @@ describe('hero actions', () => {
     expect(code(() => setTeam(A, ['bram', 'kaia']))).toBe('hero_not_owned');
     setTeam(A, ['oren', 'dax']);
     expect(teamOf(A)).toEqual(['oren', 'dax']);
+  });
+
+  it('saves the troops each hero leads; leading the troops that beat the beasts adds trip power', () => {
+    const A = newArmy(T0);
+    for (const id of ['bram', 'sera', 'nika'] as HeroId[]) grantHero(A, id);
+    A.troops = emptyTroops();
+    expect(heroTroop(A, 'sera')).toBe(ARMY.lineup.natural.sera);
+    // troops only for heroes in the team, and only real troop types
+    expect(code(() => setTeam(A, ['bram'], { sera: 'bow' }))).toBe('bad_team');
+    expect(code(() => setTeam(A, ['bram'], { bram: 'pike' as TroopType }))).toBe('bad_team');
+    setTeam(A, ['bram', 'sera'], { sera: 'shield' });
+    expect(A.lineup).toEqual({ sera: 'shield' });
+    expect(heroTroop(A, 'sera')).toBe('shield');
+    expect(
+      applyArmyIntent(ctxOf(), A, wallet(), { t: 'heroes.team', ids: ['sera'], troops: { sera: 'bow' } }),
+    ).toEqual({
+      team: ['sera'],
+      lineup: { sera: 'bow' },
+    });
+    setTeam(A, ['bram', 'sera'], { sera: 'lance' });
+    // early stages are wolves (beaten by Shieldwall); every 5th stage is a boss with a titan and a wraith
+    expect(stageBeasts(2)).toEqual(['wolf', 'wolf', 'wolf']);
+    expect(stageBeasts(5)).toEqual(['titan', 'wraith', 'wolf']);
+    expect([counterOf('wolf'), counterOf('wraith'), counterOf('titan')]).toEqual(['shield', 'lance', 'bow']);
+    // no soldiers of the type: no bonus
+    expect(counterBonus(A, A.team, 2)).toBe(0);
+    A.troops.shield[0] = 10;
+    expect(counterBonus(A, A.team, 2)).toBeCloseTo(ARMY.lineup.counterBonus);
+    expect(expeditionPow(A, A.team, 2)).toBe(Math.round(teamPow(A, A.team) * (1 + ARMY.lineup.counterBonus)));
+    // the boss: Bram's Shieldwall covers the wolf, Sera's Lancers only once there are some
+    expect(counterShare(A, A.team, 5)).toBeCloseTo(1 / 3);
+    A.troops.lance[0] = 10;
+    expect(counterShare(A, A.team, 5)).toBeCloseTo(2 / 3);
+    // the trip fights with that power
+    A.stage = 2;
+    const r = expeditionBattle(ctxOf(), A, wallet(), () => 0.01);
+    expect(r.teamPow).toBe(expeditionPow(A, A.team, 2));
+    expect(r.teamPow).toBeGreaterThan(teamPow(A, A.team));
   });
 });
 

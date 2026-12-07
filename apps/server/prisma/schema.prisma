@@ -252,6 +252,8 @@ model Army {
   warcry       Boolean  @default(false)
   firstRecruit Boolean  @default(false)
   ultCdUntil   DateTime @default(now())
+  /// The troops each hero leads into trip battles, when the player picked them.
+  lineup       Json     @default("{}")
   /// Combat boost items held and the boosts running (M10).
   items        Json     @default("{}")
   boosts       Json     @default("{}")

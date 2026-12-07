@@ -15,6 +15,7 @@ interface Thaw {
       trainQ: unknown;
       energy: number;
       skin: string;
+      lineup: Record<string, string>;
     };
   };
   game: { started: boolean };
@@ -107,18 +108,32 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
   await expect(sheet(page).locator('h2')).toHaveText('Trip');
   await expect(sheet(page).locator('.afk')).toBeVisible();
   await expect(sheet(page).locator('[data-slot]').first()).toContainText('Sera');
-  // the team is the player's pick: open the picker, take Sera out and back in, confirm
+  // the team is the player's pick: open the prep sheet, take Sera out and back in, pick her
+  // troops, save
   await sheet(page).locator('#teamEdit').click();
-  await expect(sheet(page).locator('h2')).toHaveText('Choose heroes');
+  await expect(sheet(page).locator('h2')).toHaveText('Prepare your army');
+  await expect(sheet(page).locator('.lp-foe')).toHaveCount(3);
   await expect(sheet(page).locator('.tp-card')).toHaveCount(1);
   await sheet(page).locator('.tp-card').first().click();
   await expect(sheet(page).locator('#tpOk')).toBeDisabled();
   await sheet(page).locator('.tp-card').first().click();
-  await expect(sheet(page).locator('.tp-slot.on')).toHaveCount(1);
+  await expect(sheet(page).locator('.lp-slot:not(.empty)')).toHaveCount(1);
+  await sheet(page).locator('[data-tr="sera:shield"]').click();
+  await expect(sheet(page).locator('[data-tr="sera:shield"]')).toHaveClass(/\bon\b/);
   await sheet(page).locator('#tpOk').click();
   await expect(sheet(page).locator('#goExp')).toBeVisible();
+  const lineup = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.army.lineup);
+  expect(lineup).toEqual({ sera: 'shield' });
+  // BATTLE opens the prep sheet again, FIGHT goes in
   await sheet(page).locator('#goExp').click();
+  await expect(sheet(page).locator('#lpFight')).toBeEnabled();
+  await sheet(page).locator('#lpFight').click();
   await expect(sheet(page).locator('.battle')).toBeVisible();
+  // the skill buttons and AUTO (AUTO plays the skills on its own)
+  await expect(sheet(page).locator('#sk-h0')).toBeVisible();
+  await expect(sheet(page).locator('#sk-a0')).toBeVisible();
+  await sheet(page).locator('#skAuto').click();
+  await expect(sheet(page).locator('#skAuto')).toHaveClass(/\bon\b/);
   // the replay runs on timers; software WebGL on CI starves them, so allow a long playback
   await expect(sheet(page).locator('#bBack')).toBeVisible({ timeout: 120_000 });
   await expect(sheet(page).locator('#bRes h2')).toHaveText(/VICTORY|DEFEAT/);

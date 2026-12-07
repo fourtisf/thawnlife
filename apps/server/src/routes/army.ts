@@ -46,7 +46,11 @@ const BODIES: Record<ArmyIntentType, z.ZodTypeAny> = {
   'heroes.levelup': z.object({ id: Hero }),
   'heroes.starup': z.object({ id: Hero }),
   'heroes.leader': z.object({ id: Hero }),
-  'heroes.team': z.object({ ids: z.array(Hero).max(3) }),
+  'heroes.team': z.object({
+    ids: z.array(Hero).max(3),
+    /** The troops each hero leads into trip battles (optional; kept per hero). */
+    troops: z.record(Hero, enumOf(TROOP_TYPES)).optional(),
+  }),
   'troops.train': z.object({
     k: enumOf(TROOP_TYPES),
     tier: z.number().int().min(0).max(3),

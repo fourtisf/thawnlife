@@ -28,7 +28,7 @@ export type ArmyIntent =
   | { t: 'heroes.levelup'; id: HeroId }
   | { t: 'heroes.starup'; id: HeroId }
   | { t: 'heroes.leader'; id: HeroId }
-  | { t: 'heroes.team'; ids: HeroId[] }
+  | { t: 'heroes.team'; ids: HeroId[]; troops?: Partial<Record<HeroId, TroopType>> }
   | { t: 'troops.train'; k: TroopType; tier: number; n: number }
   | { t: 'troops.heal' }
   | { t: 'afk.collect' }
@@ -92,8 +92,8 @@ export function applyArmyIntent(ctx: ArmyCtx, A: ArmyData, W: Wallet, i: ArmyInt
       setLeader(A, i.id);
       return { leader: i.id };
     case 'heroes.team':
-      setTeam(A, i.ids);
-      return { team: A.team };
+      setTeam(A, i.ids, i.troops);
+      return { team: A.team, lineup: A.lineup };
     case 'troops.train':
       return startTrain(ctx, A, W, i.k, i.tier, i.n);
     case 'troops.heal':

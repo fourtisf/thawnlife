@@ -8,11 +8,14 @@
  * swings or shoots (a dash, an arrow, fireball, lightning arrow, light orb, bomb or ice shard)
  * while the squad charges, thrusts or looses a volley; the target flashes, is knocked back, shows
  * the damage, and loses soldiers as its HP drops. Between blows the front lines trade jabs and
- * the archers keep shooting. At the end the losers fall and the winners cheer. Purely visual: the
- * outcome comes from the rules (`battleScript`).
+ * the archers keep shooting. Heroes and their troops use skills (`skill`): a banner with the
+ * skill's name, then meteors, lightning, an arrow storm, a bomb, a quake, a heal or a shield wall
+ * on the squads it reaches. At the end the losers fall and the winners cheer. Purely visual: the
+ * outcome comes from the rules (`battleScript`, `BattleReplay`).
  */
 import { GAME_DATA } from '@thawline/content';
 import type { SquadSpec, TroopKind } from './army-model';
+import type { SkillFx } from './battle-replay';
 import {
   GOLEM_ICE,
   PACK_FUR,
@@ -78,12 +81,25 @@ const MAN_SCALE: Readonly<Record<TroopKind, number>> = {
 /** Troops that run all the way to the target; ranged ones loose a volley; the rest step in. */
 const CHARGE = new Set<TroopKind>(['lance', 'wolf']);
 const RANGED = new Set<TroopKind>(['bow', 'wisp']);
-/** Where the squads stand on the ally side (the enemy mirrors): front line, near flank, back line. */
-const SLOTS: readonly (readonly [number, number])[] = [
-  [0.45, 0.79],
-  [0.31, 0.93],
-  [0.2, 0.665],
+/**
+ * Where the squads stand on the ally side (the enemy mirrors), by how many squads the side has:
+ * front line, near flank, back line. The front lines keep a gap in the middle so the packs and
+ * their numbers do not pile up on each other.
+ */
+const LANES: readonly (readonly (readonly [number, number])[])[] = [
+  [[0.36, 0.8]],
+  [
+    [0.36, 0.73],
+    [0.27, 0.92],
+  ],
+  [
+    [0.36, 0.79],
+    [0.27, 0.93],
+    [0.19, 0.665],
+  ],
 ];
+/** How long a skill's name stays up (s). */
+const BANNER = 1.35;
 
 function heroKit(id: string): Kit {
   const H = (GAME_DATA.heroes as Readonly<Record<string, Kit | undefined>>)[id];
@@ -104,6 +120,8 @@ interface Act {
   target: Unit;
   fired: boolean;
   impact: () => void;
+  /** A skill's wind-up: the leader swings where they stand (no dash). */
+  inPlace?: boolean;
 }
 
 /** The squad's part of an attack: a charge, a lunge or a volley. */
@@ -157,6 +175,8 @@ interface Unit {
   sq: SquadAct | null;
   ph: number;
   men: Man[];
+  /** Lights up while using a skill (1 → 0). */
+  glow: number;
 }
 
 interface Proj {
@@ -169,9 +189,13 @@ interface Proj {
   dur: number;
   col: string;
   hit: () => void;
+  /** Bigger (meteors, the coal bomb), and how high a lobbed one flies (px at scale 1). */
+  size?: number;
+  lob?: number;
 }
 
-type FxKind = 'slash' | 'claw' | 'burst' | 'ring' | 'zap' | 'num' | 'puff' | 'spark' | 'dust';
+type FxKind =
+  'slash' | 'claw' | 'burst' | 'ring' | 'zap' | 'num' | 'puff' | 'spark' | 'dust' | 'pillar' | 'wave';
 interface Fx {
   k: FxKind;
   x: number;
@@ -183,6 +207,13 @@ interface Fx {
   text?: string;
   big?: boolean;
   pts?: number[];
+  /** Scale of a burst, ring or pillar. */
+  size?: number;
+  /** A ground wave runs from (x, y) to here. */
+  x2?: number;
+  y2?: number;
+  /** The squad a damage number belongs to (numbers on one squad stack). */
+  key?: Unit;
 }
 
 interface Flake {
@@ -224,6 +255,19 @@ export class BattleStage {
   private font = 'Inter, system-ui, sans-serif';
   private seed = 7;
   private readonly pose: Pose = { t: 0, p: -1, walk: false, cheer: false, ph: 0 };
+  /** Things to do a moment from now on the stage's clock (a skill's beats). */
+  private timers: { t: number; fn: () => void }[] = [];
+  /** The skill name on screen. */
+  private banner: { text: string; side: Side; t: number } | null = null;
+  /** Guarded blows left, a shield's flash, stun time left, per side. */
+  private guardN: Record<Side, number> = { ally: 0, enemy: 0 };
+  private guardHit: Record<Side, number> = { ally: 0, enemy: 0 };
+  private stunT: Record<Side, number> = { ally: 0, enemy: 0 };
+  /** A white flash over the field (lightning, the bomb). */
+  private flash = 0;
+  /** Ally squads whose hero skill / troop skill is charged (a glow to tap). */
+  private readyH = new Set<number>();
+  private readyA = new Set<number>();
 
   constructor(
     private readonly cv: HTMLCanvasElement,
@@ -289,6 +333,10 @@ export class BattleStage {
 
   /** The end: the losing side falls, the winners cheer. */
   finish(win: boolean): void {
+    this.timers = [];
+    this.stunT = { ally: 0, enemy: 0 };
+    this.readyH.clear();
+    this.readyA.clear();
     for (const u of this.units) {
       if (u.act) u.act.impact();
       if (u.side === (win ? 'enemy' : 'ally')) {
@@ -304,6 +352,10 @@ export class BattleStage {
   /** Skip: drop every blow in flight and jump to the final HP. */
   skipTo(hp: { ally: number[]; enemy: number[] }): void {
     this.projs = [];
+    this.timers = [];
+    this.banner = null;
+    this.guardN = { ally: 0, enemy: 0 };
+    this.stunT = { ally: 0, enemy: 0 };
     this.introT = Math.max(this.introT, INTRO);
     for (const u of this.units) {
       u.act = null;
@@ -318,6 +370,306 @@ export class BattleStage {
   stop(): void {
     this.stopped = true;
     cancelAnimationFrame(this.raf);
+  }
+
+  // ---------------------------------------------------------------- skills
+
+  /**
+   * Squad `idx` of `side` uses a skill: its name in a banner, the caster lights up and the
+   * skill's picture plays on `targets` (the squads it hits or heals). `onLand` runs once, when
+   * the picture lands: the battle sheet shows the blows then (`blowAt`, `healAt`).
+   */
+  skill(
+    side: Side,
+    idx: number,
+    fx: SkillFx,
+    label: string,
+    targets: readonly { side: Side; idx: number }[],
+    onLand: () => void,
+  ): void {
+    const c = this.unit(side, idx);
+    if (!c || !this.g || c.dead) {
+      onLand();
+      return;
+    }
+    this.introT = Math.max(this.introT, INTRO);
+    if (c.act) c.act.impact();
+    const s = this.s;
+    const dir = this.dir(c);
+    const hit = targets.map((x) => this.unit(x.side, x.idx)).filter((u): u is Unit => !!u && !u.dead);
+    const foes = this.units.filter((u) => u.side !== side && !u.dead);
+    const aim = hit.filter((u) => u.side !== side).length ? hit.filter((u) => u.side !== side) : foes;
+    const mine = this.units.filter((u) => u.side === side && !u.dead);
+    const front = aim.slice().sort((a, b) => a.rank - b.rank)[0];
+    this.banner = { text: label, side, t: 0 };
+    c.glow = 1;
+    const windUp = (dur: number, dash = false) => {
+      c.act = { t: 0, dur, target: front ?? c, fired: true, impact: () => {}, inPlace: !dash };
+    };
+    const squad = (dur: number) => {
+      if (!front || !c.men.some((m) => !m.dead)) return;
+      c.sq = { t: 0, dur, target: front };
+      for (const m of c.men) {
+        m.shot = false;
+        m.poke = 0;
+      }
+    };
+    let at = 0.5;
+    switch (fx) {
+      case 'meteor':
+        // fireballs out of the sky, two on every squad it hits
+        windUp(0.5);
+        at = 0.56;
+        aim.forEach((u, i) => {
+          for (let k = 0; k < 2; k++)
+            this.later(0.1 + i * 0.06 + k * 0.12, () => {
+              const x1 = u.hx + (k ? (this.rand() - 0.5) * 34 * s : 0);
+              const y1 = u.hy - 6 * s;
+              this.projs.push({
+                kind: 'fire',
+                x0: x1 - dir * 110 * s,
+                y0: -30 * s,
+                x1,
+                y1,
+                t: 0,
+                dur: 0.42,
+                col: '#ff8a3d',
+                size: k ? 1.3 : 2,
+                hit: () => this.boom(x1, y1, '#ff9a4a', k ? 0.7 : 1.1),
+              });
+            });
+        });
+        break;
+      case 'thunder':
+        windUp(0.45);
+        at = 0.34;
+        aim.forEach((u, i) =>
+          this.later(0.16 + i * 0.08, () => {
+            const p = this.chest(u);
+            this.add('zap', p.x, u.hy - 4 * s, 0.34, '#d9c8ff', 1);
+            this.add('zap', p.x + (this.rand() - 0.5) * 24 * s, u.hy - 4 * s, 0.26, '#d9c8ff', 1);
+            this.add('burst', p.x, p.y, 0.34, 'rgba(200,170,255,0.9)', 1).size = 1.5;
+            this.flash = Math.max(this.flash, 0.16);
+            this.shake = Math.max(this.shake, 4 * s);
+          }),
+        );
+        break;
+      case 'slam': {
+        // the shield bash: a dash into the front squad, a shockwave, everyone dazed
+        windUp(0.6, true);
+        at = 0.3;
+        this.later(0.3, () => {
+          if (!front) return;
+          const p = this.chest(front);
+          this.add('ring', front.hx, front.hy, 0.6, '#ffe7a8', 1).size = 2;
+          this.add('burst', p.x, p.y, 0.36, '#fff1c8', 1).size = 1.5;
+          for (const u of aim) if (u !== front) this.add('ring', u.hx, u.hy, 0.5, '#ffe7a8', 1);
+          this.shake = Math.max(this.shake, 8 * s);
+        });
+        break;
+      }
+      case 'arrows':
+        windUp(0.45);
+        at = 0.6;
+        for (let k = 0; k < 18; k++)
+          this.later(0.08 + k * 0.025, () => {
+            const u = aim[k % Math.max(1, aim.length)];
+            if (!u) return;
+            const to = this.aimAt(u);
+            this.projs.push({
+              kind: 'arrow',
+              x0: to.x - dir * (70 + this.rand() * 50) * s,
+              y0: -20 * s - this.rand() * 30 * s,
+              x1: to.x + (this.rand() - 0.5) * 14 * s,
+              y1: to.y,
+              t: 0,
+              dur: 0.38,
+              col: c.kit?.proj ?? '#ffffff',
+              hit: () => this.add('spark', to.x, to.y, 0.3, '#fff2c8', this.rand() * TAU),
+            });
+          });
+        break;
+      case 'heal': {
+        windUp(0.5);
+        at = 0.4;
+        const who = hit.filter((u) => u.side === side);
+        (who.length ? who : mine).forEach((u, i) =>
+          this.later(0.1 + i * 0.07, () => {
+            this.add('pillar', u.hx, u.hy, 1.1, '#9dffc0', 1);
+            for (let k = 0; k < 7; k++)
+              this.add(
+                'spark',
+                u.hx + (this.rand() - 0.5) * 50 * s,
+                u.hy - this.rand() * 34 * s,
+                0.8,
+                '#c8ffd8',
+                -Math.PI / 2 + (this.rand() - 0.5) * 0.6,
+              );
+          }),
+        );
+        break;
+      }
+      case 'bomb': {
+        // a big coal bomb lobbed into the middle of them
+        windUp(0.45);
+        at = 0.78;
+        const mid = aim[Math.floor(aim.length / 2)] ?? front;
+        if (!mid) break;
+        this.later(0.18, () => {
+          const from = this.pos(c);
+          const x1 = mid.hx;
+          const y1 = mid.hy - 6 * s;
+          this.projs.push({
+            kind: 'bomb',
+            x0: from.x + dir * 14 * s,
+            y0: from.y - 40 * s,
+            x1,
+            y1,
+            t: 0,
+            dur: 0.6,
+            col: '#2b2f36',
+            size: 2,
+            lob: 80,
+            hit: () => {
+              this.boom(x1, y1, '#ffb35a', 1.6);
+              for (const u of aim) if (u !== mid) this.boom(u.hx, u.hy - 6 * s, '#ff9a4a', 0.8);
+              this.flash = Math.max(this.flash, 0.12);
+            },
+          });
+        });
+        break;
+      }
+      case 'quake':
+        // the hammer hits the ground where Dax stands; the quake runs out to the enemy
+        windUp(0.5);
+        at = 0.55;
+        this.later(0.25, () => {
+          this.add('ring', c.hx, c.hy, 0.6, '#e6eef6', 1).size = 1.8;
+          this.add('dust', c.hx, c.hy, 0.7, '#e8f1fa', 1);
+          this.shake = Math.max(this.shake, 7 * s);
+          for (const u of aim) {
+            const f = this.add('wave', c.hx, c.hy, 0.32, '#cfe6ff', 1);
+            f.x2 = u.hx;
+            f.y2 = u.hy;
+          }
+        });
+        this.later(0.55, () => {
+          for (const u of aim) this.add('ring', u.hx, u.hy, 0.45, '#cfe6ff', 1);
+        });
+        break;
+      case 'wall':
+        squad(0.5);
+        at = 0.3;
+        this.later(0.3, () => {
+          for (const u of mine) this.add('ring', u.hx, u.hy, 0.5, '#9fd8ff', 1).size = 1.3;
+        });
+        break;
+      case 'charge':
+        squad(0.85);
+        at = 0.45;
+        break;
+      case 'volley': {
+        at = 0.55;
+        const shooters = c.men.filter((m) => !m.dead);
+        shooters.forEach((m, j) => {
+          for (let k = 0; k < 2; k++)
+            this.later(0.06 + j * 0.03 + k * 0.14, () => {
+              const u = aim[(j + k) % Math.max(1, aim.length)];
+              if (u && !m.dead) this.volley(c, m, u);
+            });
+        });
+        break;
+      }
+    }
+    let landed = false;
+    this.later(at, () => {
+      if (landed) return;
+      landed = true;
+      onLand();
+    });
+  }
+
+  /** A skill's blow on squad `idx` of `side`: it drops to `hpAfter` (a big gold number). */
+  blowAt(side: Side, idx: number, hpAfter: number, dmg: number): void {
+    const d = this.unit(side, idx);
+    if (!d || !this.g) return;
+    this.struck(d, -this.dir(d), hpAfter, dmg, true);
+  }
+
+  /** A heal on squad `idx` of `side`: up to `hpAfter`; fallen soldiers stand up again. */
+  healAt(side: Side, idx: number, hpAfter: number, amount: number): void {
+    const u = this.unit(side, idx);
+    if (!u || !this.g || u.dead) return;
+    u.hp = hpAfter;
+    u.trail = hpAfter;
+    const n = u.men.length;
+    const alive = Math.ceil((hpAfter / 100) * n);
+    for (let j = n - 1; j >= Math.max(0, n - alive); j--) {
+      const m = u.men[j]!;
+      if (!m.dead) continue;
+      m.dead = false;
+      m.deadT = 0;
+      m.kb = 0;
+      m.hurt = 0.4;
+      const q = this.manPos(u, m);
+      this.add('spark', q.x, q.y - 14 * this.s, 0.6, '#c8ffd8', -Math.PI / 2);
+    }
+    this.number(u, `+${amount}`, '#7dffb0', false);
+  }
+
+  /** Blows the side still takes at half (a shield dome over its squads while > 0). */
+  setGuard(side: Side, n: number): void {
+    this.guardN[side] = Math.max(0, n);
+  }
+
+  /** The side's leaders see stars for `sec` (and their troops stop jabbing). */
+  stun(side: Side, sec: number): void {
+    this.stunT[side] = Math.max(this.stunT[side], sec);
+  }
+
+  /** Ally squad `idx`: its hero skill / troop skill is charged (a glow to tap). */
+  setReady(idx: number, hero: boolean, troops: boolean): void {
+    if (hero) this.readyH.add(idx);
+    else this.readyH.delete(idx);
+    if (troops) this.readyA.add(idx);
+    else this.readyA.delete(idx);
+  }
+
+  /** What is under a tap at (x, y) (CSS px in the canvas): a leader or their troops. */
+  pick(x: number, y: number): { side: Side; idx: number; part: 'lead' | 'men' } | null {
+    let best: { side: Side; idx: number; part: 'lead' | 'men' } | null = null;
+    let bd = Infinity;
+    for (const u of this.units) {
+      if (u.dead) continue;
+      const k = this.s * u.persp;
+      const p = this.pos(u);
+      const dl = Math.hypot(x - p.x, (y - (p.y - 30 * k * u.big)) * 0.75);
+      if (dl < 36 * k * u.big && dl < bd) {
+        bd = dl;
+        best = { side: u.side, idx: u.idx, part: 'lead' };
+      }
+      for (const m of u.men) {
+        if (m.dead) continue;
+        const q = this.manPos(u, m);
+        const d = Math.hypot(x - q.x, (y - (q.y - 14 * k)) * 0.75) + 6;
+        if (d < 26 * k && d < bd) {
+          bd = d;
+          best = { side: u.side, idx: u.idx, part: 'men' };
+        }
+      }
+    }
+    return best;
+  }
+
+  /** An explosion on the ground at (x, y). */
+  private boom(x: number, y: number, col: string, k: number): void {
+    const s = this.s;
+    this.add('burst', x, y - 10 * s, 0.42, col, 1).size = 1.6 * k;
+    this.add('ring', x, y, 0.5, col, 1).size = k;
+    for (let i = 0; i < Math.round(8 * k); i++)
+      this.add('spark', x, y - 8 * s, 0.4 + this.rand() * 0.3, col, -Math.PI * this.rand());
+    this.add('dust', x, y, 0.6, '#e8f1fa', 1);
+    this.shake = Math.max(this.shake, 5 * k * s);
   }
 
   // ---------------------------------------------------------------- setup
@@ -369,6 +721,7 @@ export class BattleStage {
       sq: null,
       ph: idx * 1.7 + (side === 'enemy' ? 0.9 : 0),
       men,
+      glow: 0,
     };
   }
 
@@ -389,14 +742,7 @@ export class BattleStage {
 
   private land(a: Unit, d: Unit, hpAfter: number, dmg: number, crit: boolean, done: () => void): void {
     const s = this.s * d.persp;
-    d.hp = hpAfter;
-    d.hurt = 0.22;
-    d.kb = this.dir(a) * (crit ? 14 : 9) * s;
-    for (const m of d.men)
-      if (!m.dead) {
-        m.hurt = 0.2;
-        m.kb = this.dir(a) * (3 + this.rand() * 4) * s;
-      }
+    this.struck(d, this.dir(a), hpAfter, dmg, crit);
     const p = this.chest(d);
     const col = a.kit?.proj ?? (a.attack === 'shard' ? '#bfeaff' : '#ffffff');
     switch (a.attack) {
@@ -419,12 +765,42 @@ export class BattleStage {
     if (crit) this.shake = Math.max(this.shake, 4 * this.s);
     for (let k = 0; k < (crit ? 8 : 4); k++)
       this.add('spark', p.x, p.y, 0.35 + this.rand() * 0.2, col, this.rand() * TAU);
-    const fx = this.add('num', p.x, p.y - 22 * s * d.big, 0.9, d.side === 'enemy' ? '#ffe08a' : '#ff9aa6', 1);
-    fx.text = `-${dmg}${crit ? '!' : ''}`;
-    fx.big = crit;
+    if (this.guardN[d.side] > 0 || this.guardHit[d.side] > 0) this.guardHit[d.side] = 0.3;
+    done();
+  }
+
+  /** `d` takes a blow from the `from` direction (+1 = pushed right): HP, flash, number, losses. */
+  private struck(d: Unit, from: number, hpAfter: number, dmg: number, crit: boolean): void {
+    const s = this.s * d.persp;
+    d.hp = hpAfter;
+    d.hurt = 0.22;
+    d.kb = from * (crit ? 14 : 9) * s;
+    for (const m of d.men)
+      if (!m.dead) {
+        m.hurt = 0.2;
+        m.kb = from * (3 + this.rand() * 4) * s;
+      }
+    this.number(d, `-${dmg}${crit ? '!' : ''}`, d.side === 'enemy' ? '#ffe08a' : '#ff9aa6', crit);
     this.casualties(d, false);
     if (hpAfter <= 0 && !d.dead) this.fall(d);
-    done();
+  }
+
+  /** A number over a squad; several at once stack up instead of covering each other. */
+  private number(u: Unit, text: string, col: string, big: boolean): void {
+    const s = this.s * u.persp;
+    const p = this.chest(u);
+    const n = this.fx.filter((f) => f.k === 'num' && f.key === u && f.t < 0.6).length;
+    const fx = this.add(
+      'num',
+      p.x + (n % 2 ? 1 : -1) * Math.min(n, 3) * 8 * s,
+      p.y - 22 * s * u.big - Math.min(n, 4) * 14 * s,
+      0.95,
+      col,
+      1,
+    );
+    fx.text = text;
+    fx.big = big;
+    fx.key = u;
   }
 
   /** Soldiers fall as the squad's HP drops, the front ones first. */
@@ -451,7 +827,10 @@ export class BattleStage {
   private fall(u: Unit): void {
     u.dead = true;
     u.deadT = 0;
+    // a blow it was still swinging lands now (the battle sheet waits for every blow to land)
+    const A = u.act;
     u.act = null;
+    if (A && !A.fired) A.impact();
     u.sq = null;
     this.add('puff', u.hx, u.hy - 6 * this.s, 0.6, '#eef6ff', 1);
   }
@@ -494,7 +873,7 @@ export class BattleStage {
     let x = u.hx + u.kb + this.march(u);
     let y = u.hy;
     const A = u.act;
-    if (A && MELEE.has(u.attack) && !u.dead) {
+    if (A && MELEE.has(u.attack) && !u.dead && !A.inPlace) {
       const k = dash(clamp01(A.t / A.dur));
       const reach = u.attack === 'slam' ? 0.55 : 1;
       const tx = A.target.hx - this.dir(u) * (22 + 14 * A.target.big) * this.s * A.target.persp;
@@ -550,8 +929,15 @@ export class BattleStage {
     if (this.introT < INTRO + 1) this.introT += dt;
     this.shake *= Math.exp(-dt * 10);
     if (this.result) this.result.t += dt;
+    this.flash = Math.max(0, this.flash - dt);
+    if (this.banner && (this.banner.t += dt) > BANNER) this.banner = null;
+    for (const k of ['ally', 'enemy'] as const) {
+      this.stunT[k] = Math.max(0, this.stunT[k] - dt);
+      this.guardHit[k] = Math.max(0, this.guardHit[k] - dt);
+    }
     const s = this.s;
     for (const u of this.units) {
+      u.glow = Math.max(0, u.glow - dt / 0.9);
       u.hurt = Math.max(0, u.hurt - dt);
       u.kb *= Math.exp(-dt * 9);
       if (u.trail > u.hp) u.trail = Math.max(u.hp, u.trail - Math.max(8, (u.trail - u.hp) * 3) * dt);
@@ -642,7 +1028,9 @@ export class BattleStage {
     this.amb -= dt;
     if (this.amb <= 0 && this.introT >= INTRO && !this.result) {
       this.amb = 0.22 + this.rand() * 0.35;
-      const ready = this.units.filter((u) => !u.dead && !u.sq && u.men.some((m) => !m.dead && !m.poke));
+      const ready = this.units.filter(
+        (u) => !u.dead && !u.sq && this.stunT[u.side] <= 0 && u.men.some((m) => !m.dead && !m.poke),
+      );
       const u = ready[Math.floor(this.rand() * ready.length)];
       if (u) {
         const alive = u.men.filter((m) => !m.dead && !m.poke);
@@ -724,10 +1112,23 @@ export class BattleStage {
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0;
     this.last = now;
     this.fit();
+    this.runTimers(dt);
     if (!this.w || !this.h) return;
     this.update(dt);
     this.draw();
   };
+
+  private later(sec: number, fn: () => void): void {
+    this.timers.push({ t: sec, fn });
+  }
+
+  private runTimers(dt: number): void {
+    if (!this.timers.length) return;
+    for (const tm of this.timers) tm.t -= dt;
+    const due = this.timers.filter((tm) => tm.t <= 0);
+    this.timers = this.timers.filter((tm) => tm.t > 0);
+    for (const tm of due) tm.fn();
+  }
 
   /** Match the canvas to its box (and lay the armies out again when it changes). */
   private fit(): void {
@@ -745,7 +1146,7 @@ export class BattleStage {
     if (!this.trimmed) {
       // a narrow stage holds smaller squads (the banner carrier at the back stays)
       this.trimmed = true;
-      const cap = w < 520 ? 5 : 7;
+      const cap = w < 420 ? 4 : w < 620 ? 5 : 7;
       for (const u of this.units) if (u.men.length > cap) u.men = u.men.slice(u.men.length - cap);
       for (const u of this.units) {
         const last = u.men[u.men.length - 1];
@@ -767,9 +1168,10 @@ export class BattleStage {
     const { w, h } = this;
     for (const side of ['ally', 'enemy'] as const) {
       const list = this.units.filter((u) => u.side === side).sort((a, b) => a.rank - b.rank || a.idx - b.idx);
+      const lanes = LANES[Math.max(0, Math.min(list.length, LANES.length) - 1)]!;
       list.forEach((u, i) => {
-        const sl = SLOTS[Math.min(i, SLOTS.length - 1)]!;
-        const fx = sl[0] - Math.max(0, i - (SLOTS.length - 1)) * 0.06;
+        const sl = lanes[Math.min(i, lanes.length - 1)]!;
+        const fx = sl[0] - Math.max(0, i - (lanes.length - 1)) * 0.06;
         const x = w * fx;
         u.hx = side === 'ally' ? x : w - x;
         u.hy = h * sl[1];
@@ -851,15 +1253,37 @@ export class BattleStage {
       g.ellipse(p.x, u.hy, 20 * k, 6 * k, 0, 0, TAU);
       g.stroke();
     }
+    this.drawReady(g);
+    for (const u of this.units) {
+      if (u.glow <= 0 || u.dead) continue;
+      // the caster lights up in their colour
+      const p = this.chest(u);
+      const r = 54 * s * u.persp * u.big;
+      const gl = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      gl.addColorStop(0, `rgba(255,240,200,${0.55 * u.glow})`);
+      gl.addColorStop(0.5, hexA(u.kit?.col ?? '#ffd27a', 0.35 * u.glow));
+      gl.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalAlpha = 1;
+      g.fillStyle = gl;
+      g.beginPath();
+      g.arc(p.x, p.y, r, 0, TAU);
+      g.fill();
+    }
     g.restore();
     for (const o of order) {
       if (o.m) this.drawMan(g, o.u, o.m);
       else this.drawLeader(g, o.u);
     }
+    this.drawGuard(g);
+    this.drawStun(g);
     for (const p of this.projs) this.drawProj(g, p);
     for (const f of this.fx) this.drawFx(g, f);
     for (const u of this.units) if (!u.dead || u.deadT < 0.6) this.drawBar(g, u);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.flash > 0) {
+      g.fillStyle = `rgba(235,228,255,${Math.min(0.4, this.flash * 2.2)})`;
+      g.fillRect(0, 0, w, h);
+    }
     g.fillStyle = 'rgba(255,255,255,0.8)';
     for (const fl of this.snow) {
       g.beginPath();
@@ -867,7 +1291,138 @@ export class BattleStage {
       g.fill();
     }
     this.drawCall(g);
+    this.drawSkillName(g);
     if (this.result) this.drawResult(g);
+  }
+
+  /** The back of a squad's formation (its last soldier), in px behind the leader. */
+  private depth(u: Unit): number {
+    return u.men.reduce((a, m) => Math.max(a, m.ox), 0) * this.s * u.persp;
+  }
+
+  /** A charged skill to tap: a gold ring under the hero, a blue one under their troops. */
+  private drawReady(g: CanvasRenderingContext2D): void {
+    if (this.result) return;
+    const pulse = 0.55 + Math.sin(this.time * 6) * 0.25;
+    for (const u of this.units) {
+      if (u.side !== 'ally' || u.dead) continue;
+      const k = this.s * u.persp;
+      if (this.readyH.has(u.idx)) {
+        const p = this.pos(u);
+        g.globalAlpha = pulse;
+        g.strokeStyle = '#ffd27a';
+        g.lineWidth = 3 * k;
+        g.beginPath();
+        g.ellipse(p.x, u.hy, (26 + pulse * 4) * k * u.big, (8 + pulse) * k, 0, 0, TAU);
+        g.stroke();
+        if (this.rand() < 0.08) this.add('spark', p.x, u.hy - 10 * k, 0.6, '#ffd27a', -Math.PI / 2);
+      }
+      if (this.readyA.has(u.idx) && u.men.some((m) => !m.dead)) {
+        const d = this.depth(u);
+        const cx = u.hx - this.dir(u) * (20 * k + d) * 0.6 + this.march(u);
+        g.globalAlpha = pulse * 0.9;
+        g.strokeStyle = '#8fd4ff';
+        g.lineWidth = 2.4 * k;
+        g.beginPath();
+        g.ellipse(cx, u.hy, d * 0.55 + 16 * k, 10 * k, 0, 0, TAU);
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** A shimmering shield dome over every squad of a guarded side. */
+  private drawGuard(g: CanvasRenderingContext2D): void {
+    for (const side of ['ally', 'enemy'] as const) {
+      const flash = this.guardHit[side] / 0.3;
+      if (this.guardN[side] <= 0 && flash <= 0) continue;
+      for (const u of this.units) {
+        if (u.side !== side || u.dead) continue;
+        const k = this.s * u.persp;
+        const d = this.depth(u);
+        const dir = this.dir(u);
+        const cx = u.hx - dir * d * 0.45 + u.kb + this.march(u);
+        const rx = d * 0.5 + 34 * k;
+        const ry = 46 * k * u.big;
+        const cy = u.hy - 14 * k;
+        const a = (this.guardN[side] > 0 ? 0.55 + Math.sin(this.time * 4 + u.ph) * 0.12 : 0) + flash * 0.5;
+        g.save();
+        g.globalAlpha = Math.min(1, a);
+        const gl = g.createRadialGradient(cx, cy, ry * 0.2, cx, cy, Math.max(rx, ry));
+        gl.addColorStop(0, 'rgba(150,215,255,0.04)');
+        gl.addColorStop(0.8, 'rgba(150,215,255,0.16)');
+        gl.addColorStop(1, 'rgba(190,235,255,0.32)');
+        g.fillStyle = gl;
+        g.beginPath();
+        g.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU);
+        g.lineTo(cx + rx, u.hy + 4 * k);
+        g.ellipse(cx, u.hy + 4 * k, rx, 6 * k, 0, 0, Math.PI);
+        g.closePath();
+        g.fill();
+        // the side facing the enemy shines brighter
+        g.strokeStyle = 'rgba(200,238,255,0.85)';
+        g.lineWidth = (1.6 + flash * 2) * k;
+        g.beginPath();
+        if (dir > 0) g.ellipse(cx, cy, rx, ry, 0, -Math.PI / 2, 0);
+        else g.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 1.5);
+        g.stroke();
+        g.restore();
+      }
+    }
+  }
+
+  /** Stars circling a dazed leader's head. */
+  private drawStun(g: CanvasRenderingContext2D): void {
+    for (const side of ['ally', 'enemy'] as const) {
+      const t = this.stunT[side];
+      if (t <= 0) continue;
+      for (const u of this.units) {
+        if (u.side !== side || u.dead) continue;
+        const k = this.s * u.persp * u.big;
+        const p = this.chest(u);
+        const y = p.y - 26 * k;
+        g.save();
+        g.globalAlpha = Math.min(1, t / 0.3);
+        g.fillStyle = '#ffe27a';
+        for (let i = 0; i < 3; i++) {
+          const a = this.time * 5 + (i * TAU) / 3;
+          star(g, p.x + Math.cos(a) * 13 * k, y + Math.sin(a) * 4 * k, 4 * k);
+        }
+        g.restore();
+      }
+    }
+  }
+
+  /** The skill's name, sliding in from the caster's side. */
+  private drawSkillName(g: CanvasRenderingContext2D): void {
+    const b = this.banner;
+    if (!b || this.result) return;
+    const { w, h } = this;
+    const kIn = ease(clamp01(b.t / 0.2));
+    const ally = b.side === 'ally';
+    const size = Math.round(Math.min(20, Math.max(13, h * 0.07)));
+    g.save();
+    g.globalAlpha = b.t > BANNER - 0.3 ? Math.max(0, (BANNER - b.t) / 0.3) : 1;
+    g.font = `900 ${size}px Cinzel, ${this.font}`;
+    const tw = g.measureText(b.text).width;
+    const pw = tw + size * 2.4;
+    const ph = size * 1.9;
+    const x = w / 2 + (ally ? -1 : 1) * (1 - kIn) * w * 0.35;
+    const y = h * 0.13;
+    const edge = ally ? '#ffb45a' : '#ff6a7a';
+    g.fillStyle = 'rgba(10,16,28,0.82)';
+    rr(g, x - pw / 2, y - ph / 2, pw, ph, ph / 2);
+    g.fill();
+    g.strokeStyle = edge;
+    g.lineWidth = 2;
+    g.stroke();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = edge;
+    g.shadowBlur = 12;
+    g.fillStyle = ally ? '#ffe2a8' : '#ffc4cc';
+    g.fillText(b.text, x, y + 1);
+    g.restore();
   }
 
   private setPose(p: number, walk: boolean, cheer: boolean, ph: number): Pose {
@@ -998,22 +1553,16 @@ export class BattleStage {
   private drawProj(g: CanvasRenderingContext2D, p: Proj): void {
     const s = this.s;
     const v = clamp01(p.t / p.dur);
-    const lob =
-      p.kind === 'bomb'
-        ? Math.sin(v * Math.PI) * 40 * s
-        : p.kind === 'cbolt'
-          ? Math.sin(v * Math.PI) * 22 * s
-          : 0;
+    const high = p.lob ?? (p.kind === 'bomb' ? 40 : p.kind === 'cbolt' ? 22 : 0);
+    const lob = Math.sin(v * Math.PI) * high * s;
     const x = p.x0 + (p.x1 - p.x0) * v;
     const y = p.y0 + (p.y1 - p.y0) * v - lob;
     // the heading along the arc
-    const dl =
-      p.kind === 'cbolt' || p.kind === 'bomb'
-        ? Math.cos(v * Math.PI) * (p.kind === 'bomb' ? 40 : 22) * s * Math.PI
-        : 0;
+    const dl = Math.cos(v * Math.PI) * high * s * Math.PI;
     const ang = Math.atan2(p.y1 - p.y0 - dl, p.x1 - p.x0);
     g.save();
     g.translate(x, y);
+    if (p.size) g.scale(p.size, p.size);
     switch (p.kind) {
       case 'cbolt':
         g.rotate(ang);
@@ -1140,7 +1689,7 @@ export class BattleStage {
       case 'burst': {
         g.globalCompositeOperation = 'lighter';
         g.globalAlpha = 1 - v;
-        const r = (8 + 22 * ease(v)) * s;
+        const r = (8 + 22 * ease(v)) * s * (f.size ?? 1);
         const gl = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
         gl.addColorStop(0, 'rgba(255,255,255,0.95)');
         gl.addColorStop(0.4, f.col);
@@ -1156,9 +1705,54 @@ export class BattleStage {
         g.strokeStyle = f.col;
         g.lineWidth = 3 * s;
         g.beginPath();
-        g.ellipse(f.x, f.y, (10 + 46 * v) * s, (3 + 12 * v) * s, 0, 0, TAU);
+        g.ellipse(f.x, f.y, (10 + 46 * v) * s * (f.size ?? 1), (3 + 12 * v) * s * (f.size ?? 1), 0, 0, TAU);
         g.stroke();
         break;
+      case 'pillar': {
+        // a column of healing light on a squad
+        const a = v < 0.2 ? v / 0.2 : 1 - (v - 0.2) / 0.8;
+        const pw = 30 * s * (f.size ?? 1);
+        const ph = 120 * s;
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = a * 0.8;
+        const gl = g.createLinearGradient(f.x - pw, 0, f.x + pw, 0);
+        gl.addColorStop(0, 'rgba(120,255,170,0)');
+        gl.addColorStop(0.5, 'rgba(190,255,215,0.75)');
+        gl.addColorStop(1, 'rgba(120,255,170,0)');
+        g.fillStyle = gl;
+        g.fillRect(f.x - pw, f.y - ph, pw * 2, ph);
+        g.strokeStyle = 'rgba(170,255,200,0.9)';
+        g.lineWidth = 2 * s;
+        g.beginPath();
+        g.ellipse(f.x, f.y, pw * (0.8 + v * 0.6), 7 * s, 0, 0, TAU);
+        g.stroke();
+        break;
+      }
+      case 'wave': {
+        // a crack running along the ground to (x2, y2)
+        const x2 = f.x2 ?? f.x;
+        const y2 = f.y2 ?? f.y;
+        const e = ease(v);
+        const hx = f.x + (x2 - f.x) * e;
+        const hy = f.y + (y2 - f.y) * e;
+        g.globalAlpha = 0.85 * (1 - v * 0.5);
+        g.strokeStyle = f.col;
+        g.lineWidth = 3 * s;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(f.x, f.y);
+        const n = 6;
+        for (let i = 1; i <= n; i++) {
+          const q = i / n;
+          g.lineTo(f.x + (hx - f.x) * q, f.y + (hy - f.y) * q + (i % 2 ? -3 : 3) * s);
+        }
+        g.stroke();
+        g.fillStyle = 'rgba(232,241,250,0.8)';
+        g.beginPath();
+        g.arc(hx, hy - 4 * s, 7 * s * (1 - v * 0.4), 0, TAU);
+        g.fill();
+        break;
+      }
       case 'zap': {
         const pts = f.pts ?? [];
         g.globalCompositeOperation = 'lighter';
@@ -1320,4 +1914,25 @@ export class BattleStage {
       }
     }
   }
+}
+
+/** `#rrggbb` with an alpha, as `rgba()`. */
+function hexA(hex: string, a: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return `rgba(255,210,122,${a})`;
+  const n = parseInt(m[1]!, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/** A small five-pointed star at (x, y). */
+function star(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const q = i % 2 ? r * 0.45 : r;
+    if (i) g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+    else g.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+  }
+  g.closePath();
+  g.fill();
 }

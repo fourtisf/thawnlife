@@ -1402,17 +1402,46 @@ export function paintField(w: number, h: number, dpr: number, rivals: boolean): 
     g.ellipse(x - r * 0.2, y - r * 0.5, r * 1.2, r * 0.45, 0, 0, TAU);
     g.fill();
   }
+  // spears left in the snow from an older battle, out at the edges of the field: a shaft with an
+  // iron head, its foot buried in a little drift (not bare lines that read as glitches in the sky)
   g.lineCap = 'round';
   for (let k = 0; k < 4; k++) {
-    const x = w * (0.3 + k * 0.13);
-    const y = horizon + (h - horizon) * (0.18 + (k % 2) * 0.12);
-    const a = k % 2 ? 0.5 : -0.45;
-    g.strokeStyle = 'rgba(80,58,40,0.7)';
-    g.lineWidth = 1.6;
+    const x = w * [0.05, 0.13, 0.87, 0.95][k]!;
+    const y = horizon + (h - horizon) * (0.34 + (k % 2) * 0.16);
+    const a = [-0.32, 0.22, -0.2, 0.3][k]!;
+    const len = h * (0.13 + (k % 2) * 0.03);
+    const tx = x + Math.sin(a) * len;
+    const ty = y - Math.cos(a) * len;
+    g.strokeStyle = '#6b4a2e';
+    g.lineWidth = Math.max(1.6, h * 0.008);
     g.beginPath();
     g.moveTo(x, y);
-    g.lineTo(x + Math.sin(a) * h * 0.08, y - Math.cos(a) * h * 0.08);
+    g.lineTo(tx, ty);
     g.stroke();
+    const hx = Math.sin(a);
+    const hy = -Math.cos(a);
+    const sz = h * 0.022;
+    g.fillStyle = '#c9d6e2';
+    g.beginPath();
+    g.moveTo(tx + hx * sz * 1.6, ty + hy * sz * 1.6);
+    g.lineTo(tx - hy * sz * 0.45, ty + hx * sz * 0.45);
+    g.lineTo(tx + hy * sz * 0.45, ty - hx * sz * 0.45);
+    g.closePath();
+    g.fill();
+    if (k % 2) {
+      // a torn pennant under the head
+      g.fillStyle = 'rgba(150,60,50,0.85)';
+      g.beginPath();
+      g.moveTo(tx - hx * sz * 0.4, ty - hy * sz * 0.4);
+      g.lineTo(tx - hx * sz * 0.4 + sz * 1.4, ty - hy * sz * 0.4 + sz * 0.5);
+      g.lineTo(tx - hx * sz * 1.6, ty - hy * sz * 1.6);
+      g.closePath();
+      g.fill();
+    }
+    g.fillStyle = '#eef4fa';
+    g.beginPath();
+    g.ellipse(x, y, h * 0.03, h * 0.011, 0, 0, TAU);
+    g.fill();
   }
   const v = g.createRadialGradient(w / 2, h * 0.6, h * 0.3, w / 2, h * 0.6, w * 0.7);
   v.addColorStop(0, 'rgba(0,0,0,0)');

@@ -521,21 +521,25 @@ describe('later buildings (opened by the Furnace level)', () => {
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body.result.endsAt - h.clock.t).toBe(upgradeSeconds('sawmill', 2, P, { workshopLvl: 5 }) * 1000);
     expect(upgradeSeconds('sawmill', 2, P, { workshopLvl: 5 })).toBeLessThan(upgradeSeconds('sawmill', 2, P));
-    // meals: the same town eats less with a Cookhouse
+    // meals: the same town eats less with a Cookhouse. The survivors move in first (they arrive
+    // over the first minutes), so both measurements feed the same town.
+    await h.advance(600_000, g);
     const eaten = async (cook: number) => {
       await set(g, 'cookhouse', { built: cook > 0, lvl: cook });
       await h.db.city.update({ where: { playerId: g.playerId }, data: { meat: 10_000 } });
       await g.get('/me/sync');
-      const m0 = (await g.get('/me/sync')).body.city.meat;
+      const s0 = (await g.get('/me/sync')).body;
       await h.advance(600_000, g);
-      return m0 - (await g.get('/me/sync')).body.city.meat;
+      const s1 = (await g.get('/me/sync')).body;
+      expect(s1.survivors.length).toBe(s0.survivors.length);
+      return s0.city.meat - s1.city.meat;
     };
     const plain = await eaten(0);
     const cooked = await eaten(10);
     expect(plain).toBeGreaterThan(0);
     // no Hunting Hut here: the drop is all meals, 3 % less per Cookhouse level
     expect(cooked).toBeLessThan(plain);
-    expect(cooked).toBeCloseTo(plain * 0.7, -1);
+    expect(cooked / plain).toBeCloseTo(0.7, 1);
   });
 
   it('the second wave: Training Ground, Coal Shed, Wagon Yard, Lantern Hall', async () => {

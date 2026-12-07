@@ -142,9 +142,26 @@ describe('heroes', () => {
     const team = await g.post('/heroes/team', { ids: ['dax', 'oren'] });
     expect(team.body.state.army.team).toEqual(['dax', 'oren']);
     expect((await g.post('/heroes/team', { ids: ['a', 'b', 'c', 'd'] })).status).toBe(400);
+    // the troops each hero leads on trips: only for heroes in the team, only real troop types
+    expect((await g.post('/heroes/team', { ids: ['dax'], troops: { oren: 'bow' } })).body.error).toBe(
+      'bad_team',
+    );
+    expect((await g.post('/heroes/team', { ids: ['dax'], troops: { dax: 'pike' } })).status).toBe(400);
+    const lineup = await g.post('/heroes/team', {
+      ids: ['dax', 'oren'],
+      troops: { dax: 'lance', oren: 'bow' },
+    });
+    expect(lineup.body.state.army).toMatchObject({
+      team: ['dax', 'oren'],
+      lineup: { dax: 'lance', oren: 'bow' },
+    });
     // persisted
     const s = (await g.get('/me/sync')).body;
-    expect(s.army).toMatchObject({ leader: 'dax', team: ['dax', 'oren'] });
+    expect(s.army).toMatchObject({
+      leader: 'dax',
+      team: ['dax', 'oren'],
+      lineup: { dax: 'lance', oren: 'bow' },
+    });
     expect(s.army.heroes.oren).toMatchObject({ lvl: 2, stars: 2 });
     expect(await audits(g, 'heroes.levelup')).toHaveLength(1);
   });

@@ -160,7 +160,7 @@ See `battleModel`. Summary:
 - **Achievements**: 14 lines × 3 tiers.
 - **Frost Pass**: 20 tiers, free + premium tracks, XP from activity.
 - **AFK Expedition camp**: fills for up to 8 h at a per-stage hourly rate (`afkCamp`). Collect in BATTLE.
-- **Expedition stages**: team power vs `220 × 1.2^(stage−1)`, 1 energy each.
+- **Expedition stages**: team power vs `220 × 1.2^(stage−1)`, 1 energy each. BATTLE opens a prep sheet first: the stage's beasts and the troops that beat each, the heroes and the troop type each leads (saved with the team, `/heroes/team` `troops`), up to +15% power for countering every beast. In the fight each hero and their troops have a skill (tap or AUTO); skills replay the decided fight faster and never change its result.
 - **Arena**: async PvP vs simulated opponents (becomes real).
 
 ### 3.12 Events

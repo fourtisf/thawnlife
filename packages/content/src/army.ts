@@ -87,6 +87,30 @@ export const ARMY = {
     vipEnergyLevel: 4,
     vipEnergyBonus: 5,
   },
+  /**
+   * The trip lineup: the troops each hero leads into a beast battle. Every beast fights like a
+   * troop type (wolves rush in like Lancers, wraiths shoot like Crossbows, ice titans hold the
+   * line like Shieldwall), so the troop that beats that type in the usual cycle counters it.
+   */
+  lineup: {
+    /** The troops a hero leads until the player picks other ones (and in arena replays). */
+    natural: {
+      sera: 'lance',
+      kaia: 'bow',
+      bram: 'shield',
+      nika: 'lance',
+      lyra: 'shield',
+      oren: 'bow',
+      dax: 'shield',
+    } as Record<HeroId, 'shield' | 'lance' | 'bow'>,
+    /** The beast each troop type is strong against. */
+    counters: { shield: 'wolf', lance: 'wraith', bow: 'titan' } as const,
+    /**
+     * Trip power bonus for countering every beast squad of the stage; a share of it for some.
+     * A hero counts when they lead a troop type the player has at least one soldier of.
+     */
+    counterBonus: 0.15,
+  },
   chief: {
     maxLevel: 60,
     /** Level-up reward: gems perLevel.g × L, alloy perLevel.a × L. */

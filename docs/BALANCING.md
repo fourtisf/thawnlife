@@ -162,7 +162,16 @@ point for real players:
   - The test suite compares 3,000 random battles with the prototype.
 - **Expedition.**
   - Enemy power `220 · 1.2^(stage−1)`.
+  - Beasts per stage: three wolves; from stage 4 the third is a wraith; every 5th stage (boss) a
+    titan, a wraith and a wolf (`stageBeasts`).
+  - Trip lineup (`lineup`): each hero leads one troop type (their own by default, or the player's
+    pick on the prep sheet). Shieldwall beats wolves, Lancers wraiths, Crossbows titans. Team
+    power × `(1 + 0.15 · share of the stage's beasts countered)`; a type counts only with at least
+    one soldier of it at home. So up to +15% power on a trip (the arena has no such bonus).
   - Win chance `clamp(0.5 + (team/enemy − 1) · 1.6, 4%, 97%)`.
+  - Battle skills (client only, `battle-replay.ts`): each hero's skill (5–6 s charge) and their
+    troops' skill (4 s). They play the decided fight's blows sooner, heal, guard or stun; they
+    never change the result.
   - Win reward: tomes `10 + 2·stage`, 5 gems (+20 on every 5th, boss stage), 5 shards of a random
     hero on bosses, 15 Chief XP.
   - Energy cap 10 (+5 at VIP 4).

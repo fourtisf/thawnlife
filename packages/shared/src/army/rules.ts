@@ -397,6 +397,13 @@ export const stagePow = (stage: number): number =>
 
 export const isBossStage = (stage: number): boolean => stage % ARMY.expedition.bossEvery === 0;
 
+/** The beasts a trip battle is fought against. */
+export type BeastKind = 'wolf' | 'wraith' | 'titan';
+
+/** The beast squads of a trip stage: wolves, a frost wraith from stage 4, the ice titan on boss stages. */
+export const stageBeasts = (stage: number): BeastKind[] =>
+  isBossStage(stage) ? ['titan', 'wraith', 'wolf'] : ['wolf', 'wolf', stage > 3 ? 'wraith' : 'wolf'];
+
 /** Expedition / arena win chance from team power vs enemy power (prototype `runBattle`). */
 export function winChance(teamPow: number, enemyPow: number): number {
   const C = ARMY.expedition.chance;

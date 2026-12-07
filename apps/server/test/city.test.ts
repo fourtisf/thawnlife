@@ -147,6 +147,31 @@ describe('POST /city/harvest', () => {
     expect(r.body.state.spots.t[tree.i][0]).toBe(1);
   });
 
+  it('pays coalPerLump coal for each delivered lump of mined coal', async () => {
+    const g = await h.guest();
+    await g.get('/me/sync');
+    // the starting rock by the furnace, discovered; a full furnace so nothing is auto-fed
+    const row = await h.db.city.findUniqueOrThrow({ where: { playerId: g.playerId } });
+    const spots = row.spots as { kf: number[] };
+    spots.kf = [...new Set([...(spots.kf ?? []), 0])];
+    await h.db.city.update({
+      where: { playerId: g.playerId },
+      data: { spots, coal: 0, fuel: GAME_DATA.meta.fuelTank[0]! },
+    });
+    const s0 = (await g.get('/me/sync')).body;
+    expect(warmInfo(s0).coals.some((k) => k.i === 0)).toBe(true);
+    h.clock.t += 2_000;
+    const r = await g.post('/city/harvest', {
+      seq: 1,
+      mines: [[0, 4]],
+      chiefMines: 4,
+      delivered: { w: 0, c: 4 },
+    });
+    expect(r.body.result).toMatchObject({ clamped: false, accepted: { coal: 4, deliveredC: 4 } });
+    expect(r.body.state.city.coal).toBe(4 * CITY.gather.coalPerLump);
+    expect(r.body.state.spots.k[0][0]).toBe(CITY.gather.coalPerRock - 4);
+  });
+
   it('ignores cold trees, clamps deliveries to what was gathered, and is idempotent per seq', async () => {
     const g = await h.guest();
     const s0 = (await g.get('/me/sync')).body;

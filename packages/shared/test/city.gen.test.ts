@@ -47,8 +47,9 @@ describe('generateCity matches the prototype', () => {
       expect(Array.from(city.noise)).toEqual(Array.from(proto.nz));
       expect(Array.from(city.hard)).toEqual(Array.from(proto.hardG));
       expect(city.trees).toEqual(proto.trees.map((t) => ({ x: t.x, y: t.y, s: t.s, v: t.v, seed: t.seed })));
+      // the same rocks; they hold twice the prototype's coal (8 / 16), a balance change
       expect(city.coals.map((c) => ({ ...c, coal: coalCapacity(c) }))).toEqual(
-        proto.coals.map((c) => ({ x: c.x, y: c.y, s: c.s, rich: c.rich, coal: c.coal })),
+        proto.coals.map((c) => ({ x: c.x, y: c.y, s: c.s, rich: c.rich, coal: c.coal * 2 })),
       );
       expect(city.ices).toEqual(proto.ices.map((o) => ({ x: o.x, y: o.y })));
       expect(city.chests).toEqual(proto.chests.map((o) => ({ x: o.x, y: o.y, big: o.big })));

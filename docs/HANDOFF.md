@@ -75,7 +75,7 @@ All numbers below are in `GAME_DATA.json` too. Where a value is marked _(proto)_
 ### 3.2 Chief control and gathering
 
 - Movement: virtual joystick (drag anywhere) or WASD/arrows. Speed boosted by Nika.
-- Gather action: standing still within reach of a ready tree (62 px) or coal rock (72 px) starts an action. Duration 0.48 s (tree) / 0.54 s (coal), divided by `(1+0.15*axes research)*(Bram ×1.2)*(Pine Ranger skin ×1.03)`. Impact at 60% of the action: hit-stop 35 ms, screen shake, chips and splinters, the tree's spring sways, a notch deepens. A tree has 4 logs, then falls (crack, fall, bounce) and regrows from a sapling after 28 s. Coal rocks hold 8 (rich: 16) and regenerate.
+- Gather action: standing still within reach of a ready tree (62 px) or coal rock (72 px) starts an action. Duration 0.48 s (tree) / 0.46 s (coal), divided by `(1+0.15*axes research)*(Bram ×1.2)*(Pine Ranger skin ×1.03)`. Impact at 60% of the action: hit-stop 35 ms, screen shake, chips and splinters, the tree's spring sways, a notch deepens. A tree has 4 logs, then falls (crack, fall, bounce) and regrows from a sapling after 28 s. Coal rocks hold 16 lumps (rich: 32) and regenerate; each lump delivered is worth 2 coal.
 - Backpack cap: 12 + research. Items fly to the backpack; walking into the feed zone deposits everything.
 - Torch auto-attack: the Chief shoots a fire bolt at enemies within 150 px every ~0.85 s. Damage `2 + torch research + 0.6 × leader hero damage`, coloured by the leader hero.
 - Skills: **Flare** (AoE stun, 7 s cooldown), **Overdrive** (furnace heat +30% for 15 s, burns coal ×3, 25 s cooldown), **Hero ultimate** (per leader hero, 18 s cooldown).

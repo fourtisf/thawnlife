@@ -85,7 +85,11 @@ describe('HarvestLog', () => {
     ]);
     log.delivered('wood');
     expect(log.next()).toBe(r);
-    expect(log.pending()).toMatchObject({ wood: 2, coal: 1, meat: CITY.kills.wolfMeat });
+    expect(log.pending()).toMatchObject({
+      wood: 2,
+      coal: CITY.gather.coalPerLump,
+      meat: CITY.kills.wolfMeat,
+    });
     log.ack(1);
     const r2 = log.next()!;
     expect(r2.seq).toBe(2);
@@ -261,7 +265,7 @@ function harness(
         if (!dup) {
           seq = b.seq;
           serverCity.wood += b.delivered.w;
-          serverCity.coal += b.delivered.c;
+          serverCity.coal += b.delivered.c * CITY.gather.coalPerLump;
         }
         return {
           body: {

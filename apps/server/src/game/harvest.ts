@@ -36,7 +36,7 @@ export const HarvestReport = z.object({
   /** How many of the chops/mines the Chief made himself (quest and achievement stats count these). */
   chiefChops: z.number().int().min(0).default(0),
   chiefMines: z.number().int().min(0).default(0),
-  /** Items dropped at the furnace / stockpile. */
+  /** Items dropped at the furnace / stockpile (a coal lump is worth `coalPerLump` coal). */
   delivered: z.object({ w: z.number().int().min(0), c: z.number().int().min(0) }).default({ w: 0, c: 0 }),
   /** Chests the Chief walked up to. */
   chests: z.array(idx).max(50).default([]),
@@ -116,7 +116,7 @@ export function applyHarvest(a: CityAgg, r: HarvestReport, now: number): Harvest
   C.packWood -= dw;
   C.packCoal -= dc;
   C.wood += dw;
-  C.coal += dc;
+  C.coal += dc * CITY.gather.coalPerLump;
   out.accepted.deliveredW = dw;
   out.accepted.deliveredC = dc;
 

@@ -524,7 +524,7 @@ export const CITY = {
     coalReach: 72,
     breakReach: 95,
     treeDurSec: 0.48,
-    coalDurSec: 0.54,
+    coalDurSec: 0.46,
     axesPerLvl: 0.15,
     bramMul: 1.2,
     pineSkinMul: 1.03,
@@ -533,10 +533,13 @@ export const CITY = {
     hitStopSec: 0.035,
     logsPerTree: 4,
     treeFallSec: 0.95,
-    coalPerRock: 8,
-    coalPerRichRock: 16,
-    coalRegenSec: 16,
-    richCoalRegenSec: 30,
+    /** Lumps a coal rock holds at full stock (one lump per strike). */
+    coalPerRock: 16,
+    coalPerRichRock: 32,
+    coalRegenSec: 8,
+    richCoalRegenSec: 15,
+    /** Coal one carried lump is worth when it reaches the Furnace (Chief's and survivors'). */
+    coalPerLump: 2,
     carryBase: 12,
     carryPerPack: 4,
     carryStarterBonus: 6,
@@ -588,7 +591,7 @@ export const CITY = {
   production: {
     /** Units per second per building level (prototype `rates()`). */
     sawmillPerSecPerLvl: 0.33,
-    drillPerSecPerLvl: 0.28,
+    drillPerSecPerLvl: 0.45,
     hunterPerSecPerLvl: 0.22,
     monthlyCardMul: 1.5,
     vip1Bonus: 0.1,

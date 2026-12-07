@@ -30,7 +30,7 @@ describe('applyServerState', () => {
     log.delivered('coal');
     applyServerState(c, s, { pending: log.pending() });
     expect(c.wood).toBe(502);
-    expect(c.coal).toBe(41);
+    expect(c.coal).toBe(40 + CITY.gather.coalPerLump);
     expect(c.gems).toBe(123);
     expect(c.st.fed).toBe(s.stats.fed + 1);
   });

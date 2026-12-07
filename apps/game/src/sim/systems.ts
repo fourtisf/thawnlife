@@ -378,7 +378,7 @@ function deliver(c: City, it: Item, byPlayer: boolean): void {
   c.log?.delivered(it);
   if (byPlayer || c.rand() < 0.35) c.fx.flyIcon(it, HX, HY - 70);
   if (it === 'coal') {
-    c.coal++;
+    c.coal += CITY.gather.coalPerLump;
     c.st.fed++;
     c.fx.fx.embers(HX, HY - 60, 3, 90);
   } else c.wood++;

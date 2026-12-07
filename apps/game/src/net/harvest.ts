@@ -84,7 +84,7 @@ export class HarvestLog implements SimLog {
     const kills = wolves + this.wraiths + (f?.kills.wraith ?? 0);
     return {
       wood: dw,
-      coal: dc,
+      coal: dc * CITY.gather.coalPerLump,
       meat: wolves * CITY.kills.wolfMeat,
       stats: {
         wood: this.chiefChops + (f?.chiefChops ?? 0),

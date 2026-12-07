@@ -88,14 +88,18 @@ point for real players:
 - **Furnace heat radius** (tiles, `meta.furnaceHeatRadiusTiles`): 11, 16, 19, 21.5, 24, 26, 28, 29.5,
   31, 32.5, 33.5, 34.5, 35.5, 36.5, 37.5. The early levels are wider than the prototype's (9, 12.5,
   15, …) so the wide town stays warm; Lv.15 is unchanged.
-- **Production** per building level and second: sawmill 0.33 wood, drill 0.28 coal, lodge 0.22
-  meat. Multipliers:
+- **Production** per building level and second: sawmill 0.33 wood, drill 0.45 coal (was 0.28:
+  coal was too scarce), lodge 0.22 meat. Multipliers:
   - Hope (0.8 at 0 Hope → 1.2 at 100);
   - monthly card ×1.5;
   - VIP 1 +10%, VIP 6 +20%;
   - Saws research +15% per level;
   - laws: Shifts ×1.2, Festival ×0.92;
   - alliance Hearth +4% per level.
+- **Hand mining coal.** A rock holds 16 lumps (rich 32) and refills 8 s (rich 15 s) after it is
+  emptied; a swing takes 0.46 s. Each lump that reaches the Furnace is worth 2 coal
+  (`gather.coalPerLump`), for the Chief and for survivors on the coal job. (Was 8 / 16 lumps,
+  16 s / 30 s, 0.54 s and 1 coal a lump: players found coal far too slow to gather.)
 - **Furnace.**
   - Burns 1 fuel every 8 s, modified by: overdrive ×3, Oren ×0.75, Alloy research −10% per
     level, Hearth law ×0.85.

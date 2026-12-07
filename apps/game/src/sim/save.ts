@@ -13,6 +13,7 @@ import {
   prodMul,
   offlineWindow,
   newArmy,
+  pylonClearOfPlots,
   grantHero,
   type ArmyData,
   type ColossusState,
@@ -258,8 +259,10 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
   for (const id in o.B) {
     const d = o.B[id]!;
     if (!c.B[id]) {
-      if (d.kind === 'pylon') createPylon(c, id, d.x, d.y);
-      else continue;
+      if (d.kind !== 'pylon') continue;
+      // a pylon placed before the town was laid out wide may stand on a plot now
+      const at = pylonClearOfPlots(d.x, d.y);
+      createPylon(c, id, at.x, at.y);
     }
     Object.assign(c.B[id]!, {
       built: d.built,

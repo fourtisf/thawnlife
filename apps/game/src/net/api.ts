@@ -20,6 +20,8 @@ export class ApiError extends Error {
   }
 }
 
+const signedOut = (): ApiError => new ApiError('signed_out', 401);
+
 export interface ApiOptions {
   baseUrl: string;
   store: KeyValueStore;
@@ -62,6 +64,8 @@ export class ApiClient {
   clockOffset = 0;
   private bestRtt = Infinity;
   private bestAt = 0;
+  /** Set by `forgetDevice`: the page is about to reload, so nothing may log back in. */
+  private ended = false;
 
   constructor(o: ApiOptions) {
     this.baseUrl = o.baseUrl.replace(/\/+$/, '');
@@ -95,6 +99,7 @@ export class ApiClient {
 
   /** Log in with the stored refresh token, or as the device's guest. */
   async login(): Promise<AuthTokens> {
+    if (this.ended) throw signedOut();
     this.authing ??= this.doLogin().finally(() => (this.authing = null));
     return this.authing;
   }
@@ -119,6 +124,8 @@ export class ApiClient {
   }
 
   private adopt(t: AuthTokens, fromGuestLogin: boolean): AuthTokens {
+    // a login still in flight when the device was forgotten must not store its tokens
+    if (this.ended) throw signedOut();
     this.access = t.accessToken;
     this.playerId = t.playerId;
     this.store.set(REFRESH_KEY, t.refreshToken);
@@ -170,9 +177,13 @@ export class ApiClient {
 
   /**
    * Forget the device's guest id too (sign-out of a linked account, account deletion): the next
-   * guest login starts a new city instead of reopening the account the old id belongs to.
+   * guest login starts a new city instead of reopening the account the old id belongs to. From
+   * here on the client refuses to log in: a request still in flight that the server now rejects
+   * would otherwise sign in a new guest and store its token, and the reloaded page would open that
+   * city as a saved one.
    */
   forgetDevice(): void {
+    this.ended = true;
     this.forget();
     resetDeviceId(this.store);
   }
@@ -194,11 +205,12 @@ export class ApiClient {
   }
 
   async request<T>(method: string, path: string, body?: unknown, o: RequestOptions = {}): Promise<T> {
+    if (this.ended && !o.anonymous) throw signedOut();
     if (!this.access && !o.anonymous) await this.login();
     try {
       return await this.raw<T>(method, path, body, o);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401 && !o.anonymous) {
+      if (e instanceof ApiError && e.status === 401 && !o.anonymous && !this.ended) {
         this.access = null;
         await this.login();
         return this.raw<T>(method, path, body, o);

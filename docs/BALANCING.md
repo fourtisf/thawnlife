@@ -57,8 +57,20 @@ point for real players:
     (`CITY.workshop` / `storehouse` / `cookhouse`).
   - Base costs: Workshop 200 wood / 60 coal, Storehouse 240 / 80, Cookhouse 300 / 90; copies cost
     what the first one does.
-  - Their plots take no part in world generation; `generateCity` clears the ground under them
-    afterwards (trees, coal, ice and chests slide away, rocks go), so every save index stays.
+- **Town layout** (`CITY_PLOTS`, `TOWN_SPOTS`): the town is laid out wide, with room between the
+  buildings. Each plot opens on warm ground at its Furnace level (tests check this for several seeds):
+  - quests 4–11 at Lv.2, the Lab at Lv.3, the Infirmary, Coal Drill and Watchtower II at Lv.4, the
+    later buildings at their `unlockF`;
+  - the four trees for the first wood are warm at Lv.1; two frozen survivors thaw at Lv.2, the first
+    chest at Lv.3, the third survivor and the crashed pod at Lv.4.
+  - World generation still uses the prototype's plot spots, so each seed makes the same map and
+    every save index stays. `generateCity` then moves the starting objects to `TOWN_SPOTS` and clears
+    the ground under every plot (trees, coal, ice, chests and wolf dens slide away, rocks go).
+  - The server moves old cities' building rows to the new spots on load; a free pylon that would
+    stand on a plot slides clear of it.
+- **Furnace heat radius** (tiles, `meta.furnaceHeatRadiusTiles`): 11, 16, 19, 21.5, 24, 26, 28, 29.5,
+  31, 32.5, 33.5, 34.5, 35.5, 36.5, 37.5. The early levels are wider than the prototype's (9, 12.5,
+  15, …) so the wide town stays warm; Lv.15 is unchanged.
 - **Production** per building level and second: sawmill 0.33 wood, drill 0.28 coal, lodge 0.22
   meat. Multipliers:
   - Hope (0.8 at 0 Hope → 1.2 at 100);

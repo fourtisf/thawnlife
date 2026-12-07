@@ -16,6 +16,7 @@ import {
   heatSources,
   initialWarm,
   packWarm,
+  pylonClearOfPlots,
   questBase,
   recomputeHeat,
   unpackWarm,
@@ -267,22 +268,39 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     audits: [],
     events: [],
   };
-  backfillPlots(a);
+  syncPlots(a);
   a.timersAtLoad = runningTimers(a);
   a.live = liveOf(m.live, a.city.lastTickAt, counters(a));
   return a;
 }
 
 /**
- * Plots added to content after a city was made (the later buildings) get their row now, unbuilt;
- * the next save writes it. Cities made since have every row from the start.
+ * Building rows follow content: a plot added after the city was made (the later buildings) gets
+ * its row, unbuilt; a plot that moved (the town was laid out wider) moves with what stands on it;
+ * a free pylon that now stands on a plot slides clear. The next save writes what changed.
  */
-export function backfillPlots(a: CityAgg): void {
-  for (const row of initialBuildings())
-    if (!a.buildings.has(row.slot)) {
+export function syncPlots(a: CityAgg): void {
+  const plots = initialBuildings();
+  for (const row of plots) {
+    const b = a.buildings.get(row.slot);
+    if (!b) {
       a.buildings.set(row.slot, row);
       a.dirtyBuildings.add(row.slot);
+    } else if (b.x !== row.x || b.y !== row.y) {
+      b.x = row.x;
+      b.y = row.y;
+      a.dirtyBuildings.add(row.slot);
     }
+  }
+  const fixed = new Set(plots.map((r) => r.slot));
+  for (const b of a.buildings.values()) {
+    if (b.kind !== 'pylon' || fixed.has(b.slot)) continue;
+    const to = pylonClearOfPlots(b.x, b.y);
+    if (to.x === b.x && to.y === b.y) continue;
+    b.x = to.x;
+    b.y = to.y;
+    a.dirtyBuildings.add(b.slot);
+  }
 }
 
 /**

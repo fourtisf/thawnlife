@@ -4,7 +4,7 @@
  * deep-ice zones and rocks, consuming the seeded RNG in exactly the same order. The client
  * renders this layout; the server uses it to validate harvest reports.
  */
-import { CITY, CITY_PLOTS } from '@thawline/content';
+import { CITY, CITY_PLOTS, TOWN_SPOTS } from '@thawline/content';
 import { mulberry32, type Rng } from '../rng';
 import { D2, TAU, lerp } from '../math';
 import { C, GH, GW, H, HX, HY, N, W, idx } from './grid';
@@ -76,6 +76,25 @@ export interface CityLayout {
 /** Index of the coal rock under the Coal Drill (hidden once the drill is built). */
 export const DRILL_COAL_INDEX = 1;
 
+/**
+ * Where the prototype's purchasable plots stood (offsets from the Furnace). World generation keeps
+ * the ground around them clear exactly as the prototype did, so every seed still makes the same
+ * trees, coal, survivors and chests in the same order (saves index them by position in the list).
+ * The town is then laid out wider (`layOutTown`).
+ */
+const PROTOTYPE_PLOTS: readonly (readonly [number, number])[] = [
+  [-205, -40],
+  [0, -250],
+  [232, 58],
+  [-150, 200],
+  [178, -84],
+  [140, 192],
+  [20, 300],
+  [-290, 110],
+  [82, -360],
+  [250, 262],
+];
+
 export function generateNoise(rng: Rng): Float32Array {
   const srand = (a: number, b: number) => a + rng() * (b - a);
   const gw = 14;
@@ -102,8 +121,8 @@ export function generateNoise(rng: Rng): Float32Array {
 }
 
 /**
- * The city map for a seed. `prototype: true` stops before the ground is cleared for the later
- * plots: that is exactly the prototype's map (the parity tests use it).
+ * The city map for a seed. `prototype: true` stops before the town is laid out wide: that is
+ * exactly the prototype's map (the parity tests use it).
  */
 export function generateCity(seed: number, opts: { prototype?: boolean } = {}): CityLayout {
   const rng = mulberry32(seed);
@@ -114,12 +133,8 @@ export function generateCity(seed: number, opts: { prototype?: boolean } = {}): 
   const hard = new Uint8Array(N);
 
   const plots: PlotSpot[] = CITY_PLOTS.map((p) => ({ id: p.id, x: HX + p.dx, y: HY + p.dy }));
-  // Only the prototype's purchasable plots (not the pre-built fishing hut, nor the later buildings
-  // opened by the Furnace level) block world generation, so every seed keeps its prototype layout.
-  const costPlots = plots.filter((p) => {
-    const d = CITY_PLOTS.find((q) => q.id === p.id)!;
-    return d.unlockQ !== null && d.unlockF === undefined;
-  });
+  // The prototype's purchasable plots (not the pre-built fishing hut) block world generation.
+  const costPlots = PROTOTYPE_PLOTS.map(([dx, dy]) => ({ x: HX + dx, y: HY + dy }));
 
   const tents: Spot[] = [
     { x: HX - 96, y: HY - 104 },
@@ -272,52 +287,97 @@ export function generateCity(seed: number, opts: { prototype?: boolean } = {}): 
     plots,
     rng,
   };
-  return opts.prototype ? layout : clearLatePlots(layout);
+  return opts.prototype ? layout : layOutTown(layout);
 }
 
 /**
- * Ground a later plot keeps clear: its footprint and room for the building drawn above it, plus
- * room in front. `tall` things (trees and rocks; a pine stands ~148 px) need more of it than the
- * short ones (coal, ice, chests), so nothing stands over the door.
+ * Ground a plot keeps clear: its footprint and room for the building drawn above it, plus room in
+ * front. `tall` things (trees and rocks; a pine stands ~148 px) need more of it than the short ones
+ * (coal, ice, chests), so nothing stands over the door.
  */
-export function latePlotZone(
+export function plotZone(
   p: { dx: number; dy: number; fw: number },
   tall: boolean,
 ): { x0: number; x1: number; y0: number; y1: number } {
   const x = HX + p.dx;
   const y = HY + p.dy;
-  const side = tall ? 44 : 36;
-  return { x0: x - p.fw / 2 - side, x1: x + p.fw / 2 + side, y0: y - 124, y1: y + (tall ? 130 : 40) };
+  const side = tall ? 64 : 36;
+  return { x0: x - p.fw / 2 - side, x1: x + p.fw / 2 + side, y0: y - 124, y1: y + (tall ? 160 : 40) };
 }
-const LATE_PLOTS = CITY_PLOTS.filter((p) => p.unlockF !== undefined);
-const LATE_ZONES = {
-  tall: LATE_PLOTS.map((p) => latePlotZone(p, true)),
-  short: LATE_PLOTS.map((p) => latePlotZone(p, false)),
+const ZONES = {
+  tall: CITY_PLOTS.map((p) => plotZone(p, true)),
+  short: CITY_PLOTS.map((p) => plotZone(p, false)),
 };
-const inLateZone = (x: number, y: number, tall: boolean): boolean =>
-  (tall ? LATE_ZONES.tall : LATE_ZONES.short).some((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
+const inZone = (x: number, y: number, tall: boolean, pad = 0): boolean =>
+  (tall ? ZONES.tall : ZONES.short).some(
+    (z) => x >= z.x0 - pad && x <= z.x1 + pad && y >= z.y0 - pad && y <= z.y1 + pad,
+  );
+/** Room kept around each starting object (a tree in front of a survivor would hide it). */
+const STARTER_CLEAR = 64;
 
 /**
- * Make room for the plots added after the prototype (`unlockF`): rocks on them are dropped (they
- * hold no state), and trees, coal, ice and chests on them slide straight away from the Furnace
- * until clear. Nothing is added or removed from the lists the save indexes, so saved spot state
- * stays with its tree or rock. Draws no RNG.
+ * Lay the town out wide. The starting objects move to `TOWN_SPOTS` (the drill's coal to the drill),
+ * then the ground under every plot and around the starting objects is cleared: rocks there are
+ * dropped (they hold no state), and trees, coal, ice, chests and wolf dens slide straight away
+ * from the Furnace until clear. Nothing is added to or removed from the lists a save indexes, so
+ * saved spot state stays with its tree or rock. Draws no RNG.
  */
-function clearLatePlots(L: CityLayout): CityLayout {
-  const slide = (o: Spot, tall: boolean): void => {
-    if (!inLateZone(o.x, o.y, tall)) return;
+function layOutTown(L: CityLayout): CityLayout {
+  const T = TOWN_SPOTS;
+  const at = (o: Spot, [dx, dy]: readonly [number, number]): void => {
+    o.x = HX + dx;
+    o.y = HY + dy;
+  };
+  T.trees.forEach((p, i) => at(L.trees[i]!, p));
+  at(L.coals[0]!, T.coal);
+  const drill = CITY_PLOTS.find((p) => p.id === 'drill')!;
+  at(L.coals[DRILL_COAL_INDEX]!, [drill.dx, drill.dy]);
+  T.ices.forEach((p, i) => at(L.ices[i]!, p));
+  at(L.chests[0]!, T.chest);
+  at(L.pod, T.pod);
+  L.tents = T.tents.map(([dx, dy]) => ({ x: HX + dx, y: HY + dy }));
+
+  const starters: Spot[] = [L.coals[0]!, L.ices[0]!, L.ices[1]!, L.ices[2]!, L.chests[0]!, L.pod, ...L.tents];
+  const blocked = (x: number, y: number, tall: boolean, pad: number): boolean =>
+    inZone(x, y, tall, pad) || starters.some((s) => D2(x, y, s.x, s.y) < (STARTER_CLEAR + pad) ** 2);
+  const slide = (o: Spot, tall: boolean, pad = 0): void => {
+    if (!blocked(o.x, o.y, tall, pad)) return;
     const d = Math.hypot(o.x - HX, o.y - HY) || 1;
     const ux = (o.x - HX) / d;
     const uy = (o.y - HY) / d;
-    for (let k = 1; k <= 40 && inLateZone(o.x, o.y, tall); k++) {
+    for (let k = 1; k <= 120 && blocked(o.x, o.y, tall, pad); k++) {
       o.x = Math.round(Math.min(W - 40, Math.max(40, o.x + ux * 8)));
       o.y = Math.round(Math.min(H - 30, Math.max(60, o.y + uy * 8)));
     }
   };
-  for (const o of L.trees) slide(o, true);
-  for (const list of [L.coals, L.ices, L.chests]) for (const o of list) slide(o, false);
-  L.rocks = L.rocks.filter((r) => !inLateZone(r.x, r.y, true));
+  L.trees.forEach((o, i) => i >= T.trees.length && slide(o, true));
+  L.coals.forEach((o, i) => i > DRILL_COAL_INDEX && slide(o, false));
+  L.ices.forEach((o, i) => i >= T.ices.length && slide(o, false));
+  L.chests.forEach((o, i) => i > 0 && slide(o, false));
+  for (const d of L.dens) slide(d, true, 60);
+  L.rocks = L.rocks.filter((r) => !blocked(r.x, r.y, true, 0));
   return L;
+}
+
+/**
+ * A free pylon placed before the town was laid out wide can stand where a plot is now. It slides
+ * straight away from the Furnace until it keeps the placing distance from every plot.
+ */
+export function pylonClearOfPlots(x: number, y: number): Spot {
+  const r = CITY.pylon.minDistBuilding;
+  const onPlot = (px: number, py: number): boolean =>
+    CITY_PLOTS.some((p) => D2(px, py, HX + p.dx, HY + p.dy) < r * r);
+  if (!onPlot(x, y)) return { x, y };
+  const d = Math.hypot(x - HX, y - HY) || 1;
+  const ux = (x - HX) / d;
+  const uy = (y - HY) / d;
+  let o = { x, y };
+  for (let k = 1; k <= 60 && onPlot(o.x, o.y); k++)
+    o = {
+      x: Math.round(Math.min(W - 40, Math.max(40, x + ux * 8 * k))),
+      y: Math.round(Math.min(H - 30, Math.max(60, y + uy * 8 * k))),
+    };
+  return o;
 }
 
 /** Coal held by a rock at full stock. */

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CITY, CITY_PLOTS, GAME_DATA, pacingFor } from '@thawline/content';
-import { formula, secondsPerFuel, stormReward, upgradeSeconds, upgradeStep } from '@thawline/shared';
+import { HX, HY, formula, secondsPerFuel, stormReward, upgradeSeconds, upgradeStep } from '@thawline/shared';
 import { makeApp, type Harness } from './support/harness';
 import { warmInfo } from './support/world';
 
@@ -425,6 +425,44 @@ describe('later buildings (opened by the Furnace level)', () => {
     expect(rows.find((b) => b.slot === 'workshop')!.buildFirst).toBe(true);
     // Sawmill II still waits for Lv.5
     expect((await g.post('/build/start', { slot: 'sawmill2' })).body.error).toBe('furnace_level_required');
+  });
+
+  it('a city from before the wide town: its buildings move to their plots, a pylon on one slides off', async () => {
+    const g = await h.guest();
+    await g.get('/me/sync');
+    const shelter = CITY_PLOTS.find((p) => p.id === 'shelter')!;
+    // the Hunter's Lodge where the prototype had it, and a free pylon where the Shelter is now
+    await h.db.building.updateMany({
+      where: { cityId: g.playerId, slot: 'hunter' },
+      data: { x: HX + 232, y: HY + 58, built: true, lvl: 2 },
+    });
+    await h.db.building.create({
+      data: {
+        cityId: g.playerId,
+        slot: 'pyl1',
+        kind: 'pylon',
+        x: HX + shelter.dx,
+        y: HY + shelter.dy,
+        lvl: 1,
+        built: true,
+      },
+    });
+    const s = (await g.get('/me/sync')).body;
+    const row = (slot: string) => s.buildings.find((b: { slot: string }) => b.slot === slot);
+    for (const p of CITY_PLOTS) expect(row(p.id), p.id).toMatchObject({ x: HX + p.dx, y: HY + p.dy });
+    expect(row('hunter')).toMatchObject({ built: true, lvl: 2 });
+    const pyl = row('pyl1') as { x: number; y: number };
+    for (const p of CITY_PLOTS)
+      expect(Math.hypot(pyl.x - HX - p.dx, pyl.y - HY - p.dy), p.id).toBeGreaterThanOrEqual(
+        CITY.pylon.minDistBuilding,
+      );
+    // and the load saved it
+    const saved = await h.db.building.findMany({
+      where: { cityId: g.playerId, slot: { in: ['hunter', 'pyl1'] } },
+    });
+    const hunter = CITY_PLOTS.find((p) => p.id === 'hunter')!;
+    expect(saved.find((b) => b.slot === 'hunter')).toMatchObject({ x: HX + hunter.dx, y: HY + hunter.dy });
+    expect(saved.find((b) => b.slot === 'pyl1')).toMatchObject({ x: pyl.x, y: pyl.y });
   });
 
   it('the Workshop cuts upgrade time; copies of a building add up; the Cookhouse saves meat', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_PLOTS } from '@thawline/content';
-import { generateCity, coalCapacity, latePlotZone } from '../src/city/gen';
+import { CITY_PLOTS, TOWN_SPOTS } from '@thawline/content';
+import { DRILL_COAL_INDEX, generateCity, coalCapacity, plotZone, pylonClearOfPlots } from '../src/city/gen';
 import {
   createHeatField,
   heatSources,
@@ -9,17 +9,25 @@ import {
   steadyWarm,
   thawStep,
 } from '../src/city/heat';
-import { HX, HY, N, countWarm, packWarm, unpackWarm } from '../src/city/grid';
+import { HX, HY, N, cellAt, countWarm, packWarm, unpackWarm } from '../src/city/grid';
 import { mulberry32 } from '../src/rng';
 import { prototypeWorld } from './support/prototype';
 
 const SEEDS = [1, 42, 1337, 987654321, 2147483646, 20261203];
 
+/** The prototype's Furnace Lv.1 heat (radius 9 tiles; the game's table is wider since the town is). */
+const PROTO_LV1 = [{ x: HX, y: HY - 10, r: 9, power: 1 }];
 const freshHeat = (seed: number) => {
   const city = generateCity(seed);
+  const field = recomputeHeat(createHeatField(), city.noise, PROTO_LV1);
+  return { city, L: PROTO_LV1, field };
+};
+
+/** The warm ground the Furnace alone settles to at a level (fuelled, no storm, no pylons). */
+const warmAtLevel = (city: ReturnType<typeof generateCity>, furnaceLvl: number): Uint8Array => {
   const L = heatSources({
-    furnaceLvl: 1,
-    fuel: 24,
+    furnaceLvl,
+    fuel: 10,
     storm: false,
     overdrive: false,
     pylons: [],
@@ -28,7 +36,7 @@ const freshHeat = (seed: number) => {
     furnaceY: HY,
   });
   const field = recomputeHeat(createHeatField(), city.noise, L);
-  return { city, L, field };
+  return steadyWarm(field, city.hard, L, initialWarm(createHeatField(), city.hard));
 };
 
 describe('generateCity matches the prototype', () => {
@@ -61,45 +69,99 @@ describe('generateCity matches the prototype', () => {
   });
 });
 
-describe('the later plots (opened by the Furnace level)', () => {
-  const late = CITY_PLOTS.filter((p) => p.unlockF !== undefined);
+describe('the town', () => {
   const inside = (o: { x: number; y: number }, tall: boolean) =>
-    late.some((p) => {
-      const z = latePlotZone(p, tall);
+    CITY_PLOTS.some((p) => {
+      const z = plotZone(p, tall);
       return o.x >= z.x0 && o.x <= z.x1 && o.y >= z.y0 && o.y <= z.y1;
     });
+  const at = ([dx, dy]: readonly [number, number]) => ({ x: HX + dx, y: HY + dy });
+  // room kept around the starting survivors, coal, chest, pod and tents
+  const starters = [
+    TOWN_SPOTS.coal,
+    ...TOWN_SPOTS.ices,
+    TOWN_SPOTS.chest,
+    TOWN_SPOTS.pod,
+    ...TOWN_SPOTS.tents,
+  ].map(at);
+  const nearStarter = (o: { x: number; y: number }) =>
+    starters.some((s) => Math.hypot(o.x - s.x, o.y - s.y) < 64);
 
-  it('are there, and sit apart from every other plot', () => {
-    expect(late.length).toBeGreaterThanOrEqual(8);
-    for (const p of late)
+  it('has room between its buildings', () => {
+    expect(CITY_PLOTS.filter((p) => p.unlockF !== undefined).length).toBeGreaterThanOrEqual(8);
+    for (const p of CITY_PLOTS)
       for (const q of CITY_PLOTS)
-        if (q !== p) expect(Math.hypot(p.dx - q.dx, p.dy - q.dy), `${p.id}/${q.id}`).toBeGreaterThan(100);
+        if (q !== p) expect(Math.hypot(p.dx - q.dx, p.dy - q.dy), `${p.id}/${q.id}`).toBeGreaterThan(160);
   });
 
   for (const seed of SEEDS)
-    it(`clear their ground and keep every saved index (seed ${seed})`, () => {
+    it(`clears the ground under its plots and keeps every saved index (seed ${seed})`, () => {
       const proto = generateCity(seed, { prototype: true });
       const city = generateCity(seed);
-      // the lists a save indexes keep their length and order; only what stood on a plot moved
+      // the starting objects stand where the wide town puts them; the drill's coal under the drill
+      const drill = CITY_PLOTS.find((p) => p.id === 'drill')!;
+      expect(city.trees.slice(0, 4).map((t) => ({ x: t.x, y: t.y }))).toEqual(TOWN_SPOTS.trees.map(at));
+      expect(city.coals[0]).toMatchObject(at(TOWN_SPOTS.coal));
+      expect(city.coals[DRILL_COAL_INDEX]).toMatchObject(at([drill.dx, drill.dy]));
+      expect(city.ices.slice(0, 3)).toEqual(TOWN_SPOTS.ices.map(at));
+      expect(city.chests[0]).toMatchObject(at(TOWN_SPOTS.chest));
+      expect(city.pod).toEqual(at(TOWN_SPOTS.pod));
+      expect(city.tents).toEqual(TOWN_SPOTS.tents.map(at));
+      // the lists a save indexes keep their length, order and what each spot is; only what stood
+      // on a plot moved, and nothing else stands on one
+      const first = { trees: 4, coals: 2, ices: 3, chests: 1 };
       for (const k of ['trees', 'coals', 'ices', 'chests'] as const) {
         const tall = k === 'trees';
         expect(city[k]).toHaveLength(proto[k].length);
         city[k].forEach((o, i) => {
           const was = proto[k][i]!;
-          expect(inside(o, tall), `${k}[${i}]`).toBe(false);
-          if (!inside(was, tall)) expect(o).toEqual(was);
+          expect({ ...o, x: 0, y: 0 }).toEqual({ ...was, x: 0, y: 0 });
+          if (i < first[k]) return;
+          expect(inside(o, tall) || nearStarter(o), `${k}[${i}]`).toBe(false);
+          if (!inside(was, tall) && !nearStarter(was)) expect(o).toEqual(was);
         });
       }
-      expect(city.rocks).toEqual(proto.rocks.filter((r) => !inside(r, true)));
-      // the starting survivors, coal and chest by the Furnace stay where the prototype put them
-      expect(city.coals.slice(0, 2)).toEqual(proto.coals.slice(0, 2));
-      expect(city.ices.slice(0, 3)).toEqual(proto.ices.slice(0, 3));
-      expect(city.chests[0]).toEqual(proto.chests[0]);
-      // nothing else changes
-      expect(city.dens).toEqual(proto.dens);
+      expect(city.rocks.every((r) => !inside(r, true))).toBe(true);
+      expect(city.dens.every((d) => !inside(d, true))).toBe(true);
+      // the ground itself is the prototype's
       expect(city.deeps).toEqual(proto.deeps);
       expect(Array.from(city.hard)).toEqual(Array.from(proto.hard));
+      expect(Array.from(city.noise)).toEqual(Array.from(proto.noise));
     });
+
+  // The plots of quests 4-11 open with Furnace Lv.2 (quest 2), the Lab with Lv.3 (quest 12); the
+  // Infirmary, Coal Drill and Watchtower II wait for Lv.4, as they did in the prototype.
+  const opensAt = (p: (typeof CITY_PLOTS)[number]): number =>
+    p.unlockF ?? (p.unlockQ === null || p.unlockQ < 12 ? 2 : p.unlockQ < 16 ? 3 : 4);
+  for (const seed of SEEDS)
+    it(`opens each plot on warm ground at its Furnace level (seed ${seed})`, () => {
+      const city = generateCity(seed);
+      const warm = new Map<number, Uint8Array>();
+      const W = (lvl: number) => warm.get(lvl) ?? warm.set(lvl, warmAtLevel(city, lvl)).get(lvl)!;
+      const isWarm = (lvl: number, o: { x: number; y: number }) => W(lvl)[cellAt(o.x, o.y)] === 1;
+      for (const p of CITY_PLOTS) {
+        const x = HX + p.dx;
+        const y = HY + p.dy - 6;
+        for (const px of [x - p.fw / 2, x, x + p.fw / 2])
+          expect(isWarm(opensAt(p), { x: px, y }), `${p.id} at Lv.${opensAt(p)}`).toBe(true);
+      }
+      // the first wood is warm from the start; the frozen survivors, chest and pod thaw in turn
+      for (const t of city.trees.slice(0, 4)) expect(isWarm(1, t)).toBe(true);
+      expect(isWarm(2, city.ices[0]!) && isWarm(2, city.ices[1]!)).toBe(true);
+      expect([isWarm(2, city.chests[0]!), isWarm(3, city.chests[0]!)]).toEqual([false, true]);
+      for (const o of [city.ices[2]!, city.pod]) expect([isWarm(3, o), isWarm(4, o)]).toEqual([false, true]);
+    });
+
+  it('slides a free pylon off a plot and leaves others where they are', () => {
+    const shelter = CITY_PLOTS.find((p) => p.id === 'shelter')!;
+    const on = { x: HX + shelter.dx + 10, y: HY + shelter.dy };
+    const off = pylonClearOfPlots(on.x, on.y);
+    expect(off).not.toEqual(on);
+    for (const p of CITY_PLOTS)
+      expect(Math.hypot(off.x - HX - p.dx, off.y - HY - p.dy)).toBeGreaterThanOrEqual(110);
+    const clear = { x: HX + 700, y: HY + 600 };
+    expect(pylonClearOfPlots(clear.x, clear.y)).toEqual(clear);
+  });
 });
 
 describe('heat field', () => {

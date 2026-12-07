@@ -20,22 +20,22 @@ export interface PlotDef {
   fh: number;
   /** Quest index at which the plot appears. `null` = pre-built. */
   unlockQ: number | null;
-  /**
-   * Furnace level the plot also needs (the later buildings). These plots came after the prototype:
-   * they take no part in world generation, which instead clears the ground under them.
-   */
+  /** Furnace level the plot also needs (the later buildings, added after the prototype). */
   unlockF?: number;
   name: string;
   desc: string;
 }
 
-/** Fixed building plots around the furnace (prototype `initWorld`). Order matters (it is the save order). */
+/**
+ * Fixed building plots around the furnace (prototype `initWorld`, laid out wider: each one opens
+ * warm at the Furnace level its quest or `unlockF` needs). Order matters (it is the save order).
+ */
 export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'sawmill',
     kind: 'sawmill',
-    dx: -205,
-    dy: -40,
+    dx: -313,
+    dy: -21,
     spr: 'sawmill',
     fw: 84,
     fh: 40,
@@ -46,8 +46,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'pylonA',
     kind: 'pylon',
-    dx: 0,
-    dy: -250,
+    dx: -201,
+    dy: -257,
     spr: 'pylon',
     fw: 40,
     fh: 22,
@@ -58,8 +58,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'hunter',
     kind: 'hunter',
-    dx: 232,
-    dy: 58,
+    dx: 299,
+    dy: -7,
     spr: 'hunter',
     fw: 110,
     fh: 36,
@@ -70,8 +70,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'tower1',
     kind: 'tower',
-    dx: -150,
-    dy: 200,
+    dx: -167,
+    dy: 290,
     spr: 'tower',
     fw: 56,
     fh: 26,
@@ -82,8 +82,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'shelter',
     kind: 'shelter',
-    dx: 178,
-    dy: -84,
+    dx: 225,
+    dy: -213,
     spr: 'shelter',
     fw: 120,
     fh: 36,
@@ -94,8 +94,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'fishhut',
     kind: 'fish',
-    dx: -62,
-    dy: -168,
+    dx: -18,
+    dy: -330,
     spr: 'fishhut',
     fw: 64,
     fh: 26,
@@ -106,8 +106,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'camp',
     kind: 'camp',
-    dx: 140,
-    dy: 192,
+    dx: 195,
+    dy: 254,
     spr: 'camp',
     fw: 100,
     fh: 34,
@@ -118,8 +118,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'lab',
     kind: 'lab',
-    dx: 20,
-    dy: 300,
+    dx: -320,
+    dy: 185,
     spr: 'lab',
     fw: 120,
     fh: 40,
@@ -130,8 +130,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'infirmary',
     kind: 'infirmary',
-    dx: -290,
-    dy: 110,
+    dx: 0,
+    dy: 476,
     spr: 'infirmary',
     fw: 120,
     fh: 36,
@@ -142,8 +142,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'drill',
     kind: 'drill',
-    dx: 82,
-    dy: -360,
+    dx: 172,
+    dy: -434,
     spr: 'drill',
     fw: 80,
     fh: 30,
@@ -154,8 +154,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'tower2',
     kind: 'tower',
-    dx: 250,
-    dy: 262,
+    dx: 371,
+    dy: 272,
     spr: 'tower',
     fw: 56,
     fh: 26,
@@ -167,8 +167,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'workshop',
     kind: 'workshop',
-    dx: -215,
-    dy: -265,
+    dx: -364,
+    dy: -251,
     spr: 'workshop',
     fw: 110,
     fh: 36,
@@ -180,8 +180,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'sawmill2',
     kind: 'sawmill',
-    dx: -370,
-    dy: -60,
+    dx: -501,
+    dy: -33,
     spr: 'sawmill',
     fw: 84,
     fh: 40,
@@ -193,8 +193,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'storehouse',
     kind: 'storehouse',
-    dx: 345,
-    dy: -50,
+    dx: 527,
+    dy: -30,
     spr: 'storehouse',
     fw: 120,
     fh: 38,
@@ -206,8 +206,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'hunter2',
     kind: 'hunter',
-    dx: 370,
-    dy: 140,
+    dx: 561,
+    dy: 179,
     spr: 'hunter',
     fw: 110,
     fh: 36,
@@ -219,8 +219,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'cookhouse',
     kind: 'cookhouse',
-    dx: 225,
-    dy: -245,
+    dx: 445,
+    dy: -330,
     spr: 'cookhouse',
     fw: 110,
     fh: 36,
@@ -232,8 +232,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'shelter2',
     kind: 'shelter',
-    dx: 175,
-    dy: 360,
+    dx: 230,
+    dy: 512,
     spr: 'shelter',
     fw: 120,
     fh: 36,
@@ -245,8 +245,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'drill2',
     kind: 'drill',
-    dx: -290,
-    dy: 280,
+    dx: -541,
+    dy: 341,
     spr: 'drill',
     fw: 80,
     fh: 30,
@@ -258,8 +258,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
   {
     id: 'tower3',
     kind: 'tower',
-    dx: -130,
-    dy: 375,
+    dx: -200,
+    dy: 528,
     spr: 'tower',
     fw: 56,
     fh: 26,
@@ -269,6 +269,34 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     desc: 'Even more arrows for the storm',
   },
 ];
+
+/**
+ * The starting objects by the Furnace (offsets from its centre), placed for the wide town:
+ * the four trees for the first wood, the first coal rock, the three frozen survivors, the first
+ * chest, the crashed pod and the two tents. World generation first puts them where the prototype
+ * did (so each seed still makes the same map), then moves them here. The coal under the Coal Drill
+ * follows the drill's plot.
+ */
+export const TOWN_SPOTS = {
+  trees: [
+    [213, -53],
+    [-210, -71],
+    [-163, 105],
+    [163, 118],
+  ],
+  coal: [-134, -150],
+  ices: [
+    [-318, -166],
+    [319, 81],
+    [39, -480],
+  ],
+  chest: [-118, -408],
+  pod: [-60, -480],
+  tents: [
+    [-170, -150],
+    [155, -120],
+  ],
+} as const satisfies Record<string, readonly (readonly [number, number])[] | readonly [number, number]>;
 
 /** Furnace footprint. */
 export const FURNACE_FOOTPRINT = { fw: 128, fh: 46 } as const;

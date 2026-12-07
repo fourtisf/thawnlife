@@ -147,6 +147,34 @@ describe('ApiClient', () => {
     expect(store.get('thaw.refresh')).toBe('ref9');
   });
 
+  it('after forgetDevice a rejected request does not sign in again or store a token', async () => {
+    const calls: Call[] = [];
+    const store = memoryStore();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const api = new ApiClient({
+      baseUrl: 'http://api.test',
+      store,
+      fetch: (async (url: string, init: RequestInit) => {
+        // the request is on the wire while the account is deleted, then the server rejects it
+        if (url.endsWith('/me/x')) await gate;
+        return fakeFetch((c) => {
+          if (c.path === '/auth/guest') return { body: tokens(1, true) };
+          return { status: 401, body: { error: 'token_invalid' } };
+        }, calls)(url, init);
+      }) as unknown as typeof fetch,
+    });
+    await api.login();
+    const inFlight = api.get('/me/x');
+    api.forgetDevice();
+    release();
+    await expect(inFlight).rejects.toMatchObject({ status: 401 });
+    await expect(api.get('/me/y')).rejects.toMatchObject({ code: 'signed_out' });
+    await expect(api.login()).rejects.toMatchObject({ code: 'signed_out' });
+    expect(calls.map((c) => c.path)).toEqual(['/auth/guest', '/me/x']);
+    expect(store.get('thaw.refresh')).toBeNull();
+  });
+
   it('maps errors, sends idempotency keys and samples the server clock', async () => {
     let local = 10_000;
     const api = new ApiClient({

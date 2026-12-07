@@ -305,25 +305,68 @@ function paintPlinth(
     g.lineTo(x, y + h);
     g.stroke();
   }
-  // top
-  const tp = g.createLinearGradient(0, cy - ry, 0, cy + ry);
+  // a dark seam under the top, then the top lit from the upper left
+  g.fillStyle = 'rgba(14,20,30,0.45)';
+  g.beginPath();
+  g.ellipse(cx, cy + 1.2, rx, ry, 0, 0, TAU);
+  g.fill();
+  const tp = g.createRadialGradient(cx - rx * 0.35, cy - ry * 0.6, rx * 0.1, cx, cy, rx * 1.05);
   tp.addColorStop(0, S.stone[0]);
   tp.addColorStop(1, S.stone[1]);
   g.fillStyle = tp;
   g.beginPath();
   g.ellipse(cx, cy, rx, ry, 0, 0, TAU);
   g.fill();
-  // flagstones
-  g.strokeStyle = 'rgba(30,40,52,0.28)';
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * TAU;
-    g.beginPath();
-    g.moveTo(cx + Math.cos(a) * rx * 0.55, cy + Math.sin(a) * ry * 0.55);
-    g.lineTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry);
-    g.stroke();
-  }
+  // cobbles: rings of small rounded stones, each lit on its upper edge
+  g.save();
   g.beginPath();
-  g.ellipse(cx, cy, rx * 0.55, ry * 0.55, 0, 0, TAU);
+  g.ellipse(cx, cy, rx - 1, ry - 1, 0, 0, TAU);
+  g.clip();
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let ring = 0; ring < 4; ring++) {
+    const f = 0.32 + ring * 0.22;
+    const n = Math.round(10 + ring * 7);
+    for (let k = 0; k < n; k++) {
+      const a = ((k + (ring % 2) * 0.5) / n) * TAU;
+      const x = cx + Math.cos(a) * rx * f;
+      const y = cy + Math.sin(a) * ry * f;
+      const sw = (rx * 0.5) / n + 2.2 + rnd() * 1.2;
+      g.fillStyle = `rgba(20,28,40,${0.16 + rnd() * 0.08})`;
+      g.beginPath();
+      g.ellipse(x, y + 0.6, sw, sw * 0.36, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = `rgba(255,255,255,${0.08 + rnd() * 0.08})`;
+      g.beginPath();
+      g.ellipse(x - 0.3, y - 0.3, sw * 0.8, sw * 0.26, 0, Math.PI, TAU);
+      g.fill();
+    }
+  }
+  // contact shade where the building stands
+  const ao = g.createRadialGradient(cx, cy - ry * 0.25, 0, cx, cy - ry * 0.25, rx * 0.62);
+  ao.addColorStop(0, 'rgba(12,18,30,0.34)');
+  ao.addColorStop(1, 'rgba(12,18,30,0)');
+  g.fillStyle = ao;
+  g.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+  // snow lying at the back edge and the sides
+  for (const [a0, a1] of [
+    [Math.PI * 1.08, Math.PI * 1.42],
+    [Math.PI * 1.62, Math.PI * 1.9],
+    [Math.PI * 0.06, Math.PI * 0.22],
+  ] as const) {
+    g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.beginPath();
+    g.ellipse(cx, cy, rx, ry, 0, a0, a1);
+    g.ellipse(cx, cy, rx * 0.88, ry * 0.8, 0, a1 - 0.04, a0 + 0.04, true);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+  // the side band's lower edge in deeper shade
+  g.strokeStyle = 'rgba(10,16,26,0.5)';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.ellipse(cx, cy + h, rx - 0.6, ry - 0.4, 0, 0.08, Math.PI - 0.08);
   g.stroke();
   // trim on the edge
   g.strokeStyle = S.trim;

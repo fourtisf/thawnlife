@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context';
 import { GameError } from '../errors';
 import {
+  buyBuilder,
   claimQuest,
   placePylon,
   setJob,
@@ -129,6 +130,16 @@ export async function cityRoutes(app: FastifyInstance, ctx: AppContext): Promise
       idempotent(tx, req, 'quests/claim', () => ({ idx, reward: claimQuest(a, idx) })),
     );
   });
+
+  /** The Second Builder for gems (a retry carries the same idempotency key, so gems go once). */
+  app.post('/builder/buy', async (req) =>
+    cityIntent(ctx, req, (a, _now, tx) =>
+      idempotent(tx, req, 'builder/buy', () => {
+        buyBuilder(a);
+        return { builder2: true };
+      }),
+    ),
+  );
 
   app.post('/quests/skip', async (req) => {
     const { idx } = z.object({ idx: z.number().int().min(0) }).parse(req.body);

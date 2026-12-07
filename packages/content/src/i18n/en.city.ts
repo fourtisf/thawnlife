@@ -124,6 +124,10 @@ export const enCity = {
   'city.builders.buyTitle': 'Second Builder',
   'city.builders.buyText': 'Build two things at once — forever. No more waiting for one job to finish.',
   'city.builders.buyTag': 'FOREVER',
+  'city.builders.gemConfirm': 'TAP AGAIN · {n}',
+  'city.builders.gemShort': 'You need {n} more gems — get some in the Shop',
+  'city.builders.appNote':
+    'The $4.99 price is paid in the THAWLINE app for iOS and Android. Gems work everywhere.',
   'city.builders.vipTitle': 'VIP Builder',
   'city.builders.vipText': 'Joins at VIP 3 (you are VIP {lv}). Every purchase gives VIP points.',
   'city.builders.vipBtn': 'VIP',
@@ -136,7 +140,7 @@ export const enCity = {
   'city.guide.builders.title': 'How builders work',
   'city.guide.builders.1': 'A builder builds or upgrades one building at a time.',
   'city.guide.builders.2': 'While it works, other upgrades wait. SPEED UP finishes the job sooner.',
-  'city.guide.builders.3': 'A 2nd builder lets you build two things at once — forever.',
+  'city.guide.builders.3': 'A 2nd builder (gems or the app) lets you build two things at once — forever.',
   'city.guide.builders.4': 'VIP 3 adds one more builder.',
 
   // building effects (prototype BDEF.eff)

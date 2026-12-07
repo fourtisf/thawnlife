@@ -261,3 +261,9 @@ export const PASS = {
     { c: 'train', w: 1, per: 10 },
   ] satisfies readonly ScoreTerm[],
 } as const;
+
+/**
+ * The Second Builder for gems (the same perk as the `builder` product): what a $4.99 gem pack
+ * holds, so gems earned in play can buy it too; the store purchase adds VIP points on top.
+ */
+export const BUILDER_GEMS = 1000;

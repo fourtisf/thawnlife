@@ -322,15 +322,47 @@ test('builders: the 🔨 pill, the tip when the builder is busy, and the Second 
   expect(errors).toEqual([]);
 });
 
-test('builders: the Build menu leads to the Builders screen; without the app, buying waits', async ({
+test('builders: the Build menu leads to the Builders screen; without the app, gems buy it', async ({
   page,
 }) => {
+  type GemThaw = { THAW: { city: { gems: number; builder2: boolean } } };
   const errors = await start(page);
+  await page.evaluate(() => {
+    (window as unknown as GemThaw).THAW.city.gems = 400;
+  });
   await page.locator('#btnBuild').click();
   const s = sheet(page);
   await s.locator('#bmBld').click();
   await expect(s.locator('#bldScreen')).toBeVisible();
+  // the store price waits for the app; gems work here
   await expect(s.locator('#bsBuy')).toBeDisabled();
-  await expect(s).toContainText('To buy, you need the THAWLINE app');
+  await expect(s).toContainText('The $4.99 price is paid in the THAWLINE app');
+  const gem = s.locator('#bsGem');
+  await expect(gem).toHaveClass(/short/);
+  // too few gems: the shop opens on top-up
+  await gem.click();
+  await expect(page.locator('#mtoasts')).toContainText('You need 600 more gems');
+  await expect(s.locator('#shopScreen')).toBeVisible();
+  await close(page);
+  await page.evaluate(() => {
+    (window as unknown as GemThaw).THAW.city.gems = 1500;
+  });
+  await page.locator('#bldPill').click();
+  await expect(gem).not.toHaveClass(/short/);
+  // the first tap asks, the second buys
+  await gem.click();
+  await expect(gem).toContainText('TAP AGAIN');
+  expect(await page.evaluate(() => (window as unknown as GemThaw).THAW.city.builder2)).toBe(false);
+  await gem.click();
+  await expect(s.locator('.bs-slot.free')).toHaveCount(2);
+  await expect(page.locator('#mtoasts')).toContainText('New builder!');
+  const after = await page.evaluate(() => {
+    const c = (window as unknown as GemThaw).THAW.city;
+    return { gems: c.gems, builder2: c.builder2 };
+  });
+  expect(after.gems).toBe(500);
+  expect(after.builder2).toBe(true);
+  await close(page);
+  await expect(page.locator('#bldN')).toHaveText('2/2');
   expect(errors).toEqual([]);
 });

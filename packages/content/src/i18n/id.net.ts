@@ -12,6 +12,7 @@ export const idNet: { [K in keyof typeof enNet]: string } = {
   'net.error.network': 'Tidak ada koneksi — aksi terakhirmu dibatalkan',
   'net.error.not_enough_resources': 'Sumber daya tidak cukup',
   'net.error.not_enough_gems': 'Permata tidak cukup',
+  'net.error.already_owned': 'Kamu sudah memilikinya',
   'net.error.not_enough_items': 'Item tidak cukup',
   'net.error.builders_busy': 'Semua pekerja bangunan sibuk',
   'net.error.already_building': 'Sedang dibangun',

@@ -1,6 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FESTIVAL, FUND, GAME_DATA, PASS, PRODUCTS, SHOP, WHEEL, storeIdOf } from '@thawline/content';
+import {
+  BUILDER_GEMS,
+  FESTIVAL,
+  FUND,
+  GAME_DATA,
+  PASS,
+  PRODUCTS,
+  SHOP,
+  WHEEL,
+  storeIdOf,
+} from '@thawline/content';
 import { bannerHero, hallTheme } from '@thawline/shared';
 import { loadConfig } from '../src/config';
 import type { IapVerifier } from '../src/iap/verify';
@@ -188,6 +198,26 @@ describe('purchases', () => {
     expect(gr.body.result.reward).toEqual({ t: 300, sh: { [hero]: 30 } });
     // VIP from every purchase (1 a cent): 299 + 299 + 499 + 499 + 499 + 299
     expect(gr.body.state.player.vipPts).toBe(2394);
+  });
+
+  it('the Second Builder for gems: once, then the store product reads as owned', async () => {
+    const g = await h.guest();
+    await h.db.player.update({ where: { id: g.playerId }, data: { gems: BUILDER_GEMS - 1 } });
+    const poor = await g.post('/builder/buy', {}, key());
+    expect(poor.body.error).toBe('not_enough_gems');
+    await h.db.player.update({ where: { id: g.playerId }, data: { gems: BUILDER_GEMS + 250 } });
+    const k = key();
+    const r = await g.post('/builder/buy', {}, k);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.state.perks.builder2).toBe(true);
+    expect(r.body.state.player.gems).toBe(250);
+    // a retry of the same request does not charge again
+    const again = await g.post('/builder/buy', {}, k);
+    expect(again.status).toBe(200);
+    expect(again.body.state.player.gems).toBe(250);
+    expect((await g.post('/builder/buy', {}, key())).body.error).toBe('already_owned');
+    const shop = (await g.get('/shop')).body;
+    expect(shop.products.find((p: { id: string }) => p.id === 'builder').owned).toBe(true);
   });
 
   it('the first top-up gift: outfit, pet and items, once', async () => {

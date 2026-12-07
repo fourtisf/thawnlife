@@ -427,6 +427,8 @@ export class ServerSession {
         return this.intent('/quests/skip', { idx: a.idx });
       case 'skill':
         return this.intent('/city/skill', { id: a.id });
+      case 'builder':
+        return this.intent('/builder/buy', {}, newIdempotencyKey('builder'));
     }
   }
 

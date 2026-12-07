@@ -8579,8 +8579,41 @@ b.st-h {
     width: 46px;
     height: 46px;
   }
-  .bs-slot.buy .btn,
   .bs-slot.free .btn {
     flex: 1 1 100%;
+  }
+}
+/* the Second Builder: the store price over the gem price */
+.bs-buys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  min-width: 120px;
+}
+.bs-gem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.bs-gem canvas {
+  width: 18px;
+  height: 18px;
+}
+.bs-gem.short {
+  opacity: 0.75;
+}
+.bs-gem.armed {
+  background: linear-gradient(180deg, #c4f77d, #55c23a);
+  color: #0f2a06;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .bs-buys {
+    flex: 1 1 100%;
+    flex-direction: row;
+  }
+  .bs-buys .btn {
+    flex: 1;
   }
 }

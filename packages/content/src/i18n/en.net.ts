@@ -10,6 +10,7 @@ export const enNet = {
   'net.error.network': 'No connection — your last action was canceled',
   'net.error.not_enough_resources': 'Not enough resources',
   'net.error.not_enough_gems': 'Not enough gems',
+  'net.error.already_owned': 'You already have this',
   'net.error.not_enough_items': 'Not enough items',
   'net.error.builders_busy': 'All builders are busy',
   'net.error.already_building': 'Already building',

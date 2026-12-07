@@ -124,6 +124,10 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.builders.buyTitle': 'Pekerja Kedua',
   'city.builders.buyText': 'Bangun dua hal sekaligus — selamanya. Tak perlu menunggu satu pekerjaan selesai.',
   'city.builders.buyTag': 'SELAMANYA',
+  'city.builders.gemConfirm': 'KETUK LAGI · {n}',
+  'city.builders.gemShort': 'Butuh {n} permata lagi — dapatkan di Toko',
+  'city.builders.appNote':
+    'Harga $4.99 dibayar di aplikasi THAWLINE untuk iOS dan Android. Permata bisa dipakai di mana saja.',
   'city.builders.vipTitle': 'Pekerja VIP',
   'city.builders.vipText': 'Bergabung di VIP 3 (kamu VIP {lv}). Setiap pembelian memberi poin VIP.',
   'city.builders.vipBtn': 'VIP',
@@ -136,7 +140,8 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.guide.builders.title': 'Cara kerja pekerja bangunan',
   'city.guide.builders.1': 'Satu pekerja membangun atau meng-upgrade satu bangunan dalam satu waktu.',
   'city.guide.builders.2': 'Selama ia bekerja, upgrade lain menunggu. PERCEPAT menyelesaikannya lebih cepat.',
-  'city.guide.builders.3': 'Pekerja kedua membuatmu bisa membangun dua hal sekaligus — selamanya.',
+  'city.guide.builders.3':
+    'Pekerja kedua (pakai permata atau lewat aplikasi) membuatmu bisa membangun dua hal sekaligus — selamanya.',
   'city.guide.builders.4': 'VIP 3 menambah satu pekerja lagi.',
 
   // building effects (prototype BDEF.eff)

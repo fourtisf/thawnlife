@@ -3,7 +3,7 @@
  * whether it succeeded; failures explain themselves through the presenter, as in the prototype.
  * In M2 these become intents sent to the server (applied optimistically here).
  */
-import { CITY, GAME_DATA, dataText, t as tr, type ResearchId } from '@thawline/content';
+import { BUILDER_GEMS, CITY, GAME_DATA, dataText, t as tr, type ResearchId } from '@thawline/content';
 import {
   C,
   HX,
@@ -159,6 +159,21 @@ export function speedUp(c: City, slot: string, kind: SpeedKind): boolean {
   c.fx.sfx('coin');
   c.onAction?.({ t: 'speedup', slot, kind });
   updBuilds(c);
+  return true;
+}
+
+/** The Second Builder for gems (the store sells the same perk for money). */
+export function buyBuilderGems(c: City): boolean {
+  if (c.builder2) return false;
+  if (c.gems < BUILDER_GEMS) {
+    c.fx.toast(tr('sim.toast.noGems'), 'bad');
+    c.onOffer?.('not_enough_gems');
+    return false;
+  }
+  c.gems -= BUILDER_GEMS;
+  c.builder2 = true;
+  c.fx.sfx('win');
+  c.onAction?.({ t: 'builder' });
   return true;
 }
 

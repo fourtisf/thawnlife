@@ -284,4 +284,5 @@ export type CityAction =
   | { t: 'job'; idx: number; job: Item }
   | { t: 'quest'; idx: number }
   | { t: 'questSkip'; idx: number }
-  | { t: 'skill'; id: 'over' | 'ult' };
+  | { t: 'skill'; id: 'over' | 'ult' }
+  | { t: 'builder' };

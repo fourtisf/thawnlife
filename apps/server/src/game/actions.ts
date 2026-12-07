@@ -2,7 +2,7 @@
  * Player intents validated on the server (build, speed-up, research, laws, survivor jobs, quests).
  * Each throws `GameError` with a stable code when rejected; the caller ticks the city first.
  */
-import { CITY, GAME_DATA, QUEST_BINDINGS, type ResearchId } from '@thawline/content';
+import { BUILDER_GEMS, CITY, GAME_DATA, QUEST_BINDINGS, type ResearchId } from '@thawline/content';
 import {
   D2,
   HX,
@@ -232,6 +232,13 @@ export function claimQuest(a: CityAgg, idx: number): Record<string, unknown> {
 }
 
 /** Skip a quest whose system ships in a later milestone (no reward). */
+/** The Second Builder for gems (the same perk the store's `builder` product grants). */
+export function buyBuilder(a: CityAgg): void {
+  if (a.meta.builder2) throw new GameError('already_owned');
+  spendGems(a, BUILDER_GEMS, 'builder2');
+  a.meta.builder2 = true;
+}
+
 export function skipQuest(a: CityAgg, idx: number): void {
   if (idx !== a.quest.idx) throw new GameError('quest_not_current');
   const b = QUEST_BINDINGS[idx];

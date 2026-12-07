@@ -73,7 +73,10 @@ export function shadowE(g: Ctx2D, x: number, y: number, rx: number, ry: number, 
   g.fill();
 }
 
-/** A pre-painted sprite: canvas at `SS`× resolution, logical size `w×h`, anchor `ax,ay`. */
+/**
+ * A pre-painted sprite: canvas at a supersampled resolution (`SS`×, or more for buildings; see
+ * `withSupersampling`), logical size `w×h`, anchor `ax,ay`. Its density is `c.width / w`.
+ */
 export interface SpriteDef {
   c: HTMLCanvasElement;
   w: number;
@@ -84,6 +87,20 @@ export interface SpriteDef {
 
 /** Supersampling factor for painted sprites (prototype `SS`). */
 export const SS = 2;
+
+let paintSS = SS;
+/** Paint every sprite made inside `fn` at `ss`× (buildings: sharper when drawn large on HiDPI). */
+export function withSupersampling<T>(ss: number, fn: () => T): T {
+  const prev = paintSS;
+  paintSS = ss;
+  try {
+    return fn();
+  } finally {
+    paintSS = prev;
+  }
+}
+/** Device pixels per logical pixel of a painted sprite. */
+export const densityOf = (sp: SpriteDef): number => sp.c.width / Math.max(1, sp.w);
 
 export function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -99,10 +116,11 @@ export function makeSprite(
   ax: number,
   ay: number,
   fn: (g: CanvasRenderingContext2D, w: number, h: number) => void,
+  ss = paintSS,
 ): SpriteDef {
-  const c = makeCanvas(w * SS, h * SS);
+  const c = makeCanvas(w * ss, h * ss);
   const g = c.getContext('2d')!;
-  g.scale(SS, SS);
+  g.scale(ss, ss);
   fn(g, w, h);
   return { c, w, h, ax, ay };
 }

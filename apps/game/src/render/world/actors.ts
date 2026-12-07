@@ -753,7 +753,7 @@ function drawTierFront(
   }
 }
 
-export function drawSawExtras(g: Surface, b: BuildingView, f: FrameInfo): void {
+export function drawSawExtras(g: Surface, b: BuildingView, f: FrameInfo, k = 1): void {
   if (b.frozen) return;
   const u = (f.time * 0.35) % 1;
   g.fillStyle = '#8a5a36';
@@ -766,8 +766,8 @@ export function drawSawExtras(g: Surface, b: BuildingView, f: FrameInfo): void {
   if (f.fx && f.rand() < 0.25)
     f.fx.add({
       k: 'chip',
-      x: b.x + 55,
-      y: b.y - 30,
+      x: b.x + 55 * k,
+      y: b.y - 30 * k,
       vx: rnd(f, -40, 40),
       vy: rnd(f, -80, -30),
       l: 0.5,
@@ -800,7 +800,7 @@ export function drawPylonExtras(g: Surface, b: BuildingView, f: FrameInfo): void
   g.restore();
 }
 
-export function drawLabExtras(g: Surface, b: BuildingView, f: FrameInfo): void {
+export function drawLabExtras(g: Surface, b: BuildingView, f: FrameInfo, k = 1): void {
   if (b.frozen) return;
   const t = f.time;
   g.save();
@@ -816,8 +816,8 @@ export function drawLabExtras(g: Surface, b: BuildingView, f: FrameInfo): void {
   if (f.fx && f.rand() < 0.04)
     f.fx.add({
       k: 'smoke',
-      x: b.x + 52,
-      y: b.y - 126,
+      x: b.x + 52 * k,
+      y: b.y - 126 * k,
       vx: rnd(f, 5, 15),
       vy: rnd(f, -30, -18),
       l: 2,
@@ -1111,24 +1111,36 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   const tier: Tier = buildingTier(look);
   const sp = tierSprite(base, tier, b.kind === 'furnace');
   const a = b.anim > 0 ? easeBack(1 - b.anim) : 1;
+  const k0 = buildingScale(b.kind, lvl);
   const behind =
-    f.playerY < b.y - b.fh && f.playerY > b.y - base.ay * 0.95 && Math.abs(f.playerX - b.x) < base.w * 0.42;
+    f.playerY < b.y - b.fh &&
+    f.playerY > b.y - base.ay * 0.95 * k0 &&
+    Math.abs(f.playerX - b.x) < base.w * 0.42 * k0;
   b.fade = lerp(b.fade || 1, behind ? 0.5 : 1, 0.15);
   if (first && b.build) {
     const p = clamp(1 - remainMs(b.build, f.nowMs) / b.build.total, 0, 1);
-    g.sprite(sp, b.x, b.y, 0.85 + 0.15 * p, false, 0.25 + 0.5 * p);
-    drawScaffold(g, b, sp, f, p);
+    const k1 = buildingScale(b.kind, 1);
+    g.sprite(sp, b.x, b.y, (0.85 + 0.15 * p) * k1, false, 0.25 + 0.5 * p);
+    drawScaffold(g, b, sp, f, p, k1);
     return;
   }
-  const sc = (0.6 + 0.4 * a) * buildingScale(b.kind, lvl);
+  const sc = (0.6 + 0.4 * a) * k0;
   drawTierBack(g, b, base, sc, tier, look, f);
   g.sprite(sp, b.x, b.y, sc, false, b.fade);
   if (b.kind === 'furnace') {
     drawFurnaceFire(g, sc, b.fade, f, tier);
     drawFurnaceExtras(g, sc, f, tier, look);
   }
+  // The extras below are placed in the sprite's own units, so they scale with the building around
+  // its foot; particles live in world units, so their spawn points are scaled by hand (wx, wy).
+  const wx = (dx: number): number => b.x + dx * sc;
+  const wy = (dy: number): number => b.y + dy * sc;
+  g.save();
+  g.translate(b.x, b.y);
+  g.scale(sc, sc);
+  g.translate(-b.x, -b.y);
   if (b.kind === 'sawmill') {
-    drawSawExtras(g, b, f);
+    drawSawExtras(g, b, f, sc);
     const r = b.frozen ? 0 : f.time * 12;
     g.save();
     g.translate(b.x + 55, b.y - 30);
@@ -1151,7 +1163,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     g.fillStyle = gr;
     g.fillRect(x - 30, y - 30, 60, 60);
     g.restore();
-    if (f.fx && f.rand() < 0.15) f.fx.embers(x, y, 1, 40);
+    if (f.fx && f.rand() < 0.15) f.fx.embers(x, wy(-148), 1, 40);
   }
   if (b.kind === 'tower') {
     drawFlame(g, b.x, b.y - 114, 1, f.time);
@@ -1160,7 +1172,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   if (b.kind === 'pylon') drawPylonExtras(g, b, f);
   if (b.kind === 'shelter') drawFlag(g, b.x - 6, b.y - 98, '#3fb8ea', 0.8, f);
   if (b.kind === 'hunter') drawFlag(g, b.x + 60, b.y - 50, '#c9a77a', 0.7, f);
-  if (b.kind === 'lab') drawLabExtras(g, b, f);
+  if (b.kind === 'lab') drawLabExtras(g, b, f, sc);
   if (b.kind === 'yard') drawFlag(g, b.x - 58, b.y - 116, '#3fb8ea', 0.75, f);
   if (b.kind === 'barracks') drawFlag(g, b.x + 2, b.y - 128, '#c4452e', 0.75, f);
   if (b.kind === 'outpost') drawFlag(g, b.x + 2, b.y - 166, '#ffd25a', 0.6, f);
@@ -1168,13 +1180,13 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     const y = b.y - 50 + Math.abs(Math.sin(f.time * 8)) * 4;
     g.fillStyle = '#ffa155';
     g.fillRect(b.x - 8, y - 6, 16, 4);
-    if (f.fx && f.rand() < 0.1) f.fx.chips(b.x, b.y - 6, '#2a2d33', 2);
+    if (f.fx && f.rand() < 0.1) f.fx.chips(b.x, wy(-6), '#2a2d33', 2);
   }
   if ((b.kind === 'shelter' || b.kind === 'hunter') && f.fx && f.rand() < 0.05)
     f.fx.add({
       k: 'smoke',
-      x: b.x + (b.kind === 'hunter' ? -6 : 0) + rnd(f, -3, 3),
-      y: b.y - (b.kind === 'hunter' ? 96 : 104),
+      x: wx(b.kind === 'hunter' ? -6 : 0) + rnd(f, -3, 3),
+      y: wy(b.kind === 'hunter' ? -96 : -104),
       vx: rnd(f, 5, 15),
       vy: rnd(f, -30, -18),
       l: 2,
@@ -1186,8 +1198,8 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     const cook = b.kind === 'cookhouse';
     f.fx.add({
       k: 'smoke',
-      x: b.x + (cook ? -34 : 52) + rnd(f, -3, 3),
-      y: b.y - (cook ? 130 : 114),
+      x: wx(cook ? -34 : 52) + rnd(f, -3, 3),
+      y: wy(cook ? -130 : -114),
       vx: rnd(f, 5, 15),
       vy: rnd(f, -30, -18),
       l: 2,
@@ -1197,8 +1209,8 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     if (cook && f.rand() < 0.5)
       f.fx.add({
         k: 'smoke',
-        x: b.x + 62 + rnd(f, -6, 6),
-        y: b.y - 24,
+        x: wx(62) + rnd(f, -6, 6),
+        y: wy(-24),
         vx: rnd(f, -4, 4),
         vy: rnd(f, -22, -12),
         l: 1.2,
@@ -1217,7 +1229,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     g.fillStyle = gr;
     g.fillRect(x - 30, y - 30, 60, 60);
     g.restore();
-    if (f.fx && f.rand() < 0.04) f.fx.embers(x, y - 6, 1, 30);
+    if (f.fx && f.rand() < 0.04) f.fx.embers(wx(50), wy(-24), 1, 30);
   }
   if (b.kind === 'hall' && !b.frozen) {
     // the lantern on the ridge breathes
@@ -1242,6 +1254,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     g.fillRect(b.x - 40, y - 40, 80, 80);
     g.restore();
   }
+  g.restore();
   drawTierFront(g, b, base, sc, tier, look, f);
   if (b.build)
     drawScaffold(g, b, base, f, clamp(1 - remainMs(b.build, f.nowMs) / Math.max(1, b.build.total), 0, 1), sc);
@@ -1250,7 +1263,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     g.globalAlpha = 0.45;
     g.fillStyle = '#dff3ff';
     g.beginPath();
-    g.ellipse(b.x, b.y - base.ay * 0.45, base.w * 0.4, base.ay * 0.42, 0, 0, TAU);
+    g.ellipse(b.x, b.y - base.ay * 0.45 * sc, base.w * 0.4 * sc, base.ay * 0.42 * sc, 0, 0, TAU);
     g.fill();
     g.restore();
   }

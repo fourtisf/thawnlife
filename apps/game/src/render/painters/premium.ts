@@ -10,11 +10,11 @@
  * - a fine grain over the surfaces, so the flat fills read as material;
  * - a soft dark outline that keeps every building crisp against the snow.
  *
- * It works on the sprite's own pixels (device pixels, `SS`× the logical size) in two passes over one
+ * It works on the sprite's own pixels (device pixels, supersampled) in two passes over one
  * buffer, with no extra canvases, and keeps the sprite's size and anchor. Semi-transparent ground
  * shadows are left out of the rim and outline.
  */
-import { SS, type SpriteDef } from '../ctx';
+import { densityOf, type SpriteDef } from '../ctx';
 
 export interface FinishOptions {
   /** Outline strength 0..1 (default 1). */
@@ -49,7 +49,7 @@ export function finishBuilding(sp: SpriteDef, o: FinishOptions = {}): SpriteDef 
   const img = g.getImageData(0, 0, W, H);
   const d = img.data;
   const N = W * H;
-  const px = SS; // one logical pixel in device pixels
+  const px = densityOf(sp); // one logical pixel in device pixels
 
   // ---- pass 1: grain, a touch of vibrance, and the masks the rest needs
   const solid = new Uint8Array(N); // the body: ground shadows (low alpha) stay out
@@ -91,9 +91,9 @@ export function finishBuilding(sp: SpriteDef, o: FinishOptions = {}): SpriteDef 
       }
       if (sa > 0 && !isGlow) {
         const l = (r + gg + b) / 3;
-        r = l + (r - l) * 1.07;
-        gg = l + (gg - l) * 1.07;
-        b = l + (b - l) * 1.07;
+        r = l + (r - l) * 1.16;
+        gg = l + (gg - l) * 1.16;
+        b = l + (b - l) * 1.16;
         const n = hash(x, y) * (isSnow ? 3 : 6) + hash(x >> 2, y >> 1) * (isSnow ? 2 : 4);
         d[i] = r + n;
         d[i + 1] = gg + n;

@@ -66,9 +66,9 @@ export function paintTown() {
       d: 22,
       rise: 34,
       wall: 'logs',
-      wallCol: '#8a5a32',
+      wallCol: '#9a6236',
       roof: 'shingle',
-      roofCol: '#6a3a26',
+      roofCol: '#c4502c',
       found: 6,
       courses: 7,
       seed: 101,
@@ -105,7 +105,7 @@ export function paintTown() {
       wall: 'logs',
       wallCol: '#7c5130',
       roof: 'shingle',
-      roofCol: '#7a2e22',
+      roofCol: '#b8302a',
       found: 7,
       courses: 6,
       seed: 202,
@@ -198,9 +198,9 @@ export function paintTown() {
       d: 24,
       rise: 30,
       wall: 'logs',
-      wallCol: '#7e5232',
+      wallCol: '#8a5834',
       roof: 'shingle',
-      roofCol: '#5b3a24',
+      roofCol: '#3f8050',
       found: 6,
       courses: 7,
       seed: 303,
@@ -279,7 +279,7 @@ export function paintTown() {
       wall: 'boards',
       wallCol: '#8a5a34',
       roof: 'slate',
-      roofCol: '#4a5566',
+      roofCol: '#3d6ea8',
       found: 7,
       seed: 404,
       front: (g) => {
@@ -394,7 +394,7 @@ export function paintTown() {
       wall: 'logs',
       wallCol: '#865833',
       roof: 'shingle',
-      roofCol: '#5d3b25',
+      roofCol: '#d68a26',
       found: 6,
       courses: 6,
       seed: 505,
@@ -454,10 +454,10 @@ export function paintTown() {
       h: 52,
       d: 22,
       rise: 32,
-      wall: 'logs',
-      wallCol: '#8e5d36',
+      wall: 'plaster',
+      wallCol: '#efe2c8',
       roof: 'shingle',
-      roofCol: '#8a2f24',
+      roofCol: '#c8582a',
       found: 14,
       courses: 6,
       seed: 606,
@@ -533,7 +533,7 @@ export function paintTown() {
       wall: 'boards',
       wallCol: '#8e3a2a',
       roof: 'shingle',
-      roofCol: '#4a3226',
+      roofCol: '#5d7790',
       found: 6,
       seed: 707,
       front: (g) => {
@@ -627,6 +627,7 @@ export function paintTown() {
     const b = 172;
     groundShadow(g, cx + 4, b, 86, 16);
     const h = gableHouse(g, {
+      finial: false,
       x: cx - 66,
       b,
       w: 120,
@@ -636,7 +637,7 @@ export function paintTown() {
       wall: 'logs',
       wallCol: '#83552f',
       roof: 'slate',
-      roofCol: '#3e4c63',
+      roofCol: '#2c5cb0',
       found: 12,
       courses: 7,
       seed: 808,
@@ -726,7 +727,7 @@ export function paintTown() {
       wall: 'logs',
       wallCol: '#8f6038',
       roof: 'thatch',
-      roofCol: '#c49a52',
+      roofCol: '#e0b25a',
       found: 6,
       courses: 6,
       seed: 909,
@@ -773,6 +774,7 @@ export function paintTown() {
     snowLip(g, [cx + 30, b - 82], [cx + 58, b - 82], 2);
     // a kennel, a food bowl and hay
     gableHouse(g, {
+      finial: false,
       x: cx + 54,
       b,
       w: 26,
@@ -783,7 +785,7 @@ export function paintTown() {
       wall: 'boards',
       wallCol: '#9a6a40',
       roof: 'shingle',
-      roofCol: '#7a2e22',
+      roofCol: '#c8402e',
       seed: 910,
       icicles: false,
       front: (g) => {
@@ -843,7 +845,7 @@ export function paintTown() {
       wall: 'boards',
       wallCol: '#8e5a32',
       roof: 'shingle',
-      roofCol: '#7a2e22',
+      roofCol: '#2a8fa0',
       found: 4,
       seed: 1010,
       front: (g) => {
@@ -997,6 +999,7 @@ export function paintTown() {
     }
     const hb = b - 15;
     gableHouse(g, {
+      finial: false,
       x: cx - 64,
       b: hb,
       w: 120,
@@ -1007,7 +1010,7 @@ export function paintTown() {
       wall: 'stone',
       wallCol: '#c3cad2',
       roof: 'slate',
-      roofCol: '#4b5d7a',
+      roofCol: '#3048a8',
       seed: 1201,
       icicles: true,
       front: (g) => {
@@ -1376,8 +1379,8 @@ export function paintTown() {
       back([x + w + 8, b - 58], d + 4),
       back([x - 8, b - 72], d + 4),
     ];
-    roofPlane(g, rf, 'metal', '#5c6a7a', 3, 1403, 0.05);
-    roofSnow(g, rf, 0.8, 1404);
+    roofPlane(g, rf, 'metal', '#62788f', 3, 1403, 0.05);
+    roofSnow(g, rf, 0.45, 1404);
     trim(g, rf[0], rf[1], 3, '#3b4654');
     snowLip(g, rf[0], rf[1], 2.6);
     icicles(g, [x - 8, b - 69], [x + w + 8, b - 55], 9, 8, 1405);
@@ -1459,7 +1462,7 @@ export function paintTown() {
     g.fillStyle = '#ff9a3a';
     g.fillRect(cx - 10, b - 113, 20, 2);
     // the pointed roof
-    pyramidRoof(g, cx - 40, cx + 34, b - 124, b - 152, 14, '#5a3424');
+    pyramidRoof(g, cx - 40, cx + 34, b - 124, b - 152, 14, '#b8432c');
   });
 
   const outpost = makeSprite(176, 186, 88, 172, (g) => {
@@ -1500,7 +1503,7 @@ export function paintTown() {
     g.fillStyle = '#20160e';
     g.fillRect(hx + 6, b - 144, 28, 12);
     windowAt(g, hx + 9, b - 143, 22, 9, { sill: false, panes: 0 });
-    pyramidRoof(g, hx - 8, hx + 48, b - 146, b - 168, 12, '#3f4a5a');
+    pyramidRoof(g, hx - 8, hx + 48, b - 146, b - 168, 12, '#2e7f8e');
     // a brass spyglass out of the window
     g.strokeStyle = '#c9a24a';
     g.lineWidth = 4;
@@ -1569,7 +1572,7 @@ export function paintTown() {
       post(g, x + 7, b - 2, b - 96, 14, '#7a5232');
       g.fillStyle = '#4a2f1c';
       g.fillRect(x - 2, b - 98, 18, 4);
-      pyramidRoof(g, x - 4, x + 18, b - 98, b - 112, 6, '#5a3424');
+      pyramidRoof(g, x - 4, x + 18, b - 98, b - 112, 6, '#b8432c');
     }
     // the gate: two plank doors under a beam, iron bands
     beam(g, [cx - 24, b - 82], [cx + 24, b - 82], 6, '#5a3c26');
@@ -1770,8 +1773,8 @@ export function paintTown() {
     g.closePath();
     g.fill();
     // two tents and a campfire between
-    ridgeTent(g, { x: cx - 78, b, w: 46, h: 36, d: 18, col: '#d8c49a', trim: '#7a5232' });
-    ridgeTent(g, { x: cx + 30, b, w: 46, h: 36, d: 18, col: '#d8c49a', trim: '#7a5232' });
+    ridgeTent(g, { x: cx - 78, b, w: 46, h: 36, d: 18, col: '#efe4cc', trim: '#c0432f' });
+    ridgeTent(g, { x: cx + 30, b, w: 46, h: 36, d: 18, col: '#efe4cc', trim: '#2f6fb0' });
     for (const tx of [cx - 55, cx + 53]) {
       g.fillStyle = '#3a2a1a';
       g.beginPath();

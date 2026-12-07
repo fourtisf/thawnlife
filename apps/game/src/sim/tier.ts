@@ -50,6 +50,11 @@ export const lookStep = (lvl: number): LookStep | null => {
   return deco ? { deco } : { tier: buildingTier(lvl) };
 };
 
-/** How much bigger a building is drawn at `lvl` (the furnace grows more: it is the heart of the town). */
+/**
+ * How big a building is drawn at `lvl`. Town buildings start a quarter larger than their painted
+ * sprite and grow a little each level; the furnace, already the largest, grows more (it is the heart
+ * of the town).
+ */
+export const BUILDING_SIZE = 1.25;
 export const buildingScale = (kind: string, lvl: number): number =>
-  1 + (kind === 'furnace' ? 0.04 : 0.03) * Math.max(0, lvl - 1);
+  kind === 'furnace' ? 1 + 0.04 * Math.max(0, lvl - 1) : BUILDING_SIZE * (1 + 0.012 * Math.max(0, lvl - 1));

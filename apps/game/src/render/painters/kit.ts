@@ -15,7 +15,7 @@ export type Quad = readonly [Pt, Pt, Pt, Pt];
 
 export const TAU = Math.PI * 2;
 /** Screen offset of one unit of depth (back and to the right). */
-export const DEPTH = { x: 0.55, y: -0.36 } as const;
+export const DEPTH = { x: 0.62, y: -0.5 } as const;
 
 // ------------------------------------------------------------------ colour and random
 
@@ -789,6 +789,32 @@ export interface HouseOpts {
   /** Paint on the side face (in its shade). */
   side?: (g: G, q: Quad) => void;
   icicles?: boolean;
+  /** How far the snow reaches down the roof from the ridge, 0..1 (default: a cap, the colour shows). */
+  snow?: number;
+  /** A gilded finial on the ridge (default on; off where the ridge carries something else). */
+  finial?: boolean;
+}
+
+/** A small gilded finial: a spike with a ball, lit from the upper left. */
+export function finial(g: G, p: Pt, s = 1): void {
+  const [x, y] = p;
+  g.fillStyle = '#7a5a1c';
+  g.fillRect(x - 0.9 * s, y - 9 * s, 1.8 * s, 9 * s);
+  const gr = g.createRadialGradient(x - 1.2 * s, y - 11.2 * s, 0.3, x, y - 10 * s, 3.4 * s);
+  gr.addColorStop(0, '#fff6c8');
+  gr.addColorStop(0.45, '#f2c24a');
+  gr.addColorStop(1, '#9a6a1a');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(x, y - 10 * s, 3 * s, 0, TAU);
+  g.fill();
+  g.fillStyle = '#f2c24a';
+  g.beginPath();
+  g.moveTo(x - 1.4 * s, y - 12.4 * s);
+  g.lineTo(x, y - 17 * s);
+  g.lineTo(x + 1.4 * s, y - 12.4 * s);
+  g.closePath();
+  g.fill();
 }
 
 export interface HouseShape {
@@ -813,7 +839,7 @@ function wallFace(g: G, q: Quad, o: HouseOpts, courses: number, seed: number): v
 /** A house whose gable faces the front. Returns its key points for props. */
 export function gableHouse(g: G, o: HouseOpts): HouseShape {
   const { x, b, w, h, d, rise } = o;
-  const ov = o.over ?? 5;
+  const ov = o.over ?? 7;
   const seed = o.seed ?? 1;
   const found = o.found ?? 0;
   const courses = o.courses ?? Math.max(4, Math.round(h / 7));
@@ -842,11 +868,11 @@ export function gableHouse(g: G, o: HouseOpts): HouseShape {
   const rightPlane: Quad = [eaveR, back(eaveR, d + ov * 2), ridgeBack, apexF];
   const leftPlane: Quad = [eaveL, back(eaveL, d + ov * 2), ridgeBack, apexF];
   roofPlane(g, rightPlane, o.roof, o.roofCol, 6, seed + 3, -0.12);
-  roofSnow(g, rightPlane, 0.84, seed + 4);
-  trim(g, rightPlane[0], rightPlane[1], 2.4, '#3a2213');
+  roofSnow(g, rightPlane, o.snow ?? 0.42, seed + 4);
+  trim(g, rightPlane[0], rightPlane[1], 2.6, shade(o.roofCol, -0.35));
   snowLip(g, rightPlane[1], rightPlane[0], 2);
   roofPlane(g, leftPlane, o.roof, o.roofCol, 6, seed + 5, 0.08);
-  roofSnow(g, leftPlane, 0.72, seed + 6);
+  roofSnow(g, leftPlane, (o.snow ?? 0.42) * 0.86, seed + 6);
   snowLip(g, apexF, ridgeBack, 3.2);
   // the front wall and gable
   const gable: Pt[] = [[x, e], [x + w, e], apex];
@@ -880,12 +906,16 @@ export function gableHouse(g: G, o: HouseOpts): HouseShape {
   g.fillStyle = ug;
   g.fillRect(x, e, w, 10);
   o.front?.(g);
-  // barge boards with snow and icicles along the eaves of the side
-  trim(g, eaveL, apexF, -3.2, '#4a2c17');
-  trim(g, apexF, eaveR, -3.2, '#4a2c17');
-  snowLip(g, eaveL, apexF, 3.4);
-  snowLip(g, apexF, eaveR, 3.4);
+  // thick barge boards in the roof's colour (the roof reads from the front), snow and icicles
+  const rim = shade(o.roofCol, -0.05);
+  trim(g, eaveL, apexF, -5, rim);
+  trim(g, apexF, eaveR, -5, rim);
+  trim(g, add(eaveL, 0, 4.6), add(apexF, 0, 4.6), -1.2, '#2a1a10');
+  trim(g, add(apexF, 0, 4.6), add(eaveR, 0, 4.6), -1.2, '#2a1a10');
+  snowLip(g, eaveL, apexF, 2.6);
+  snowLip(g, apexF, eaveR, 2.6);
   if (o.icicles ?? true) icicles(g, eaveR, back(eaveR, d + ov * 2), 5, 7, seed + 10);
+  if (o.finial ?? true) finial(g, add(apexF, 0, -2), 1);
   return { front, side, apex, ridgeBack, eaveL, eaveR };
 }
 
@@ -940,15 +970,21 @@ export function longHouse(g: G, o: HouseOpts): HouseShape {
   // the front roof slope, snow, the gable-end barge board
   const plane: Quad = [eaveL, eaveR, ridgeR, ridgeL];
   roofPlane(g, plane, o.roof, o.roofCol, 6, seed + 6, 0.04);
-  roofSnow(g, plane, 0.5, seed + 7);
-  trim(g, eaveR, ridgeR, 3, '#4a2c17');
-  trim(g, ridgeL, eaveL, 3, '#4a2c17');
+  roofSnow(g, plane, o.snow ?? 0.34, seed + 7);
+  const rim = shade(o.roofCol, -0.05);
+  trim(g, eaveR, ridgeR, 4.2, rim);
+  trim(g, ridgeL, eaveL, 4.2, rim);
   snowLip(g, ridgeL, eaveL, 2.2);
-  trim(g, back(eaveR, d), ridgeR, -3, '#3a2213');
+  trim(g, back(eaveR, d), ridgeR, -3, shade(o.roofCol, -0.35));
   snowLip(g, ridgeL, ridgeR, 3.4);
   snowLip(g, eaveR, ridgeR, 2.6);
-  trim(g, eaveL, eaveR, 2.6, '#3a2213');
+  trim(g, eaveL, eaveR, 3.4, rim);
+  trim(g, add(eaveL, 0, 3.2), add(eaveR, 0, 3.2), 1.2, '#2a1a10');
   if (o.icicles ?? true) icicles(g, eaveL, eaveR, Math.round(w / 10), 8, seed + 8);
+  if (o.finial ?? true) {
+    finial(g, add(ridgeL, 0, -2.5), 0.9);
+    finial(g, add(ridgeR, 0, -2.5), 0.8);
+  }
   return { front, side, apex: ridgeL, ridgeBack: ridgeR, eaveL, eaveR };
 }
 
@@ -1016,7 +1052,7 @@ export function pyramidRoof(
   gl.addColorStop(1, shade(col, -0.1));
   fillPath(g, [fl, fr, apex], gl);
   fillPath(g, [fr, br, apex], shade(col, -0.4));
-  roofSnow(g, [fl, fr, apex, apex], 0.75, 71);
+  roofSnow(g, [fl, fr, apex, apex], 0.42, 71);
   snowLip(g, fl, apex, 2.4);
   snowLip(g, apex, fr, 2.4);
   trim(g, fl, fr, 2, '#3a2213');

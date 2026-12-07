@@ -159,7 +159,7 @@ export class Game {
     // The prototype seeds every den with two wolves at boot (before a save is applied).
     for (const d of city.dens) for (let k = 0; k < 2; k++) spawnWolf(city, d);
 
-    const atlas = buildSpriteAtlas();
+    const atlas = buildSpriteAtlas({ buildingSS: buildingSupersampling(app, this.quality.tier) });
     this.world = new WorldView({ app, city, atlas, quality: this.quality });
     this.world.started = false;
     relay.world = this.world;
@@ -459,4 +459,15 @@ export class Game {
       state: () => ({ ...c.colossus, live: !!c.col.actor, dmg: c.col.dmg, ally: c.col.ally }),
     };
   }
+}
+
+/**
+ * Buildings are painted at 3× where they are drawn at more device pixels than the usual 2× sprites
+ * hold (HiDPI laptops and tablets, high quality): the camera's zoom for this screen (as the world view
+ * picks it) × the renderer's resolution × a building's typical size. Phones zoomed out keep 2×.
+ */
+function buildingSupersampling(app: Application, tier: 'high' | 'low'): number {
+  if (tier !== 'high') return 2;
+  const zoom = Math.min(1.12, Math.max(0.6, Math.min(app.screen.width / 980, app.screen.height / 700) + 0.1));
+  return zoom * app.renderer.resolution * 1.35 > 2.3 ? 3 : 2;
 }

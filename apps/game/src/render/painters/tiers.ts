@@ -18,7 +18,7 @@
  * braziers, sparkles, floating crystals). Each level also grows the building a little
  * (`buildingScale`).
  */
-import { TAU, makeCanvas, makeSprite, type SpriteDef } from '../ctx';
+import { TAU, densityOf, makeCanvas, makeSprite, type SpriteDef } from '../ctx';
 import type { Tier } from '../../sim/tier';
 
 export { TIER_LV, buildingScale, buildingTier, type Tier } from '../../sim/tier';
@@ -251,16 +251,24 @@ function paintTier(base: SpriteDef, tier: Tier, metal: boolean): SpriteDef {
   bg.globalCompositeOperation = 'destination-in';
   bg.drawImage(base.c, 0, 0);
 
-  return makeSprite(w, h, ax, ay, (g) => {
-    paintPlinth(g, ax, ay, P, S, tier);
-    g.save();
-    if (S.rim) {
-      g.shadowColor = S.rim;
-      g.shadowBlur = S.rimBlur * 2; // shadow blur is in canvas pixels (the sprite is supersampled ×2)
-    }
-    g.drawImage(bc, padX, padTop, base.w, base.h);
-    g.restore();
-  });
+  const ss = densityOf(base); // the tier keeps the building's own sharpness
+  return makeSprite(
+    w,
+    h,
+    ax,
+    ay,
+    (g) => {
+      paintPlinth(g, ax, ay, P, S, tier);
+      g.save();
+      if (S.rim) {
+        g.shadowColor = S.rim;
+        g.shadowBlur = S.rimBlur * ss; // shadow blur is in canvas pixels, not logical ones
+      }
+      g.drawImage(bc, padX, padTop, base.w, base.h);
+      g.restore();
+    },
+    ss,
+  );
 }
 
 /** The emblem's gem by tier (gold: ruby, crystal: amethyst, legendary: ice). */

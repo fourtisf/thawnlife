@@ -4,7 +4,7 @@
  * the renderer uploads them as textures. Shapes, colours, sizes and anchors match the prototype exactly.
  * A few painters use Math.random for cosmetic variation (icicle lengths), as the prototype does.
  */
-import { TAU, makeSprite, rr, shadowE, type SpriteDef } from '../ctx';
+import { SS, TAU, makeSprite, rr, shadowE, withSupersampling, type SpriteDef } from '../ctx';
 import { finishBuilding } from './premium';
 import { paintIndustry } from './industry';
 import { paintTown } from './town';
@@ -1287,14 +1287,19 @@ function finishAll<T extends Record<string, SpriteDef>>(set: T): T {
   return set;
 }
 
-/** Paint every ICON and SPR sprite (prototype buildSprites 1–4). Call once at boot. */
-export function buildSpriteAtlas(): SpriteAtlas {
+/**
+ * Paint every ICON and SPR sprite (prototype buildSprites 1–4). Call once at boot. `buildingSS` is
+ * the buildings' supersampling: more than `SS` where they are drawn at more device pixels than that.
+ */
+export function buildSpriteAtlas(opts: { buildingSS?: number } = {}): SpriteAtlas {
   const ICON = paintIcons();
   const SPR: SpriteAtlasSPR = {
     pineF: [pineSprite(true, 0), pineSprite(true, 1)],
     pine: [pineSprite(false, 0), pineSprite(false, 1)],
     ...paintWorldObjects(),
-    ...finishAll({ ...paintBuildings(), ...paintTown(), ...paintIndustry() }),
+    ...withSupersampling(opts.buildingSS ?? SS, () =>
+      finishAll({ ...paintBuildings(), ...paintTown(), ...paintIndustry() }),
+    ),
   };
   return { ICON, SPR };
 }

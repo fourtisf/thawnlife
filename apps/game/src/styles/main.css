@@ -8617,3 +8617,32 @@ b.st-h {
     flex: 1;
   }
 }
+
+/* Build menu: what a new building does and costs; the ones still waiting on the Furnace */
+.li .bm-what {
+  color: #e6ddd2;
+}
+.li .bm-cost {
+  margin-top: 6px;
+}
+.li.bm-locked {
+  background: rgba(255, 255, 255, 0.02);
+  border-style: dashed;
+}
+.li.bm-locked canvas.lic {
+  filter: grayscale(0.85) brightness(0.8);
+}
+.li.bm-locked .bm-st {
+  color: #ffcf9f;
+  font-weight: 800;
+}
+.bm-hint {
+  margin: -2px 0 8px;
+}
+.btn.bm-furn {
+  width: 100%;
+  margin-top: 10px;
+}
+.kv .f-opens b {
+  color: #ffcf9f;
+}

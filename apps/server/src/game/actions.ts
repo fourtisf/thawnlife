@@ -14,6 +14,7 @@ import {
   freeFinishSec,
   lawBlockedBy,
   lawDef,
+  plotOpen,
   pylonCost,
   pylonLimit,
   questBase,
@@ -29,6 +30,7 @@ import { GameError, badRequest, notFound } from '../errors';
 import {
   building,
   isWarmAt,
+  kindLvl,
   overActive,
   pacing,
   pylons,
@@ -69,6 +71,7 @@ export function startBuild(a: CityAgg, slot: string, now: number): BuildingRow {
     const def = PLOT_DEFS.get(slot);
     if (!def || def.unlockQ === null) throw new GameError('not_a_plot');
     if (a.quest.idx < def.unlockQ) throw new GameError('plot_locked');
+    if (!plotOpen(def, a.quest.idx, a.city.furnaceLvl)) throw new GameError('furnace_level_required');
     if (!plotLand(a, b)) throw new GameError('plot_frozen');
     const base = GAME_DATA.buildings.others[def.kind as keyof typeof GAME_DATA.buildings.others].base;
     spend(a, { w: base.w, c: base.c, m: 0 });
@@ -81,7 +84,11 @@ export function startBuild(a: CityAgg, slot: string, now: number): BuildingRow {
     if (!step) throw new GameError('max_level');
     if (busyBuilders(a) >= maxBuilders(a)) throw new GameError('builders_busy');
     spend(a, step.cost);
-    const t = upgradeSeconds(b.kind as BuildingKind, b.lvl, pacing(a), dax(a)) * 1000;
+    const t =
+      upgradeSeconds(b.kind as BuildingKind, b.lvl, pacing(a), {
+        ...dax(a),
+        workshopLvl: kindLvl(a, 'workshop'),
+      }) * 1000;
     Object.assign(b, { buildEndsAt: now + t, buildToLvl: b.lvl + 1, buildTotalMs: t, buildFirst: false });
   }
   a.dirtyBuildings.add(slot);

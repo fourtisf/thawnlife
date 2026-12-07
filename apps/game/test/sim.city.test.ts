@@ -7,8 +7,16 @@ import { CITY, GAME_DATA } from '@thawline/content';
 import { D2, HX, HY, cellAt, lawBlockedBy, mulberry32, secondsPerFuel } from '@thawline/shared';
 import { City } from '../src/sim/city';
 import { nullPresenter } from '../src/sim/presenter';
-import { updateCity } from '../src/sim/systems';
-import { lawCooldownMs, remainMs, signLaw, startResearch, startUpgrade, upCost } from '../src/sim/actions';
+import { finishBuild, updateCity } from '../src/sim/systems';
+import {
+  lawCooldownMs,
+  remainMs,
+  signLaw,
+  startResearch,
+  startUpgrade,
+  upCost,
+  upTime,
+} from '../src/sim/actions';
 import { restore, snapshot, type CitySave } from '../src/sim/save';
 
 const T0 = 1_750_000_000_000;
@@ -171,6 +179,75 @@ describe('buildings and research', () => {
     step(0.1);
     expect(c.resQ).toBeNull();
     expect(c.res.axes).toBe(1);
+  });
+});
+
+describe('later buildings (opened by the Furnace level)', () => {
+  it('wait for their Furnace level, then count like the first copy', () => {
+    const { c } = makeCity();
+    c.quest = 30;
+    const ws = c.B.workshop!;
+    expect(ws.unlockF).toBe(4);
+    expect(c.plotUnlocked(ws)).toBe(false);
+    c.furnace.lvl = 4;
+    expect(c.plotUnlocked(ws)).toBe(true);
+    expect(c.plotUnlocked(c.B.sawmill2!)).toBe(false);
+    // copies add up: beds from both Shelters, production from both Sawmills
+    const beds0 = c.survCap();
+    c.B.shelter!.built = true;
+    c.B.shelter!.lvl = 2;
+    c.B.shelter2!.built = true;
+    c.B.shelter2!.lvl = 3;
+    expect(c.survCap() - beds0).toBe(CITY.survivors.bedsPerShelterLvl * 5);
+    c.B.sawmill!.built = true;
+    c.B.sawmill!.lvl = 2;
+    c.B.sawmill2!.built = true;
+    c.B.sawmill2!.lvl = 3;
+    c.B.sawmill2!.frozen = true;
+    expect(c.kindLvl('sawmill')).toBe(2);
+    c.B.sawmill2!.frozen = false;
+    expect(c.kindLvl('sawmill')).toBe(5);
+  });
+
+  it('a Furnace level-up names the buildings it opens', () => {
+    const toasts: string[] = [];
+    const c = new City(424242, { ...nullPresenter(), toast: (h) => void toasts.push(h) }, 'production');
+    c.now = () => T0;
+    c.quest = 30;
+    c.furnace.lvl = 3;
+    c.furnace.build = { toLvl: 4, startAt: T0 - 1000, endAt: T0 - 1, total: 1000 };
+    finishBuild(c, c.furnace);
+    expect(c.furnace.lvl).toBe(4);
+    expect(toasts.some((h) => h.includes('New building: <b>Workshop</b>'))).toBe(true);
+    expect(toasts.some((h) => h.includes('Sawmill II'))).toBe(false);
+  });
+
+  it('the Workshop shortens upgrades and the Cookhouse saves meat', () => {
+    const { c, step } = makeCity();
+    c.furnace.lvl = 10;
+    const saw = c.B.sawmill!;
+    saw.built = true;
+    saw.lvl = 3;
+    const plain = upTime(c, saw);
+    c.B.workshop!.built = true;
+    c.B.workshop!.lvl = 10;
+    expect(upTime(c, saw)).toBe(Math.round(plain * 0.8));
+    // meals over five minutes, without and with a Lv.10 Cookhouse
+    const eat = () => {
+      c.meat = 10_000;
+      const m0 = c.meat;
+      step(300, 1 / 10);
+      return m0 - c.meat;
+    };
+    const before = eat();
+    c.B.cookhouse!.built = true;
+    c.B.cookhouse!.lvl = 10;
+    const after = eat();
+    expect(c.B.cookhouse!.frozen).toBe(false);
+    expect(before).toBeGreaterThan(0);
+    // 3 % less per level: about 70 % of the meals
+    expect(after).toBeLessThan(before);
+    expect(after).toBeCloseTo(before * 0.7, -1);
   });
 });
 

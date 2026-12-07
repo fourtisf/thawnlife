@@ -117,6 +117,30 @@ describe('protection', () => {
 });
 
 describe('scouting', () => {
+  it('the Storehouse keeps its share out of the scouts’ (and raiders’) reach', async () => {
+    const { a, b } = await pair();
+    await stock(a, 100, 100, 100);
+    // a warm town with a Lv.5 Storehouse: 20 % is safe
+    const row = await h.db.city.findUniqueOrThrow({ where: { playerId: b.playerId } });
+    await h.db.city.update({
+      where: { playerId: b.playerId },
+      data: { warmBits: Buffer.alloc(row.warmBits.length, 0xff), warmSig: 'x', furnaceLvl: 6 },
+    });
+    await h.db.building.updateMany({
+      where: { cityId: b.playerId, slot: 'storehouse' },
+      data: { built: true, lvl: 5 },
+    });
+    await stock(b, 10000, 5000, 3000);
+    const r = await a.post('/scout', { playerId: b.playerId }, key());
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const rep = r.body.result.report;
+    expect(rep.stock.w).toBeGreaterThanOrEqual(8000);
+    expect(rep.stock.w).toBeLessThan(8100);
+    expect(rep.stock.c).toBeGreaterThanOrEqual(4000);
+    expect(rep.stock.c).toBeLessThan(4100);
+    expect(rep.stock.m).toBeLessThanOrEqual(2400);
+  });
+
   it('reports the army at home and the stock for 30 meat, and warns the target', async () => {
     const { a, b } = await pair();
     await troops(b, [20, 3, 0, 0], [0, 0, 0, 0], [7, 0, 0, 0]);

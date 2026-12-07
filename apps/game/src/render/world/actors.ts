@@ -1178,6 +1178,44 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
       m: 2,
       s: 6,
     });
+  // the later buildings: chimney smoke, the stew pot's steam, the forge's glow
+  if ((b.kind === 'workshop' || b.kind === 'cookhouse') && !b.frozen && f.fx && f.rand() < 0.06) {
+    const cook = b.kind === 'cookhouse';
+    f.fx.add({
+      k: 'smoke',
+      x: b.x + (cook ? -34 : 52) + rnd(f, -3, 3),
+      y: b.y - (cook ? 130 : 114),
+      vx: rnd(f, 5, 15),
+      vy: rnd(f, -30, -18),
+      l: 2,
+      m: 2,
+      s: cook ? 7 : 6,
+    });
+    if (cook && f.rand() < 0.5)
+      f.fx.add({
+        k: 'smoke',
+        x: b.x + 62 + rnd(f, -6, 6),
+        y: b.y - 24,
+        vx: rnd(f, -4, 4),
+        vy: rnd(f, -22, -12),
+        l: 1.2,
+        m: 1.2,
+        s: 4,
+      });
+  }
+  if (b.kind === 'workshop' && !b.frozen) {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const x = b.x + 50;
+    const y = b.y - 18;
+    const gr = g.createRadialGradient(x, y, 0, x, y, 30);
+    gr.addColorStop(0, `rgba(255,170,80,${0.35 + 0.15 * Math.sin(f.time * 7)})`);
+    gr.addColorStop(1, 'rgba(255,120,40,0)');
+    g.fillStyle = gr;
+    g.fillRect(x - 30, y - 30, 60, 60);
+    g.restore();
+    if (f.fx && f.rand() < 0.04) f.fx.embers(x, y - 6, 1, 30);
+  }
   if (b.kind === 'lab' && !b.frozen) {
     g.save();
     g.globalCompositeOperation = 'lighter';

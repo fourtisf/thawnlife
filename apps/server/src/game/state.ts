@@ -267,9 +267,22 @@ export async function loadCity(tx: Tx, playerId: string): Promise<CityAgg> {
     audits: [],
     events: [],
   };
+  backfillPlots(a);
   a.timersAtLoad = runningTimers(a);
   a.live = liveOf(m.live, a.city.lastTickAt, counters(a));
   return a;
+}
+
+/**
+ * Plots added to content after a city was made (the later buildings) get their row now, unbuilt;
+ * the next save writes it. Cities made since have every row from the start.
+ */
+export function backfillPlots(a: CityAgg): void {
+  for (const row of initialBuildings())
+    if (!a.buildings.has(row.slot)) {
+      a.buildings.set(row.slot, row);
+      a.dirtyBuildings.add(row.slot);
+    }
 }
 
 /**

@@ -86,6 +86,8 @@ export interface Building {
   built: boolean;
   lvl: number;
   unlockQ: number | null;
+  /** Furnace level the plot also needs (the later buildings). */
+  unlockF?: number;
   name: string;
   desc: string;
   /** Plot cost (first construction) and paid-in amounts. */

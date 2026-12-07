@@ -93,8 +93,14 @@ export function upgradeStep(kind: BuildingKind, curLvl: number): UpgradeStep | n
 export interface TimerMods {
   /** Dax (Builder hero) equipped: construction & research −15%. */
   dax?: boolean;
+  /** Workshop level (building and Furnace upgrades only). */
+  workshopLvl?: number;
 }
 const DAX_MUL = 0.85;
+
+/** Workshop: what an upgrade's time is multiplied by (−2 % per level). */
+export const workshopTimeMul = (lvl: number): number =>
+  1 - CITY.workshop.buildTimePerLvl * clamp(lvl, 0, FURNACE_MAX_LEVEL);
 
 /** Upgrade duration in seconds with pacing applied. */
 export function upgradeSeconds(
@@ -106,7 +112,9 @@ export function upgradeSeconds(
   const step = upgradeStep(kind, curLvl);
   if (!step) return 0;
   const mult = pacing.buildTimeMultByLevel[step.toLvl] ?? pacing.buildTimeMultByLevel.at(-1) ?? 1;
-  return Math.round(step.baseSeconds * mult * (mods.dax ? DAX_MUL : 1));
+  return Math.round(
+    step.baseSeconds * mult * (mods.dax ? DAX_MUL : 1) * workshopTimeMul(mods.workshopLvl ?? 0),
+  );
 }
 
 /** First construction after paying a plot (prototype: a flat 6 s, Dax −15%). */
@@ -266,10 +274,32 @@ export const survivorBeds = (shelterLvl: number, tentsLaw: boolean): number =>
   CITY.survivors.bedsPerShelterLvl * shelterLvl +
   (tentsLaw ? CITY.survivors.tentsLawBeds : 0);
 
+/** Cookhouse: what the town's meat use is multiplied by (−3 % per level). */
+export const cookhouseEatMul = (lvl: number): number =>
+  1 - CITY.cookhouse.eatLessPerLvl * clamp(lvl, 0, FURNACE_MAX_LEVEL);
+
 /** Meat eaten per second by the town. */
-export const meatPerSec = (survivors: number, frugal: number, thinSoup: boolean): number =>
-  ((survivors - frugal * (1 - CITY.survivors.frugalEat)) * (thinSoup ? CITY.survivors.soupEatMul : 1)) /
-  CITY.survivors.eatEverySec;
+export const meatPerSec = (survivors: number, frugal: number, thinSoup: boolean, cookhouseLvl = 0): number =>
+  (((survivors - frugal * (1 - CITY.survivors.frugalEat)) * (thinSoup ? CITY.survivors.soupEatMul : 1)) /
+    CITY.survivors.eatEverySec) *
+  cookhouseEatMul(cookhouseLvl);
+
+/** Storehouse: the share of wood, coal and meat raiders cannot take (4 % per level). */
+export const storehouseSafe = (lvl: number): number =>
+  CITY.storehouse.safePerLvl * clamp(lvl, 0, FURNACE_MAX_LEVEL);
+
+/** What raiders can reach of a stock, with the Storehouse's share kept back. */
+export function raidableStock(stock: { w: number; c: number; m: number }, storehouseLvl: number) {
+  const k = 1 - storehouseSafe(storehouseLvl);
+  return { w: Math.floor(stock.w * k), c: Math.floor(stock.c * k), m: Math.floor(stock.m * k) };
+}
+
+/** Whether a plot is open to build: its quest is reached and, for the later buildings, the Furnace. */
+export const plotOpen = (
+  p: { unlockQ: number | null; unlockF?: number },
+  questIdx: number,
+  furnaceLvl: number,
+): boolean => p.unlockQ !== null && questIdx >= p.unlockQ && furnaceLvl >= (p.unlockF ?? 0);
 
 export interface BurnMods {
   overdrive: boolean;

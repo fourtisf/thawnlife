@@ -4,7 +4,8 @@
  * the shared rules), and the Events entries for the Hall of Chiefs, the Frost Festival and the
  * Lucky Wheel (odds listed, the free spin landing on its segment), and the ITEMS tab (M10): a combat
  * boost bought with gems, used, its timer on the tab and its badge on the HUD. The test build's shop
- * (`?testshop`, the offline test APK) buys for free on this device's save.
+ * (`?testshop`, the offline test APK) buys for free on this device's save. Also the builders, and the
+ * later buildings the Furnace level opens (listed in Build with the level each needs).
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -364,5 +365,51 @@ test('builders: the Build menu leads to the Builders screen; without the app, ge
   expect(after.builder2).toBe(true);
   await close(page);
   await expect(page.locator('#bldN')).toHaveText('2/2');
+  expect(errors).toEqual([]);
+});
+
+test('buildings: the later ones wait for the Furnace level; Build and the Furnace say which and when', async ({
+  page,
+}) => {
+  type LateThaw = {
+    THAW: {
+      city: { quest: number; furnace: { lvl: number }; wood: number; coal: number; meat: number };
+      hud: { openBuilding(id: string): void };
+    };
+  };
+  const errors = await start(page);
+  await page.evaluate(() => {
+    const c = (window as unknown as LateThaw).THAW.city;
+    c.quest = 30;
+    c.furnace.lvl = 3;
+    c.wood = c.coal = c.meat = 50_000;
+  });
+  await page.locator('#btnBuild').click();
+  const s = sheet(page);
+  const later = s.locator('#bmLater [data-plot]');
+  await expect(later).toHaveCount(8);
+  await expect(s).toContainText('More buildings · your Furnace is Lv.3');
+  // sorted by the level that opens them, each with what it does and costs
+  const first = later.first();
+  await expect(first).toHaveAttribute('data-plot', 'workshop');
+  await expect(first).toContainText('Workshop');
+  await expect(first).toContainText('Opens at Furnace Lv.4');
+  await expect(first).toContainText('Builds and upgrades go faster');
+  await expect(first.locator('.cost')).toHaveCount(2);
+  await expect(later.last()).toContainText('Opens at Furnace Lv.12');
+  // the button leads to the Furnace, which names what its next level opens
+  await s.locator('#bmFurn').click();
+  await expect(s.locator('.f-opens')).toContainText('Lv.4 opens');
+  await expect(s.locator('.f-opens')).toContainText('Workshop');
+  await close(page);
+  // at Furnace Lv.4 the Workshop joins the town's list
+  await page.evaluate(() => {
+    (window as unknown as LateThaw).THAW.city.furnace.lvl = 4;
+  });
+  await page.locator('#btnBuild').click();
+  await expect(later).toHaveCount(7);
+  await expect(s.locator('[data-plot="workshop"]')).not.toHaveClass(/bm-locked/);
+  await expect(later.first()).toContainText('Opens at Furnace Lv.5');
+  await close(page);
   expect(errors).toEqual([]);
 });

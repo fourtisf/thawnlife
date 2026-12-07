@@ -10,6 +10,7 @@ import {
 import {
   buildersMax,
   carryCap,
+  cookhouseEatMul,
   formula,
   fuelMax,
   hopeMul,
@@ -19,8 +20,10 @@ import {
   meatPerSec,
   prodMul,
   productionRates,
+  plotOpen,
   pylonCost,
   pylonLimit,
+  raidableStock,
   researchSeconds,
   secondsPerFuel,
   stormReward,
@@ -28,6 +31,7 @@ import {
   upgradeSeconds,
   upgradeStep,
   vipLevel,
+  workshopTimeMul,
 } from '../src/city/economy';
 import { protoBlock, protoLine } from './support/prototype';
 
@@ -68,6 +72,7 @@ const proto = (() => {
 })();
 
 const OTHER_KINDS = Object.keys(GAME_DATA.buildings.others) as BuildingKindOther[];
+const LATER_KINDS: readonly BuildingKindOther[] = ['workshop', 'storehouse', 'cookhouse'];
 const RESEARCH_IDS = Object.keys(GAME_DATA.research) as ResearchId[];
 
 describe('building formulas', () => {
@@ -83,7 +88,9 @@ describe('building formulas', () => {
 
   it.each(OTHER_KINDS)('%s table = scaleCost/upT', (kind) => {
     const def = GAME_DATA.buildings.others[kind];
-    expect(def.base).toEqual(proto.BDEF[kind]!.base);
+    // the later buildings are not in the prototype; they follow its curves all the same
+    if (LATER_KINDS.includes(kind)) expect(proto.BDEF[kind]).toBeUndefined();
+    else expect(def.base).toEqual(proto.BDEF[kind]!.base);
     for (const row of def.upgrades) {
       const L = row.toLvl - 1;
       expect(formula.scaleCost(def.base, L)).toEqual(row.cost);
@@ -104,6 +111,33 @@ describe('building formulas', () => {
       Math.round(formula.furnaceTime(2) * 0.85),
     );
     expect(upgradeSeconds('furnace', 15, DEMO_PACING)).toBe(0);
+  });
+
+  it('the later buildings: Workshop time, Storehouse share, Cookhouse meals, plot unlocks', () => {
+    // Workshop: −2 % per level on building and Furnace upgrades, with Dax on top
+    expect(workshopTimeMul(0)).toBe(1);
+    expect(workshopTimeMul(10)).toBeCloseTo(0.8);
+    expect(workshopTimeMul(99)).toBeCloseTo(0.7);
+    expect(upgradeSeconds('sawmill', 4, DEMO_PACING, { workshopLvl: 5 })).toBe(
+      Math.round(formula.upT(4) * 0.9),
+    );
+    expect(upgradeSeconds('furnace', 1, DEMO_PACING, { dax: true, workshopLvl: 10 })).toBe(
+      Math.round(formula.furnaceTime(2) * 0.85 * 0.8),
+    );
+    // Storehouse: 4 % per level is out of reach
+    expect(raidableStock({ w: 1000, c: 500, m: 99 }, 0)).toEqual({ w: 1000, c: 500, m: 99 });
+    expect(raidableStock({ w: 1000, c: 500, m: 99 }, 5)).toEqual({ w: 800, c: 400, m: 79 });
+    expect(raidableStock({ w: 1000, c: 0, m: 0 }, 15)).toEqual({ w: 400, c: 0, m: 0 });
+    // Cookhouse: 3 % less meat per level
+    expect(cookhouseEatMul(10)).toBeCloseTo(0.7);
+    expect(meatPerSec(9, 0, false, 10)).toBeCloseTo(meatPerSec(9, 0, false) * 0.7);
+    expect(meatPerSec(9, 0, false, 0)).toBe(meatPerSec(9, 0, false));
+    // plots: the quest, and for the later ones the Furnace too
+    expect(plotOpen({ unlockQ: 4 }, 3, 15)).toBe(false);
+    expect(plotOpen({ unlockQ: 4 }, 4, 1)).toBe(true);
+    expect(plotOpen({ unlockQ: null }, 99, 15)).toBe(false);
+    expect(plotOpen({ unlockQ: 0, unlockF: 6 }, 40, 5)).toBe(false);
+    expect(plotOpen({ unlockQ: 0, unlockF: 6 }, 0, 6)).toBe(true);
   });
 
   it('fuel tank, heal time, speed-up gems match the prototype', () => {

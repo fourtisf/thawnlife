@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CITY_PLOTS } from '@thawline/content';
-import { generateCity, coalCapacity } from '../src/city/gen';
+import { generateCity, coalCapacity, latePlotZone } from '../src/city/gen';
 import {
   createHeatField,
   heatSources,
@@ -35,7 +35,7 @@ describe('generateCity matches the prototype', () => {
   for (const seed of SEEDS) {
     it(`seed ${seed}`, () => {
       const proto = prototypeWorld(seed);
-      const city = generateCity(seed);
+      const city = generateCity(seed, { prototype: true });
       expect(Array.from(city.noise)).toEqual(Array.from(proto.nz));
       expect(Array.from(city.hard)).toEqual(Array.from(proto.hardG));
       expect(city.trees).toEqual(proto.trees.map((t) => ({ x: t.x, y: t.y, s: t.s, v: t.v, seed: t.seed })));
@@ -59,6 +59,47 @@ describe('generateCity matches the prototype', () => {
     expect(city.trees.length).toBe(190);
     expect(city.plots.map((p) => p.id)).toEqual(CITY_PLOTS.map((p) => p.id));
   });
+});
+
+describe('the later plots (opened by the Furnace level)', () => {
+  const late = CITY_PLOTS.filter((p) => p.unlockF !== undefined);
+  const inside = (o: { x: number; y: number }, tall: boolean) =>
+    late.some((p) => {
+      const z = latePlotZone(p, tall);
+      return o.x >= z.x0 && o.x <= z.x1 && o.y >= z.y0 && o.y <= z.y1;
+    });
+
+  it('are there, and sit apart from every other plot', () => {
+    expect(late.length).toBeGreaterThanOrEqual(8);
+    for (const p of late)
+      for (const q of CITY_PLOTS)
+        if (q !== p) expect(Math.hypot(p.dx - q.dx, p.dy - q.dy), `${p.id}/${q.id}`).toBeGreaterThan(100);
+  });
+
+  for (const seed of SEEDS)
+    it(`clear their ground and keep every saved index (seed ${seed})`, () => {
+      const proto = generateCity(seed, { prototype: true });
+      const city = generateCity(seed);
+      // the lists a save indexes keep their length and order; only what stood on a plot moved
+      for (const k of ['trees', 'coals', 'ices', 'chests'] as const) {
+        const tall = k === 'trees';
+        expect(city[k]).toHaveLength(proto[k].length);
+        city[k].forEach((o, i) => {
+          const was = proto[k][i]!;
+          expect(inside(o, tall), `${k}[${i}]`).toBe(false);
+          if (!inside(was, tall)) expect(o).toEqual(was);
+        });
+      }
+      expect(city.rocks).toEqual(proto.rocks.filter((r) => !inside(r, true)));
+      // the starting survivors, coal and chest by the Furnace stay where the prototype put them
+      expect(city.coals.slice(0, 2)).toEqual(proto.coals.slice(0, 2));
+      expect(city.ices.slice(0, 3)).toEqual(proto.ices.slice(0, 3));
+      expect(city.chests[0]).toEqual(proto.chests[0]);
+      // nothing else changes
+      expect(city.dens).toEqual(proto.dens);
+      expect(city.deeps).toEqual(proto.deeps);
+      expect(Array.from(city.hard)).toEqual(Array.from(proto.hard));
+    });
 });
 
 describe('heat field', () => {

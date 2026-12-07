@@ -79,7 +79,10 @@ export type SprId =
   | 'infirmary'
   | 'bigChest'
   | 'camp'
-  | 'fishhut';
+  | 'fishhut'
+  | 'workshop'
+  | 'storehouse'
+  | 'cookhouse';
 
 export type SpriteAtlasSPR = Record<SprId, SpriteDef> & {
   pine: [SpriteDef, SpriteDef];
@@ -1699,7 +1702,316 @@ function paintBuildings() {
     g.arc(cx + 12, b - 40, 10, 0, TAU);
     g.fill();
   });
-  return { furnace, sawmill, blade, shelter, pylon, tower, drill, hunter, lab, infirmary, camp, fishhut };
+  // Later buildings (opened by the Furnace level): the same timber-and-snow look as the town.
+  const snowRoof = (g: G, l: number, r: number, ax: number, top: number, eave: number): void => {
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath();
+    g.moveTo(l + 2, eave - 2);
+    g.lineTo(ax, top);
+    g.lineTo(r - 2, eave - 2);
+    g.lineTo(r - 12, eave - 2);
+    g.lineTo(ax, top + 10);
+    g.lineTo(l + 12, eave - 2);
+    g.closePath();
+    g.fill();
+  };
+  const planks = (
+    g: G,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    top: string,
+    bot: string,
+    gap: number,
+  ) => {
+    const wg = g.createLinearGradient(0, y, 0, y + h);
+    wg.addColorStop(0, top);
+    wg.addColorStop(1, bot);
+    g.fillStyle = wg;
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(40,25,12,.45)';
+    g.lineWidth = 1;
+    for (let yy = y + gap; yy < y + h; yy += gap) {
+      g.beginPath();
+      g.moveTo(x, yy);
+      g.lineTo(x + w, yy);
+      g.stroke();
+    }
+  };
+  const workshop = makeSprite(176, 144, 88, 128, (g) => {
+    const cx = 88;
+    const b = 128;
+    shadowE(g, cx + 6, b, 78, 13);
+    // stone forge on the right, its mouth glowing
+    const st = g.createLinearGradient(0, b - 44, 0, b);
+    st.addColorStop(0, '#8d97a3');
+    st.addColorStop(1, '#5a636e');
+    g.fillStyle = st;
+    rr(g, cx + 30, b - 42, 40, 40, 6);
+    g.fill();
+    const fg = g.createRadialGradient(cx + 50, b - 16, 2, cx + 50, b - 16, 16);
+    fg.addColorStop(0, '#fff1c2');
+    fg.addColorStop(0.45, '#ff9a3a');
+    fg.addColorStop(1, '#7a2e10');
+    g.fillStyle = fg;
+    rr(g, cx + 40, b - 28, 20, 18, 7);
+    g.fill();
+    // chimney
+    g.fillStyle = '#6d7782';
+    g.fillRect(cx + 44, b - 108, 16, 70);
+    g.fillStyle = '#4c545e';
+    g.fillRect(cx + 41, b - 112, 22, 7);
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath();
+    g.ellipse(cx + 52, b - 113, 12, 3.5, 0, 0, TAU);
+    g.fill();
+    // timber hall with a wide open front
+    planks(g, cx - 58, b - 62, 90, 58, '#8a603c', '#5f3f26', 8);
+    const inner = g.createLinearGradient(0, b - 44, 0, b);
+    inner.addColorStop(0, '#2a1a10');
+    inner.addColorStop(1, '#5a2e14');
+    g.fillStyle = inner;
+    rr(g, cx - 40, b - 44, 44, 40, 4);
+    g.fill();
+    // tools on the back wall
+    g.strokeStyle = '#c9ced4';
+    g.lineWidth = 2.4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx - 30, b - 38);
+    g.lineTo(cx - 30, b - 22);
+    g.moveTo(cx - 16, b - 38);
+    g.lineTo(cx - 16, b - 24);
+    g.stroke();
+    g.fillStyle = '#c9ced4';
+    g.fillRect(cx - 35, b - 40, 10, 5);
+    g.beginPath();
+    g.arc(cx - 16, b - 40, 4, 0, TAU);
+    g.fill();
+    // roof and its snow
+    g.fillStyle = '#4a2f1c';
+    poly(g, [cx - 68, b - 58, cx - 13, b - 100, cx + 42, b - 58]);
+    snowRoof(g, cx - 68, cx + 42, cx - 13, b - 100, b - 58);
+    // a copper cog sign on the gable
+    const cog = (x: number, y: number, r: number) => {
+      g.fillStyle = '#d98a3a';
+      g.beginPath();
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * TAU;
+        const rad = k % 2 ? r : r + 4;
+        g.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+      }
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#4a2f1c';
+      g.beginPath();
+      g.arc(x, y, r * 0.38, 0, TAU);
+      g.fill();
+    };
+    cog(cx - 13, b - 72, 7);
+    // an anvil out front
+    g.fillStyle = '#3c434c';
+    poly(g, [
+      cx - 82,
+      b - 22,
+      cx - 52,
+      b - 22,
+      cx - 56,
+      b - 16,
+      cx - 62,
+      b - 16,
+      cx - 60,
+      b - 6,
+      cx - 74,
+      b - 6,
+      cx - 72,
+      b - 16,
+      cx - 78,
+      b - 16,
+    ]);
+    g.fillStyle = 'rgba(255,255,255,.35)';
+    g.fillRect(cx - 80, b - 22, 26, 2);
+  });
+  const storehouse = makeSprite(196, 140, 98, 126, (g) => {
+    const cx = 98;
+    const b = 126;
+    shadowE(g, cx + 4, b, 90, 14);
+    // long log store
+    planks(g, cx - 74, b - 58, 124, 54, '#7a5434', '#553821', 9);
+    for (let k = 0; k < 6; k++) {
+      const y = b - 53 + k * 9;
+      g.fillStyle = '#6b4526';
+      g.beginPath();
+      g.arc(cx - 74, y, 4.5, 0, TAU);
+      g.fill();
+      g.fillStyle = '#d9b07a';
+      g.beginPath();
+      g.arc(cx - 74, y, 3, 0, TAU);
+      g.fill();
+    }
+    // big double doors with braces
+    g.fillStyle = '#3a2716';
+    rr(g, cx - 30, b - 46, 44, 42, 3);
+    g.fill();
+    g.strokeStyle = '#a77a4c';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(cx - 8, b - 46);
+    g.lineTo(cx - 8, b - 4);
+    g.moveTo(cx - 28, b - 44);
+    g.lineTo(cx - 10, b - 6);
+    g.moveTo(cx - 10, b - 44);
+    g.lineTo(cx - 28, b - 6);
+    g.moveTo(cx - 6, b - 44);
+    g.lineTo(cx + 12, b - 6);
+    g.moveTo(cx + 12, b - 44);
+    g.lineTo(cx - 6, b - 6);
+    g.stroke();
+    g.fillStyle = '#ffd25a';
+    g.beginPath();
+    g.arc(cx - 8, b - 25, 3, 0, TAU);
+    g.fill();
+    // wide, low roof
+    g.fillStyle = '#4a2f1c';
+    poly(g, [cx - 84, b - 54, cx - 12, b - 94, cx + 60, b - 54]);
+    snowRoof(g, cx - 84, cx + 60, cx - 12, b - 94, b - 54);
+    // crates and a barrel by the wall
+    const crate = (x: number, y: number, s: number) => {
+      g.fillStyle = '#b8874f';
+      g.fillRect(x, y - s, s, s);
+      g.strokeStyle = '#7a5434';
+      g.lineWidth = 2;
+      g.strokeRect(x + 1, y - s + 1, s - 2, s - 2);
+      g.beginPath();
+      g.moveTo(x + 2, y - 2);
+      g.lineTo(x + s - 2, y - s + 2);
+      g.stroke();
+    };
+    crate(cx + 54, b - 4, 22);
+    crate(cx + 76, b - 4, 18);
+    crate(cx + 58, b - 26, 16);
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    g.fillRect(cx + 58, b - 43, 16, 3);
+    const br = g.createLinearGradient(cx + 30, 0, cx + 48, 0);
+    br.addColorStop(0, '#6b4526');
+    br.addColorStop(0.5, '#a0703f');
+    br.addColorStop(1, '#5a3a20');
+    g.fillStyle = br;
+    rr(g, cx + 32, b - 26, 18, 22, 5);
+    g.fill();
+    g.fillStyle = '#4c545e';
+    g.fillRect(cx + 32, b - 21, 18, 2);
+    g.fillRect(cx + 32, b - 11, 18, 2);
+    // a lamp by the doors
+    g.fillStyle = 'rgba(255,210,122,.4)';
+    g.beginPath();
+    g.arc(cx + 22, b - 40, 8, 0, TAU);
+    g.fill();
+    g.fillStyle = '#ffd27a';
+    g.beginPath();
+    g.arc(cx + 22, b - 40, 3.5, 0, TAU);
+    g.fill();
+  });
+  const cookhouse = makeSprite(176, 150, 88, 134, (g) => {
+    const cx = 88;
+    const b = 134;
+    shadowE(g, cx + 6, b, 78, 13);
+    // big stone chimney
+    const ch = g.createLinearGradient(cx - 46, 0, cx - 24, 0);
+    ch.addColorStop(0, '#6d7782');
+    ch.addColorStop(1, '#9aa4ae');
+    g.fillStyle = ch;
+    g.fillRect(cx - 44, b - 124, 20, 100);
+    g.fillStyle = '#4c545e';
+    g.fillRect(cx - 47, b - 128, 26, 7);
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath();
+    g.ellipse(cx - 34, b - 129, 14, 3.5, 0, 0, TAU);
+    g.fill();
+    // stone footing, log walls
+    const sb = g.createLinearGradient(0, b - 24, 0, b);
+    sb.addColorStop(0, '#9aa4ae');
+    sb.addColorStop(1, '#5f6873');
+    g.fillStyle = sb;
+    g.fillRect(cx - 52, b - 24, 100, 20);
+    g.strokeStyle = 'rgba(30,36,44,.35)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 6; k++) g.strokeRect(cx - 52 + k * 17, b - 24 + (k % 2) * 10, 17, 10);
+    planks(g, cx - 52, b - 64, 100, 40, '#8a603c', '#6a4628', 8);
+    // a warm window and the door
+    const wg = g.createLinearGradient(0, b - 56, 0, b - 38);
+    wg.addColorStop(0, '#fff1b8');
+    wg.addColorStop(1, '#ffae4a');
+    g.fillStyle = wg;
+    rr(g, cx + 14, b - 56, 22, 18, 3);
+    g.fill();
+    g.strokeStyle = '#4a2f1c';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(cx + 25, b - 56);
+    g.lineTo(cx + 25, b - 38);
+    g.stroke();
+    g.fillStyle = '#2a1a10';
+    rr(g, cx - 14, b - 40, 22, 36, 3);
+    g.fill();
+    // red-brown roof and snow
+    g.fillStyle = '#6a2f22';
+    poly(g, [cx - 62, b - 60, cx - 4, b - 102, cx + 54, b - 60]);
+    snowRoof(g, cx - 62, cx + 54, cx - 4, b - 102, b - 60);
+    // a ladle sign
+    g.strokeStyle = '#e8dcc6';
+    g.lineWidth = 2.6;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx - 4, b - 88);
+    g.lineTo(cx - 4, b - 72);
+    g.stroke();
+    g.fillStyle = '#e8dcc6';
+    g.beginPath();
+    g.ellipse(cx - 4, b - 70, 5, 3.5, 0, 0, TAU);
+    g.fill();
+    // the stew pot on its fire
+    g.fillStyle = '#ff8a3a';
+    poly(g, [cx + 52, b - 4, cx + 58, b - 16, cx + 62, b - 8, cx + 66, b - 18, cx + 72, b - 4]);
+    g.fillStyle = '#24282e';
+    g.beginPath();
+    g.ellipse(cx + 62, b - 18, 15, 11, 0, 0, Math.PI);
+    g.fill();
+    g.fillStyle = '#3a4048';
+    g.beginPath();
+    g.ellipse(cx + 62, b - 18, 15, 4, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = '#c98a4a';
+    g.beginPath();
+    g.ellipse(cx + 62, b - 18, 12, 2.6, 0, 0, TAU);
+    g.fill();
+    g.strokeStyle = '#5a3c26';
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(cx + 46, b - 4);
+    g.lineTo(cx + 50, b - 30);
+    g.lineTo(cx + 74, b - 30);
+    g.lineTo(cx + 78, b - 4);
+    g.stroke();
+  });
+  return {
+    furnace,
+    sawmill,
+    blade,
+    shelter,
+    pylon,
+    tower,
+    drill,
+    hunter,
+    lab,
+    infirmary,
+    camp,
+    fishhut,
+    workshop,
+    storehouse,
+    cookhouse,
+  };
 }
 
 /** Paint every ICON and SPR sprite (prototype buildSprites 1–4). Call once at boot. */

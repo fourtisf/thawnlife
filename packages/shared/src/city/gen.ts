@@ -101,7 +101,11 @@ export function generateNoise(rng: Rng): Float32Array {
   return nz;
 }
 
-export function generateCity(seed: number): CityLayout {
+/**
+ * The city map for a seed. `prototype: true` stops before the ground is cleared for the later
+ * plots: that is exactly the prototype's map (the parity tests use it).
+ */
+export function generateCity(seed: number, opts: { prototype?: boolean } = {}): CityLayout {
   const rng = mulberry32(seed);
   const srand = (a: number, b: number) => a + rng() * (b - a);
   const sirand = (a: number, b: number) => Math.floor(a + rng() * (b - a + 1));
@@ -110,8 +114,12 @@ export function generateCity(seed: number): CityLayout {
   const hard = new Uint8Array(N);
 
   const plots: PlotSpot[] = CITY_PLOTS.map((p) => ({ id: p.id, x: HX + p.dx, y: HY + p.dy }));
-  // Only purchasable plots (not the pre-built fishing hut) block world generation.
-  const costPlots = plots.filter((p) => CITY_PLOTS.find((d) => d.id === p.id)!.unlockQ !== null);
+  // Only the prototype's purchasable plots (not the pre-built fishing hut, nor the later buildings
+  // opened by the Furnace level) block world generation, so every seed keeps its prototype layout.
+  const costPlots = plots.filter((p) => {
+    const d = CITY_PLOTS.find((q) => q.id === p.id)!;
+    return d.unlockQ !== null && d.unlockF === undefined;
+  });
 
   const tents: Spot[] = [
     { x: HX - 96, y: HY - 104 },
@@ -248,7 +256,68 @@ export function generateCity(seed: number): CityLayout {
     rocks.push({ x, y, s: srand(0.6, 1.1) });
   }
 
-  return { seed, noise, hard, trees, coals, ices, chests, pod, dens, deeps, rocks, tents, plots, rng };
+  const layout = {
+    seed,
+    noise,
+    hard,
+    trees,
+    coals,
+    ices,
+    chests,
+    pod,
+    dens,
+    deeps,
+    rocks,
+    tents,
+    plots,
+    rng,
+  };
+  return opts.prototype ? layout : clearLatePlots(layout);
+}
+
+/**
+ * Ground a later plot keeps clear: its footprint and room for the building drawn above it, plus
+ * room in front. `tall` things (trees and rocks; a pine stands ~148 px) need more of it than the
+ * short ones (coal, ice, chests), so nothing stands over the door.
+ */
+export function latePlotZone(
+  p: { dx: number; dy: number; fw: number },
+  tall: boolean,
+): { x0: number; x1: number; y0: number; y1: number } {
+  const x = HX + p.dx;
+  const y = HY + p.dy;
+  const side = tall ? 44 : 36;
+  return { x0: x - p.fw / 2 - side, x1: x + p.fw / 2 + side, y0: y - 124, y1: y + (tall ? 130 : 40) };
+}
+const LATE_PLOTS = CITY_PLOTS.filter((p) => p.unlockF !== undefined);
+const LATE_ZONES = {
+  tall: LATE_PLOTS.map((p) => latePlotZone(p, true)),
+  short: LATE_PLOTS.map((p) => latePlotZone(p, false)),
+};
+const inLateZone = (x: number, y: number, tall: boolean): boolean =>
+  (tall ? LATE_ZONES.tall : LATE_ZONES.short).some((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
+
+/**
+ * Make room for the plots added after the prototype (`unlockF`): rocks on them are dropped (they
+ * hold no state), and trees, coal, ice and chests on them slide straight away from the Furnace
+ * until clear. Nothing is added or removed from the lists the save indexes, so saved spot state
+ * stays with its tree or rock. Draws no RNG.
+ */
+function clearLatePlots(L: CityLayout): CityLayout {
+  const slide = (o: Spot, tall: boolean): void => {
+    if (!inLateZone(o.x, o.y, tall)) return;
+    const d = Math.hypot(o.x - HX, o.y - HY) || 1;
+    const ux = (o.x - HX) / d;
+    const uy = (o.y - HY) / d;
+    for (let k = 1; k <= 40 && inLateZone(o.x, o.y, tall); k++) {
+      o.x = Math.round(Math.min(W - 40, Math.max(40, o.x + ux * 8)));
+      o.y = Math.round(Math.min(H - 30, Math.max(60, o.y + uy * 8)));
+    }
+  };
+  for (const o of L.trees) slide(o, true);
+  for (const list of [L.coals, L.ices, L.chests]) for (const o of list) slide(o, false);
+  L.rocks = L.rocks.filter((r) => !inLateZone(r.x, r.y, true));
+  return L;
 }
 
 /** Coal held by a rock at full stock. */

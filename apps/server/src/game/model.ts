@@ -45,7 +45,17 @@ export function activeBuilding(a: CityAgg, slot: string): boolean {
   if (slot === 'furnace' || b.kind === 'tower') return true;
   return isWarmAt(a, b.x, b.y - 6);
 }
-export const beds = (a: CityAgg): number => survivorBeds(builtLvl(a, 'shelter'), a.laws.has('tents'));
+/**
+ * Summed level of the built buildings of a kind (a second Sawmill adds its level to the first).
+ * `warm` (the default) counts only those on warm ground, as production does.
+ */
+export function kindLvl(a: CityAgg, kind: string, warm = true): number {
+  let n = 0;
+  for (const b of a.buildings.values())
+    if (b.kind === kind && b.built && (!warm || activeBuilding(a, b.slot))) n += b.lvl;
+  return n;
+}
+export const beds = (a: CityAgg): number => survivorBeds(kindLvl(a, 'shelter', false), a.laws.has('tents'));
 export const fuelMaxOf = (a: CityAgg): number => fuelMax(a.city.furnaceLvl);
 
 export interface PylonState {
@@ -119,9 +129,10 @@ export function productionMul(a: CityAgg, now: number): number {
 export function rates(a: CityAgg, now: number): Rates {
   return productionRates(
     {
-      sawmill: { lvl: builtLvl(a, 'sawmill'), active: activeBuilding(a, 'sawmill') },
-      drill: { lvl: builtLvl(a, 'drill'), active: activeBuilding(a, 'drill') },
-      hunter: { lvl: builtLvl(a, 'hunter'), active: activeBuilding(a, 'hunter') },
+      // every working copy adds its level (Sawmill II, Coal Drill II, Hunting Hut II)
+      sawmill: { lvl: kindLvl(a, 'sawmill'), active: true },
+      drill: { lvl: kindLvl(a, 'drill'), active: true },
+      hunter: { lvl: kindLvl(a, 'hunter'), active: true },
     },
     productionMul(a, now),
   );

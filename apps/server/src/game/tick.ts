@@ -29,6 +29,7 @@ import {
   activeBuilding,
   beds,
   fuelMaxOf,
+  kindLvl,
   overActive,
   pacing,
   pylonState,
@@ -178,7 +179,7 @@ function economyStep(a: CityAgg, dt: number, now: number): void {
   flushAcc(a);
   // food
   const frugal = a.survivors.filter((s) => s.trait === 'Frugal').length;
-  a.acc.eat += meatPerSec(a.survivors.length, frugal, a.laws.has('soup')) * dt;
+  a.acc.eat += meatPerSec(a.survivors.length, frugal, a.laws.has('soup'), kindLvl(a, 'cookhouse')) * dt;
   while (a.acc.eat >= 1) {
     a.acc.eat -= 1;
     if (C.meat > 0) C.meat--;

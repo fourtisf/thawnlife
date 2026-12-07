@@ -110,6 +110,7 @@ export const enCity = {
   'city.building.addBuilder': '+1 BUILDER',
   'city.building.builders': 'Builders: {busy} / {max} busy',
   'city.building.capNote': ' · buildings can’t be higher than the Furnace',
+  'city.building.opensAt': 'Lv.{lvl} opens',
 
   // ---------------------------------------------------------------- builders
   'city.builders.title': 'Builders',
@@ -155,6 +156,9 @@ export const enCity = {
   'city.eff.pylon': 'Heat range {r} · Heat Lv.{p}',
   'city.eff.lab': 'Research speed +{n}% · research up to Lv.{lvl}',
   'city.eff.infirmary': 'Sick survivors get better in {n}s',
+  'city.eff.workshop': 'Building and Furnace upgrades take {n}% less time',
+  'city.eff.storehouse': '{n}% of your wood, coal and meat is safe from raids',
+  'city.eff.cookhouse': 'Survivors eat {n}% less meat',
 
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Build',
@@ -168,6 +172,10 @@ export const enCity = {
   'city.build.built': 'Built · Lv.{lvl}',
   'city.build.underConstruction': 'Under construction',
   'city.build.unlocksAt': 'Unlocks at quest {n}',
+  'city.build.unlocksAtF': '🔒 Opens at Furnace Lv.{n}',
+  'city.build.later': 'More buildings · your Furnace is Lv.{lvl}',
+  'city.build.laterHint': 'Each Furnace level opens new buildings. Upgrade it to build them.',
+  'city.build.toFurnace': 'UPGRADE THE FURNACE',
   'city.build.frozen': 'Frozen ground — needs more heat',
   'city.build.ready': 'Ready — walk here to build',
   'city.build.show': 'SHOW',
@@ -272,6 +280,7 @@ export const enCity = {
   'sim.toast.needBed': 'A survivor needs a bed — build or upgrade a <b>Shelter</b>',
   'sim.toast.hopeLow': 'Hope is low — work is slower. Sign a law or feed your people',
   'sim.toast.newPlot': 'New: <b>{name}</b> — {desc}',
+  'sim.toast.newPlotF': 'New building: <b>{name}</b> — {desc}. Find it in Build.',
   'sim.toast.tipUpgrade': 'Walk to the Furnace and tap <b>UPGRADE</b>',
   'sim.toast.skyWhite': 'The sky turns white… a storm is coming',
   'sim.toast.tipPylon': 'Open <b>BUILD</b> to place a Heater where you stand',

@@ -47,7 +47,10 @@ export function upCost(b: Building): Cost | null {
 }
 /** Upgrade duration in seconds (pacing + Dax applied). */
 export function upTime(c: City, b: Building): number {
-  return upgradeSeconds(b.kind as BuildingKind, b.lvl, c.pacing, { dax: c.hero === 'dax' });
+  return upgradeSeconds(b.kind as BuildingKind, b.lvl, c.pacing, {
+    dax: c.hero === 'dax',
+    workshopLvl: c.kindLvl('workshop'),
+  });
 }
 
 const have = (c: City): Cost => ({ w: c.wood, c: c.coal, m: c.meat });

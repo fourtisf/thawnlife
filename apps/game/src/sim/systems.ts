@@ -933,9 +933,10 @@ function updEconomy(c: City, dt: number): void {
   const B = c.B;
   const r = productionRates(
     {
-      sawmill: { lvl: B.sawmill!.lvl, active: B.sawmill!.built && !B.sawmill!.frozen },
-      drill: { lvl: B.drill!.lvl, active: B.drill!.built && !B.drill!.frozen },
-      hunter: { lvl: B.hunter!.lvl, active: B.hunter!.built && !B.hunter!.frozen },
+      // every working copy adds its level (Sawmill II, Coal Drill II, Hunting Hut II)
+      sawmill: { lvl: c.kindLvl('sawmill'), active: true },
+      drill: { lvl: c.kindLvl('drill'), active: true },
+      hunter: { lvl: c.kindLvl('hunter'), active: true },
     },
     m,
   );
@@ -968,7 +969,7 @@ function updEconomy(c: City, dt: number): void {
     if (c.near(s.x, s.y) && c.rand() < 0.5) c.fx.float(s.x, s.y - 90, '+' + n, '#ffb39a');
   }
   const frugal = c.workers.filter((w) => w.trait === 'Frugal').length;
-  c.eatAcc += meatPerSec(c.workers.length, frugal, c.law('soup')) * dt;
+  c.eatAcc += meatPerSec(c.workers.length, frugal, c.law('soup'), c.kindLvl('cookhouse')) * dt;
   while (c.eatAcc >= 1) {
     c.eatAcc -= 1;
     if (c.meat > 0) c.meat--;
@@ -1426,7 +1427,8 @@ export function advanceQuest(c: City): void {
 
 function onQuestStart(c: City, i: number): void {
   for (const b of c.plots)
-    if (b.unlockQ === i) c.fx.toast(tr('sim.toast.newPlot', { name: b.name, desc: b.desc }), 'good');
+    if (b.unlockQ === i && b.unlockF === undefined)
+      c.fx.toast(tr('sim.toast.newPlot', { name: b.name, desc: b.desc }), 'good');
   if (i === 2) c.fx.toast(tr('sim.toast.tipUpgrade'), 'good');
   if (i === 9 && c.bliz.state === 'calm' && c.bliz.t > 45) {
     c.bliz.t = 45;
@@ -1514,6 +1516,10 @@ export function finishBuild(c: City, b: (typeof c.B)[string]): void {
     c.shake = Math.min(1, c.shake + 0.5);
     c.zk = 0.07;
     c.fx.banner(tr('sim.banner.furnaceLv', { lvl: b.lvl }), tr('sim.banner.furnaceLvSub'), '');
+    // the later buildings this level opens
+    for (const p of c.plots)
+      if (p.unlockF === b.lvl && c.plotUnlocked(p))
+        c.fx.toast(tr('sim.toast.newPlotF', { name: p.name, desc: p.desc }), 'good');
     c.fx.fx.ring({
       x: HX,
       y: HY - 40,

@@ -48,6 +48,17 @@ point for real players:
     meat `15·1.6^(L−2)` from L2. Upgrade time is `10·(L+1)^1.6` s.
   - Furnace: wood `40·1.72^(L−1)`, coal `15·1.78^(L−1)`, meat from L3. Time is `15·L^1.7`.
   - The tables in GAME_DATA were generated from these curves; tests assert they still agree.
+- **Later buildings** (`unlockF` on `CITY_PLOTS`): each needs a Furnace level as well as its quest.
+  - Furnace Lv.4 Workshop, Lv.5 Sawmill II, Lv.6 Storehouse, Lv.7 Hunting Hut II, Lv.8 Cookhouse,
+    Lv.9 Shelter II, Lv.10 Coal Drill II, Lv.12 Watchtower III.
+  - Copies add their level to the first (production, beds, tower levels).
+  - Workshop: building and Furnace upgrades −2% time per level. Storehouse: 4% per level of wood,
+    coal and meat out of raiders' and scouts' reach. Cookhouse: survivors eat 3% less per level
+    (`CITY.workshop` / `storehouse` / `cookhouse`).
+  - Base costs: Workshop 200 wood / 60 coal, Storehouse 240 / 80, Cookhouse 300 / 90; copies cost
+    what the first one does.
+  - Their plots take no part in world generation; `generateCity` clears the ground under them
+    afterwards (trees, coal, ice and chests slide away, rocks go), so every save index stays.
 - **Production** per building level and second: sawmill 0.33 wood, drill 0.28 coal, lodge 0.22
   meat. Multipliers:
   - Hope (0.8 at 0 Hope → 1.2 at 100);

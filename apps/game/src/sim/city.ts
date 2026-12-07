@@ -40,6 +40,7 @@ import {
   newColossus,
   noTech,
   ownedHeroes,
+  plotOpen,
   questLater,
   recomputeHeat,
   survivorBeds,
@@ -443,6 +444,7 @@ export class City {
         fw: p.fw,
         fh: p.fh,
         unlockQ: p.unlockQ,
+        unlockF: p.unlockF,
         name: dataText.plotName(p.id),
         desc: dataText.plotDesc(p.id),
         built: p.unlockQ === null,
@@ -504,8 +506,20 @@ export class City {
   towers(): Building[] {
     return Object.values(this.B).filter((b) => b.kind === 'tower');
   }
+  /**
+   * Summed level of the built plots of a kind (a second Sawmill adds its level to the first).
+   * `warm` (the default) leaves out buildings under the ice, as production does.
+   */
+  kindLvl(kind: string, warm = true): number {
+    let n = 0;
+    for (const id in this.B) {
+      const b = this.B[id]!;
+      if (b.kind === kind && b.built && !(warm && b.frozen)) n += b.lvl;
+    }
+    return n;
+  }
   survCap(): number {
-    return survivorBeds(this.B.shelter!.built ? this.B.shelter!.lvl : 0, this.law('tents'));
+    return survivorBeds(this.kindLvl('shelter', false), this.law('tents'));
   }
   fuelMax(): number {
     return fuelMax(this.furnace.lvl);
@@ -514,7 +528,7 @@ export class City {
     return D2(x, y, this.P.x, this.P.y) < 440 * 440;
   }
   plotUnlocked(b: Building): boolean {
-    return b.unlockQ !== null && this.quest >= b.unlockQ;
+    return plotOpen(b, this.quest, this.furnace.lvl);
   }
   plotLand(b: Building): boolean {
     return (

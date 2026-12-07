@@ -135,6 +135,12 @@ export function buildingEffect(c: City, kind: string, L: number): string {
       return t('city.eff.lab', { n: Math.round(CITY.research.labSpeedPerLvl * 100 * L), lvl: L });
     case 'infirmary':
       return t('city.eff.infirmary', { n: formula.healTime(L) });
+    case 'workshop':
+      return t('city.eff.workshop', { n: Math.round(CITY.workshop.buildTimePerLvl * 100 * L) });
+    case 'storehouse':
+      return t('city.eff.storehouse', { n: Math.round(CITY.storehouse.safePerLvl * 100 * L) });
+    case 'cookhouse':
+      return t('city.eff.cookhouse', { n: Math.round(CITY.cookhouse.eatLessPerLvl * 100 * L) });
     default:
       return '';
   }

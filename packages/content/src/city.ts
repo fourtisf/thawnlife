@@ -20,6 +20,11 @@ export interface PlotDef {
   fh: number;
   /** Quest index at which the plot appears. `null` = pre-built. */
   unlockQ: number | null;
+  /**
+   * Furnace level the plot also needs (the later buildings). These plots came after the prototype:
+   * they take no part in world generation, which instead clears the ground under them.
+   */
+  unlockF?: number;
   name: string;
   desc: string;
 }
@@ -158,6 +163,111 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     name: 'Watchtower II',
     desc: 'More arrows for the storm',
   },
+  // ---- later buildings, opened by the Furnace level (appended: everything is keyed by id)
+  {
+    id: 'workshop',
+    kind: 'workshop',
+    dx: -215,
+    dy: -265,
+    spr: 'workshop',
+    fw: 110,
+    fh: 36,
+    unlockQ: 0,
+    unlockF: 4,
+    name: 'Workshop',
+    desc: 'Builds and upgrades go faster',
+  },
+  {
+    id: 'sawmill2',
+    kind: 'sawmill',
+    dx: -370,
+    dy: -60,
+    spr: 'sawmill',
+    fw: 84,
+    fh: 40,
+    unlockQ: 0,
+    unlockF: 5,
+    name: 'Sawmill II',
+    desc: 'A second sawmill: more wood by itself',
+  },
+  {
+    id: 'storehouse',
+    kind: 'storehouse',
+    dx: 345,
+    dy: -50,
+    spr: 'storehouse',
+    fw: 120,
+    fh: 38,
+    unlockQ: 0,
+    unlockF: 6,
+    name: 'Storehouse',
+    desc: 'Keeps part of your goods safe from raids',
+  },
+  {
+    id: 'hunter2',
+    kind: 'hunter',
+    dx: 370,
+    dy: 140,
+    spr: 'hunter',
+    fw: 110,
+    fh: 36,
+    unlockQ: 0,
+    unlockF: 7,
+    name: 'Hunting Hut II',
+    desc: 'A second hut: more meat for the town',
+  },
+  {
+    id: 'cookhouse',
+    kind: 'cookhouse',
+    dx: 225,
+    dy: -245,
+    spr: 'cookhouse',
+    fw: 110,
+    fh: 36,
+    unlockQ: 0,
+    unlockF: 8,
+    name: 'Cookhouse',
+    desc: 'Survivors eat less meat',
+  },
+  {
+    id: 'shelter2',
+    kind: 'shelter',
+    dx: 175,
+    dy: 360,
+    spr: 'shelter',
+    fw: 120,
+    fh: 36,
+    unlockQ: 0,
+    unlockF: 9,
+    name: 'Shelter II',
+    desc: 'More beds for more survivors',
+  },
+  {
+    id: 'drill2',
+    kind: 'drill',
+    dx: -290,
+    dy: 280,
+    spr: 'drill',
+    fw: 80,
+    fh: 30,
+    unlockQ: 0,
+    unlockF: 10,
+    name: 'Coal Drill II',
+    desc: 'A second drill: more coal by itself',
+  },
+  {
+    id: 'tower3',
+    kind: 'tower',
+    dx: -130,
+    dy: 375,
+    spr: 'tower',
+    fw: 56,
+    fh: 26,
+    unlockQ: 0,
+    unlockF: 12,
+    name: 'Watchtower III',
+    desc: 'Even more arrows for the storm',
+  },
 ];
 
 /** Furnace footprint. */
@@ -165,7 +275,7 @@ export const FURNACE_FOOTPRINT = { fw: 128, fh: 46 } as const;
 /** Player-placed pylon footprint. */
 export const PYLON_FOOTPRINT = { fw: 40, fh: 22 } as const;
 
-/** Effect descriptions per building (UI text only). Placeholders: {n} computed by shared. */
+/** Sprite of each building kind. */
 export const BUILDING_SPRITES: Record<BuildingKind, string> = {
   furnace: 'furnace',
   sawmill: 'sawmill',
@@ -178,6 +288,9 @@ export const BUILDING_SPRITES: Record<BuildingKind, string> = {
   pylon: 'pylon',
   lab: 'lab',
   infirmary: 'infirmary',
+  workshop: 'workshop',
+  storehouse: 'storehouse',
+  cookhouse: 'cookhouse',
 };
 
 export const CITY = {
@@ -416,6 +529,12 @@ export const CITY = {
     helpMinSec: 10,
   },
   research: { labSpeedPerLvl: 0.1 },
+  /** Workshop: building and Furnace upgrades take this much less time per level. */
+  workshop: { buildTimePerLvl: 0.02 },
+  /** Storehouse: this share of wood, coal and meat per level is out of raiders' reach. */
+  storehouse: { safePerLvl: 0.04 },
+  /** Cookhouse: survivors eat this much less meat per level. */
+  cookhouse: { eatLessPerLvl: 0.03 },
   infirmary: { noInfirmarySec: 45, baseSec: 30, perLvl: 0.6, minSec: 6 },
 } as const;
 

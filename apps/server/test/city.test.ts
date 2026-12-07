@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CITY, GAME_DATA, pacingFor } from '@thawline/content';
+import { CITY, CITY_PLOTS, GAME_DATA, pacingFor } from '@thawline/content';
 import { formula, secondsPerFuel, stormReward, upgradeSeconds, upgradeStep } from '@thawline/shared';
 import { makeApp, type Harness } from './support/harness';
 import { warmInfo } from './support/world';
@@ -373,5 +373,90 @@ describe('research, laws, survivors, quests', () => {
     expect(q.body.state.quest.idx).toBe(1);
     expect(q.body.state.player.gems).toBe(GAME_DATA.quests[0]!.reward.g);
     expect((await g.post('/quests/skip', { idx: 1 })).body.error).toBe('quest_not_skippable');
+  });
+});
+
+describe('later buildings (opened by the Furnace level)', () => {
+  const LATE = CITY_PLOTS.filter((p) => p.unlockF !== undefined);
+  const warmAll = async (g: { playerId: string }) => {
+    const row = await h.db.city.findUniqueOrThrow({ where: { playerId: g.playerId } });
+    await h.db.city.update({
+      where: { playerId: g.playerId },
+      data: {
+        warmBits: Buffer.alloc(row.warmBits.length, 0xff),
+        warmSig: 'x',
+        wood: 1_000_000,
+        coal: 1_000_000,
+        meat: 1_000_000,
+      },
+    });
+  };
+  const set = (g: { playerId: string }, slot: string, data: { built: boolean; lvl: number }) =>
+    h.db.building.updateMany({ where: { cityId: g.playerId, slot }, data });
+
+  it('a city made before them gets their plots back on load; each waits for its Furnace level', async () => {
+    const g = await h.guest();
+    await g.get('/me/sync');
+    // a city from before the update: no rows for the later plots
+    await h.db.building.deleteMany({ where: { cityId: g.playerId, slot: { in: LATE.map((p) => p.id) } } });
+    const s = (await g.get('/me/sync')).body;
+    for (const p of LATE)
+      expect(
+        s.buildings.find((b: { slot: string }) => b.slot === p.id),
+        p.id,
+      ).toMatchObject({
+        kind: p.kind,
+        built: false,
+        lvl: 0,
+      });
+    await warmAll(g);
+    // the Workshop opens at Furnace Lv.4
+    expect((await g.post('/build/start', { slot: 'workshop' })).body.error).toBe('furnace_level_required');
+    await h.db.city.update({ where: { playerId: g.playerId }, data: { furnaceLvl: 4 } });
+    await h.db.building.updateMany({ where: { cityId: g.playerId, slot: 'furnace' }, data: { lvl: 4 } });
+    const r = await g.post('/build/start', { slot: 'workshop' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.state.city.wood).toBe(1_000_000 - GAME_DATA.buildings.others.workshop.base.w);
+    // the row is saved now, with the rest of the backfill
+    const rows = await h.db.building.findMany({
+      where: { cityId: g.playerId, slot: { in: LATE.map((p) => p.id) } },
+    });
+    expect(rows).toHaveLength(LATE.length);
+    expect(rows.find((b) => b.slot === 'workshop')!.buildFirst).toBe(true);
+    // Sawmill II still waits for Lv.5
+    expect((await g.post('/build/start', { slot: 'sawmill2' })).body.error).toBe('furnace_level_required');
+  });
+
+  it('the Workshop cuts upgrade time; copies of a building add up; the Cookhouse saves meat', async () => {
+    const g = await h.guest();
+    await g.get('/me/sync');
+    await warmAll(g);
+    await h.db.city.update({ where: { playerId: g.playerId }, data: { furnaceLvl: 10 } });
+    await h.db.building.updateMany({ where: { cityId: g.playerId, slot: 'furnace' }, data: { lvl: 10 } });
+    await set(g, 'sawmill', { built: true, lvl: 2 });
+    await set(g, 'workshop', { built: true, lvl: 5 });
+    const one = (await g.get('/me/sync')).body.city.rates.w;
+    await set(g, 'sawmill2', { built: true, lvl: 3 });
+    const both = (await g.get('/me/sync')).body.city.rates.w;
+    expect(both / one).toBeCloseTo(5 / 2, 5);
+    const r = await g.post('/build/start', { slot: 'sawmill' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.result.endsAt - h.clock.t).toBe(upgradeSeconds('sawmill', 2, P, { workshopLvl: 5 }) * 1000);
+    expect(upgradeSeconds('sawmill', 2, P, { workshopLvl: 5 })).toBeLessThan(upgradeSeconds('sawmill', 2, P));
+    // meals: the same town eats less with a Cookhouse
+    const eaten = async (cook: number) => {
+      await set(g, 'cookhouse', { built: cook > 0, lvl: cook });
+      await h.db.city.update({ where: { playerId: g.playerId }, data: { meat: 10_000 } });
+      await g.get('/me/sync');
+      const m0 = (await g.get('/me/sync')).body.city.meat;
+      await h.advance(600_000, g);
+      return m0 - (await g.get('/me/sync')).body.city.meat;
+    };
+    const plain = await eaten(0);
+    const cooked = await eaten(10);
+    expect(plain).toBeGreaterThan(0);
+    // no Hunting Hut here: the drop is all meals, 3 % less per Cookhouse level
+    expect(cooked).toBeLessThan(plain);
+    expect(cooked).toBeCloseTo(plain * 0.7, -1);
   });
 });

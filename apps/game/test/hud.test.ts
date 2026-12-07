@@ -173,6 +173,9 @@ describe('hud values', () => {
     expect(buildingEffect(c, 'furnace', 1)).toMatch(/^Heat range \d+ · Heat Lv\.1 · Coal tank \d+$/);
     expect(buildingEffect(c, 'shelter', 2)).toBe('+8 beds for survivors');
     expect(buildingEffect(c, 'infirmary', 0)).toBe('Sick survivors get better in 45s');
+    expect(buildingEffect(c, 'workshop', 5)).toBe('Building and Furnace upgrades take 10% less time');
+    expect(buildingEffect(c, 'storehouse', 5)).toBe('20% of your wood, coal and meat is safe from raids');
+    expect(buildingEffect(c, 'cookhouse', 10)).toBe('Survivors eat 30% less meat');
     expect(buildingEffect(c, 'unknown', 1)).toBe('');
   });
   it('timer chips list upgrades and research but not first builds', () => {

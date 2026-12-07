@@ -28,7 +28,7 @@ import {
 import { survivorKey } from '../../render/painters';
 import { builderJobs, canBuyBuilder } from '../builders-model';
 import type { City } from '../../sim/city';
-import type { BuildTimer, Item, ResearchQueue } from '../../sim/types';
+import type { BuildTimer, Building, Item, ResearchQueue } from '../../sim/types';
 import { buildingTier, lookStep } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
 import { buildingEffect, cityHopeMul, cityHopeTarget } from '../model';
@@ -117,6 +117,19 @@ function busyBox(c: City): string {
   return `<div class="busy-box"><div class="bb-h">🔨 ${esc(t('city.building.busyTitle'))}</div>${jobs}<div class="bb-foot"><p>${esc(t('city.building.busyHint'))}</p>${more}</div></div>`;
 }
 
+/** The next Furnace level that opens later buildings, as a key/value row ("Lv.6 opens · Storehouse"). */
+function furnaceOpens(c: City): string {
+  const F = c.furnace.lvl;
+  const lv = c.plots.map((p) => p.unlockF ?? 0).filter((n) => n > F);
+  if (!lv.length) return '';
+  const next = Math.min(...lv);
+  const names = c.plots
+    .filter((p) => p.unlockF === next)
+    .map((p) => p.name)
+    .join(', ');
+  return `<div class="f-opens"><span>${esc(t('city.building.opensAt', { lvl: next }))}</span><b>${esc(names)}</b></div>`;
+}
+
 export function openBuilding(h: ScreenHost, id: string): void {
   const c = h.city;
   const b = c.B[id];
@@ -137,7 +150,9 @@ export function openBuilding(h: ScreenHost, id: string): void {
     const kv = (k: string, v: string | number) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
     const extra =
       b.kind === 'furnace'
-        ? kv(t('city.building.fuel'), `${c.fuel} / ${c.fuelMax()}`) + kv(t('city.building.heatPower'), b.lvl)
+        ? kv(t('city.building.fuel'), `${c.fuel} / ${c.fuelMax()}`) +
+          kv(t('city.building.heatPower'), b.lvl) +
+          furnaceOpens(c)
         : b.kind === 'pylon'
           ? kv(t('city.building.coalBuffer'), `${b.buf} / ${CITY.pylon.bufferMax}`) +
             kv(t('city.building.heatPower'), b.lvl + 1)
@@ -256,29 +271,51 @@ export function openBuildMenu(h: ScreenHost): void {
   const n = freePylCount(c);
   const lim = freePylLimit(c);
   const cost = nextPylonCost(c);
-  const rows = c.plots
-    .map((b) => {
-      const st = b.built
-        ? t('city.build.built', { lvl: b.lvl })
-        : b.build
-          ? t('city.build.underConstruction')
+  // the later buildings still waiting on the Furnace get a section of their own
+  const later = (b: Building) => b.unlockF !== undefined && !c.plotUnlocked(b) && !b.built && !b.build;
+  const row = (b: Building): string => {
+    const locked = later(b);
+    const st = b.built
+      ? t('city.build.built', { lvl: b.lvl })
+      : b.build
+        ? t('city.build.underConstruction')
+        : locked
+          ? t('city.build.unlocksAtF', { n: b.unlockF ?? 0 })
           : !c.plotUnlocked(b)
             ? t('city.build.unlocksAt', { n: (b.unlockQ ?? 0) + 1 })
             : !c.plotLand(b)
               ? t('city.build.frozen')
               : t('city.build.ready');
-      return `<div class="li"><canvas class="lic" data-spr="${esc(b.spr)}" width="80" height="80"></canvas><div class="grow"><h4>${esc(b.name)}</h4><p>${esc(st)}</p></div><button class="btn ghost sm" data-loc="${esc(b.id)}">${esc(t('city.build.show'))}</button></div>`;
-    })
+    // a plot not yet built says what it does and what it costs
+    const fresh = !b.built && !b.build && b.cost;
+    const what = fresh
+      ? `<p class="bm-what">${esc(b.desc)}</p><div class="costs bm-cost">${costHtml({ w: Math.max(0, b.cost!.w - b.pw), c: Math.max(0, b.cost!.c - b.pc) }, have(h))}</div>`
+      : '';
+    return `<div class="li${locked ? ' bm-locked' : ''}" data-plot="${esc(b.id)}"><canvas class="lic" data-spr="${esc(b.spr)}" width="80" height="80"></canvas><div class="grow"><h4>${esc(b.name)}</h4><p class="bm-st">${esc(st)}</p>${what}</div><button class="btn ghost sm" data-loc="${esc(b.id)}">${esc(t('city.build.show'))}</button></div>`;
+  };
+  const rows = c.plots
+    .filter((b) => !later(b))
+    .map(row)
     .join('');
+  const soon = c.plots
+    .filter(later)
+    .sort((a, z) => (a.unlockF ?? 0) - (z.unlockF ?? 0))
+    .map(row)
+    .join('');
+  const laterHtml = soon
+    ? `<div class="sec">${esc(t('city.build.later', { lvl: c.furnace.lvl }))}</div><p class="sub bm-hint">${esc(t('city.build.laterHint'))}</p><div class="list" id="bmLater">${soon}</div><button class="btn ghost bm-furn" id="bmFurn">${esc(t('city.build.toFurnace'))}</button>`
+    : '';
   const full = n >= lim;
   const html = `<div class="m-kicker">${esc(t('city.kicker'))}</div><h2>${esc(t('city.build.title'))}</h2>${cityTabs('build')}<p class="sub">${esc(t('city.build.sub', { busy: busyBuilders(c), max: maxBuilders(c) }))}</p>
   <div class="feat" style="margin-top:14px"><h3>${esc(t('city.build.pylonTitle'))}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">${esc(t('city.build.pylonText', { n, lim }))}</div><div class="costs" style="margin-top:10px">${costHtml(cost, have(h))}</div>
   <button class="btn ember" id="placeP" ${full ? 'disabled' : ''}>${esc(full ? t('city.build.limit', { lvl: (n + 1) * 2 }) : t('city.build.placeHere'))}</button></div>
-  <div class="sec">${esc(t('city.build.town'))}</div><div class="list">${rows}</div>${canBuyBuilder(c) ? `<button class="btn ember bld-more" id="bmBld">${esc(t('city.builders.getMore'))}</button>` : ''}`;
+  <div class="sec">${esc(t('city.build.town'))}</div><div class="list">${rows}</div>${canBuyBuilder(c) ? `<button class="btn ember bld-more" id="bmBld">${esc(t('city.builders.getMore'))}</button>` : ''}${laterHtml}`;
   h.modal.open(html);
   wireCityTabs(h);
   const bm = h.modal.$('bmBld');
   if (bm) bm.onclick = () => h.openBuilders();
+  const bf = h.modal.$('bmFurn');
+  if (bf) bf.onclick = () => openBuilding(h, 'furnace');
   h.modal.$('placeP')!.onclick = () => {
     if (placePylon(c)) h.modal.close();
   };

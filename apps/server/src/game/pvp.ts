@@ -19,6 +19,7 @@ import {
   defenceReplay,
   newbieUntil,
   protectedUntil,
+  raidableStock,
   raidBattle,
   raidBonus,
   raiseShield,
@@ -43,7 +44,7 @@ import {
 import type { Tx } from '../db';
 import { GameError, notFound } from '../errors';
 import { sendMail } from './mail';
-import { pacing } from './model';
+import { kindLvl, pacing } from './model';
 import { slotHome } from './states';
 import type { CityAgg, PvpData, RaidRow } from './types';
 import { sectorOfSlot, worldCtx, worldOf } from './worldplay';
@@ -154,7 +155,8 @@ async function defend(tx: Tx, a: CityAgg, r: RaidRow, at: number, from: Who): Pr
     {
       troops: cloneTroops(A.troops),
       bonus: defenceBonus(base, towers),
-      stock: { w: C.wood, c: C.coal, m: C.meat },
+      // the Storehouse keeps its share out of reach
+      stock: raidableStock({ w: C.wood, c: C.coal, m: C.meat }, kindLvl(a, 'storehouse')),
       towers,
       hero,
       fl: C.furnaceLvl,
@@ -404,7 +406,7 @@ export function scoutReport(t: CityAgg, tag: string | null, power: number, now: 
     power,
     troops: tr,
     armyPow: troopPow(tr),
-    stock: { w: Math.floor(t.city.wood), c: Math.floor(t.city.coal), m: Math.floor(t.city.meat) },
+    stock: raidableStock({ w: t.city.wood, c: t.city.coal, m: t.city.meat }, kindLvl(t, 'storehouse')),
     towers: towersOf(t),
   };
 }

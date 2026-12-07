@@ -109,6 +109,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.building.addBuilder': '+1 PEKERJA',
   'city.building.builders': 'Pekerja bangunan: {busy} / {max} sibuk',
   'city.building.capNote': ' · bangunan tidak bisa melebihi level Tungku',
+  'city.building.opensAt': 'Lv.{lvl} membuka',
 
   // ---------------------------------------------------------------- builders
   'city.builders.title': 'Pekerja Bangunan',
@@ -156,6 +157,9 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.eff.pylon': 'Radius panas {r}px · Daya panas {p}',
   'city.eff.lab': 'Kecepatan riset +{n}% · riset hingga Lv.{lvl}',
   'city.eff.infirmary': 'Penyintas sakit pulih dalam {n} dtk',
+  'city.eff.workshop': 'Upgrade bangunan dan Tungku {n}% lebih singkat',
+  'city.eff.storehouse': '{n}% kayu, batu bara, dan dagingmu aman dari serangan',
+  'city.eff.cookhouse': 'Penyintas makan {n}% lebih sedikit daging',
 
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Bangun',
@@ -170,6 +174,10 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.build.built': 'Dibangun · Lv.{lvl}',
   'city.build.underConstruction': 'Sedang dibangun',
   'city.build.unlocksAt': 'Terbuka di misi {n}',
+  'city.build.unlocksAtF': '🔒 Terbuka di Tungku Lv.{n}',
+  'city.build.later': 'Bangunan lainnya · Tungkumu Lv.{lvl}',
+  'city.build.laterHint': 'Setiap level Tungku membuka bangunan baru. Tingkatkan Tungku untuk membangunnya.',
+  'city.build.toFurnace': 'TINGKATKAN TUNGKU',
   'city.build.frozen': 'Tanah beku — butuh lebih banyak panas',
   'city.build.ready': 'Siap — masuk untuk membayar',
   'city.build.show': 'TUNJUKKAN',
@@ -276,6 +284,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'sim.toast.needBed': 'Penyintas butuh tempat tidur — bangun atau tingkatkan <b>Tempat Berlindung</b>',
   'sim.toast.hopeLow': 'Harapan rendah — produksi melambat. Tetapkan hukum atau beri makan rakyatmu',
   'sim.toast.newPlot': 'Baru: <b>{name}</b> — {desc}',
+  'sim.toast.newPlotF': 'Bangunan baru: <b>{name}</b> — {desc}. Cari di menu Bangun.',
   'sim.toast.tipUpgrade': 'Datangi tungku dan tekan <b>TINGKATKAN</b>',
   'sim.toast.skyWhite': 'Langit memutih… badai salju mendekat',
   'sim.toast.tipPylon': 'Buka <b>BANGUN</b> untuk memasang Pilon Panas di tempatmu berdiri',

@@ -17,6 +17,7 @@ import {
   makeArmy,
   newRivalMemory,
   npcRaid,
+  raidableStock,
   npcRaidsOn,
   protectedUntil,
   raidBonus,
@@ -288,7 +289,8 @@ export function landNpcRaid(c: City, raid: IncomingRaid): void {
   const hero = A.leader ?? null;
   const base = worldBonus({ ironLv: c.allyTech().iron, now: at }, A, c.world, hero);
   const towers = towerLevels(c);
-  const stock = { w: Math.floor(c.wood), c: Math.floor(c.coal), m: Math.floor(c.meat) };
+  // the Storehouse keeps its share out of reach
+  const stock = raidableStock({ w: c.wood, c: c.coal, m: c.meat }, c.kindLvl('storehouse'));
   const res = npcRaid(r, cityPower(c), at, cloneTroops(A.troops), base, towers, stock, hero);
   addTroops(A.troops, res.lostDef, -1);
   const wounded = addWounded(A, infirmaryLv(c), res.lostDef, PVP.raid.woundedDefend);

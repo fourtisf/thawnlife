@@ -335,9 +335,9 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
   });
   const r = productionRates(
     {
-      sawmill: { lvl: c.B.sawmill!.lvl, active: c.B.sawmill!.built && !c.B.sawmill!.frozen },
-      drill: { lvl: c.B.drill!.lvl, active: c.B.drill!.built && !c.B.drill!.frozen },
-      hunter: { lvl: c.B.hunter!.lvl, active: c.B.hunter!.built && !c.B.hunter!.frozen },
+      sawmill: { lvl: c.kindLvl('sawmill'), active: true },
+      drill: { lvl: c.kindLvl('drill'), active: true },
+      hunter: { lvl: c.kindLvl('hunter'), active: true },
     },
     m,
   );

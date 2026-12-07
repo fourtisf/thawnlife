@@ -7,15 +7,31 @@ import type { KeyValueStore } from '../net/storage';
 export const ZOOM_KEY = 'thawline.zoom';
 export const UI_SIZE_KEY = 'thawline.uiSize';
 
-/** Town zoom range, as a multiple of the screen-fit zoom. */
-export const ZOOM_MIN = 0.65;
+/**
+ * Town zoom range, as a multiple of the screen-fit zoom. How far out it really goes also depends
+ * on the screen: see `zoomFloor`.
+ */
+export const ZOOM_MIN = 0.3;
 export const ZOOM_MAX = 1.8;
 /** One tap on the + / − buttons (or one key press). */
 export const ZOOM_STEP = 1.2;
+/**
+ * Zoomed all the way out, the view is at most this many times the town's size across (the whole
+ * town fits on screen; the frozen wilds and the whiteout fill the rest).
+ */
+export const WORLD_FIT = 1.8;
 
 /** Pure: a zoom kept inside the range (1 for anything unreadable). */
 export function clampZoom(z: number): number {
   return Number.isFinite(z) ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) : 1;
+}
+
+/**
+ * Pure: the farthest camera zoom (screen px per world px) for a `vw`×`vh` screen and a
+ * `ww`×`wh` town: the view never grows past `WORLD_FIT` times the town on either side.
+ */
+export function zoomFloor(vw: number, vh: number, ww: number, wh: number): number {
+  return Math.max(vw / (ww * WORLD_FIT), vh / (wh * WORLD_FIT));
 }
 
 /**

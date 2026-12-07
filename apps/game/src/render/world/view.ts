@@ -76,7 +76,7 @@ import { drawMinimap as paintMinimap } from './minimap';
 import { ScreenFx } from './screenfx';
 import type { QualityProfile } from '../quality';
 import { TextPool } from './text';
-import { clampZoom } from '../../core/view-scale';
+import { ZOOM_MAX, ZOOM_MIN, clampZoom, zoomFloor } from '../../core/view-scale';
 import {
   sprOf,
   type Atlas,
@@ -341,9 +341,17 @@ export class WorldView {
     return this.zoomUser;
   }
 
-  /** Zoom the town in or out (kept inside the allowed range); the camera eases there. */
+  /** The player's zoom range on this screen: out until the whole town fits, in to `ZOOM_MAX`. */
+  get zoomRange(): { min: number; max: number } {
+    this.readViewport();
+    const min = Math.max(ZOOM_MIN, zoomFloor(this.vw, this.vh, W, H) / this.Zbase);
+    return { min: Math.min(min, ZOOM_MAX), max: ZOOM_MAX };
+  }
+
+  /** Zoom the town in or out (kept inside the range for this screen); the camera eases there. */
   setUserZoom(z: number): void {
-    const n = clampZoom(z);
+    const r = this.zoomRange;
+    const n = clamp(clampZoom(z), r.min, r.max);
     if (n === this.zoomUser) return;
     this.zoomUser = n;
     this.zoomFast = 0.35;
@@ -626,7 +634,10 @@ export class WorldView {
     const c = this.city;
     this.readViewport();
     c.zk = Math.max(0, (c.zk || 0) - dt * 0.3);
-    const zt = this.Zbase * this.zoomUser * (c.bliz.state === 'storm' ? 0.9 : 1) * (1 + (c.zk || 0));
+    // never farther out than the whole town (a saved zoom from a bigger screen, the storm pull-back)
+    const zFar = zoomFloor(this.vw, this.vh, W, H);
+    const zt =
+      Math.max(zFar, this.Zbase * this.zoomUser * (c.bliz.state === 'storm' ? 0.9 : 1)) * (1 + (c.zk || 0));
     // the player's own zoom follows the fingers or the wheel closely; storms and kicks ease slowly
     this.zoomFast = Math.max(0, this.zoomFast - dt);
     this.Z = lerp(this.Z, zt, Math.min(1, dt * (this.zoomFast > 0 ? 14 : 2)));

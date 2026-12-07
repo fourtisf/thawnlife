@@ -10,6 +10,8 @@ import { ZOOM_STEP, pinchZoom, wheelFactor } from './view-scale';
 /** The town camera's player zoom (the world view applies it, the device keeps it). */
 export interface ZoomControl {
   readonly zoom: number;
+  /** How far out and in the zoom goes on this screen. */
+  readonly range: { min: number; max: number };
   /** `save: false` while a pinch is still moving; the last call of a gesture saves. */
   setZoom(z: number, save?: boolean): void;
 }

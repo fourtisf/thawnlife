@@ -3,6 +3,7 @@ import {
   UI_SIZES,
   ZOOM_MAX,
   ZOOM_MIN,
+  WORLD_FIT,
   ZOOM_STEP,
   applyUiSize,
   clampZoom,
@@ -14,6 +15,7 @@ import {
   saveZoom,
   uiScale,
   wheelFactor,
+  zoomFloor,
 } from '../src/core/view-scale';
 import { Input, type ZoomControl } from '../src/core/input';
 import { memoryStore } from '../src/net/storage';
@@ -42,6 +44,17 @@ describe('town zoom', () => {
     expect(wheelFactor(-100000, 0, false)).toBe(wheelFactor(-200, 0, false));
     // a trackpad pinch (Ctrl + small deltas) still moves a useful amount
     expect(wheelFactor(-10, 0, true)).toBeGreaterThan(wheelFactor(-10, 0, false));
+  });
+
+  it('goes out until the whole town fits, on any screen shape', () => {
+    // a wide PC window: the town's width decides; a tall phone: its height does
+    const wide = zoomFloor(1920, 890, 2496, 1872);
+    expect(1920 / wide).toBeCloseTo(2496 * WORLD_FIT);
+    expect(890 / wide).toBeGreaterThan(1872);
+    const tall = zoomFloor(390, 844, 2496, 1872);
+    expect(844 / tall).toBeCloseTo(1872 * WORLD_FIT);
+    // so the old limit (0.65 of the screen-fit zoom, 1.12 on that PC) was well short of it
+    expect(wide).toBeLessThan(1.12 * 0.65 * 0.75);
   });
 
   it('follows the fingers in a pinch', () => {
@@ -103,7 +116,7 @@ describe('Input: pinch, wheel and keys zoom the town', () => {
   const g = globalThis as unknown as { window?: unknown; document?: unknown };
   let saved: { window?: unknown; document?: unknown };
   let canvas: EventTarget & { setPointerCapture(id: number): void };
-  let zoom: { zoom: number; saves: number; setZoom: ZoomControl['setZoom'] };
+  let zoom: { zoom: number; saves: number; range: ZoomControl['range']; setZoom: ZoomControl['setZoom'] };
   let city: { input: { ix: number; iy: number } };
   let input: Input;
   const hud = {
@@ -123,6 +136,7 @@ describe('Input: pinch, wheel and keys zoom the town', () => {
     canvas = Object.assign(new EventTarget(), { setPointerCapture: () => {} });
     zoom = {
       zoom: 1,
+      range: { min: ZOOM_MIN, max: ZOOM_MAX },
       saves: 0,
       setZoom(z, save = true) {
         this.zoom = clampZoom(z);

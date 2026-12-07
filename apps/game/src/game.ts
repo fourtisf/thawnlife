@@ -169,6 +169,9 @@ export class Game {
       get zoom() {
         return world.userZoom;
       },
+      get range() {
+        return world.zoomRange;
+      },
       setZoom(z, save = true) {
         world.setUserZoom(z);
         if (save) saveZoom(browserStore, world.userZoom);

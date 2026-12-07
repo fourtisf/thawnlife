@@ -105,7 +105,7 @@ import { announceArtifact, openScene } from './screens/story';
 import { showComingSoon, showStormResult, showWelcome, type StormReward } from './screens/results';
 import { WorldMap } from './world-map';
 import type { ZoomControl } from '../core/input';
-import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from '../core/view-scale';
+import { ZOOM_STEP } from '../core/view-scale';
 import { chapterTitle, lootHtml, tk } from './world-model';
 
 export interface HudDeps {
@@ -855,8 +855,9 @@ export class Hud implements ScreenHost {
     const z = this.deps.zoom;
     this.toggle('zoomc', 'hide', !z);
     if (!z) return;
-    this.toggle('zIn', 'off', z.zoom >= ZOOM_MAX - 1e-3);
-    this.toggle('zOut', 'off', z.zoom <= ZOOM_MIN + 1e-3);
+    const r = z.range;
+    this.toggle('zIn', 'off', z.zoom >= r.max - 1e-3);
+    this.toggle('zOut', 'off', z.zoom <= r.min + 1e-3);
   }
 
   toggleSound(): void {

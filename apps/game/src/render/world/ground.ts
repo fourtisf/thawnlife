@@ -13,6 +13,77 @@ import { Container, Mesh, MeshGeometry, RendererType, Shader, Sprite, Texture, t
 import { GH, GW, H, W, cellCX, cellCY } from '@thawline/shared';
 import { makeCanvas } from '../ctx';
 
+/** How far the whiteout reaches past the town's edge (world px; covers the farthest zoom). */
+const FOG = 1150;
+const FOG_RGB = '206,221,234';
+
+/** Fog alpha at `t` (0 at the town's edge, 1 at `FOG` away): clear near the edge, then thick. */
+const fogAlpha = (t: number): number => {
+  const k = Math.min(1, Math.max(0, (t - 0.03) / 0.7));
+  return 0.93 * k * k * (3 - 2 * k);
+};
+
+/**
+ * The frozen ground mirrored on every side of the town (so its edge runs on seamlessly), under
+ * a whiteout that thickens away from the edge: the town reads as a clearing in endless snow.
+ */
+function outerWilds(frozen: Texture): Container {
+  const c = new Container();
+  c.eventMode = 'none';
+  const sx = W / frozen.width;
+  const sy = H / frozen.height;
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      if (!i && !j) continue;
+      const sp = new Sprite(frozen);
+      sp.anchor.set(0.5);
+      sp.position.set(W * (i + 0.5), H * (j + 0.5));
+      sp.scale.set(i ? -sx : sx, j ? -sy : sy);
+      c.addChild(sp);
+    }
+  // the edge bands: one gradient strip, turned to face out from each side
+  const band = makeCanvas(256, 1);
+  const bx = band.getContext('2d')!;
+  for (let x = 0; x < 256; x++) {
+    bx.fillStyle = `rgba(${FOG_RGB},${fogAlpha(x / 255).toFixed(3)})`;
+    bx.fillRect(x, 0, 1, 1);
+  }
+  const bandTex = Texture.from(band);
+  const strip = (x: number, y: number, len: number, rot: number) => {
+    const sp = new Sprite(bandTex);
+    sp.rotation = rot;
+    sp.position.set(x, y);
+    sp.scale.set(FOG / 256, len);
+    c.addChild(sp);
+  };
+  strip(W, 0, H, 0); // right: out along +x
+  strip(0, H, H, Math.PI); // left
+  strip(W, H, W, Math.PI / 2); // bottom: out along +y
+  strip(0, 0, W, -Math.PI / 2); // top
+  // the corners: the same fade by distance from the town's corner
+  const n = 128;
+  const corner = makeCanvas(n, n);
+  const cx = corner.getContext('2d')!;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      cx.fillStyle = `rgba(${FOG_RGB},${fogAlpha(Math.hypot(x + 0.5, y + 0.5) / n).toFixed(3)})`;
+      cx.fillRect(x, y, 1, 1);
+    }
+  const cornerTex = Texture.from(corner);
+  for (const [x, y, fx, fy] of [
+    [W, H, 1, 1],
+    [0, H, -1, 1],
+    [W, 0, 1, -1],
+    [0, 0, -1, -1],
+  ] as const) {
+    const sp = new Sprite(cornerTex);
+    sp.position.set(x, y);
+    sp.scale.set((fx * FOG) / n, (fy * FOG) / n);
+    c.addChild(sp);
+  }
+  return c;
+}
+
 const vertex = /* glsl */ `
 in vec2 aPosition;
 in vec2 aUV;
@@ -83,6 +154,9 @@ export class GroundLayer {
     this.thawTex = Texture.from(thawed);
     this.maskTex = Texture.from(this.softC);
     this.maskTex.source.scaleMode = 'linear';
+
+    // zoomed far out the view reaches past the town: frozen wilds, then a whiteout
+    this.view.addChild(outerWilds(this.frozenTex));
 
     if (renderer.type === RendererType.WEBGL) {
       const geometry = new MeshGeometry({

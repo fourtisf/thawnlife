@@ -1,9 +1,18 @@
 /**
  * Keyboard + virtual joystick (prototype INPUT). Writes the normalised move vector into
- * `city.input` every frame; hotkeys open HUD screens and fire skills.
+ * `city.input` every frame; hotkeys open HUD screens and fire skills. Two fingers pinch the town
+ * zoom, the mouse wheel and the + / − keys step it.
  */
 import type { City } from '../sim/city';
 import type { Hud } from '../hud/controller';
+import { ZOOM_STEP, pinchZoom, wheelFactor } from './view-scale';
+
+/** The town camera's player zoom (the world view applies it, the device keeps it). */
+export interface ZoomControl {
+  readonly zoom: number;
+  /** `save: false` while a pinch is still moving; the last call of a gesture saves. */
+  setZoom(z: number, save?: boolean): void;
+}
 
 type Dir = 'l' | 'r' | 'u' | 'd';
 const KM: Record<string, Dir> = {
@@ -61,11 +70,15 @@ export class Input {
   private readonly joyEl: HTMLElement | null;
   private readonly knob: HTMLElement | null;
   private readonly off: (() => void)[] = [];
+  /** Fingers / pointers down on the town, for the two-finger pinch. */
+  private readonly pts = new Map<number, { x: number; y: number }>();
+  private pinch: { d: number; z: number } | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly city: City,
     private readonly hud: Hud,
+    private readonly zoom: ZoomControl | null = null,
   ) {
     this.joyEl = document.getElementById('joy');
     this.knob = document.getElementById('joyKnob');
@@ -87,6 +100,9 @@ export class Input {
     listen(canvas, 'pointermove', (e) => this.move(e));
     listen(canvas, 'pointerup', (e) => this.end(e));
     listen(canvas, 'pointercancel', (e) => this.end(e));
+    const wheel = (e: WheelEvent) => this.wheel(e);
+    canvas.addEventListener('wheel', wheel, { passive: false });
+    this.off.push(() => canvas.removeEventListener('wheel', wheel));
     // Opening a sheet drops held keys and the joystick, as in the prototype's openModal.
     const prev = hud.modal.onOpen;
     hud.modal.onOpen = () => {
@@ -109,6 +125,8 @@ export class Input {
 
   private release(): void {
     for (const k of Object.keys(this.keys) as Dir[]) this.keys[k] = false;
+    this.pts.clear();
+    if (this.pinch) this.endPinch();
     this.joy.active = false;
     this.joy.dx = this.joy.dy = 0;
     this.joyEl?.classList.remove('on');
@@ -186,13 +204,54 @@ export class Input {
       case 'KeyC':
         hud.openProfile();
         break;
+      case 'Equal':
+      case 'NumpadAdd':
+        if (!onMap) this.stepZoom(ZOOM_STEP);
+        break;
+      case 'Minus':
+      case 'NumpadSubtract':
+        if (!onMap) this.stepZoom(1 / ZOOM_STEP);
+        break;
       default:
         break;
     }
   }
 
+  private stepZoom(f: number): void {
+    if (this.zoom) this.zoom.setZoom(this.zoom.zoom * f);
+  }
+
+  private wheel(e: WheelEvent): void {
+    // keep the page itself from zooming (a trackpad pinch arrives as a wheel event with Ctrl)
+    e.preventDefault();
+    if (!this.zoom || this.hud.paused || this.hud.mapOpen || !this.hud.isStarted) return;
+    this.stepZoom(wheelFactor(e.deltaY, e.deltaMode, e.ctrlKey));
+  }
+
+  /** Distance between the first two fingers down. */
+  private spread(): number {
+    const [a, b] = [...this.pts.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
+  private endPinch(): void {
+    this.pinch = null;
+    if (this.zoom) this.zoom.setZoom(this.zoom.zoom, true);
+  }
+
   private down(e: PointerEvent): void {
     if (this.hud.paused || this.hud.mapOpen) return;
+    this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pts.size >= 2) {
+      // a second finger: stop walking and pinch the zoom instead
+      this.joy.active = false;
+      this.joy.dx = this.joy.dy = 0;
+      this.joy.id = -1;
+      this.joyEl?.classList.remove('on');
+      if (this.zoom && this.pts.size === 2) this.pinch = { d: this.spread(), z: this.zoom.zoom };
+      this.capture(e.pointerId);
+      return;
+    }
     const j = this.joy;
     j.active = true;
     j.id = e.pointerId;
@@ -205,14 +264,27 @@ export class Input {
       this.joyEl.classList.add('on');
     }
     if (this.knob) this.knob.style.transform = 'translate(0,0)';
+    this.capture(e.pointerId);
+  }
+
+  private capture(id: number): void {
     try {
-      this.canvas.setPointerCapture(e.pointerId);
+      this.canvas.setPointerCapture(id);
     } catch {
       /* not capturable (synthetic event) */
     }
   }
 
   private move(e: PointerEvent): void {
+    const p = this.pts.get(e.pointerId);
+    if (p) {
+      p.x = e.clientX;
+      p.y = e.clientY;
+    }
+    if (this.pinch) {
+      if (p && this.zoom) this.zoom.setZoom(pinchZoom(this.pinch.z, this.pinch.d, this.spread()), false);
+      return;
+    }
     const j = this.joy;
     if (!j.active || e.pointerId !== j.id) return;
     const r = joyDeflect(e.clientX - j.ox, e.clientY - j.oy);
@@ -222,6 +294,9 @@ export class Input {
   }
 
   private end(e: PointerEvent): void {
+    this.pts.delete(e.pointerId);
+    // the pinch ends when a finger lifts; the one left down does not start walking
+    if (this.pinch && this.pts.size < 2) this.endPinch();
     if (e.pointerId !== this.joy.id) return;
     this.joy.active = false;
     this.joy.dx = this.joy.dy = 0;

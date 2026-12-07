@@ -32,6 +32,7 @@ import {
 } from '@thawline/shared';
 import { saveLocale } from '../../core/locale';
 import { QUALITY_PREFS, saveQualityPref, type QualityPref } from '../../render/quality';
+import { UI_SIZES, applyUiSize, isUiSize, loadUiSize, saveUiSize } from '../../core/view-scale';
 import { browserStore } from '../../net/storage';
 import { gearIcon } from '../../render/painters';
 import { powerParts } from '../army-model';
@@ -121,7 +122,14 @@ function settingsHtml(h: ScreenHost): string {
     return `<button class="${k === q.pref ? 'on' : ''}" data-gfx="${k}" aria-pressed="${k === q.pref}">${esc(label)}</button>`;
   }).join('');
   const gfx = `<div class="list" id="pfGfx"><div class="li"><div class="grow"><h4>${esc(t('settings.gfx'))}</h4><p>${esc(t('settings.gfx.note'))}</p></div><div class="seg" role="group" aria-label="${esc(t('settings.gfx'))}">${gfxs}</div></div></div>`;
-  return `<div class="sec">${esc(t('settings.title'))}</div>${lang}${gfx}<div class="sec">${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}${accountRow()}`;
+  // the HUD's own size (the town zoom is a pinch, the wheel or + / −)
+  const curUi = loadUiSize(browserStore);
+  const uis = UI_SIZES.map(
+    (k) =>
+      `<button class="${k === curUi ? 'on' : ''}" data-ui="${k}" aria-pressed="${k === curUi}">${esc(t(`settings.ui.${k}`))}</button>`,
+  ).join('');
+  const ui = `<div class="list" id="pfUi"><div class="li"><div class="grow"><h4>${esc(t('settings.ui'))}</h4><p>${esc(t('settings.ui.note'))}</p></div><div class="seg" role="group" aria-label="${esc(t('settings.ui'))}">${uis}</div></div></div>`;
+  return `<div class="sec">${esc(t('settings.title'))}</div>${lang}${ui}${gfx}<div class="sec">${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}${accountRow()}`;
 }
 
 function gearTab(h: ScreenHost): string {
@@ -317,6 +325,18 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
       h.sfx('ui');
       h.toast(t('settings.gfx.changed'), 'good');
       setTimeout(() => location.reload(), 900);
+    };
+  for (const b of h.modal.all('[data-ui]'))
+    b.onclick = () => {
+      const u = b.dataset.ui;
+      if (!isUiSize(u) || u === loadUiSize(browserStore)) return;
+      saveUiSize(browserStore, u);
+      applyUiSize(u);
+      h.track('settings_change', { key: 'ui_size', value: u });
+      h.sfx('ui');
+      // the top bar re-fits to the new size (Hud.fitTop listens for resize)
+      window.dispatchEvent(new Event('resize'));
+      reopen();
     };
   for (const b of h.modal.all('[data-fb]')) b.onclick = () => h.openFirstBuy();
   const sv = h.modal.$('pfSave');

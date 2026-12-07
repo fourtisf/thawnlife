@@ -18,7 +18,8 @@
   src: url('/fonts/cinzel.woff2') format('woff2');
 }
 :root {
-  --ui: 1;
+  /* HUD size: Settings sets --ui-pick (see core/view-scale.ts); short screens cap it below */
+  --ui: var(--ui-pick, 1);
   --ice: #8fe3ff;
   --ember: #ffa155;
   --text: #eef7ff;
@@ -9050,4 +9051,85 @@ b.st-h {
 }
 .kv .f-opens b {
   color: #ffcf9f;
+}
+
+/* Town zoom: + / − under the right rail (pinch, the wheel and the + / − keys do the same) */
+.zoomc {
+  display: flex;
+  flex-direction: column;
+  width: 46px;
+  border-radius: 15px;
+  overflow: hidden;
+  padding: 0;
+}
+.zoomc button {
+  width: 100%;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: #e2f5ff;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    opacity 0.12s;
+}
+.zoomc button + button {
+  border-top: 1px solid var(--line);
+}
+.zoomc button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.zoomc button:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+.zoomc button.off {
+  opacity: 0.35;
+}
+.zoomc svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .zoomc {
+    width: 40px;
+    border-radius: 13px;
+  }
+  .zoomc button {
+    height: 36px;
+  }
+}
+
+/* phones held sideways have no height to spare: Big draws as Normal there, and the zoom buttons
+   give way to the pinch */
+@media (max-height: 520px) {
+  :root {
+    --ui: min(var(--ui-pick, 1), 1);
+  }
+  .zoomc {
+    display: none;
+  }
+}
+/* HUD size (Settings): portrait phones scale their HUD blocks with `zoom`, so their offsets from
+   the screen edges and from each other grow and shrink together (wider screens use the transforms
+   of the "one clean layout" block above) */
+@media (max-width: 600px) and (orientation: portrait) {
+  .tl,
+  .tc,
+  .tr,
+  .rcol,
+  .bc,
+  .skills,
+  .nav {
+    zoom: var(--ui);
+  }
+  /* the quest card leaves room for the skill buttons at every size */
+  .tl .quest {
+    width: min(176px, calc(100vw / var(--ui) - 214px));
+  }
 }

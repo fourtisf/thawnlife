@@ -76,6 +76,7 @@ import { drawMinimap as paintMinimap } from './minimap';
 import { ScreenFx } from './screenfx';
 import type { QualityProfile } from '../quality';
 import { TextPool } from './text';
+import { clampZoom } from '../../core/view-scale';
 import {
   sprOf,
   type Atlas,
@@ -99,6 +100,8 @@ export interface WorldViewOptions {
   /** Graphics tier (M8): snow density, ground texture size and the heat-mask refresh. */
   quality?: Pick<QualityProfile, 'snow' | 'maskEvery' | 'groundScale'> &
     Partial<Pick<QualityProfile, 'tier'>>;
+  /** The player's saved zoom (pinch, wheel, + / −), a multiple of the screen-fit zoom. */
+  zoom?: number;
 }
 
 type Vis = (x: number, y: number, m: number) => boolean;
@@ -160,6 +163,9 @@ export class WorldView {
   private cam = { x: HX, y: HY, px: HX, py: HY };
   private Z = 1;
   private Zbase = 1;
+  /** The player's zoom on top of the screen-fit zoom; `zoomFast` eases to a new one quickly. */
+  private zoomUser = 1;
+  private zoomFast = 0;
   private vw = 1;
   private vh = 1;
   private readonly base: Mat = [1, 0, 0, 1, 0, 0];
@@ -315,7 +321,8 @@ export class WorldView {
     this.readViewport();
     this.cam.x = this.cam.px = c.P.x;
     this.cam.y = this.cam.py = c.P.y - 30;
-    this.Z = this.Zbase * 0.9;
+    this.zoomUser = clampZoom(opts.zoom ?? 1);
+    this.Z = this.Zbase * 0.9 * this.zoomUser;
 
     if (typeof document !== 'undefined' && document.fonts) {
       void document.fonts.ready.then(() => {
@@ -328,6 +335,19 @@ export class WorldView {
   }
 
   // ------------------------------------------------------------------ public API
+
+  /** The player's zoom (a multiple of the screen-fit zoom). */
+  get userZoom(): number {
+    return this.zoomUser;
+  }
+
+  /** Zoom the town in or out (kept inside the allowed range); the camera eases there. */
+  setUserZoom(z: number): void {
+    const n = clampZoom(z);
+    if (n === this.zoomUser) return;
+    this.zoomUser = n;
+    this.zoomFast = 0.35;
+  }
 
   update(dt: number): void {
     const c = this.city;
@@ -606,8 +626,10 @@ export class WorldView {
     const c = this.city;
     this.readViewport();
     c.zk = Math.max(0, (c.zk || 0) - dt * 0.3);
-    const zt = this.Zbase * (c.bliz.state === 'storm' ? 0.9 : 1) * (1 + (c.zk || 0));
-    this.Z = lerp(this.Z, zt, Math.min(1, dt * 2));
+    const zt = this.Zbase * this.zoomUser * (c.bliz.state === 'storm' ? 0.9 : 1) * (1 + (c.zk || 0));
+    // the player's own zoom follows the fingers or the wheel closely; storms and kicks ease slowly
+    this.zoomFast = Math.max(0, this.zoomFast - dt);
+    this.Z = lerp(this.Z, zt, Math.min(1, dt * (this.zoomFast > 0 ? 14 : 2)));
     const P = c.P;
     const lx = P.x + P.vx * 0.2;
     const ly = P.y - 30 + P.vy * 0.2;

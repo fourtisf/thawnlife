@@ -23,6 +23,15 @@ export const enApp = {
   'settings.gfx.low': 'Low',
   'settings.gfx.changed': 'Graphics changed — reloading…',
 
+  // Settings → HUD size (the town zoom itself is a pinch, the wheel or + / −)
+  'settings.ui': 'HUD size',
+  'settings.ui.note':
+    'Make the buttons, panels and top bar smaller or bigger. To zoom the town, pinch with two fingers, scroll the mouse wheel or tap + / −.',
+  'settings.ui.xs': 'Tiny',
+  'settings.ui.s': 'Small',
+  'settings.ui.m': 'Normal',
+  'settings.ui.l': 'Big',
+
   // survivor traits (GAME_DATA.survivors.traits; the save keeps the English trait id)
   'city.surv.trait.Hardy': 'Tough',
   'city.surv.trait.Hardy.desc': 'Rarely gets sick',

@@ -221,11 +221,12 @@ Categories: Reports, System, Alliance. Attachments can be claimed one at a time 
   - Top-left: Chief card (avatar, VIP, power, furnace level and temperature, fuel bar, Hope) with the quest card under it.
   - Top-centre: storm timer and event chips.
   - Top-right: resource pills.
-  - Right column: EVENTS, PASS, SHOP, DAILY, 1ST TOP-UP.
+  - Right column: EVENTS, PASS, SHOP, DAILY, 1ST TOP-UP, then the town zoom + / − (hidden under 520 px tall).
   - Bottom-centre nav: CITY, HEROES, TROOPS, **WORLD** (raised globe), BATTLE, ALLIANCE, MAIL.
   - Above the nav: the building context button, HP bar and backpack.
   - Bottom-right: skills (Hero, Overdrive, Flare). Bottom-left: minimap.
 - Responsive rules: **phone portrait** (≤600 px wide, portrait) uses a dedicated layout (full-width nav bar, quest card bottom-left, skills bottom-right). **Everything else** uses one layout scaled by `--ui = clamp(min(w/1280, h/820), 0.75, 1)`. Under 980 px wide, the nav moves left and the minimap hides. Modals are glass sheets, max 92 vh, scrollable.
+- Player view settings (`apps/game/src/core/view-scale.ts`, kept per device): the **town zoom** (0.65–1.8× the screen-fit zoom) follows a two-finger pinch, the mouse wheel (or a trackpad pinch), the + / − keys and the + / − buttons, and is saved as `thawline.zoom`. **HUD size** (Profile → Settings: Tiny 0.8, Small 0.9, Normal 1, Big 1.12) sets `--ui-pick`, which the CSS turns into `--ui`; screens under 520 px tall cap it at 1. Portrait phones scale their HUD blocks with CSS `zoom`, everything else with the `--ui` transforms.
 - Juice that must survive the port: the hit-stop and shake on impacts, flying resource icons into HUD pills, building pop-in, tree spring sway and fall, snow particles, aurora, dynamic lighting at night, thaw edge glow, the march lines on the world map, and replay animation.
 
 ---

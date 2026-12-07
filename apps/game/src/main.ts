@@ -16,6 +16,7 @@ import { createSignIn } from './net/signin';
 import { browserStore } from './net/storage';
 import { showUpdateRequired, storeUrl } from './net/update-screen';
 import { chooseQuality, readQualityPref } from './render/quality';
+import { applyUiSize, loadUiSize } from './core/view-scale';
 import { LocalCityRepository } from './sim/save';
 
 declare const __APP_VERSION__: string;
@@ -77,6 +78,8 @@ async function boot(): Promise<void> {
   // phone apps keep guest play
   const requireAccount =
     !!s && !isNative() && (import.meta.env.VITE_ACCOUNT_REQUIRED === '1' || params.get('gate') !== null);
+  // the HUD size chosen in Settings
+  applyUiSize(loadUiSize(browserStore));
   // M8: graphics tier (Settings choice, else detected; `?quality=` for QA)
   const quality = chooseQuality(readQualityPref(browserStore, params.get('quality')));
   const game = await Game.create({

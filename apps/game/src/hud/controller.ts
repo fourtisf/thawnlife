@@ -104,6 +104,8 @@ import { playReplay } from './screens/replay';
 import { announceArtifact, openScene } from './screens/story';
 import { showComingSoon, showStormResult, showWelcome, type StormReward } from './screens/results';
 import { WorldMap } from './world-map';
+import type { ZoomControl } from '../core/input';
+import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from '../core/view-scale';
 import { chapterTitle, lootHtml, tk } from './world-model';
 
 export interface HudDeps {
@@ -145,6 +147,8 @@ export interface HudDeps {
   mapView: MapView;
   /** The world map took over the screen (true) or gave it back to the city (false). */
   onMapToggle?(open: boolean): void;
+  /** The town camera zoom behind the + / − buttons. */
+  zoom?: ZoomControl;
 }
 
 /** Later-milestone features reachable from the HUD, keyed by the i18n feature name. */
@@ -837,6 +841,24 @@ export class Hud implements ScreenHost {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /** + / − on the town: step the camera zoom (pinch, wheel and keys go through Input). */
+  stepZoom(f: number): void {
+    const z = this.deps.zoom;
+    if (!z) return;
+    z.setZoom(z.zoom * f);
+    Snd.sfx('ui');
+    this.paintZoom();
+  }
+
+  /** Grey out + at the closest zoom and − at the farthest. */
+  private paintZoom(): void {
+    const z = this.deps.zoom;
+    this.toggle('zoomc', 'hide', !z);
+    if (!z) return;
+    this.toggle('zIn', 'off', z.zoom >= ZOOM_MAX - 1e-3);
+    this.toggle('zOut', 'off', z.zoom <= ZOOM_MIN + 1e-3);
+  }
+
   toggleSound(): void {
     Snd.setMuted(!Snd.muted);
     const b = this.$('btnSound');
@@ -952,6 +974,7 @@ export class Hud implements ScreenHost {
     const n = c.workers.length;
     this.text('surv', `${Math.min(n, cap)}/${cap}${n > cap ? ` (+${n - cap})` : ''}`);
     this.text('power', fmtInt(power(c)));
+    this.paintZoom();
     this.text('fLv', String(c.furnace.lvl));
     this.text('fLv2', String(c.furnace.lvl));
     this.text('btnVip', t('hud.chief.vip', { lvl: c.vipLv() }));
@@ -1161,6 +1184,9 @@ export class Hud implements ScreenHost {
     on('bldPill', () => this.openBuilders());
     on('ctxBtn', () => this.openContext());
     on('btnSound', () => this.toggleSound());
+    on('zIn', () => this.stepZoom(ZOOM_STEP));
+    on('zOut', () => this.stepZoom(1 / ZOOM_STEP));
+    this.paintZoom();
     this.wireSkill('flare');
     this.wireSkill('over');
     this.wireSkill('ult');

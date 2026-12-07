@@ -21,6 +21,14 @@ export const idApp: { [K in keyof typeof enApp]: string } = {
   'settings.gfx.low': 'Rendah',
   'settings.gfx.changed': 'Grafis diganti — memuat ulang…',
 
+  'settings.ui': 'Ukuran tampilan',
+  'settings.ui.note':
+    'Perkecil atau perbesar tombol, panel, dan bar atas. Untuk zoom kota, cubit dengan dua jari, putar scroll mouse, atau ketuk + / −.',
+  'settings.ui.xs': 'Mini',
+  'settings.ui.s': 'Kecil',
+  'settings.ui.m': 'Normal',
+  'settings.ui.l': 'Besar',
+
   'city.surv.trait.Hardy': 'Tangguh',
   'city.surv.trait.Hardy.desc': 'Jarang sakit',
   'city.surv.trait.Swift': 'Gesit',

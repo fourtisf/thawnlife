@@ -6,7 +6,8 @@
 import { Application } from 'pixi.js';
 import { t } from '@thawline/content';
 import { Music, Snd, type SfxName } from './core/audio';
-import { Input } from './core/input';
+import { Input, type ZoomControl } from './core/input';
+import { loadZoom, saveZoom } from './core/view-scale';
 import { Hud } from './hud/controller';
 import { hudMarkup } from './hud/markup';
 import { buildSpriteAtlas } from './render/painters';
@@ -26,7 +27,7 @@ import { NoStore, type IapStore } from './net/iap';
 import { LocalAccountPort, type AccountPort } from './net/account-port';
 import { PushService, TUTORIAL_QUESTS } from './net/push';
 import type { ShopPort } from './net/shop-port';
-import { memoryStore } from './net/storage';
+import { browserStore, memoryStore } from './net/storage';
 import { EventDedup, isWorldEvent, type WorldPort } from './net/world-port';
 import { announceHealed, announceLevelUps, announceTrained } from './sim/army';
 import { spawnWolf, updateCity, updatePaused } from './sim/systems';
@@ -160,8 +161,19 @@ export class Game {
     for (const d of city.dens) for (let k = 0; k < 2; k++) spawnWolf(city, d);
 
     const atlas = buildSpriteAtlas({ buildingSS: buildingSupersampling(app, this.quality.tier) });
-    this.world = new WorldView({ app, city, atlas, quality: this.quality });
+    this.world = new WorldView({ app, city, atlas, quality: this.quality, zoom: loadZoom(browserStore) });
     this.world.started = false;
+    const world = this.world;
+    // the town zoom (pinch, wheel, + / − keys and buttons), kept on this device
+    const zoom: ZoomControl = {
+      get zoom() {
+        return world.userZoom;
+      },
+      setZoom(z, save = true) {
+        world.setUserZoom(z);
+        if (save) saveZoom(browserStore, world.userZoom);
+      },
+    };
     relay.world = this.world;
     this.army = opts.source.armyPort(city);
     this.mapView = new MapView(app, atlas.ICON);
@@ -202,6 +214,7 @@ export class Game {
       quality: this.quality,
       track: (name, props) => opts.analytics?.track(name, props),
       mapView: this.mapView,
+      zoom,
       onMapToggle: (open) => {
         this.world.visible = !open;
         this.app.renderer.background.color = open ? MAP_BG : CITY_BG;
@@ -210,7 +223,7 @@ export class Game {
     relay.hud = this.hud;
     city.onStormEnd = (r, kills) => this.hud.showStormResult(r, kills);
     city.onColossusEnd = (e) => this.hud.colossusEnded(e);
-    this.input = new Input(app.canvas, city, this.hud);
+    this.input = new Input(app.canvas, city, this.hud, zoom);
     this.hud.showStart(this.hadSave, boot.allowNewGame);
   }
 

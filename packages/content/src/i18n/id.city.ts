@@ -110,6 +110,35 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.building.builders': 'Pekerja bangunan: {busy} / {max} sibuk',
   'city.building.capNote': ' · bangunan tidak bisa melebihi level Tungku',
 
+  // ---------------------------------------------------------------- builders
+  'city.builders.title': 'Pekerja Bangunan',
+  'city.builders.sub':
+    'Satu pekerja mengerjakan satu bangunan dalam satu waktu. Makin banyak pekerja, makin banyak yang bisa di-upgrade sekaligus.',
+  'city.builders.count': '{free} dari {max} bebas',
+  'city.builders.name': 'Pekerja {n}',
+  'city.builders.working': 'BEKERJA',
+  'city.builders.free': 'BEBAS',
+  'city.builders.freeText': 'Siap untuk bangunan berikutnya',
+  'city.builders.build': 'BANGUN',
+  'city.builders.locked': 'TERKUNCI',
+  'city.builders.buyTitle': 'Pekerja Kedua',
+  'city.builders.buyText': 'Bangun dua hal sekaligus — selamanya. Tak perlu menunggu satu pekerjaan selesai.',
+  'city.builders.buyTag': 'SELAMANYA',
+  'city.builders.vipTitle': 'Pekerja VIP',
+  'city.builders.vipText': 'Bergabung di VIP 3 (kamu VIP {lv}). Setiap pembelian memberi poin VIP.',
+  'city.builders.vipBtn': 'VIP',
+  'city.builders.owned': 'Semua pekerja sudah kamu miliki. Mantap!',
+  'city.builders.got': 'Pekerja baru!',
+  'city.builders.gotSub': 'Sekarang kamu bisa membangun dua hal sekaligus.',
+  'city.builders.tip':
+    '🔨 Pekerjamu sedang sibuk. Mau membangun dua hal sekaligus? Ketuk 🔨 + di atas untuk pekerja kedua.',
+  'city.builders.getMore': '🔨 TAMBAH PEKERJA KEDUA',
+  'city.guide.builders.title': 'Cara kerja pekerja bangunan',
+  'city.guide.builders.1': 'Satu pekerja membangun atau meng-upgrade satu bangunan dalam satu waktu.',
+  'city.guide.builders.2': 'Selama ia bekerja, upgrade lain menunggu. PERCEPAT menyelesaikannya lebih cepat.',
+  'city.guide.builders.3': 'Pekerja kedua membuatmu bisa membangun dua hal sekaligus — selamanya.',
+  'city.guide.builders.4': 'VIP 3 menambah satu pekerja lagi.',
+
   // building effects (prototype BDEF.eff)
   'city.eff.furnace': 'Radius panas {r}px · Daya panas {p} · Tangki bahan bakar {f}',
   'city.eff.sawmill': '+{n} kayu / menit',
@@ -139,7 +168,6 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.build.frozen': 'Tanah beku — butuh lebih banyak panas',
   'city.build.ready': 'Siap — masuk untuk membayar',
   'city.build.show': 'TUNJUKKAN',
-  'city.build.twoBuilders': 'Mau dua pekerja bangunan? VIP 3 atau paket Pekerja Kedua di Toko.',
 
   // ---------------------------------------------------------------- research
   'city.research.kicker': 'Lab Riset · Lv.{lvl}',

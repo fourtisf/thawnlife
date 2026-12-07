@@ -111,6 +111,34 @@ export const enCity = {
   'city.building.builders': 'Builders: {busy} / {max} busy',
   'city.building.capNote': ' · buildings can’t be higher than the Furnace',
 
+  // ---------------------------------------------------------------- builders
+  'city.builders.title': 'Builders',
+  'city.builders.sub': 'A builder works on one building at a time. More builders, more upgrades at once.',
+  'city.builders.count': '{free} of {max} free',
+  'city.builders.name': 'Builder {n}',
+  'city.builders.working': 'WORKING',
+  'city.builders.free': 'FREE',
+  'city.builders.freeText': 'Ready for the next build',
+  'city.builders.build': 'BUILD',
+  'city.builders.locked': 'LOCKED',
+  'city.builders.buyTitle': 'Second Builder',
+  'city.builders.buyText': 'Build two things at once — forever. No more waiting for one job to finish.',
+  'city.builders.buyTag': 'FOREVER',
+  'city.builders.vipTitle': 'VIP Builder',
+  'city.builders.vipText': 'Joins at VIP 3 (you are VIP {lv}). Every purchase gives VIP points.',
+  'city.builders.vipBtn': 'VIP',
+  'city.builders.owned': 'You have every builder. Nice!',
+  'city.builders.got': 'New builder!',
+  'city.builders.gotSub': 'Now you can build two things at once.',
+  'city.builders.tip':
+    '🔨 Your builder is busy. Want to build two things at once? Tap 🔨 + at the top for a 2nd builder.',
+  'city.builders.getMore': '🔨 GET A 2ND BUILDER',
+  'city.guide.builders.title': 'How builders work',
+  'city.guide.builders.1': 'A builder builds or upgrades one building at a time.',
+  'city.guide.builders.2': 'While it works, other upgrades wait. SPEED UP finishes the job sooner.',
+  'city.guide.builders.3': 'A 2nd builder lets you build two things at once — forever.',
+  'city.guide.builders.4': 'VIP 3 adds one more builder.',
+
   // building effects (prototype BDEF.eff)
   'city.eff.furnace': 'Heat range {r} · Heat Lv.{p} · Coal tank {f}',
   'city.eff.sawmill': '+{n} wood / min',
@@ -139,7 +167,6 @@ export const enCity = {
   'city.build.frozen': 'Frozen ground — needs more heat',
   'city.build.ready': 'Ready — walk here to build',
   'city.build.show': 'SHOW',
-  'city.build.twoBuilders': 'Want 2 builders? Get VIP 3 or the Second Builder pack in the Shop.',
 
   // ---------------------------------------------------------------- research
   'city.research.kicker': 'Research Lab · Lv.{lvl}',

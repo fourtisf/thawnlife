@@ -13,6 +13,7 @@ import { canAfford, type Cost } from '@thawline/shared';
 import { bLvlMax, busyBuilders, maxBuilders, remainMs, upCost } from '../sim/actions';
 import type { City } from '../sim/city';
 import type { Building } from '../sim/types';
+import { canBuyBuilder } from './builders-model';
 
 export type Screen =
   | 'alliance'
@@ -25,7 +26,8 @@ export type Screen =
   | 'research'
   | 'fishing'
   | 'build'
-  | 'events';
+  | 'events'
+  | 'builders';
 
 /** Where a GO takes the player. */
 export type GuideAct =
@@ -47,6 +49,7 @@ export const SCREEN_BUTTON: Record<Screen, string | null> = {
   fishing: null,
   build: 'btnBuild',
   events: 'btnEvents',
+  builders: 'bldPill',
 };
 
 export interface NextBuild {
@@ -103,7 +106,11 @@ export function nextBuild(c: City): NextBuild | null {
     const run = all
       .filter((b) => b.build && !b.build.first)
       .sort((a, z) => (a.build?.endAt ?? 0) - (z.build?.endAt ?? 0))[0];
-    if (run?.build) return pack(run, 'busy', run.build.toLvl, null, { k: 'building', id: run.id });
+    // with a Second Builder for sale, GO opens the Builders screen (speed up there, or add one)
+    const act: GuideAct = canBuyBuilder(c)
+      ? { k: 'screen', s: 'builders' }
+      : { k: 'building', id: run?.id ?? '' };
+    if (run?.build) return pack(run, 'busy', run.build.toLvl, null, act);
   }
   // a new building on an open, thawed plot
   const plots = all

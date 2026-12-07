@@ -71,6 +71,7 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
     <div id="toasts"></div>
   </div>
   <div class="tr">
+    <button class="glass pill bld" id="bldPill" aria-label="${tx('hud.aria.builders', { free: 1, max: 1 })}"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-40 12 12)"><rect x="10.7" y="9" width="2.6" height="13" rx="1.2" fill="#d7965a" stroke="#6e4220" stroke-width=".8"/><path d="M5.6 3.6h11.6a2.2 2.2 0 0 1 2.2 2.2v3a1.1 1.1 0 0 1-1.1 1.1H5.6a1.9 1.9 0 0 1-1.9-1.9V5.5a1.9 1.9 0 0 1 1.9-1.9z" fill="#e8f0f8" stroke="#62778d" stroke-width=".9"/><rect x="4.6" y="4.6" width="2.4" height="4.4" rx=".7" fill="#b3c3d4"/><rect x="9.8" y="3.6" width="4.4" height="6.4" fill="#ffb25a" opacity=".85"/></g></svg><b id="bldN">1/1</b><span class="plus" id="bldPlus" aria-hidden="true">+</span></button>
     <div class="glass pill"><canvas data-ic="wood" width="48" height="48"></canvas><b id="wood">0</b><small id="wRate"></small></div>
     <div class="glass pill"><canvas data-ic="coal" width="48" height="48"></canvas><b id="coal">0</b><small id="cRate"></small></div>
     <div class="glass pill" id="meatPill"><canvas data-ic="meat" width="48" height="48"></canvas><b id="meat">0</b><small id="mRate"></small></div>

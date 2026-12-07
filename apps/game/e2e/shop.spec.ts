@@ -275,3 +275,62 @@ test('test shop (?testshop, the offline test APK): products bought free, kept in
   expect(new Set(requests)).toEqual(new Set([new URL(page.url()).host]));
   expect(errors).toEqual([]);
 });
+
+test('builders: the 🔨 pill, the tip when the builder is busy, and the Second Builder (test shop)', async ({
+  page,
+}) => {
+  type BuildThaw = {
+    THAW: {
+      city: {
+        builder2: boolean;
+        now(): number;
+        furnace: { build: { toLvl: number; startAt: number; endAt: number; total: number } | null };
+      };
+    };
+  };
+  const errors = await start(page, '&testshop');
+  const pill = page.locator('#bldPill');
+  await expect(page.locator('#bldN')).toHaveText('1/1');
+  await expect(page.locator('#bldPlus')).toBeVisible();
+  // the only builder goes to work on the Furnace
+  await page.evaluate(() => {
+    const c = (window as unknown as BuildThaw).THAW.city;
+    const now = c.now();
+    c.furnace.build = { toLvl: 2, startAt: now, endAt: now + 600_000, total: 600_000 };
+  });
+  await expect(page.locator('#bldN')).toHaveText('0/1');
+  await expect(pill).toHaveClass(/want/);
+  await expect(page.locator('#tkB')).toHaveClass(/want/);
+  await expect(page.locator('#toasts')).toContainText('Your builder is busy', { timeout: 5_000 });
+  // the pill opens the Builders screen: the job, and the Second Builder for sale
+  await pill.click();
+  const s = sheet(page);
+  await expect(s.locator('.bs-slot.busy')).toContainText('Furnace → Lv.2');
+  await expect(s.locator('.bs-slot.vip')).toBeVisible();
+  const buy = s.locator('#bsBuy');
+  await expect(buy).toBeEnabled();
+  await expect(buy).toHaveText('$4.99');
+  await buy.click();
+  await expect(s.locator('.bs-slot.free')).toBeVisible();
+  await expect(s.locator('#bsBuy')).toHaveCount(0);
+  await expect(page.locator('#mtoasts')).toContainText('New builder!');
+  expect(await page.evaluate(() => (window as unknown as BuildThaw).THAW.city.builder2)).toBe(true);
+  await close(page);
+  await expect(page.locator('#bldN')).toHaveText('1/2');
+  await expect(page.locator('#bldPlus')).toBeHidden();
+  await expect(pill).not.toHaveClass(/want/);
+  expect(errors).toEqual([]);
+});
+
+test('builders: the Build menu leads to the Builders screen; without the app, buying waits', async ({
+  page,
+}) => {
+  const errors = await start(page);
+  await page.locator('#btnBuild').click();
+  const s = sheet(page);
+  await s.locator('#bmBld').click();
+  await expect(s.locator('#bldScreen')).toBeVisible();
+  await expect(s.locator('#bsBuy')).toBeDisabled();
+  await expect(s).toContainText('To buy, you need the THAWLINE app');
+  expect(errors).toEqual([]);
+});

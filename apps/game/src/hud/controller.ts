@@ -27,7 +27,7 @@ import {
   type IconAtlas,
   type SpriteAtlasSPR,
 } from '../render/painters';
-import { bLvlMax, remainMs, useSkill, type SkillId } from '../sim/actions';
+import { bLvlMax, maxBuilders, remainMs, useSkill, type SkillId } from '../sim/actions';
 import { skillHints, skillInfo, type SkillCtx } from './skill-model';
 import { browserStore } from '../net/storage';
 import type { City } from '../sim/city';
@@ -67,6 +67,8 @@ import {
   type Point,
 } from './model';
 import { openBuilding, openBuildMenu, openLaws, openResearch, openSurvivors } from './screens/city';
+import { openBuilders } from './screens/builders';
+import { canBuyBuilder, freeBuilders, wantBuilder } from './builders-model';
 import { openLogin, startGate } from './screens/account';
 import { openAlliance } from './screens/alliance';
 import { openBattle } from './screens/battle';
@@ -153,6 +155,8 @@ const MINI_TICK = 0.25;
 /** A skill hint's reason is spelled out until the player has followed it this many times. */
 const SKILL_HINT_TEXT_MAX = 3;
 const SKILL_HINT_KEY = 'thaw.skHint';
+/** The tip that points at the builder pill, shown once (the first time every builder is busy). */
+const BUILDER_TIP_KEY = 'thawline.tip.builder';
 /** A hint bubble stays at least this long (s), so it does not flicker. */
 const SKILL_TIP_HOLD = 1.2;
 /** Holding a skill button this long (ms) shows what it does instead of using it. */
@@ -450,6 +454,9 @@ export class Hud implements ScreenHost {
   }
   openBuildMenu(): void {
     if (this.started) openBuildMenu(this);
+  }
+  openBuilders(): void {
+    if (this.started) openBuilders(this);
   }
   openResearch(): void {
     openResearch(this);
@@ -970,6 +977,7 @@ export class Hud implements ScreenHost {
     }
     this.$('qSkip')?.classList.toggle('hide', !q.skippable);
     this.paintTasks(c);
+    this.paintBuilders(c);
 
     // valley
     const pct = c.pct();
@@ -1150,6 +1158,7 @@ export class Hud implements ScreenHost {
     });
     on('btnNew', () => this.deps.onNewGame());
     on('btnBuild', () => this.openBuildMenu());
+    on('bldPill', () => this.openBuilders());
     on('ctxBtn', () => this.openContext());
     on('btnSound', () => this.toggleSound());
     this.wireSkill('flare');
@@ -1248,7 +1257,7 @@ export class Hud implements ScreenHost {
       );
       const st =
         nb.kind === 'busy'
-          ? esc(t('hud.task.busyLeft', { time: fmtT(nb.left) }))
+          ? esc(t(wantBuilder(c) ? 'hud.task.busyMore' : 'hud.task.busyLeft', { time: fmtT(nb.left) }))
           : nb.kind === 'frozen'
             ? esc(t('hud.task.frozen'))
             : nb.need
@@ -1267,6 +1276,7 @@ export class Hud implements ScreenHost {
       }
       row.classList.toggle('ok', nb.ready);
       row.classList.toggle('busy', nb.kind === 'busy');
+      row.classList.toggle('want', nb.kind === 'busy' && wantBuilder(c));
       row.classList.toggle('frozen', nb.kind === 'frozen');
       const b = c.B[nb.id];
       const lv = b ? (b.kind === 'furnace' ? c.furnace.lvl : b.lvl) : 0;
@@ -1307,6 +1317,37 @@ export class Hud implements ScreenHost {
     }
   }
 
+  private bldKey = '';
+  /** Every builder was busy with one more for sale at the last paint (the tip shows once ever). */
+  private bldWant = false;
+
+  /**
+   * The builder pill: free builders / all of them, the + while a Second Builder is for sale
+   * (pulsing when every builder is busy), and once ever, the first time every builder is busy, a
+   * tip that points at it.
+   */
+  private paintBuilders(c: City): void {
+    const free = freeBuilders(c);
+    const max = maxBuilders(c);
+    const buy = canBuyBuilder(c);
+    const want = wantBuilder(c);
+    const key = `${free}/${max}/${buy ? 1 : 0}/${want ? 1 : 0}`;
+    if (key !== this.bldKey) {
+      this.bldKey = key;
+      this.text('bldN', `${free}/${max}`);
+      this.toggle('bldPill', 'full', free === 0);
+      this.toggle('bldPill', 'want', want);
+      this.toggle('bldPlus', 'hide', !buy);
+      this.$('bldPill')?.setAttribute('aria-label', t('hud.aria.builders', { free, max }));
+    }
+    if (want && !this.bldWant && this.started && browserStore.get(BUILDER_TIP_KEY) !== '1') {
+      browserStore.set(BUILDER_TIP_KEY, '1');
+      // after the "upgrade started" toast
+      setTimeout(() => this.toast(esc(t('city.builders.tip')), 'ember'), 1200);
+    }
+    this.bldWant = want;
+  }
+
   /** Follow a GO: open the building, lead the arrow to a plot, or open the screen. */
   private go(a: GuideAct | null): void {
     if (!a) return;
@@ -1338,6 +1379,7 @@ export class Hud implements ScreenHost {
       research: () => this.openResearch(),
       fishing: () => this.openFishing(),
       build: () => this.openBuildMenu(),
+      builders: () => this.openBuilders(),
       events: () => this.openEvents(),
     };
     open[s]();

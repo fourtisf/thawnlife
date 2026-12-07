@@ -53,6 +53,8 @@ export interface ScreenHost {
   locateAt(x: number, y: number, sec: number): void;
   openBuilding(id: string): void;
   openBuildMenu(): void;
+  /** Builders: who builds what, and getting one more (the 🔨 pill). */
+  openBuilders(): void;
   openResearch(): void;
   openSurvivors(): void;
   openLaws(): void;

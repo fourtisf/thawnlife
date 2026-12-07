@@ -26,8 +26,9 @@ import {
   type SpeedKind,
 } from '../../sim/actions';
 import { survivorKey } from '../../render/painters';
+import { builderJobs, canBuyBuilder } from '../builders-model';
 import type { City } from '../../sim/city';
-import type { BuildTimer, Building, Item, ResearchQueue } from '../../sim/types';
+import type { BuildTimer, Item, ResearchQueue } from '../../sim/types';
 import { buildingTier, lookStep } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
 import { buildingEffect, cityHopeMul, cityHopeTarget } from '../model';
@@ -99,15 +100,9 @@ function wireSpeed(h: ScreenHost, slot: string, after: () => void): void {
 
 // ------------------------------------------------------------------ building
 
-/** The buildings under construction, the one done first on top. */
-const busyJobs = (c: City): Building[] =>
-  Object.values(c.B)
-    .filter((x) => x.build)
-    .sort((a, z) => (a.build?.endAt ?? 0) - (z.build?.endAt ?? 0));
-
 /** Every builder is busy: what they are building, how long is left, and how to get going. */
 function busyBox(c: City): string {
-  const jobs = busyJobs(c)
+  const jobs = builderJobs(c)
     .map((j) => {
       const bd = j.build!;
       const what = bd.first
@@ -116,10 +111,9 @@ function busyBox(c: City): string {
       return `<div class="bb-job"><canvas data-spr="${esc(j.spr)}" width="64" height="64"></canvas><div class="grow"><b>${esc(what)}</b><small id="bbT-${esc(j.id)}">${esc(t('city.building.busyLeft', { time: fmtT(remainMs(c, bd) / 1000) }))}</small></div><button class="btn ice sm" data-job="${esc(j.id)}">${esc(t('city.building.speedUp'))}</button></div>`;
     })
     .join('');
-  const more =
-    maxBuilders(c) < 2
-      ? `<button class="btn ghost sm" id="bAddB">${esc(t('city.building.addBuilder'))}</button>`
-      : '';
+  const more = canBuyBuilder(c)
+    ? `<button class="btn ember sm" id="bAddB">${esc(t('city.building.addBuilder'))}</button>`
+    : '';
   return `<div class="busy-box"><div class="bb-h">🔨 ${esc(t('city.building.busyTitle'))}</div>${jobs}<div class="bb-foot"><p>${esc(t('city.building.busyHint'))}</p>${more}</div></div>`;
 }
 
@@ -194,7 +188,7 @@ export function openBuilding(h: ScreenHost, id: string): void {
   const html = `<div style="display:flex;gap:14px;align-items:center">${icon}<div><div class="m-kicker">${esc(kicker)}</div><h2>${title}</h2><p class="sub">${esc(desc)}</p></div></div>${body}`;
   const bd = b.build;
   // every builder busy: tick the jobs' time left, and come back to UPGRADE once one is free
-  const waiting = !bd && busyJobs(c).length > 0 && busyBuilders(c) >= maxBuilders(c);
+  const waiting = !bd && builderJobs(c).length > 0 && busyBuilders(c) >= maxBuilders(c);
   h.modal.open(
     html,
     null,
@@ -204,7 +198,7 @@ export function openBuilding(h: ScreenHost, id: string): void {
             reopen();
             return;
           }
-          for (const j of busyJobs(c)) {
+          for (const j of builderJobs(c)) {
             const el = h.modal.$(`bbT-${j.id}`);
             if (el && j.build)
               el.textContent = t('city.building.busyLeft', { time: fmtT(remainMs(c, j.build) / 1000) });
@@ -245,7 +239,7 @@ export function openBuilding(h: ScreenHost, id: string): void {
   if (ab)
     ab.onclick = () => {
       h.sfx('ui');
-      h.openShop();
+      h.openBuilders();
     };
   const rs = h.modal.$('bRes');
   if (rs) rs.onclick = () => h.openResearch();
@@ -280,9 +274,11 @@ export function openBuildMenu(h: ScreenHost): void {
   const html = `<div class="m-kicker">${esc(t('city.kicker'))}</div><h2>${esc(t('city.build.title'))}</h2>${cityTabs('build')}<p class="sub">${esc(t('city.build.sub', { busy: busyBuilders(c), max: maxBuilders(c) }))}</p>
   <div class="feat" style="margin-top:14px"><h3>${esc(t('city.build.pylonTitle'))}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">${esc(t('city.build.pylonText', { n, lim }))}</div><div class="costs" style="margin-top:10px">${costHtml(cost, have(h))}</div>
   <button class="btn ember" id="placeP" ${full ? 'disabled' : ''}>${esc(full ? t('city.build.limit', { lvl: (n + 1) * 2 }) : t('city.build.placeHere'))}</button></div>
-  <div class="sec">${esc(t('city.build.town'))}</div><div class="list">${rows}</div>${!c.builder2 && c.vipLv() < 3 ? `<div class="note">${esc(t('city.build.twoBuilders'))}</div>` : ''}`;
+  <div class="sec">${esc(t('city.build.town'))}</div><div class="list">${rows}</div>${canBuyBuilder(c) ? `<button class="btn ember bld-more" id="bmBld">${esc(t('city.builders.getMore'))}</button>` : ''}`;
   h.modal.open(html);
   wireCityTabs(h);
+  const bm = h.modal.$('bmBld');
+  if (bm) bm.onclick = () => h.openBuilders();
   h.modal.$('placeP')!.onclick = () => {
     if (placePylon(c)) h.modal.close();
   };

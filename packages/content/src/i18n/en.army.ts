@@ -167,6 +167,7 @@ export const enArmy = {
   'army.skill.volley': 'Volley',
   'army.skill.volley.d': 'Every crossbow shoots at once',
   'army.skill.ready': 'READY',
+  'army.battle.speed': 'Battle speed {n}×',
   'army.skill.auto': 'AUTO',
   'army.skill.hint': 'Tap a hero or their troops when a skill is ready',
 

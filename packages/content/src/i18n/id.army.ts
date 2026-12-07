@@ -175,6 +175,7 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.skill.volley': 'Tembakan Serentak',
   'army.skill.volley.d': 'Semua pemanah silang menembak bersamaan',
   'army.skill.ready': 'SIAP',
+  'army.battle.speed': 'Kecepatan perang {n}×',
   'army.skill.auto': 'AUTO',
   'army.skill.hint': 'Ketuk pahlawan atau pasukannya saat skill siap',
 

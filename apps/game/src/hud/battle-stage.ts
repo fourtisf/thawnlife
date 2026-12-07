@@ -290,7 +290,10 @@ export class BattleStage {
     this.raf = requestAnimationFrame(this.frame);
   }
 
-  /** How long the armies march in before the first blow should land (ms). */
+  /** How fast the stage's clock runs (the fight's speed: 1× is `BATTLE_PACE` of real time). */
+  speed = 1;
+
+  /** How long the armies march in before the first blow should land (ms of stage time). */
   get introMs(): number {
     return this.g ? INTRO * 1000 : 0;
   }
@@ -1109,7 +1112,7 @@ export class BattleStage {
       return;
     }
     this.raf = requestAnimationFrame(this.frame);
-    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0;
+    const dt = (this.last ? Math.min(0.05, (now - this.last) / 1000) : 0) * this.speed;
     this.last = now;
     this.fit();
     this.runTimers(dt);

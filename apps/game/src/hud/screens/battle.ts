@@ -65,6 +65,31 @@ const saveAuto = (on: boolean): void => {
   }
 };
 
+/** Fight speeds the player can pick; 1× plays at `BATTLE_PACE` of the old pace (easier to follow). */
+export const BATTLE_SPEEDS = [1, 2, 3, 4] as const;
+export type BattleSpeed = (typeof BATTLE_SPEEDS)[number];
+/** Real-time rate of 1×: the fight's clock (blows, skills, the stage) runs at this × the speed. */
+export const BATTLE_PACE = 0.6;
+const SPEED_KEY = 'thawline.battle.speed';
+const loadSpeed = (): BattleSpeed => {
+  try {
+    const v = Number(localStorage.getItem(SPEED_KEY));
+    return (BATTLE_SPEEDS as readonly number[]).includes(v) ? (v as BattleSpeed) : 1;
+  } catch {
+    return 1;
+  }
+};
+const saveSpeed = (v: BattleSpeed): void => {
+  try {
+    localStorage.setItem(SPEED_KEY, String(v));
+  } catch {
+    /* private window: the speed is not remembered */
+  }
+};
+/** Pure: the next speed of the cycling button (1× → 2× → 3× → 4× → 1×). */
+export const nextSpeed = (v: number): BattleSpeed =>
+  BATTLE_SPEEDS[(BATTLE_SPEEDS.indexOf(v as BattleSpeed) + 1) % BATTLE_SPEEDS.length]!;
+
 const ui = {
   tab: 'exp' as Tab,
   busy: false,
@@ -73,6 +98,8 @@ const ui = {
   troops: null as Partial<Record<HeroId, TroopType>> | null,
   /** Skills cast on their own in a fight (remembered on this device). */
   auto: loadAuto(),
+  /** The fight's speed (remembered on this device). */
+  speed: loadSpeed(),
 };
 
 const BEAST_KEY: Record<BeastKind, 'army.beast.wolf' | 'army.beast.wraith' | 'army.beast.titan'> = {
@@ -570,9 +597,10 @@ function skillGroup(q: SquadSkills, i: number): string {
  */
 function fight(h: ScreenHost, f: FightView): void {
   const dock = f.skills.ally.map(skillGroup).join('');
+  const spdBtn = `<button class="sk-auto sk-spd${ui.speed > 1 ? ' on' : ''}" id="skSpd" aria-label="${esc(t('army.battle.speed', { n: ui.speed }))}">${ui.speed}×</button>`;
   const dockHtml = dock
-    ? `<div class="sk-dock" id="skDock">${dock}<button class="sk-auto${ui.auto ? ' on' : ''}" id="skAuto" aria-pressed="${ui.auto}">${esc(t('army.skill.auto'))}</button></div><p class="sk-hint">${esc(t('army.skill.hint'))}</p>`
-    : '';
+    ? `<div class="sk-dock" id="skDock">${dock}<button class="sk-auto${ui.auto ? ' on' : ''}" id="skAuto" aria-pressed="${ui.auto}">${esc(t('army.skill.auto'))}</button>${spdBtn}</div><p class="sk-hint">${esc(t('army.skill.hint'))}</p>`
+    : `<div class="sk-dock" id="skDock">${spdBtn}</div>`;
   const html = `<div class="center"><div class="m-kicker">${esc(f.kicker)}</div><h2>${esc(t('army.battle.title'))}</h2><p class="sub">${esc(f.vs)}</p></div><canvas class="bstage" id="bStage" aria-hidden="true"></canvas>${dockHtml}<div class="battle staged"><div class="team">${f.left.join('')}</div><div class="vs">${esc(t('army.battle.vsLabel'))}</div><div class="team">${f.right.join('')}</div></div><div class="center" id="bRes"><p class="sub">${esc(t('army.battle.fighting'))}</p><button class="btn ghost sm" id="bSkip">${esc(t('army.battle.skip'))}</button></div>`;
   h.modal.open(html);
   const script = battleScript(f.anim, f.win, f.left.length, f.right.length);
@@ -587,6 +615,11 @@ function fight(h: ScreenHost, f: FightView): void {
       })
     : null;
   const step = stage ? STAGE_TICK_MS : BATTLE_TICK_MS;
+  // the fight's clock: everything below (blows, skill charge, AUTO, the stage) runs at this rate
+  const rate = () => BATTLE_PACE * ui.speed;
+  /** Real ms for `ms` of fight time at the current speed. */
+  const real = (ms: number) => ms / rate();
+  if (stage) stage.speed = rate();
   // a unit's "HP" for the damage numbers: its share of its side's power, scaled up
   const unitHp = {
     ally: Math.max(10, (f.pow.ally * 4) / Math.max(1, f.left.length)),
@@ -700,7 +733,7 @@ function fight(h: ScreenHost, f: FightView): void {
         if (h.modal.$('bRes')) f.done();
         else stage?.stop();
       },
-      stage ? 900 : 0,
+      stage ? real(900) : 0,
     );
   };
 
@@ -743,7 +776,7 @@ function fight(h: ScreenHost, f: FightView): void {
       if (landed) return;
       landed = true;
       clearTimeout(fallback);
-      setTimeout(() => (casting = false), 280);
+      setTimeout(() => (casting = false), real(280));
       if (over) return;
       for (const b of res.blows) {
         stage?.blowAt(b.side, b.idx, b.hp, shown(b.side, b.dmg));
@@ -758,7 +791,7 @@ function fight(h: ScreenHost, f: FightView): void {
       if (res.blows.length) h.sfx('hit');
     };
     // the stage lands it when its picture does; this is the backstop (a hidden tab, no canvas)
-    fallback = setTimeout(land, stage ? 1600 : 0);
+    fallback = setTimeout(land, stage ? real(1600) : 0);
     stage?.skill(sl.side, sl.idx, sl.sk.fx, skillName(sl.sk), targets, land);
   };
 
@@ -770,7 +803,7 @@ function fight(h: ScreenHost, f: FightView): void {
       return;
     }
     if (over) return;
-    const dt = HEART_MS / 1000;
+    const dt = (HEART_MS / 1000) * rate();
     ft += dt;
     // a blow whose picture never came (a squad gone mid-swing) does not hold the fight up
     if (inflight > 0 && ft - lastIssue > 2.5) inflight = 0;
@@ -785,7 +818,7 @@ function fight(h: ScreenHost, f: FightView): void {
       if (ready(sl)) cast(sl);
     }
     if (!casting) {
-      acc += HEART_MS;
+      acc += HEART_MS * rate();
       if (acc >= step && !replay.done) {
         acc -= step;
         blow();
@@ -794,7 +827,7 @@ function fight(h: ScreenHost, f: FightView): void {
     paint();
     if (replay.done && !casting && inflight === 0) {
       clearInterval(timer);
-      setTimeout(end, stage ? 350 : 0); // let the last blow sink in
+      setTimeout(end, stage ? real(350) : 0); // let the last blow sink in
     }
   };
 
@@ -831,11 +864,25 @@ function fight(h: ScreenHost, f: FightView): void {
       autoBtn.setAttribute('aria-pressed', String(ui.auto));
       h.sfx('ui');
     };
+  const spd = h.modal.$('skSpd');
+  if (spd)
+    spd.onclick = () => {
+      ui.speed = nextSpeed(ui.speed);
+      saveSpeed(ui.speed);
+      if (stage) stage.speed = rate();
+      spd.textContent = `${ui.speed}×`;
+      spd.classList.toggle('on', ui.speed > 1);
+      spd.setAttribute('aria-label', t('army.battle.speed', { n: ui.speed }));
+      h.sfx('ui');
+    };
   paint();
   // the armies march in first
-  const start = setTimeout(() => {
-    if (!over) timer = setInterval(beat, HEART_MS);
-  }, stage?.introMs ?? 0);
+  const start = setTimeout(
+    () => {
+      if (!over) timer = setInterval(beat, HEART_MS);
+    },
+    real(stage?.introMs ?? 0),
+  );
   const skip = h.modal.$('bSkip');
   if (skip)
     skip.onclick = () => {

@@ -182,3 +182,14 @@ describe('battle skills', () => {
     expect(d.left).toBe(before - (s.hits.slice().filter((h) => h?.side === 'enemy').length >= 2 ? 2 : 0));
   });
 });
+
+describe('battle speed', () => {
+  it('cycles 1× → 2× → 3× → 4× → 1×, and 1× is slower than the old pace', async () => {
+    const { BATTLE_PACE, BATTLE_SPEEDS, nextSpeed } = await import('../src/hud/screens/battle');
+    expect([...BATTLE_SPEEDS]).toEqual([1, 2, 3, 4]);
+    expect([1, 2, 3, 4].map(nextSpeed)).toEqual([2, 3, 4, 1]);
+    expect(nextSpeed(7)).toBe(1);
+    expect(BATTLE_PACE).toBeLessThan(1);
+    expect(BATTLE_PACE * 4).toBeGreaterThan(2);
+  });
+});

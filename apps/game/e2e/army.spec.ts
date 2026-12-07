@@ -137,6 +137,13 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
   await expect(sheet(page).locator('#sk-a0')).toBeVisible();
   await sheet(page).locator('#skAuto').click();
   await expect(sheet(page).locator('#skAuto')).toHaveClass(/\bon\b/);
+  // the speed button cycles 1× → 2× → 3× → 4× (and is remembered)
+  await expect(sheet(page).locator('#skSpd')).toHaveText('1×');
+  for (const n of [2, 3, 4]) {
+    await sheet(page).locator('#skSpd').click();
+    await expect(sheet(page).locator('#skSpd')).toHaveText(`${n}×`);
+  }
+  expect(await page.evaluate(() => localStorage.getItem('thawline.battle.speed'))).toBe('4');
   // the replay runs on timers; software WebGL on CI starves them, so allow a long playback
   await expect(sheet(page).locator('#bBack')).toBeVisible({ timeout: 120_000 });
   await expect(sheet(page).locator('#bRes h2')).toHaveText(/VICTORY|DEFEAT/);

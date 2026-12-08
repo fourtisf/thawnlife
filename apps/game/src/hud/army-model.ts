@@ -341,13 +341,26 @@ export interface LineupSlot {
   has: boolean;
   /** These troops counter one of the stage's beasts. */
   counter: boolean;
+  /** Its damage, HP and the soldiers it leads into this fight. */
+  nums: SquadNums;
+  /** The squad as drawn on the prep sheet and the battle stage (`data-squad`). */
+  scene: string;
+}
+
+export interface LineupBeast {
+  kind: BeastKind;
+  /** The troops that beat it, and whether the lineup brings them. */
+  weak: TroopType;
+  covered: boolean;
+  /** Its damage, HP and pack. */
+  nums: SquadNums;
+  scene: string;
 }
 
 export interface LineupView {
   stage: number;
   boss: boolean;
-  /** The beast squads, the troops that beat each, and whether the lineup brings them. */
-  beasts: { kind: BeastKind; weak: TroopType; covered: boolean }[];
+  beasts: LineupBeast[];
   slots: LineupSlot[];
   counts: Record<TroopType, number>;
   pow: number;
@@ -370,19 +383,34 @@ export function lineupView(
   const brought = new Set(team.filter((id) => leadsTroops(T, id)).map((id) => heroTroop(T, id)));
   const pow = team.length ? expeditionPow(T, team.slice(), stage) : 0;
   const foe = stagePow(stage);
+  const heroPart = heroShares(T, team);
+  const beastPart = beastShares(stage);
+  const led = splitTroops(T, team);
   return {
     stage,
     boss: isBossStage(stage),
-    beasts: beasts.map((kind) => ({ kind, weak: counterOf(kind), covered: brought.has(counterOf(kind)) })),
-    slots: team.map((id) => {
+    beasts: beasts.map((kind, i) => {
+      const q = beastSquad(kind, stage);
+      return {
+        kind,
+        weak: counterOf(kind),
+        covered: brought.has(counterOf(kind)),
+        nums: squadNums(foe * beastPart[i]!, q.size),
+        scene: squadKey('enemy', q),
+      };
+    }),
+    slots: team.map((id, i) => {
       const troop = heroTroop(T, id);
       const has = counts[troop] > 0;
+      const q = heroSquad(T, id);
       return {
         id,
         name: GAME_DATA.heroes[id].name,
         troop,
         has,
         counter: has && beasts.some((b) => counterOf(b) === troop),
+        nums: squadNums(pow * heroPart[i]!, led[i]!),
+        scene: squadKey('ally', has ? q : { ...q, size: 0 }),
       };
     }),
     counts,
@@ -430,6 +458,58 @@ export function bestTroops(
     out[id] = counts[k] > 0 ? k : biggest;
   }
   return out;
+}
+
+// ------------------------------------------------------------------ battle numbers
+
+/** A beast squad's weight in its stage's power: the titan hits hardest, then the wraith. */
+const BEAST_WEIGHT: Readonly<Record<BeastKind, number>> = { wolf: 1, wraith: 1.25, titan: 2 };
+/** A squad's damage (one hit) and HP per point of power; the battle's damage numbers use the same HP. */
+export const SQUAD_ATK = 0.8;
+export const SQUAD_HP = 4;
+
+/** What a squad brings to a fight: power, damage per hit, HP and the soldiers (or pack) with it. */
+export interface SquadNums {
+  pow: number;
+  atk: number;
+  hp: number;
+  troops: number;
+}
+
+export const squadNums = (pow: number, troops: number): SquadNums => ({
+  pow: Math.round(pow),
+  atk: Math.max(1, Math.round(pow * SQUAD_ATK)),
+  hp: Math.max(10, Math.round(pow * SQUAD_HP)),
+  troops: Math.max(0, Math.round(troops)),
+});
+
+/** Shares of a side's power, one per squad (even shares when every weight is 0). */
+const shares = (w: readonly number[]): number[] => {
+  const sum = w.reduce((a, b) => a + b, 0);
+  return w.map((x) => (sum > 0 ? x / sum : 1 / Math.max(1, w.length)));
+};
+
+/** Each beast squad's share of its stage's power. */
+export const beastShares = (stage: number): number[] =>
+  shares(stageBeasts(stage).map((b) => BEAST_WEIGHT[b]));
+
+/** Each hero's share of the team's power. */
+export const heroShares = (A: ArmyData, team: readonly HeroId[]): number[] =>
+  shares(team.map((id) => heroPowerOf(A, id)));
+
+/**
+ * The soldiers each hero leads in: every soldier at home of their troop type, shared out evenly
+ * when two heroes lead the same type (0 when the player has none of it).
+ */
+export function splitTroops(A: ArmyData, team: readonly HeroId[]): number[] {
+  const counts = troopsAtHome(A);
+  const types = team.map((id) => heroTroop(A, id));
+  return types.map((k, i) => {
+    const same = types.filter((x) => x === k).length;
+    const nth = types.slice(0, i).filter((x) => x === k).length;
+    const n = counts[k];
+    return Math.floor(n / same) + (nth < n % same ? 1 : 0);
+  });
 }
 
 // ------------------------------------------------------------------ the battle stage's armies
@@ -481,6 +561,13 @@ export const beastSquad = (b: BeastKind, stage: number): SquadSpec => ({
   tier: 0,
   size: Math.min(6, 3 + Math.floor((Math.max(1, stage) - 1) / 4)),
 });
+
+/**
+ * A squad for the prep sheet's animated scenes (`data-squad`): side, leader (a hero id or a beast),
+ * troops, tier and soldiers drawn ("ally|bram|shield|1|5", "enemy|wolf|wolf|0|3").
+ */
+export const squadKey = (side: 'ally' | 'enemy', q: SquadSpec): string =>
+  [side, q.lead.kind === 'hero' ? q.lead.id : q.lead.beast, q.troop, q.tier, Math.min(5, q.size)].join('|');
 
 /** An arena rival's hero with troops of their type, armoured by the hero's level. */
 export const rivalSquad = (id: HeroId, lvl: number): SquadSpec => ({

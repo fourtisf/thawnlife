@@ -19,11 +19,14 @@ import {
 } from '@thawline/shared';
 import {
   BATTLE_TICK_MS,
+  SQUAD_HP,
   afkView,
   battleScript,
   battleView,
+  beastShares,
   beastSquad,
   bestTroops,
+  heroShares,
   heroSquad,
   lineupView,
   pickCards,
@@ -36,6 +39,7 @@ import {
   troopTier,
   withLineup,
   type BeastKind,
+  type SquadNums,
   type SquadSpec,
 } from '../army-model';
 import { ARMY_SKILLS, BattleReplay, HERO_SKILLS, other, type SkillDef } from '../battle-replay';
@@ -232,10 +236,15 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
   const v = lineupView(A, draft, troops);
   const cards = pickCards(T, draft);
   const beats = new Set(v.beasts.map((b) => b.weak));
+  // a squad's numbers: damage per hit, HP, and the soldiers (or the pack) with it
+  const stat = (cls: string, label: string, val: string) =>
+    `<span class="lps ${cls}"><small>${esc(label)}</small><b>${esc(val)}</b></span>`;
+  const nums = (n: SquadNums, last: string) =>
+    `<div class="lp-stats">${stat('is-dmg', t('army.prep.dmg'), fmtN(n.atk))}${stat('is-hp', t('army.prep.hp'), fmtN(n.hp))}${last}</div>`;
   const foes = v.beasts
     .map(
       (b) =>
-        `<div class="lp-foe${b.covered ? ' ok' : ''}"><canvas data-beast="${b.kind}" width="96" height="96"></canvas><b>${esc(t(BEAST_KEY[b.kind]))}</b><span class="lp-weak">${b.covered ? '✓ ' : ''}${esc(t('army.prep.weak', { troop: troopName(b.weak) }))}</span></div>`,
+        `<div class="lp-foe${b.covered ? ' ok' : ''}"><canvas class="lp-scene" data-squad="${esc(b.scene)}" width="400" height="240" aria-hidden="true"></canvas><div class="lp-fi"><b>${esc(t(BEAST_KEY[b.kind]))}</b><span class="lp-weak">${b.covered ? '✓ ' : ''}${esc(t('army.prep.weak', { troop: troopName(b.weak) }))}</span>${nums(b.nums, stat('is-pack', t('army.prep.pack'), `×${b.nums.troops}`))}</div></div>`,
     )
     .join('');
   const slots = Array.from({ length: size }, (_, i) => {
@@ -246,7 +255,8 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
       (k) =>
         `<button class="lp-tr${k === sl.troop ? ' on' : ''}${v.counts[k] > 0 ? '' : ' none'}${beats.has(k) ? ' beats' : ''}" data-tr="${sl.id}:${k}" aria-pressed="${k === sl.troop}"><canvas data-troop="${k}:${troopTier(A, k)}" width="52" height="52"></canvas><span>${esc(troopName(k))}</span><em>${esc(fmtN(v.counts[k]))}</em></button>`,
     ).join('');
-    return `<div class="lp-slot${sl.counter ? ' ctr' : ''}"><button class="lp-hero" data-unpick="${sl.id}" aria-label="${esc(sl.name)}"><canvas data-hero="${sl.id}" width="112" height="112"></canvas><span class="tp-n">${i + 1}</span></button><div class="lp-info"><div class="lp-name"><b>${esc(sl.name.split(' ')[0] ?? sl.name)}</b>${sl.counter ? `<span class="lp-ctr">${esc(t('army.prep.counter'))}</span>` : ''}</div><div class="lp-troops">${pills}</div>${sl.has ? '' : `<small class="lp-none">${esc(t('army.prep.none', { troop: troopName(sl.troop) }))}</small>`}</div></div>`;
+    const army = stat(`is-army${sl.nums.troops ? '' : ' zero'}`, t('army.prep.army'), fmtN(sl.nums.troops));
+    return `<div class="lp-slot${sl.counter ? ' ctr' : ''}"><button class="lp-hero lp-sc" data-unpick="${sl.id}" aria-label="${esc(sl.name)}"><canvas class="lp-scene" data-squad="${esc(sl.scene)}" width="400" height="240" aria-hidden="true"></canvas><span class="tp-n">${i + 1}</span></button><div class="lp-info"><div class="lp-name"><b>${esc(sl.name.split(' ')[0] ?? sl.name)}</b>${sl.counter ? `<span class="lp-ctr">${esc(t('army.prep.counter'))}</span>` : ''}</div>${nums(sl.nums, army)}<div class="lp-troops">${pills}</div>${sl.has ? '' : `<small class="lp-none">${esc(t('army.prep.none', { troop: troopName(sl.troop) }))}</small>`}<div class="lp-sk"><span>⚡ ${esc(skillName(HERO_SKILLS[sl.id]))}</span>${sl.has ? `<span>🛡 ${esc(skillName(ARMY_SKILLS[sl.troop]))}</span>` : ''}</div></div></div>`;
   }).join('');
   const grid = cards
     .map(
@@ -273,7 +283,7 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
     ? ''
     : `<button class="btn ice sm" id="lpRecruit">${esc(t('army.prep.recruitGo'))}</button>`;
   const html = `<div class="m-kicker">${esc(t(v.boss ? 'army.prep.kickerBoss' : 'army.prep.kicker', { n: v.stage }))}</div><h2>${esc(t('army.prep.title'))}</h2>
-    <div class="sec">${esc(t('army.prep.enemies'))}</div><div class="lp-foes">${foes}</div>
+    <div class="sec">${esc(t('army.prep.enemies'))}</div><div class="lp-foes">${foes}</div><p class="wc-sm lp-hint">${esc(t('army.prep.statsHint'))}</p>
     <div class="sec">${esc(t('army.prep.team'))}</div><div class="lp-slots">${slots}</div>
     <div class="sec" id="lpPick">${esc(t('army.prep.heroes'))}</div><p class="wc-sm tp-note">${esc(note)}</p>${recruit}
     <div class="heroes tp-grid" id="lpGrid">${grid}</div>
@@ -551,6 +561,8 @@ interface FightView {
   /** Allies' skills are the player's (a tap or AUTO); the enemy's cast on their own (arena rivals). */
   skills: { ally: SquadSkills[]; enemy: SquadSkills[] };
   pow: { ally: number; enemy: number };
+  /** Each squad's share of its side's power (its HP for the damage numbers); even shares when left out. */
+  share?: { ally: number[]; enemy: number[] };
   anim: number;
   win: boolean;
   done: () => void;
@@ -620,12 +632,12 @@ function fight(h: ScreenHost, f: FightView): void {
   /** Real ms for `ms` of fight time at the current speed. */
   const real = (ms: number) => ms / rate();
   if (stage) stage.speed = rate();
-  // a unit's "HP" for the damage numbers: its share of its side's power, scaled up
-  const unitHp = {
-    ally: Math.max(10, (f.pow.ally * 4) / Math.max(1, f.left.length)),
-    enemy: Math.max(10, (f.pow.enemy * 4) / Math.max(1, f.right.length)),
-  };
-  const shown = (side: Side, pct: number) => Math.max(1, Math.round((Math.abs(pct) / 100) * unitHp[side]));
+  // a squad's HP for the damage numbers: its share of its side's power, scaled up (as on the prep sheet)
+  const n = { ally: f.left.length, enemy: f.right.length };
+  const unitHp = (side: Side, idx: number) =>
+    Math.max(10, f.pow[side] * SQUAD_HP * (f.share?.[side][idx] ?? 1 / Math.max(1, n[side])));
+  const shown = (side: Side, idx: number, pct: number) =>
+    Math.max(1, Math.round((Math.abs(pct) / 100) * unitHp(side, idx)));
   const card = (side: Side, idx: number, hp: number, shake: boolean) => {
     const el = h.modal.$('hp' + side + idx);
     if (el) el.style.width = hp + '%';
@@ -759,7 +771,7 @@ function fight(h: ScreenHost, f: FightView): void {
         if (sl.side === b.side && sl.idx === b.idx) sl.p = Math.min(1, sl.p + HIT_CHARGE);
     };
     if (stage && a >= 0)
-      stage.attack(foe, a, b.side, b.idx, b.hp, shown(b.side, b.dmg), b.dmg > 22, step / 1000, impact);
+      stage.attack(foe, a, b.side, b.idx, b.hp, shown(b.side, b.idx, b.dmg), b.dmg > 22, step / 1000, impact);
     else impact();
   };
 
@@ -779,11 +791,11 @@ function fight(h: ScreenHost, f: FightView): void {
       setTimeout(() => (casting = false), real(280));
       if (over) return;
       for (const b of res.blows) {
-        stage?.blowAt(b.side, b.idx, b.hp, shown(b.side, b.dmg));
+        stage?.blowAt(b.side, b.idx, b.hp, shown(b.side, b.idx, b.dmg));
         card(b.side, b.idx, b.hp, true);
       }
       for (const b of heals) {
-        stage?.healAt(b.side, b.idx, b.hp, shown(b.side, b.dmg));
+        stage?.healAt(b.side, b.idx, b.hp, shown(b.side, b.idx, b.dmg));
         card(b.side, b.idx, b.hp, false);
       }
       if (sl.sk.kind === 'guard') stage?.setGuard(sl.side, replay.guarded(sl.side));
@@ -922,6 +934,7 @@ export function runBattle(h: ScreenHost, r: ExpeditionResult, ids: HeroId[], sta
     enemies: beasts.map((b) => beastSquad(b, stage)),
     skills: { ally: ids.map((id) => heroSkills(A, id)), enemy: [] },
     pow: { ally: r.teamPow, enemy: r.enemyPow },
+    share: { ally: heroShares(A, ids), enemy: beastShares(stage) },
     anim: r.anim,
     win: r.win,
     done: () => showResult(h, r),

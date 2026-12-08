@@ -119,6 +119,10 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
   await sheet(page).locator('#teamEdit').click();
   await expect(sheet(page).locator('h2')).toHaveText('Prepare your army');
   await expect(sheet(page).locator('.lp-foe')).toHaveCount(3);
+  // every enemy shows its whole squad, its damage, HP and pack
+  await expect(sheet(page).locator('.lp-foe canvas[data-squad]')).toHaveCount(3);
+  await expect(sheet(page).locator('.lp-foe .lps.is-dmg').first()).toContainText(/\d/);
+  await expect(sheet(page).locator('.lp-foe .lps.is-hp').first()).toContainText(/\d/);
   await expect(sheet(page).locator('.tp-card')).toHaveCount(1);
   await sheet(page).locator('.tp-card').first().click();
   await expect(sheet(page).locator('#tpOk')).toBeDisabled();
@@ -127,6 +131,7 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
   await expect(sheet(page).locator('#lpGrid')).toHaveClass(/\bflash\b/);
   await sheet(page).locator('.tp-card').first().click();
   await expect(sheet(page).locator('.lp-slot:not(.empty)')).toHaveCount(1);
+  await expect(sheet(page).locator('.lp-slot:not(.empty) canvas[data-squad^="ally|sera|"]')).toHaveCount(1);
   await sheet(page).locator('[data-tr="sera:shield"]').click();
   await expect(sheet(page).locator('[data-tr="sera:shield"]')).toHaveClass(/\bon\b/);
   await sheet(page).locator('#tpOk').click();

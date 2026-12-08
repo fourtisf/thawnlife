@@ -210,6 +210,12 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.prep.title': 'Siapkan pasukan',
   'army.prep.enemies': 'Musuh',
   'army.prep.weak': 'Lemah lawan {troop}',
+  'army.prep.dmg': 'DAMAGE',
+  'army.prep.hp': 'HP',
+  'army.prep.army': 'PASUKAN',
+  'army.prep.pack': 'KAWANAN',
+  'army.prep.statsHint':
+    'Damage = seberapa keras pasukan menyerang; HP = seberapa banyak serangan yang bisa ditahan.',
   'army.prep.team': 'Pahlawan dan pasukannya',
   'army.prep.troops': 'Pasukan (ketuk untuk ganti)',
   'army.prep.counter': 'COUNTER',

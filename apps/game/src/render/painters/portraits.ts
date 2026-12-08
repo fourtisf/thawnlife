@@ -9,6 +9,7 @@ import { troopPortrait } from './fighters';
 import { paintHeroBust, paintSurvivorBust } from './hero-art';
 import { animatePortrait, stillPortrait } from './portrait-anim';
 import { skinPalette } from './skins';
+import { squadScene } from './squad-scene';
 import type { SpriteAtlas } from './sprites';
 import { tierSprite, type Tier } from './tiers';
 
@@ -224,7 +225,7 @@ export function sprCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, name: strin
 
 /**
  * Paint every not-yet-painted
- * `canvas[data-ic|data-hero|data-spr|data-beast|data-pet|data-skin|data-chief|data-troop|data-surv]`
+ * `canvas[data-ic|data-hero|data-spr|data-beast|data-pet|data-skin|data-chief|data-troop|data-surv|data-squad]`
  * under `root`
  * (prototype `fillIcons`). Painted canvases are marked with `data-done` and skipped next time.
  */
@@ -246,4 +247,5 @@ export function fillIcons(root: ParentNode, atlas: SpriteAtlas): void {
   each('chief', (c, v) => chiefPortrait(c, v));
   each('troop', (c, v) => troopPortrait(c, v));
   each('surv', (c, v) => survivorPortrait(c, v));
+  each('squad', (c, v) => squadScene(c, v));
 }

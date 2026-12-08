@@ -77,8 +77,11 @@ export const ARMY = {
      * stage power above, rising evenly to the full power at stage `stages` (later stages unchanged).
      */
     earlyRamp: { start: 0.4, stages: 10 },
-    /** Win chance = clamp(0.5 + (team/enemy − 1) × slope, min, max). */
-    chance: { slope: 1.6, min: 0.04, max: 0.97 },
+    /**
+     * Win chance: a squad at least as strong as the enemy always wins; a weaker one wins
+     * clamp(1 − (1 − team/enemy) × slope, min, 1) of the time (10% weaker → 60%, 20% → 20%).
+     */
+    chance: { slope: 4, min: 0.04 },
     bossEvery: 5,
     /** Reward on a win: tomes base + perStage × stage, gems base (+ boss), boss shards. */
     reward: { tomesBase: 10, tomesPerStage: 2, gems: 5, bossGems: 20, bossShards: 5 },

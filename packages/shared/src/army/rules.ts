@@ -404,10 +404,17 @@ export type BeastKind = 'wolf' | 'wraith' | 'titan';
 export const stageBeasts = (stage: number): BeastKind[] =>
   isBossStage(stage) ? ['titan', 'wraith', 'wolf'] : ['wolf', 'wolf', stage > 3 ? 'wraith' : 'wolf'];
 
-/** Expedition / arena win chance from team power vs enemy power (prototype `runBattle`). */
+/**
+ * Expedition / arena win chance from team power vs enemy power. Equal or more power always wins
+ * (what Squad Power promises); below it the chance falls off with the gap, so an underdog can
+ * still win sometimes. (The prototype's `runBattle` was a coin flip around equal power.)
+ */
 export function winChance(teamPow: number, enemyPow: number): number {
   const C = ARMY.expedition.chance;
-  return clamp(0.5 + (teamPow / enemyPow - 1) * C.slope, C.min, C.max);
+  // compared as shown on screen (whole numbers): "304 vs 304" is a win
+  if (Math.round(teamPow) >= Math.round(enemyPow)) return 1;
+  const r = teamPow / Math.max(1e-9, enemyPow);
+  return clamp(1 - (1 - r) * C.slope, C.min, 1);
 }
 
 export const energyCap = (vip: number): number =>

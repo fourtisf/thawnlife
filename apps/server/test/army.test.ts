@@ -284,10 +284,11 @@ describe('expedition & AFK', () => {
       teamPow: heroPow('sera', 60, 5),
       enemyPow: stagePow(1),
     });
-    expect(res.chance).toBe(0.97);
+    // far stronger than stage 1: a sure win
+    expect(res).toMatchObject({ chance: 1, win: true });
     expect(r.body.state.army.energy).toBe(9);
-    expect(r.body.state.army.stage).toBe(res.win ? 2 : 1);
-    if (res.win) expect(res.reward).toMatchObject({ t: 12, g: 5, xp: GAME_DATA.chief.xpSources.expWins });
+    expect(r.body.state.army.stage).toBe(2);
+    expect(res.reward).toMatchObject({ t: 12, g: 5, xp: GAME_DATA.chief.xpSources.expWins });
     const again = await g.post('/expedition/battle', {}, k);
     expect(again.body.result).toEqual(res);
     expect(again.body.state.army.energy).toBe(9);

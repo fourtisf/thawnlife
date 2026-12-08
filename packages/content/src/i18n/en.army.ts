@@ -74,7 +74,7 @@ export const enArmy = {
     'Wounded troops recover in the Infirmary. Upgrading the War Camp increases march size and troop strength.',
   'army.guide.battle.title': 'How Expeditions Work',
   'army.guide.battle.1':
-    'Deploy up to {n} heroes with ✎ Edit Lineup. Higher Squad Power raises your Win Rate.',
+    'Deploy up to {n} heroes with ✎ Edit Lineup. Squad Power equal to or above Enemy Power guarantees victory; below it, your Win Rate drops.',
   'army.guide.battle.2': 'Each battle costs 1 Stamina. Stamina regenerates over time.',
   'army.guide.battle.3':
     'Victories grant EXP Tomes and Gems. Every {k}th stage is a Boss Stage that also drops Hero Shards.',

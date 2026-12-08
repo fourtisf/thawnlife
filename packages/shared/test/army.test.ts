@@ -447,11 +447,18 @@ describe('expedition, AFK, Chief and gear tables', () => {
     }
   });
 
-  it('wins about as often as the power-ratio formula says', () => {
-    expect(winChance(100, 100)).toBe(0.5);
+  it('equal or more power always wins; below it the chance falls with the gap', () => {
+    expect(winChance(100, 100)).toBe(1);
+    expect(winChance(325, 304)).toBe(1);
+    // equal as shown on screen counts as equal
+    expect(winChance(303.6, 304)).toBe(1);
+    expect(winChance(5000, 100)).toBe(1);
+    expect(winChance(95, 100)).toBeCloseTo(0.8, 12);
+    expect(winChance(90, 100)).toBeCloseTo(0.6, 12);
+    expect(winChance(80, 100)).toBeCloseTo(0.2, 12);
     expect(winChance(1, 1000)).toBe(0.04);
-    expect(winChance(5000, 100)).toBe(0.97);
-    expect(winChance(125, 100)).toBeCloseTo(0.9, 12);
+    // never more likely to win with less power
+    for (let p = 1; p < 120; p++) expect(winChance(p + 1, 100)).toBeGreaterThanOrEqual(winChance(p, 100));
   });
 });
 
@@ -603,8 +610,15 @@ describe('expedition & AFK actions', () => {
     A.heroes.sera!.lvl = 20;
     const W = wallet();
     const ctx = ctxOf();
-    const r = expeditionBattle(ctx, A, W, () => 0.01);
-    expect(r).toMatchObject({ stage: 1, win: true, teamPow: heroPow('sera', 20, 1), enemyPow: stagePow(1) });
+    // at least as strong as the stage: a win even on the unluckiest roll
+    const r = expeditionBattle(ctx, A, W, () => 0.999);
+    expect(r).toMatchObject({
+      stage: 1,
+      win: true,
+      chance: 1,
+      teamPow: heroPow('sera', 20, 1),
+      enemyPow: stagePow(1),
+    });
     expect(r.reward).toMatchObject({ t: 12, g: 5, xp: 15 });
     expect(A.stage).toBe(2);
     expect(A.energy).toBe(9);
@@ -613,10 +627,12 @@ describe('expedition & AFK actions', () => {
     const boss = expeditionBattle(ctx, A, W, () => 0.01);
     expect(boss.boss).toBe(true);
     expect(Object.values(boss.reward!.sh!)).toEqual([5]);
-    // a loss still spends energy and keeps the stage
+    // a squad weaker than the stage can lose: the energy is spent and the stage stays
+    A.stage = 40;
     const lose = expeditionBattle(ctx, A, W, () => 0.999);
+    expect(lose.teamPow).toBeLessThan(lose.enemyPow);
     expect(lose.win).toBe(false);
-    expect(A.stage).toBe(6);
+    expect(A.stage).toBe(40);
     expect(A.energy).toBe(7);
     regenEnergy(ctxOf({ now: T0 + 90_000 * 2 + 5 }), A);
     expect(A.energy).toBe(9);

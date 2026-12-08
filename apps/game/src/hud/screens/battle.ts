@@ -198,7 +198,7 @@ export function openBattle(h: ScreenHost, load = true): void {
       { ic: '🎁', text: t('army.guide.battle.3', { k: ARMY.expedition.bossEvery }) },
       { ic: '⬆️', text: t('army.guide.battle.4'), go: 'heroes' },
     ]);
-    body = `${guide}${stageCard(h)}${v.team.length && v.chance < 0.5 ? weakTip(c.tomes) : ''}
+    body = `${guide}${stageCard(h)}${v.team.length && v.chance < 1 ? weakTip(c.tomes) : ''}
     <div class="sec sec-row"><span>${esc(t('army.battle.team'))}</span><button class="btn ghost sm" id="teamEdit">${esc(t('army.team.edit'))}</button></div><div class="xl">${teamHtml(h)}</div>${afkBox(h)}`;
   } else body = arenaHtml(h);
   const html = `<div class="m-kicker">${esc(t('army.battle.kicker'))}</div><h2>${esc(t(tab === 'exp' ? 'army.battle.expTitle' : 'army.battle.arenaTitle'))}</h2>${tabs}${body}`;
@@ -263,9 +263,9 @@ export function openBattle(h: ScreenHost, load = true): void {
 /** A win chance as a whole percent. */
 const pctOf = (p: number): string => `${Math.round(p * 100)}%`;
 /** Green when the team is the favourite, amber for a fair fight, red when it will likely lose. */
-const chanceCol = (p: number): string => (p >= 0.6 ? '#b8ffe0' : p >= 0.35 ? '#ffd98a' : '#ff9cad');
+const chanceCol = (p: number): string => (p >= 1 ? '#b8ffe0' : p >= 0.6 ? '#ffd98a' : '#ff9cad');
 
-/** Under a team that will likely lose: how to make it stronger, with a way there. */
+/** Under a team weaker than the stage (victory not guaranteed): how to make it stronger. */
 const weakTip = (tomes: number): string =>
   `<div class="weak-tip"><p>${esc(t('army.battle.weak', { n: fmtN(tomes) }))}</p><button class="btn ember sm" id="weakGo">${esc(t('army.battle.strengthen'))}</button></div>`;
 

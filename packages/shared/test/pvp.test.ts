@@ -397,12 +397,13 @@ describe('protection, arena and seasons', () => {
     expect(scoutFresh(undefined, T0)).toBe(false);
   });
 
-  it('arena: the prototype chance, point ranges, the defender moves by half, never below 0', () => {
+  it('arena: the power chance, point ranges, the defender moves by half, never below 0', () => {
     const rng = mulberry32(9);
     let wins = 0;
     for (let i = 0; i < 400; i++) {
-      const b = arenaBattle(rng, 1000, 1000, false);
-      expect(b.chance).toBeCloseTo(0.5, 10);
+      // 10% weaker than the defender: 60%
+      const b = arenaBattle(rng, 900, 1000, false);
+      expect(b.chance).toBeCloseTo(0.6, 10);
       if (b.win) {
         wins++;
         expect(b.delta).toBeGreaterThanOrEqual(18);
@@ -413,9 +414,11 @@ describe('protection, arena and seasons', () => {
       }
       expect(b.defDelta).toBe(-Math.trunc(b.delta / 2));
     }
-    expect(wins).toBeGreaterThan(150);
-    expect(wins).toBeLessThan(250);
-    expect(arenaBattle(mulberry32(1), 5000, 1000, true)).toMatchObject({ chance: 0.97, defDelta: 0 });
+    expect(wins).toBeGreaterThan(200);
+    expect(wins).toBeLessThan(280);
+    // equal or more power always wins
+    expect(arenaBattle(() => 0.999, 1000, 1000, false)).toMatchObject({ chance: 1, win: true });
+    expect(arenaBattle(mulberry32(1), 5000, 1000, true)).toMatchObject({ chance: 1, win: true, defDelta: 0 });
     expect(arenaBattle(mulberry32(1), 100, 1000, false).chance).toBe(0.04);
     expect(arenaPoints(5, -12)).toBe(0);
     expect(arenaTargets(100)).toEqual([120, 150, 183]);

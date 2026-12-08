@@ -78,7 +78,7 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
     'Pasukan terluka dipulihkan di Rumah Sakit. Meningkatkan Kamp Perang memperbesar ukuran barisan dan kekuatan pasukan.',
   'army.guide.battle.title': 'Cara Kerja Ekspedisi',
   'army.guide.battle.1':
-    'Kerahkan hingga {n} Hero lewat ✎ Atur Formasi. Kekuatan Skuad yang lebih tinggi meningkatkan Peluang Menang.',
+    'Kerahkan hingga {n} Hero lewat ✎ Atur Formasi. Kekuatan Skuad yang setara atau di atas Kekuatan Musuh menjamin kemenangan; di bawahnya, Peluang Menang menurun.',
   'army.guide.battle.2': 'Setiap pertempuran memakai 1 Stamina. Stamina pulih seiring waktu.',
   'army.guide.battle.3':
     'Kemenangan memberikan Buku EXP dan permata. Setiap stage ke-{k} adalah Stage Boss yang juga memberikan Shard Hero.',

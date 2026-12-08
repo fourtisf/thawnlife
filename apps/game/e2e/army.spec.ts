@@ -123,9 +123,10 @@ test('Battle: expedition battle plays out and spends Stamina', async ({ page }) 
   // troops, save
   await sheet(page).locator('#teamEdit').click();
   await expect(sheet(page).locator('h2')).toHaveText('Edit Lineup');
-  await expect(sheet(page).locator('.lp-foe')).toHaveCount(3);
-  // every enemy shows its whole squad, its damage, HP and pack
-  await expect(sheet(page).locator('.lp-foe canvas[data-squad]')).toHaveCount(3);
+  // stage 1 sends three wolf packs: one enemy card, with its squad, damage, HP and pack added up
+  await expect(sheet(page).locator('.lp-foe')).toHaveCount(1);
+  await expect(sheet(page).locator('.lp-foe canvas[data-squad]')).toHaveCount(1);
+  await expect(sheet(page).locator('.lp-foe .lps.is-pack')).toContainText('×9');
   await expect(sheet(page).locator('.lp-foe .lps.is-dmg').first()).toContainText(/\d/);
   await expect(sheet(page).locator('.lp-foe .lps.is-hp').first()).toContainText(/\d/);
   await expect(sheet(page).locator('.tp-card')).toHaveCount(1);

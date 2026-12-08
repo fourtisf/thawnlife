@@ -342,16 +342,6 @@ export function stageRewards(stage: number): StageRewards {
 }
 
 /** The stage's beasts as "name ×count" groups, in order of first appearance. */
-export function beastGroups(stage: number): { kind: BeastKind; n: number }[] {
-  const out: { kind: BeastKind; n: number }[] = [];
-  for (const kind of stageBeasts(stage)) {
-    const g = out.find((x) => x.kind === kind);
-    if (g) g.n++;
-    else out.push({ kind, n: 1 });
-  }
-  return out;
-}
-
 export { stageBeasts, type BeastKind };
 
 // ------------------------------------------------------------------ trip lineup (the prep sheet)
@@ -383,12 +373,15 @@ export interface LineupSlot {
   scene: string;
 }
 
+/** One kind of beast on the stage: its packs of that kind together, shown as one enemy. */
 export interface LineupBeast {
   kind: BeastKind;
+  /** How many packs of it the stage sends. */
+  n: number;
   /** The troops that beat it, and whether the lineup brings them. */
   weak: TroopType;
   covered: boolean;
-  /** Its damage, HP and pack. */
+  /** The damage, HP and beasts of all its packs together. */
   nums: SquadNums;
   scene: string;
 }
@@ -425,13 +418,16 @@ export function lineupView(
   return {
     stage,
     boss: isBossStage(stage),
-    beasts: beasts.map((kind, i) => {
+    beasts: [...new Set(beasts)].map((kind) => {
       const q = beastSquad(kind, stage);
+      const at = beasts.flatMap((k, i) => (k === kind ? [i] : []));
+      const share = at.reduce((sum, i) => sum + beastPart[i]!, 0);
       return {
         kind,
+        n: at.length,
         weak: counterOf(kind),
         covered: brought.has(counterOf(kind)),
-        nums: squadNums(foe * beastPart[i]!, q.size),
+        nums: squadNums(foe * share, q.size * at.length),
         scene: squadKey('enemy', q),
       };
     }),

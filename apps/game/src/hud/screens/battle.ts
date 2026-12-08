@@ -25,7 +25,6 @@ import {
   afkView,
   battleScript,
   battleView,
-  beastGroups,
   beastShares,
   beastSquad,
   bestTroops,
@@ -163,8 +162,8 @@ function stageCard(h: ScreenHost): string {
     (m, b) => (!m || b.nums.hp > m.nums.hp ? b : m),
     undefined,
   );
-  const foes = beastGroups(v.stage)
-    .map((g) => `${t(BEAST_KEY[g.kind])}${g.n > 1 ? ` ×${g.n}` : ''}`)
+  const foes = lv.beasts
+    .map((b) => `${t(BEAST_KEY[b.kind])}${b.nums.troops > 1 ? ` ×${b.nums.troops}` : ''}`)
     .join(' · ');
   const share = v.teamPow + v.enemyPow > 0 ? Math.round((v.teamPow / (v.teamPow + v.enemyPow)) * 100) : 0;
   const rw = stageRewards(v.stage);

@@ -6,8 +6,8 @@ import {
   afkView,
   battleScript,
   battleView,
-  beastGroups,
   beastSquad,
+  lineupView,
   campCaps,
   heroCards,
   heroDetail,
@@ -195,17 +195,19 @@ describe('army view-models', () => {
     expect(stageBeasts(5)).toEqual(['titan', 'wraith', 'wolf']);
   });
 
-  it('expedition screen helpers: stage rewards, beast groups and the next Stamina point', () => {
+  it('expedition screen helpers: stage rewards, one enemy per beast kind and the next Stamina point', () => {
     expect(stageRewards(4)).toEqual({ t: 18, g: 5, sh: 0 });
     expect(stageRewards(5)).toEqual({ t: 20, g: 25, sh: 5 });
-    expect(beastGroups(1)).toEqual([{ kind: 'wolf', n: 3 }]);
-    expect(beastGroups(5)).toEqual([
-      { kind: 'titan', n: 1 },
-      { kind: 'wraith', n: 1 },
-      { kind: 'wolf', n: 1 },
-    ]);
     const { c } = setup();
     const A = c.army;
+    // packs of one kind show as one enemy with their numbers added up
+    const one = lineupView(A, A.team, {}, 1).beasts;
+    expect(one.map((b) => [b.kind, b.n])).toEqual([['wolf', 3]]);
+    expect(one[0]!.nums.troops).toBe(beastSquad('wolf', 1).size * 3);
+    expect(lineupView(A, A.team, {}, 4).beasts.map((b) => [b.kind, b.n])).toEqual([
+      ['wolf', 2],
+      ['wraith', 1],
+    ]);
     A.energy = 10;
     expect(staminaNextSec(A, 10, 90, T0)).toBe(0);
     A.energy = 4;

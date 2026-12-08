@@ -218,15 +218,15 @@ describe('alliance port (online)', () => {
     const h = await online({ reject: { '/alliance/donate': 'no_donations', '/alliance/chat': 'chat_rate' } });
     expect(await h.port.donate('iron')).toBeNull();
     await h.session.idle();
-    expect(h.toasts).toContain('No donations left — one comes back every 6 minutes');
+    expect(h.toasts).toContain('No donations left — 1 regenerates every 6 minutes');
     // chat is not an intent: its refusal is toasted by the port
     expect(await h.port.send('hello')).toBe(false);
-    expect(h.toasts).toContain('Slow down — wait a bit before sending more');
+    expect(h.toasts).toContain('Sending too fast — please wait');
     expect(await h.port.send('   ')).toBe(false);
-    expect(h.toasts).toContain('Type a message first');
+    expect(h.toasts).toContain('Enter a message');
     const h2 = await online({ reject: { '/alliance/list': 'weird_code' } });
     expect(await h2.port.list('ice')).toBeNull();
-    expect(h2.toasts).toContain('Something went wrong — try again');
+    expect(h2.toasts).toContain('An error occurred — please retry');
   });
 
   it('sends chat over the socket when it is open and falls back to POST /alliance/chat', async () => {
@@ -295,7 +295,7 @@ describe('alliance events', () => {
       'alliance.gift',
     ]);
     h.session.onPush({ type: 'error', code: 'chat_rate' } as never);
-    expect(h.toasts).toContain('Slow down — wait a bit before sending more');
+    expect(h.toasts).toContain('Sending too fast — please wait');
   });
 
   it('de-duplicates: chat by id, rallies by state, helps and gifts within a short window', async () => {
@@ -415,9 +415,9 @@ describe('alliance view models', () => {
     const v = helpView(allySync({ gifts: 3, helpable: 4, helpReadyAt: T0 + 30_000 }), T0);
     expect(v.giftLabel).toBe('OPEN 3 GIFTS');
     expect(v.helpDisabled).toBe(true);
-    expect(v.helpLabel).toBe('HELP MEMBERS · 0:30');
+    expect(v.helpLabel).toBe('HELP ALL · 0:30');
     const ready = helpView(allySync({ helpable: 4 }), T0);
-    expect(ready).toMatchObject({ helpDisabled: false, helpLabel: 'HELP MEMBERS · 4' });
+    expect(ready).toMatchObject({ helpDisabled: false, helpLabel: 'HELP ALL · 4' });
     const tr = techRows(null, { hearth: 2, iron: 5, roads: 0, aid: 0 }, 1);
     expect(tr.map((r) => r.id)).toEqual(['hearth', 'iron', 'roads', 'aid']);
     expect(tr[0]).toMatchObject({
@@ -425,14 +425,14 @@ describe('alliance view models', () => {
       cost: 600,
       need: 220,
       canDonate: true,
-      title: 'Shared Fire · Lv.2/5',
+      title: 'Shared Hearth · Lv.2/5',
     });
     expect(tr[1]).toMatchObject({ maxed: true, canDonate: false });
     expect(techRows(null, noTech(), 0)[0]!.canDonate).toBe(false);
     const shop = shopRows(50);
     expect(shop).toHaveLength(6);
     expect(shop.find((i) => i.id === 'bt')).toMatchObject({ afford: true, cost: 40, reward: { bait: 5 } });
-    expect(shop.find((i) => i.id === 'sh')).toMatchObject({ afford: false, desc: 'Stops enemy raids' });
+    expect(shop.find((i) => i.id === 'sh')).toMatchObject({ afford: false, desc: 'Prevents enemy raids' });
     expect(allyDotOn(null)).toBe(false);
     expect(allyDotOn(allySync())).toBe(false);
     expect(allyDotOn(allySync({ gifts: 1 }))).toBe(true);

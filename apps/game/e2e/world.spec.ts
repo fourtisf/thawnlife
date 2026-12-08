@@ -204,7 +204,7 @@ test('World map: explore the first frontier site and choose in the scene', async
     .toBe(2);
   await expect(sheet(page).locator('#scC')).toBeVisible();
   await sheet(page).locator('[data-ch="0"]').click();
-  await expect(sheet(page)).toContainText('You chose', { timeout: 15_000 });
+  await expect(sheet(page)).toContainText('Your choice', { timeout: 15_000 });
   const story = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.world.story);
   expect(story.done).toContain(0);
   expect(story.choice[0]).toBe(0);
@@ -237,7 +237,7 @@ test('World map: first-visit tip, search and saved places', async ({ page }) => 
   await expect(page.locator('#wmFindBox')).toBeVisible();
   await page.locator('#wfGo').click();
   await expect(page.locator('#wmFindBox')).toBeHidden();
-  await expect(page.locator('#wmCard')).toContainText('Monster camp', { ignoreCase: true });
+  await expect(page.locator('#wmCard')).toContainText('Beast Camp', { ignoreCase: true });
   await expect(page.locator('#wmCard [data-wa="attack"]')).toBeVisible();
   // save it, then fly back to it from the saved list
   await page.locator('#wcMark').click();

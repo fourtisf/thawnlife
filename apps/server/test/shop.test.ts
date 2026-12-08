@@ -520,7 +520,7 @@ describe('push', () => {
     await g.post('/push/register', { ...reg, tzOffsetMin: 120 });
     expect(await push.notify(g.playerId, 'alliance', 'push.alliance', { name: 'x' })).toBe(0);
     expect(await push.notify(g.playerId, 'events', 'push.events', { theme: '@hall.theme.hunt' })).toBe(1);
-    expect(mine().at(-1)!.msg.body).toBe('Today: Monster Hunt. Your free wheel spin is ready.');
+    expect(mine().at(-1)!.msg.body).toBe('Today: Beast Hunt. Your free Lucky Wheel spin is ready.');
     // the same category again within 15 minutes: collapsed
     expect(await push.notify(g.playerId, 'events', 'push.events', { theme: 'x' })).toBe(0);
     for (let i = 0; i < 8; i++) {
@@ -548,11 +548,11 @@ describe('push', () => {
         lvl: 3,
       }),
     ).toBe(2);
-    expect(last(en)).toMatchObject({ title: 'Building finished', body: 'Sawmill is now Lv.3.' });
+    expect(last(en)).toMatchObject({ title: 'Construction complete', body: 'Sawmill has reached Lv.3.' });
     expect(last(id)).toMatchObject({ title: 'Pembangunan selesai', body: 'Penggergajian mencapai Lv.3.' });
     // an `@` text that is not a key is shown as it is
     expect(await push.notify(g.playerId, 'events', 'push.events', { theme: '@not.a.key' })).toBe(2);
-    expect(last(id).body).toBe('Hari ini: @not.a.key. Putaran roda gratismu sudah siap.');
+    expect(last(id).body).toBe('Hari ini: @not.a.key. Putaran gratis Roda Keberuntungan sudah siap.');
     await g.post('/push/unregister', { token: en });
     await g.post('/push/unregister', { token: id });
   });

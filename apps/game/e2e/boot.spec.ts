@@ -84,7 +84,7 @@ test('skills light up when they would help and say why; holding one explains it'
   // holding BLAST shows what it does and when to use it; that press is not a tap
   const flare = page.locator('#skFlare');
   await flare.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
-  await expect(page.locator('#skTip')).toContainText('When to use', { timeout: 3_000 });
+  await expect(page.locator('#skTip')).toContainText('When to Use', { timeout: 3_000 });
   await expect(page.locator('#skTip')).toContainText('BLAST');
   await flare.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true });
   await flare.dispatchEvent('click');
@@ -132,7 +132,7 @@ test('a building waits for a busy builder: the job, its time, SPEED UP, then UPG
   });
   const up = page.locator('#bUp');
   await expect(up).toBeDisabled();
-  await expect(up).toContainText('BUILDER BUSY');
+  await expect(up).toContainText('BUILDERS BUSY');
   await expect(page.locator('.busy-box')).toContainText('Furnace → Lv.7');
   await expect(page.locator('.busy-box [data-job]')).toBeVisible();
   // a toast while a screen is open shows above it

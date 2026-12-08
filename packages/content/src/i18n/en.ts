@@ -18,7 +18,7 @@ export const en = {
   'app.title': 'THAWLINE',
   'app.tagline': 'Keep the fire burning.',
   'title.start': 'START',
-  'title.newGame': 'Start a new game',
+  'title.newGame': 'New Game',
   'title.continue': 'CONTINUE',
   ...enHud,
   ...enCity,

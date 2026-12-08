@@ -151,7 +151,7 @@ test('online live ops: free wheel spin, Frost Pass, Festival, Hall, and an offer
   await page.locator('#btnEvents').click();
   await sheet(page).locator('[data-ev="hall"]').click();
   await expect(sheet(page).locator('#hallScreen .hocm')).toHaveCount(5, { timeout: 15_000 });
-  await expect(sheet(page).locator('#hallScreen')).not.toContainText('need a connection');
+  await expect(sheet(page).locator('#hallScreen')).not.toContainText(/requires? a server connection/);
   await close(page);
 
   // an offer moment (not enough gems): the server shows an offer, its chip opens the pop-up

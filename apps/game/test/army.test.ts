@@ -6,6 +6,7 @@ import {
   afkView,
   battleScript,
   battleView,
+  beastGroups,
   beastSquad,
   campCaps,
   heroCards,
@@ -23,6 +24,8 @@ import {
   rivalSquad,
   squadSize,
   stageBeasts,
+  stageRewards,
+  staminaNextSec,
   strongestTeam,
   swapSlot,
   teamSlots,
@@ -110,7 +113,7 @@ describe('army view-models', () => {
     expect(s).toContain('SR 35%');
     expect(s).toContain('R 60%');
     expect(s).toContain('50 pulls');
-    expect(s).toContain('321 gems');
+    expect(s).toContain('Gems: 321');
   });
 
   it("each hero's own chance: the banner takes its share of SSR, the rest split evenly", () => {
@@ -190,6 +193,25 @@ describe('army view-models', () => {
     expect(stageBeasts(1)).toEqual(['wolf', 'wolf', 'wolf']);
     expect(stageBeasts(4)).toEqual(['wolf', 'wolf', 'wraith']);
     expect(stageBeasts(5)).toEqual(['titan', 'wraith', 'wolf']);
+  });
+
+  it('expedition screen helpers: stage rewards, beast groups and the next Stamina point', () => {
+    expect(stageRewards(4)).toEqual({ t: 18, g: 5, sh: 0 });
+    expect(stageRewards(5)).toEqual({ t: 20, g: 25, sh: 5 });
+    expect(beastGroups(1)).toEqual([{ kind: 'wolf', n: 3 }]);
+    expect(beastGroups(5)).toEqual([
+      { kind: 'titan', n: 1 },
+      { kind: 'wraith', n: 1 },
+      { kind: 'wolf', n: 1 },
+    ]);
+    const { c } = setup();
+    const A = c.army;
+    A.energy = 10;
+    expect(staminaNextSec(A, 10, 90, T0)).toBe(0);
+    A.energy = 4;
+    A.energyAt = T0;
+    expect(staminaNextSec(A, 10, 90, T0 + 30_000)).toBe(60);
+    expect(staminaNextSec(A, 10, 90, T0 + 200_000)).toBe(0);
   });
 
   it('on the battle stage every hero leads a squad of their troops; beasts bring a pack', () => {
@@ -328,7 +350,7 @@ describe('LocalArmyPort', () => {
     updArmy(c, 0.1);
     expect(c.army.trainQ).toBeNull();
     expect(c.army.troops.shield[0]).toBe(before + 10);
-    expect(toasts.some((h) => h.includes('10') && h.includes('ready'))).toBe(true);
+    expect(toasts.some((h) => h.includes('10') && h.includes('trained'))).toBe(true);
     // queue speed-ups: a 5-minute item takes time off the queue
     port.act({ t: 'troops.train', k: 'bow', tier: 0, n: 60 });
     c.sp5 = 1;

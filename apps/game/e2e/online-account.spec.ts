@@ -221,7 +221,7 @@ test('online: the profile shows the player id; an email account made here opens 
   await page.locator('#sheet #acctMail').fill(email);
   await page.locator('#sheet #acctPass').fill('short');
   await page.locator('#sheet #acctCreate').click();
-  await expect(page.locator('#sheet #acctErr')).toHaveText('The password needs at least 8 characters');
+  await expect(page.locator('#sheet #acctErr')).toHaveText('Password must be at least 8 characters');
   await page.locator('#sheet #acctPass').fill('snowfall-77');
   await page.locator('#sheet #acctCreate').click();
   // ---- the code step: the email has the code; a wrong one says so
@@ -230,7 +230,9 @@ test('online: the profile shows the player id; an email account made here opens 
   const code = await mailedCode(email, 1);
   await page.locator('#sheet #acctCode').fill(code === '000000' ? '111111' : '000000');
   await page.locator('#sheet #acctConfirm').click();
-  await expect(page.locator('#sheet #acctErr')).toHaveText('Wrong code — try again', { timeout: 15_000 });
+  await expect(page.locator('#sheet #acctErr')).toHaveText('Incorrect code — please retry', {
+    timeout: 15_000,
+  });
   await page.locator('#sheet #acctCode').fill(code);
   await page.locator('#sheet #acctConfirm').click();
   await expect(page.locator('#sheet #acctEmailNow')).toHaveText(email, { timeout: 15_000 });
@@ -254,7 +256,9 @@ test('online: the profile shows the player id; an email account made here opens 
   await other.locator('#sheet #loginMail').fill(email.toUpperCase());
   await other.locator('#sheet #loginPass').fill('wrong-password');
   await other.locator('#sheet #loginGo').click();
-  await expect(other.locator('#sheet #loginErr')).toHaveText('Wrong email or password', { timeout: 15_000 });
+  await expect(other.locator('#sheet #loginErr')).toHaveText('Incorrect email or password', {
+    timeout: 15_000,
+  });
   await expect(other.locator('#sheet #loginGo')).toBeEnabled();
   expect(await thaw(other, (t) => t.session.api.playerId)).not.toBe(me);
   await other.locator('#sheet #loginPass').fill('snowfall-77');
@@ -315,7 +319,7 @@ test('online web: the start screen asks for an account first, then remembers it'
   await page.locator('#sheet #acctConfirm').click();
   // in: the play button, and who is logged in
   await expect(page.locator('#modal')).toBeHidden({ timeout: 15_000 });
-  await expect(page.locator('#startAcct')).toHaveText(`Logged in: ${email}`);
+  await expect(page.locator('#startAcct')).toHaveText(`Logged in as ${email}`);
   await expect(page.locator('#btnBegin')).toBeVisible();
   await page.locator('#btnBegin').click();
   await page.waitForFunction(() => (window as unknown as { THAW: Thaw }).THAW.game.started);
@@ -323,7 +327,7 @@ test('online web: the start screen asks for an account first, then remembers it'
 
   // the next visit goes straight to play, as the same account
   await open();
-  await expect(page.locator('#startAcct')).toHaveText(`Logged in: ${email}`, { timeout: 15_000 });
+  await expect(page.locator('#startAcct')).toHaveText(`Logged in as ${email}`, { timeout: 15_000 });
   await expect(page.locator('#btnBegin')).toBeVisible();
   await expect(page.locator('#gateCreate')).toHaveCount(0);
   expect(await thaw(page, (t) => t.session.api.playerId)).toBe(me);

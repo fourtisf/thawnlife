@@ -181,7 +181,7 @@ describe('shop view models', () => {
     ]);
     expect(deal.items.map((x) => x.boost)).toEqual([null, null, 'atk', 'hp', 'chief']);
     const bought = dealView(shopBody({}, ['daily']), o);
-    expect(bought).toMatchObject({ btn: 'BOUGHT TODAY', disabled: true });
+    expect(bought).toMatchObject({ btn: 'PURCHASED', disabled: true });
     expect(bought.next).toMatch(/\d/);
 
     const b = bundleViews(shopBody({}, ['bundle.winterking']), { block: 'app', price: () => null });
@@ -192,7 +192,7 @@ describe('shop view models', () => {
     expect(b[0]!).toMatchObject({
       btn: '$9.99',
       aura: '#ff8a3a',
-      bonus: '+12% troop attack, +30% Chief damage',
+      bonus: '+12% troop ATK, +30% Chief damage',
     });
     expect(b[1]!.btn).toBe('OWNED');
 
@@ -202,7 +202,7 @@ describe('shop view models', () => {
     expect(off.steps.every((x) => x.state === 'off')).toBe(true);
     const on = fundView(shopBody({ fund: { on: true, got: [0], furnaceLvl: 7 } }), o);
     expect(on.btn).toBeNull();
-    expect(on.progress).toBe('300 / 5,000 gems claimed');
+    expect(on.progress).toBe('300 / 5,000 Gems claimed');
     expect(on.steps.map((x) => x.state)).toEqual([
       'got',
       'ready',
@@ -247,7 +247,7 @@ describe('shop view models', () => {
     expect(v.pct).toBe(50);
     expect(v.rows).toHaveLength(SHOP.vipThresholds.length - 1);
     expect(v.rows.filter((r) => r.on)).toHaveLength(1);
-    expect(vipView(99_999).note).toContain('max');
+    expect(vipView(99_999).note).toContain('MAX');
     expect(vipUp(90, 20)).toBe(1);
     expect(vipUp(110, 20)).toBeNull();
   });
@@ -258,7 +258,7 @@ describe('live view models', () => {
     const v = passView(passBody(), NOW);
     expect(v.rows).toHaveLength(PASS.tiers);
     expect(v.tier).toBe(`2 / ${PASS.tiers}`);
-    expect(v.next).toBe('50 / 100 XP');
+    expect(v.next).toBe('50 / 100 EXP');
     expect(v.kicker).toContain('Season 3');
     expect(v.rows[0]!.free).toMatchObject({ done: true, claim: false });
     expect(v.rows[1]!.free).toMatchObject({ done: false, claim: true });

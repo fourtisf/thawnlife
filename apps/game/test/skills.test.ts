@@ -35,7 +35,7 @@ describe('skill hints', () => {
 
   it('BLAST when an enemy is in reach, first of all, and only when ready', () => {
     const h = skillHints(calm({ near: 1, around: 1 }));
-    expect(h[0]).toEqual({ id: 'flare', why: 'Enemies close — tap BLAST!' });
+    expect(h[0]).toEqual({ id: 'flare', why: 'Enemies nearby — tap BLAST!' });
     expect(ids(calm({ near: 1, ready: { flare: false, over: true, ult: true } }))).toEqual([]);
   });
 
@@ -52,7 +52,7 @@ describe('skill hints', () => {
   it('the hero skill when it fits the hero: a crowd, low HP or sickness, an empty furnace, builds', () => {
     expect(ids(calm({ around: FIGHT_CROWD - 1 }))).toEqual([]);
     expect(skillHints(calm({ around: FIGHT_CROWD }))).toEqual([
-      { id: 'ult', why: 'Lots of enemies — use FIRESTORM!' },
+      { id: 'ult', why: 'Enemies swarming — use FIRESTORM!' },
     ]);
     expect(ids(calm({ colossus: true }))).toEqual(['ult']);
     expect(ids(calm({ hero: 'lyra', around: 9 }))).toEqual([]);
@@ -73,13 +73,13 @@ describe('skill info', () => {
   it('says what each skill does and when to use it, with its cooldown now', () => {
     const b = skillInfo('flare', null, 7);
     expect(b.title).toBe('BLAST');
-    expect(b.what).toContain('Ready again after 7s');
+    expect(b.what).toContain('Cooldown 7s.');
     expect(b.when).toMatch(/get close/);
-    expect(skillInfo('over', null, 25).when).toMatch(/blizzard/);
+    expect(skillInfo('over', null, 25).when).toMatch(/Blizzard/);
     const ult = skillInfo('ult', 'oren', 18);
-    expect(ult.title).toBe('FUEL');
-    expect(ult.what).toMatch(/^Fuel: /);
-    expect(ult.when).toMatch(/out of fuel/);
+    expect(ult.title).toBe('STOKE');
+    expect(ult.what).toMatch(/^Stoke: /);
+    expect(ult.when).toMatch(/low on fuel/);
     expect(skillInfo('ult', null, 18)).toMatchObject({ title: 'HERO', when: '' });
     expect(['sera', 'kaia', 'bram', 'nika'].map(ultUse)).toEqual(['fight', 'fight', 'fight', 'fight']);
   });

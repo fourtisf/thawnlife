@@ -63,7 +63,7 @@ describe('game data text', () => {
   it('survivor trait texts match GAME_DATA in English', () => {
     const traits = GAME_DATA.survivors.traits as Record<string, string>;
     for (const [id, desc] of Object.entries(traits)) {
-      // the trait id stays (rules use it); the shown name may be simpler (Frugal → Saver)
+      // the trait id stays (rules use it); the shown name and text come from GAME_DATA
       expect(en[`city.surv.trait.${id}` as I18nKey]).toBeTruthy();
       expect(en[`city.surv.trait.${id}.desc` as I18nKey]).toBe(desc);
     }
@@ -76,7 +76,7 @@ describe('game data text', () => {
     expect(c.B.sawmill?.name).toBe('Penggergajian');
     const q = questView(c);
     expect(q.text).toBe('Tebang 8 kayu dari pohon pinus yang sudah cair');
-    expect(q.hint).toBe('Berjalanlah ke dekat pohon');
+    expect(q.hint).toBe('Dekati pohon');
   });
 
   it('army texts follow the locale; hero names stay English', () => {

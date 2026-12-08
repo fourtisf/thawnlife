@@ -346,7 +346,7 @@ describe('world view models', () => {
     expect(total).toBeLessThanOrEqual(v.cap);
     expect(v.power).toBeGreaterThan(0);
     expect(v.threat).not.toBeNull();
-    expect(v.sideLabel).toBe('Enemy power');
+    expect(v.sideLabel).toBe('Enemy Power');
     // attack and health of the army as picked: each type's share adds up to the total
     expect(v.atk).toBeGreaterThan(0);
     expect(v.hp).toBeGreaterThan(v.atk);
@@ -412,7 +412,7 @@ describe('world view models', () => {
     const s = setup();
     expect(siteLabel(s.c.world, { ch: 2, x: 0, y: 0 }, 30)).toEqual({
       st: 'locked',
-      sub: 'Finish Chapter 2 first',
+      sub: 'Complete Chapter 2 first',
     });
   });
 

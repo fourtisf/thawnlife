@@ -163,7 +163,7 @@ test('online PvP: Rankings, an arena fight, and a protected chief can’t be sco
   await expect(sheet(page).locator('[data-rt="alliance"]')).toHaveClass(/on/);
   await expect(sheet(page).locator('#rankMe')).toBeVisible({ timeout: 30_000 });
   await sheet(page).locator('[data-rt="arena"]').click();
-  await expect(sheet(page).locator('#rankKicker')).toContainText('Cross-Server', { timeout: 30_000 });
+  await expect(sheet(page).locator('#rankKicker')).toContainText('Cross-State', { timeout: 30_000 });
   await page.keyboard.press('Escape');
   await expect(page.locator('#modal')).toBeHidden();
   // K opens it too
@@ -180,7 +180,7 @@ test('online PvP: Rankings, an arena fight, and a protected chief can’t be sco
   await expect(fight).toBeEnabled();
   await fight.click();
   await expect(sheet(page).locator('.battle')).toBeVisible({ timeout: 30_000 });
-  await expect(sheet(page).locator('#arenaRes')).toContainText('arena pts', { timeout: 120_000 });
+  await expect(sheet(page).locator('#arenaRes')).toContainText('Arena pts', { timeout: 120_000 });
   expect(await thaw(page, (t) => (t.pvp.arenaState?.wins ?? 0) + (t.pvp.arenaState?.losses ?? 0))).toBe(1);
   await sheet(page).locator('#bBack').click();
   await expect(sheet(page).locator('#arenaKv')).toBeVisible();
@@ -289,11 +289,11 @@ test('online PvP: the Peace Shield (120 gems) from my city card', async ({ page,
     )
     .toBe(true);
 
-  // ---- my city card: newbie protection, then PEACE SHIELD
+  // ---- my city card: Beginner Protection, then PEACE SHIELD
   await tapObj(page, 'home');
-  await expect(page.locator('#wcStatus')).toContainText('Newbie protection');
-  await expect(page.locator('#wmCard')).toContainText('your Peace Shield and newbie protection end');
-  // the Chief keeps chopping, so a quest reward ("Chop 8 logs": +10 gems) can land in the same
+  await expect(page.locator('#wcStatus')).toContainText('Beginner Protection');
+  await expect(page.locator('#wmCard')).toContainText('ends your Peace Shield and Beginner Protection');
+  // the Chief keeps chopping, so a quest reward ("Chop 8 wood": +10 gems) can land in the same
   // window as the shield: read both together and count any quest gems claimed meanwhile
   const [g0, q0] = await thaw(page, (t) => [t.city.gems, t.city.quest] as const);
   await page.locator('#wmCard [data-wa="shield"]').click();
@@ -309,6 +309,6 @@ test('online PvP: the Peace Shield (120 gems) from my city card', async ({ page,
     .toBe(g0 - 120);
   expect(await thaw(page, (t) => t.city.pvp.shieldUntil > t.city.now())).toBe(true);
   await expect(page.locator('#wcStatus')).toContainText('Peace Shield', { timeout: 15_000 });
-  await expect(page.locator('#toasts')).toContainText('Peace Shield on for');
+  await expect(page.locator('#toasts')).toContainText('Peace Shield active for');
   expect(errors).toEqual([]);
 });

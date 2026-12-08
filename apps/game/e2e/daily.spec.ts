@@ -83,7 +83,7 @@ test('daily local: tasks, a chest, the sign-in, the Events row and an achievemen
   await expect(sheet(page).locator('[data-dt="sign"]')).toHaveText('SIGN-IN · 1');
   await sheet(page).locator('[data-dt="day"]').click();
   await expect(sheet(page).locator('.li.tk.todo', { hasText: 'Train troops' })).toContainText(
-    'Open the Camp and train troops',
+    'Train troops at the War Camp',
   );
   await sheet(page).locator('[data-go="train"]').click();
   await expect(sheet(page).locator('#dailyScreen')).toHaveCount(0);

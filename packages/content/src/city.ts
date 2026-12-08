@@ -41,7 +41,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 40,
     unlockQ: 4,
     name: 'Sawmill',
-    desc: 'Makes wood by itself',
+    desc: 'Produces wood automatically',
   },
   {
     id: 'pylonA',
@@ -52,8 +52,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fw: 40,
     fh: 22,
     unlockQ: 5,
-    name: 'Heater',
-    desc: 'Sends Furnace heat to the north',
+    name: 'Heat Pylon',
+    desc: 'Extends Furnace heat to the north',
   },
   {
     id: 'hunter',
@@ -65,7 +65,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 36,
     unlockQ: 7,
     name: 'Hunting Hut',
-    desc: 'Hunts for meat — survivors need food',
+    desc: 'Produces meat to feed survivors',
   },
   {
     id: 'tower1',
@@ -77,7 +77,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 26,
     unlockQ: 8,
     name: 'Watchtower',
-    desc: 'Shoots fire arrows at monsters',
+    desc: 'Fires flaming arrows at Beasts',
   },
   {
     id: 'shelter',
@@ -89,7 +89,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 36,
     unlockQ: 10,
     name: 'Shelter',
-    desc: 'More beds for survivors',
+    desc: 'Provides beds for survivors',
   },
   {
     id: 'fishhut',
@@ -101,7 +101,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 26,
     unlockQ: null,
     name: 'Ice Fishing Hut',
-    desc: 'Catch fish for food, pet food and treasure',
+    desc: 'Ice fishing yields food, pet food and treasure',
   },
   {
     id: 'camp',
@@ -136,8 +136,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fw: 120,
     fh: 36,
     unlockQ: 16,
-    name: 'Hospital',
-    desc: 'Heals sick survivors',
+    name: 'Infirmary',
+    desc: 'Treats sick survivors and wounded troops',
   },
   {
     id: 'drill',
@@ -149,7 +149,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 30,
     unlockQ: 17,
     name: 'Coal Drill',
-    desc: 'Mines coal from the coal spot below',
+    desc: 'Extracts coal from the deposit below',
   },
   {
     id: 'tower2',
@@ -161,7 +161,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 26,
     unlockQ: 20,
     name: 'Watchtower II',
-    desc: 'More arrows for the storm',
+    desc: 'Bolsters town defense during the Blizzard',
   },
   // ---- later buildings, opened by the Furnace level (appended: everything is keyed by id)
   {
@@ -175,7 +175,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 4,
     name: 'Workshop',
-    desc: 'Builds and upgrades go faster',
+    desc: 'Increases building speed',
   },
   {
     id: 'sawmill2',
@@ -188,7 +188,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 5,
     name: 'Sawmill II',
-    desc: 'A second sawmill: more wood by itself',
+    desc: 'A second Sawmill for more wood',
   },
   {
     id: 'storehouse',
@@ -201,7 +201,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 6,
     name: 'Storehouse',
-    desc: 'Keeps part of your goods safe from raids',
+    desc: 'Protects part of your resources from raids',
   },
   {
     id: 'hunter2',
@@ -214,7 +214,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 7,
     name: 'Hunting Hut II',
-    desc: 'A second hut: more meat for the town',
+    desc: 'A second Hunting Hut for more meat',
   },
   {
     id: 'cookhouse',
@@ -227,7 +227,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 8,
     name: 'Cookhouse',
-    desc: 'Survivors eat less meat',
+    desc: 'Reduces survivor meat consumption',
   },
   {
     id: 'shelter2',
@@ -240,7 +240,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 9,
     name: 'Shelter II',
-    desc: 'More beds for more survivors',
+    desc: 'A second Shelter for more survivors',
   },
   {
     id: 'drill2',
@@ -253,7 +253,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 10,
     name: 'Coal Drill II',
-    desc: 'A second drill: more coal by itself',
+    desc: 'A second Coal Drill for more coal',
   },
   {
     id: 'tower3',
@@ -266,7 +266,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 12,
     name: 'Watchtower III',
-    desc: 'Even more arrows for the storm',
+    desc: 'Further bolsters Blizzard defense',
   },
   // ---- the second wave of later buildings (appended)
   {
@@ -280,7 +280,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 5,
     name: 'Training Ground',
-    desc: 'Troops train faster',
+    desc: 'Increases troop training speed',
   },
   {
     id: 'coalshed',
@@ -293,7 +293,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 7,
     name: 'Coal Shed',
-    desc: 'The Furnace holds more coal',
+    desc: 'Increases Furnace coal capacity',
   },
   {
     id: 'wagon',
@@ -306,7 +306,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 9,
     name: 'Wagon Yard',
-    desc: 'Faster gathering on the world map',
+    desc: 'Increases gathering speed on the World Map',
   },
   {
     id: 'sawmill3',
@@ -319,7 +319,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 11,
     name: 'Sawmill III',
-    desc: 'A third sawmill: even more wood',
+    desc: 'A third Sawmill for more wood',
   },
   {
     id: 'hall',
@@ -332,7 +332,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 13,
     name: 'Lantern Hall',
-    desc: 'Survivors feel more Hope',
+    desc: 'Raises survivor Hope',
   },
   {
     id: 'hunter3',
@@ -345,7 +345,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 14,
     name: 'Hunting Hut III',
-    desc: 'A third hut: even more meat',
+    desc: 'A third Hunting Hut for more meat',
   },
   {
     id: 'drill3',
@@ -358,7 +358,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 15,
     name: 'Coal Drill III',
-    desc: 'A third drill: even more coal',
+    desc: 'A third Coal Drill for more coal',
   },
   // ---- the third wave: a building for each of the army's systems (appended)
   {
@@ -372,7 +372,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 6,
     name: 'Barracks',
-    desc: 'Bigger armies on the world map',
+    desc: 'Increases march capacity',
   },
   {
     id: 'herohall',
@@ -385,7 +385,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 8,
     name: 'Hero Hall',
-    desc: 'Heroes level up for fewer tomes',
+    desc: 'Hero Level Up costs fewer EXP Tomes',
   },
   {
     id: 'palisade',
@@ -399,7 +399,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 10,
     name: 'Town Gate',
-    desc: 'The gate in the log wall around your town. Defenders fight harder in raids',
+    desc: 'The main gate of your town wall. Boosts Garrison ATK and HP in raids',
   },
   {
     id: 'medtent',
@@ -412,7 +412,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 11,
     name: 'Medic Tent',
-    desc: 'Wounded troops heal faster and cheaper',
+    desc: 'Reduces healing time and cost for wounded troops',
   },
   {
     id: 'petlodge',
@@ -425,7 +425,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 12,
     name: 'Pet Lodge',
-    desc: 'Pet skills recharge faster',
+    desc: 'Reduces pet skill cooldowns',
   },
   {
     id: 'outpost',
@@ -438,7 +438,7 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     unlockQ: 0,
     unlockF: 14,
     name: 'Scout Outpost',
-    desc: 'The trip camp brings back more',
+    desc: 'Increases Idle Rewards',
   },
 ];
 

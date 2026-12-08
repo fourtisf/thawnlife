@@ -316,6 +316,42 @@ export function battleView(A: ArmyData, vip: number, pacing: Pacing): BattleView
   };
 }
 
+/** Seconds until the next Stamina point (0 when Stamina is full or the clock has not started). */
+export function staminaNextSec(A: ArmyData, cap: number, regenSec: number, now: number): number {
+  if (A.energy >= cap || !A.energyAt) return 0;
+  return Math.max(0, Math.ceil((A.energyAt + regenSec * 1000 - now) / 1000));
+}
+
+export interface StageRewards {
+  /** EXP Tomes and Gems for a win at this stage. */
+  t: number;
+  g: number;
+  /** Hero Shards (of a random hero) on a Boss Stage, else 0. */
+  sh: number;
+}
+
+/** What a win at `stage` pays (the same numbers `expeditionBattle` gives). */
+export function stageRewards(stage: number): StageRewards {
+  const R = ARMY.expedition.reward;
+  const boss = isBossStage(stage);
+  return {
+    t: R.tomesBase + stage * R.tomesPerStage,
+    g: R.gems + (boss ? R.bossGems : 0),
+    sh: boss ? R.bossShards : 0,
+  };
+}
+
+/** The stage's beasts as "name ×count" groups, in order of first appearance. */
+export function beastGroups(stage: number): { kind: BeastKind; n: number }[] {
+  const out: { kind: BeastKind; n: number }[] = [];
+  for (const kind of stageBeasts(stage)) {
+    const g = out.find((x) => x.kind === kind);
+    if (g) g.n++;
+    else out.push({ kind, n: 1 });
+  }
+  return out;
+}
+
 export { stageBeasts, type BeastKind };
 
 // ------------------------------------------------------------------ trip lineup (the prep sheet)

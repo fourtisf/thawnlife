@@ -1,6 +1,7 @@
 /**
- * Battle screen (prototype openBattle / runBattle / afkBox): the expedition with its AFK camp,
- * stage, energy, team power against the frost beasts, the team and the battle. BATTLE opens the
+ * Battle screen (prototype openBattle / runBattle / afkBox): the Expedition with its stage card
+ * (your lead squad against the stage's beasts, Win Rate, power, Victory Rewards, Stamina), the
+ * lineup and the Idle Rewards chest. BATTLE opens the
  * prep sheet first (which heroes go and which troops each leads, against the stage's beasts),
  * then the fight, where heroes and their troops use skills by a tap or on AUTO. The Cross-State
  * Arena tab (M6) fights other states' teams on the server; local play shows it greyed out under a
@@ -9,6 +10,7 @@
 import { ARMY, GAME_DATA, t, type I18nKey } from '@thawline/content';
 import {
   TROOP_TYPES,
+  energyCap,
   heroTroop,
   mulberry32,
   type ArenaBattleResultBody,
@@ -23,6 +25,7 @@ import {
   afkView,
   battleScript,
   battleView,
+  beastGroups,
   beastShares,
   beastSquad,
   bestTroops,
@@ -32,6 +35,8 @@ import {
   pickCards,
   rivalSquad,
   stageBeasts,
+  stageRewards,
+  staminaNextSec,
   strongestTeam,
   teamSlots,
   togglePick,
@@ -44,7 +49,7 @@ import {
 } from '../army-model';
 import { ARMY_SKILLS, BattleReplay, HERO_SKILLS, other, type SkillDef } from '../battle-replay';
 import { BattleStage, type Side } from '../battle-stage';
-import { esc, fmtN, fmtT, itemsHtml } from '../format';
+import { esc, fmtN, fmtT, ic, itemsHtml } from '../format';
 import { arenaView } from '../pvp-model';
 import { guideCard, wireGuide } from './guide';
 import type { ScreenHost } from './host';
@@ -115,24 +120,68 @@ const BEAST_KEY: Record<BeastKind, 'army.beast.wolf' | 'army.beast.wraith' | 'ar
 const heroName = (id: string): string => GAME_DATA.heroes[id as HeroId]?.name ?? id;
 const shardName = (id: string): string => heroName(id).split(' ')[0] ?? id;
 
+/** Idle Rewards: the chest that fills while the Chief is away, its loot and COLLECT. */
 function afkBox(h: ScreenHost): string {
   const c = h.city;
   const v = afkView(c.army, c.now(), c.pacing.afkMaxHours, c.kindLvl('outpost'));
   const status = v.full ? t('army.afk.full') : t('army.afk.loot', { t: fmtT(v.hours * 3600) });
-  return `<div class="afk"><div class="afk-l"><span class="m-kicker">${esc(t('army.afk.kicker'))}</span><b>${esc(status)}</b><div class="tbar"><i style="width:${v.pct}%"></i></div><small>${esc(t('army.afk.sub', { stage: c.army.stage, h: c.pacing.afkMaxHours }))}</small></div><div class="afk-r"><div class="items" style="margin:0">${itemsHtml(v.loot) || `<span class="wc-sm">${esc(t('army.afk.nothing'))}</span>`}</div><button class="btn ember sm" id="afkGo" ${v.any ? '' : 'disabled'}>${esc(t('army.afk.collect'))}</button></div></div>`;
+  const loot = itemsHtml(v.loot) || `<span class="wc-sm">${esc(t('army.afk.nothing'))}</span>`;
+  return `<div class="xi${v.any ? ' on' : ''}${v.full ? ' full' : ''}"><div class="xi-ch"><canvas data-spr="${v.any ? 'chestOpen' : 'chest'}" width="96" height="96" aria-hidden="true"></canvas></div><div class="xi-m"><span class="m-kicker">${esc(t('army.afk.kicker'))}</span><b>${esc(status)}</b><div class="xi-bar"><i style="width:${v.pct}%"></i></div><small>${esc(t('army.afk.sub', { stage: c.army.stage, h: c.pacing.afkMaxHours }))}</small></div><button class="btn ember sm xi-go" id="afkGo" ${v.any ? '' : 'disabled'}>${esc(t('army.afk.collect'))}</button><div class="items xi-loot">${loot}</div></div>`;
 }
 
+/** The lineup on the Expedition screen: each hero with stars, level and the troops they lead. */
 function teamHtml(h: ScreenHost): string {
   const A = h.city.army;
   const owned = Object.values(A.heroes).filter((x) => x && x.stars > 0).length;
+  const team = teamSlots(A).filter((x): x is HeroId => !!x);
+  const lv = lineupView(A, team, {});
   return teamSlots(A)
     .map((id, i) => {
       const s = id ? A.heroes[id] : undefined;
-      return id && s
-        ? `<div class="unit slot" data-slot="${i}"><canvas data-hero="${id}" width="92" height="92"></canvas><div class="grow"><b>${esc(heroName(id))}</b><small>${'★'.repeat(s.stars)} ${esc(t('city.lv', { lvl: s.lvl }))}</small></div></div>`
-        : `<div class="unit empty slot" data-slot="${i}">${esc(t(owned > i ? 'army.battle.tapToAdd' : 'army.battle.recruitMore'))}</div>`;
+      const sl = id ? lv.slots.find((x) => x.id === id) : undefined;
+      if (!id || !s || !sl)
+        return `<button class="xl-c empty" data-slot="${i}"><span class="xl-plus">+</span><small>${esc(t(owned > i ? 'army.battle.tapToAdd' : 'army.battle.recruitMore'))}</small></button>`;
+      const troop = sl.has
+        ? `<span class="xl-tr"><canvas data-troop="${sl.troop}:${troopTier(A, sl.troop)}" width="40" height="40" aria-hidden="true"></canvas>${esc(troopName(sl.troop))} <em>${esc(fmtN(sl.nums.troops))}</em></span>`
+        : `<span class="xl-tr none">${esc(t('army.prep.none', { troop: troopName(sl.troop) }))}</span>`;
+      return `<button class="xl-c${sl.counter ? ' ctr' : ''}" data-slot="${i}"><span class="xl-p"><canvas data-hero="${id}" width="112" height="112" aria-hidden="true"></canvas><span class="xl-n">${i + 1}</span></span><span class="xl-i"><b>${esc(shardName(id))}</b><span class="xl-st"><i>${'★'.repeat(s.stars)}</i> ${esc(t('city.lv', { lvl: s.lvl }))}</span>${troop}</span>${sl.counter ? `<span class="xl-ctr">${esc(t('army.prep.counter'))}</span>` : ''}</button>`;
     })
     .join('');
+}
+
+/**
+ * The stage card: your lead squad against the stage's strongest beast (both animated), the stage
+ * number and Boss tag, the Win Rate, a power bar, the Victory Rewards and BATTLE with Stamina.
+ */
+function stageCard(h: ScreenHost): string {
+  const c = h.city;
+  const A = c.army;
+  const v = battleView(A, c.vipLv(), c.pacing);
+  const lv = lineupView(A, v.team, {});
+  const lead = lv.slots[0];
+  const foe = lv.beasts.reduce<(typeof lv.beasts)[number] | undefined>(
+    (m, b) => (!m || b.nums.hp > m.nums.hp ? b : m),
+    undefined,
+  );
+  const foes = beastGroups(v.stage)
+    .map((g) => `${t(BEAST_KEY[g.kind])}${g.n > 1 ? ` ×${g.n}` : ''}`)
+    .join(' · ');
+  const share = v.teamPow + v.enemyPow > 0 ? Math.round((v.teamPow / (v.teamPow + v.enemyPow)) * 100) : 0;
+  const rw = stageRewards(v.stage);
+  const chips = `<span class="it">${ic('tome')} ${fmtN(rw.t)}</span><span class="it">${ic('gem')} ${fmtN(rw.g)}</span>${rw.sh ? `<span class="it">${ic('shard')} ${fmtN(rw.sh)}</span>` : ''}`;
+  const next = staminaNextSec(A, v.cap, v.regenSec, c.now());
+  const ally = lead
+    ? `<canvas class="xb-sc" data-squad="${esc(lead.scene)}" width="400" height="240" aria-hidden="true"></canvas><span class="xb-cap">${esc(shardName(lead.id))}${lv.slots.length > 1 ? ` +${lv.slots.length - 1}` : ''}</span>`
+    : `<div class="xb-sc xb-none"><span>?</span></div><span class="xb-cap">${esc(t('army.battle.lineupEmpty'))}</span>`;
+  const enemy = foe
+    ? `<canvas class="xb-sc" data-squad="${esc(foe.scene)}" width="400" height="240" aria-hidden="true"></canvas>`
+    : '';
+  return `<div class="xb${v.boss ? ' boss' : ''}">
+    <div class="xb-arena"><div class="xb-side ally">${ally}</div><div class="xb-side foe">${enemy}<span class="xb-cap">${esc(foes)}</span><span class="xb-vs">${esc(t('army.battle.vsLabel'))}</span></div>
+      <div class="xb-top"><div class="xb-stage"><small>${esc(t('army.battle.stageLbl'))}</small><b>${v.stage}</b>${v.boss ? `<span class="xb-boss">${esc(t('army.battle.boss'))}</span>` : ''}</div><div class="xb-wr" style="--wr:${chanceCol(v.chance)}"><small>${esc(t('army.battle.chance'))}</small><b>${v.team.length ? pctOf(v.chance) : '—'}</b></div></div></div>
+    <div class="xb-pow"><span class="xb-pa"><small>${esc(t('army.battle.teamPower'))}</small><b>⚔ ${esc(fmtN(v.teamPow))}</b></span><span class="xb-bar"><i style="width:${share}%"></i></span><span class="xb-pe"><small>${esc(t('army.battle.beasts'))}</small><b>${esc(fmtN(v.enemyPow))} ☠</b></span></div>
+    <div class="xb-act"><div class="xb-rw"><small>${esc(t('army.battle.rewardsLbl'))}</small><div class="items">${chips}</div></div><div class="xb-go"><button class="btn ember" id="goExp" ${!v.canBattle || ui.busy ? 'disabled' : ''}>${esc(t('army.battle.go'))}</button><small class="xb-st"><b>⚡ ${esc(t('army.battle.energy'))} ${v.energy}/${v.cap}</b> · <span id="xbNext">${esc(next ? t('army.battle.staminaNext', { t: fmtT(next) }) : t('army.battle.staminaFull'))}</span></small></div></div>
+  </div>`;
 }
 
 /** `load`: fetch the arena when its tab opens (a redraw after the answer does not fetch again). */
@@ -144,23 +193,26 @@ export function openBattle(h: ScreenHost, load = true): void {
   let body: string;
   if (tab === 'exp') {
     const v = battleView(c.army, c.vipLv(), c.pacing);
-    const kv = (a: string, b: string | number, st = '') =>
-      `<div><span>${esc(a)}</span><b${st ? ` style="${st}"` : ''}>${esc(b)}</b></div>`;
     const guide = guideCard('battle', t('army.guide.battle.title'), [
       { ic: '👥', text: t('army.guide.battle.1', { n: ARMY.heroes.teamSize }), go: 'team' },
       { ic: '⚡', text: t('army.guide.battle.2') },
       { ic: '🎁', text: t('army.guide.battle.3', { k: ARMY.expedition.bossEvery }) },
       { ic: '⬆️', text: t('army.guide.battle.4'), go: 'heroes' },
     ]);
-    body = `${guide}${afkBox(h)}<div class="kv">${kv(t('army.battle.stage'), v.stage + (v.boss ? ' · ' + t('army.battle.boss') : ''))}${kv(t('army.battle.energy'), `${v.energy} / ${v.cap}`)}${kv(t('army.battle.teamPower'), fmtN(v.teamPow))}${kv(t('army.battle.beasts'), fmtN(v.enemyPow), `color:${v.teamPow >= v.enemyPow ? '#b8ffe0' : '#ff9cad'}`)}${kv(t('army.battle.chance'), pctOf(v.chance), `color:${chanceCol(v.chance)}`)}</div>${v.team.length && v.chance < 0.5 ? weakTip(c.tomes) : ''}
-    <div class="sec sec-row"><span>${esc(t('army.battle.team'))}</span><button class="btn ghost sm" id="teamEdit">${esc(t('army.team.edit'))}</button></div><div class="team">${teamHtml(h)}</div><div class="row" style="margin-top:14px"><button class="btn ember" id="goExp" ${!v.canBattle || ui.busy ? 'disabled' : ''}>${esc(t('army.battle.go'))}</button></div>
-    <div class="note">${esc(t(v.boss ? 'army.battle.rewardsBoss' : 'army.battle.rewards', { t: fmtT(v.regenSec) }))}</div>`;
+    body = `${guide}${stageCard(h)}${v.team.length && v.chance < 0.5 ? weakTip(c.tomes) : ''}
+    <div class="sec sec-row"><span>${esc(t('army.battle.team'))}</span><button class="btn ghost sm" id="teamEdit">${esc(t('army.team.edit'))}</button></div><div class="xl">${teamHtml(h)}</div>${afkBox(h)}`;
   } else body = arenaHtml(h);
   const html = `<div class="m-kicker">${esc(t('army.battle.kicker'))}</div><h2>${esc(t(tab === 'exp' ? 'army.battle.expTitle' : 'army.battle.arenaTitle'))}</h2>${tabs}${body}`;
   h.modal.open(html, null, () => {
     // energy regenerates in the paused tick (updArmy); show it as it arrives
     if (ui.tab === 'exp' && h.modal.$('goExp') && c.army.energy !== energy)
       h.modal.reopen(() => openBattle(h));
+    const nx = ui.tab === 'exp' ? h.modal.$('xbNext') : null;
+    if (nx) {
+      const s = staminaNextSec(c.army, energyCap(c.vipLv()), c.pacing.energyRegenSec, c.now());
+      const txt = s ? t('army.battle.staminaNext', { t: fmtT(s) }) : t('army.battle.staminaFull');
+      if (nx.textContent !== txt) nx.textContent = txt;
+    }
     if (ui.tab === 'arena') arenaTick(h);
   });
   const reopen = () => h.modal.reopen(() => openBattle(h));

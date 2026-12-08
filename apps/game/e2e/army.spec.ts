@@ -103,7 +103,7 @@ test('War Camp: train troops and finish them with a speed-up', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test('Battle: expedition battle plays out and spends energy', async ({ page }) => {
+test('Battle: expedition battle plays out and spends Stamina', async ({ page }) => {
   test.setTimeout(180_000);
   const errors = await start(page);
   await page.evaluate(() => {
@@ -111,13 +111,18 @@ test('Battle: expedition battle plays out and spends energy', async ({ page }) =
     t.systems.grantHero(t.city, 'sera', false);
   });
   await page.locator('#btnBattle').click();
-  await expect(sheet(page).locator('h2')).toHaveText('Trip');
-  await expect(sheet(page).locator('.afk')).toBeVisible();
+  await expect(sheet(page).locator('h2')).toHaveText('Expedition');
+  // the stage card: your lead squad against the stage's beast, rewards and Stamina
+  await expect(sheet(page).locator('.xb canvas[data-squad^="ally|sera|"]')).toHaveCount(1);
+  await expect(sheet(page).locator('.xb canvas[data-squad^="enemy|"]')).toHaveCount(1);
+  await expect(sheet(page).locator('.xb-rw .it')).toHaveCount(2);
+  await expect(sheet(page).locator('#xbNext')).toBeVisible();
+  await expect(sheet(page).locator('.xi')).toBeVisible();
   await expect(sheet(page).locator('[data-slot]').first()).toContainText('Sera');
   // the team is the player's pick: open the prep sheet, take Sera out and back in, pick her
   // troops, save
   await sheet(page).locator('#teamEdit').click();
-  await expect(sheet(page).locator('h2')).toHaveText('Prepare your army');
+  await expect(sheet(page).locator('h2')).toHaveText('Edit Lineup');
   await expect(sheet(page).locator('.lp-foe')).toHaveCount(3);
   // every enemy shows its whole squad, its damage, HP and pack
   await expect(sheet(page).locator('.lp-foe canvas[data-squad]')).toHaveCount(3);
@@ -172,7 +177,7 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   test.setTimeout(90_000);
   const errors = await start(page);
   await page.locator('.chief .av').click();
-  await expect(sheet(page).locator('.m-kicker').first()).toHaveText('Chief profile');
+  await expect(sheet(page).locator('.m-kicker').first()).toHaveText('Chief Profile');
   await expect(sheet(page).locator('.pbars .pb')).toHaveCount(7);
   await sheet(page).locator('[data-pt="gear"]').click();
   await expect(sheet(page).locator('.gslot')).toHaveCount(6);
@@ -180,8 +185,8 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   await expect(sheet(page).locator('.petc')).toHaveCount(3);
   await sheet(page).locator('[data-pt="skins"]').click();
   await expect(sheet(page).locator('.skc')).toHaveCount(12);
-  await expect(sheet(page).locator('#skWard')).toContainText('Outfits 1 / 12');
-  // the gift-only outfit points to the First Top-Up Gift (M7)
+  await expect(sheet(page).locator('#skWard')).toContainText('Collection 1 / 12');
+  // the gift-only skin points to the First Top-Up Gift (M7)
   await expect(sheet(page).locator('[data-fb]')).toHaveText('1ST TOP-UP GIFT');
   await sheet(page).locator('[data-fb]').click();
   await expect(sheet(page).locator('#fbScreen')).toBeVisible();
@@ -196,20 +201,18 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   await expect(sheet(page).locator('.skc.on')).toContainText('Pine');
   const skin = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.army.skin);
   expect(skin).toBe('pine');
-  // M10: an epic outfit for gems adds to the wardrobe; legendaries point to their bundle
+  // M10: an epic skin for gems adds to the collection; legendaries point to their bundle
   await sheet(page).locator('[data-buysk="blizzard"]').click();
   await expect(sheet(page).locator('.skc.on')).toContainText('Blizzard Warlord');
-  await expect(sheet(page).locator('#skWard')).toContainText('Outfits 3 / 12');
-  await expect(sheet(page).locator('#skWard')).toContainText('+3.0% troop attack & health');
+  await expect(sheet(page).locator('#skWard')).toContainText('Collection 3 / 12');
+  await expect(sheet(page).locator('#skWard')).toContainText('+3.0% troop ATK & HP');
   await expect(sheet(page).locator('.skc.legendary')).toHaveCount(2);
   await sheet(page).locator('[data-skshop="phoenix"]').click();
   await expect(sheet(page).locator('#shopScreen')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('Army buildings: RECRUIT beside UPGRADE opens the troops; Hero Hall, Medic Tent too', async ({
-  page,
-}) => {
+test('Army buildings: TRAIN beside UPGRADE opens the troops; Hero Hall, Medic Tent too', async ({ page }) => {
   test.setTimeout(90_000);
   const errors = await start(page);
   /** Stands the Chief by a building. */
@@ -234,7 +237,7 @@ test('Army buildings: RECRUIT beside UPGRADE opens the troops; Hero Hall, Medic 
   for (const id of ['yard', 'barracks', 'camp']) {
     await near(id);
     await expect(act).toBeVisible();
-    await expect(act).toHaveText(/RECRUIT/);
+    await expect(act).toHaveText(/TRAIN/);
     await expect(page.locator('#ctxBtn')).toBeVisible();
   }
   await tap(act);
@@ -248,7 +251,7 @@ test('Army buildings: RECRUIT beside UPGRADE opens the troops; Hero Hall, Medic 
   await page.keyboard.press('Escape');
   // the building panel offers it too
   await tap(page.locator('#ctxBtn'));
-  await expect(sheet(page).locator('#bTrain')).toHaveText('RECRUIT TROOPS');
+  await expect(sheet(page).locator('#bTrain')).toHaveText('TRAIN TROOPS');
   await sheet(page).locator('#bTrain').click();
   await expect(sheet(page).locator('h2')).toHaveText('Troops');
   await page.keyboard.press('Escape');

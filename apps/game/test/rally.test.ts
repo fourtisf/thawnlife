@@ -182,7 +182,7 @@ describe('the titan card', () => {
       now: T0,
       join: r,
     });
-    expect(join.kind).toBe('Join rally');
+    expect(join.kind).toBe('Join Rally');
     expect(join.title).toBe('Ice Titan Lv.4');
     expect(join.travel).toMatch(/ \+ 0:30 wait$/);
   });
@@ -222,15 +222,15 @@ describe('the rally report', () => {
     };
   };
 
-  it('heads RALLY DONE with damage, allies, tier and the titan’s HP left', () => {
+  it('heads RALLY REPORT with damage, allies, tier and the titan’s HP left', () => {
     const v = reportView(report(false));
     expect(v).toMatchObject({
       win: true,
-      head: 'RALLY DONE',
+      head: 'RALLY REPORT',
       sub: 'Ice Titan Lv.3 · 120K damage · 3 allies joined',
       tier: 'TIER 2',
       kill: null,
-      lose: 'Titan HP left · 50.0K / 400K',
+      lose: 'Titan HP remaining · 50.0K / 400K',
     });
     expect(v.mine.rows).toEqual([
       { k: 'shield', name: expect.any(String) as string, total: 40, lost: 4, wounded: 0 },
@@ -241,7 +241,7 @@ describe('the rally report', () => {
     const v = reportView(report(true));
     expect(v.kill).toEqual({
       title: 'ICE TITAN DEFEATED',
-      sub: 'Your alliance beat it — bonus rewards sent!',
+      sub: 'Your alliance defeated it — bonus rewards sent!',
     });
     expect(v.lose).toBeNull();
   });

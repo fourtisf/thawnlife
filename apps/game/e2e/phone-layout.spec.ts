@@ -87,7 +87,7 @@ for (const size of [
     expect(overlap(quest, nav)).toBe(false);
     await expect(page.locator('#ctxBtn kbd')).toBeHidden();
 
-    // by an army building: UPGRADE and RECRUIT both show, clear of the quest card and the skills
+    // by an army building: UPGRADE and TRAIN both show, clear of the quest card and the skills
     await page.evaluate(() => {
       type B = { x: number; y: number; built: boolean; lvl: number };
       const c = (

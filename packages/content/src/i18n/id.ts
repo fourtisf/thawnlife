@@ -20,9 +20,9 @@ import { idWorld } from './id.world';
  */
 export const id: { [K in I18nKey]: string } = {
   'app.title': 'THAWLINE',
-  'app.tagline': 'Jaga apinya tetap menyala.',
+  'app.tagline': 'Jaga api tetap menyala.',
   'title.start': 'MULAI',
-  'title.newGame': 'Mulai permainan baru',
+  'title.newGame': 'Permainan Baru',
   'title.continue': 'LANJUTKAN',
   ...idHud,
   ...idCity,

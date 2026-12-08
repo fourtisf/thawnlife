@@ -173,7 +173,7 @@ describe('Frost Colossus schedule', () => {
     expect(toasts).toHaveLength(1);
     tick(30);
     expect(c.col.actor).not.toBeNull();
-    expect(eventRows(c)[0]).toMatchObject({ desc: 'LIVE now · your damage 0', btn: 'GO' });
+    expect(eventRows(c)[0]).toMatchObject({ desc: 'LIVE · your damage 0', btn: 'GO' });
     expect(toasts).toHaveLength(1);
   });
 
@@ -261,7 +261,7 @@ describe('Frost Colossus finish (local play)', () => {
     expect(v.note).toContain('join an alliance');
     // a second finish of the same fight is refused
     expect(await s.port.finishColossus({ n: 3, dmg: 90_000, ally: 0, tier: 2 })).toBeNull();
-    expect(s.toasts.at(-1)).toMatch(/fight/i);
+    expect(s.toasts.at(-1)).toMatch(/battle/i);
     expect(s.c.gems).toBe(gems + 70);
   });
 
@@ -276,7 +276,7 @@ describe('Frost Colossus finish (local play)', () => {
     expect(r!.reward.sh).toEqual({ [hero]: COL.reward.shardsPer * r!.tier });
     expect(s.c.army.heroes[hero]?.shards).toBeGreaterThanOrEqual(COL.reward.shardsPer * r!.tier);
     expect(colossusResult({ n: 3, dmg: 1e9, ally: 0, tier: 5 }, r, true).clamped).toContain(
-      'the most your city',
+      'your city’s maximum',
     );
   });
 

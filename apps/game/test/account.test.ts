@@ -132,7 +132,7 @@ describe('account port', () => {
       signIn: driver(new Error('no network')),
     });
     expect(await broken.link('google')).toEqual({ k: 'failed' });
-    expect(h.toasts).toEqual(['Sign-in did not work — try again']);
+    expect(h.toasts).toEqual(['Sign-in failed — please retry']);
     expect(h.calls.some((c) => c.path === '/auth/link')).toBe(false);
   });
 
@@ -193,13 +193,13 @@ describe('account port', () => {
     expect(start.body).toEqual({ email: 'chief@gmail.com', password: 'snowfall-77', lang: 'en' });
     expect(start.headers.authorization).toBe('Bearer acc-p11');
     // a wrong code is the text the screen shows (the toasts stay quiet)
-    expect(await port.verifyEmail('chief@gmail.com', '000000')).toBe('Wrong code — try again');
+    expect(await port.verifyEmail('chief@gmail.com', '000000')).toBe('Incorrect code — please retry');
     expect(await port.verifyEmail('chief@gmail.com', '123456')).toBeNull();
     const verify = h.calls.filter((c) => c.path === '/auth/email/verify').at(-1)!;
     expect(verify.body).toEqual({ email: 'chief@gmail.com', code: '123456' });
     expect(verify.headers.authorization).toBe('Bearer acc-p11');
     expect(await port.startEmail('used@gmail.com', 'snowfall-77')).toBe(
-      'That email is already used by another account',
+      'Email already in use by another account',
     );
     expect(h.toasts).toEqual([]);
     expect(h.reloads.n).toBe(0);
@@ -234,12 +234,12 @@ describe('account port', () => {
     const store = memoryStore();
     const h = await opened((c) => (c.path === '/auth/email/login' ? answer : null), store);
     const port = new ServerAccountPort(h.city, { session: h.session, reload: () => void h.reloads.n++ });
-    expect(await port.logInEmail('chief@gmail.com', 'nope-nope')).toBe('Wrong email or password');
+    expect(await port.logInEmail('chief@gmail.com', 'nope-nope')).toBe('Incorrect email or password');
     expect(h.api.playerId).toBe('p1');
     expect(store.get('thaw.refresh')).toBe('ref-p11');
     answer = { body: auth('p1', 2) };
     expect(await port.logInEmail('chief@gmail.com', 'snowfall-77')).toBe(
-      'You are already playing this account',
+      'You are already logged in to this account',
     );
     expect(h.reloads.n).toBe(0);
     expect(h.toasts).toEqual([]);
@@ -255,7 +255,7 @@ describe('account port', () => {
     expect(fg.body).toEqual({ email: 'chief@gmail.com', lang: 'en' });
     expect(fg.headers.authorization).toBeUndefined();
     expect(await port.resetPassword('chief@gmail.com', '123456', 'new-snow-88')).toBe(
-      'That code is too old — tap SEND AGAIN',
+      'Code expired — request a new one',
     );
     expect(h.reloads.n).toBe(0);
     // the reset signs the account out everywhere: the game reloads even into the same account
@@ -382,7 +382,7 @@ describe('account port', () => {
     );
     const port = new ServerAccountPort(h.city, { session: h.session });
     expect(await port.report({ kind: 'player', targetId: 'x', reason: 'name' })).toBe(false);
-    expect(h.toasts.at(-1)).toBe('Too many reports today — try again tomorrow');
+    expect(h.toasts.at(-1)).toBe('Daily report limit reached — try again tomorrow');
   });
 });
 
@@ -502,11 +502,11 @@ describe('legal pages and sign-in providers', () => {
   it('the start screen links the Terms and the Privacy Policy, in the player’s language', () => {
     const en = termsHtml('https://p.x');
     expect(en).toBe(
-      'By playing you accept the <a href="https://p.x/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="https://p.x/privacy" target="_blank" rel="noopener">Privacy Policy</a>.',
+      'By playing, you agree to the <a href="https://p.x/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="https://p.x/privacy" target="_blank" rel="noopener">Privacy Policy</a>.',
     );
     setLocale('id');
     expect(termsHtml('https://p.x')).toContain('href="https://p.x/privacy#id"');
-    expect(termsHtml('')).toBe('Dengan bermain, kamu menyetujui Ketentuan Layanan dan Kebijakan Privasi.');
+    expect(termsHtml('')).toBe('Dengan bermain, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi.');
   });
 
   it('offers Apple and Google on iOS, Google on Android, none on the web', () => {

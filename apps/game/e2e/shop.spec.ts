@@ -156,9 +156,9 @@ test('items local: buy a combat boost with gems, use it, see its timer and the H
   await expect(sheet(page).locator('#bstNone')).toBeVisible();
   await expect(sheet(page).locator('[data-bstuse]')).toHaveCount(0);
 
-  // Battle Banner: 600 gems for troop attack +25% over 4 hours
+  // Battle Banner: 600 gems for troop ATK +25% over 4 hours
   const banner = sheet(page).locator('.bst-card', { hasText: 'Battle Banner' });
-  await expect(banner).toContainText('Troop attack +25% · 4h');
+  await expect(banner).toContainText('Troop ATK +25% · 4h');
   await banner.locator('[data-bstbuy="banner"]').click();
   await expect(sheet(page).locator('.bst-card', { hasText: 'Battle Banner' })).toContainText('Owned: 1');
   expect(await thaw(page, (t) => t.city.gems)).toBe(400);
@@ -167,7 +167,7 @@ test('items local: buy a combat boost with gems, use it, see its timer and the H
   await expect(sheet(page).locator('[data-bstbuy="horn"]')).toBeEnabled();
 
   await sheet(page).locator('[data-bstuse="banner"]').click();
-  await expect(sheet(page).locator('#bstRun [data-bst="atk"]')).toContainText('Troop attack +25%');
+  await expect(sheet(page).locator('#bstRun [data-bst="atk"]')).toContainText('Troop ATK +25%');
   await expect(sheet(page).locator('#bstRun [data-bst="atk"]')).toContainText('left');
   const army = await thaw(page, (t) => t.city.army);
   expect(army.items.banner ?? 0).toBe(0);
@@ -204,7 +204,7 @@ test('top-up local: Daily Deal, Growth Fund (claimed by furnace level), legendar
   await expect(s.locator('#shDeal')).toContainText("Chief's Fury");
   await expect(s.locator('[data-buy="daily"]')).toBeDisabled();
   await expect(s.locator('#shFund .fst')).toHaveCount(7);
-  await expect(s.locator('#shFund')).toContainText('5,000 gems');
+  await expect(s.locator('#shFund')).toContainText('5,000 Gems');
   await expect(s.locator('[data-buy="fund"]')).toBeDisabled();
   await expect(s.locator('#shBundles .lgb')).toHaveCount(2);
   await expect(s.locator('#shBundles')).toContainText('Phoenix of the Thaw');
@@ -226,14 +226,14 @@ test('top-up local: Daily Deal, Growth Fund (claimed by furnace level), legendar
   await expect(page.locator('#shopDot')).toBeVisible({ timeout: 5000 });
   await page.locator('#btnShop').click();
   await expect(s.locator('#shFund [data-fund]')).toHaveCount(2);
-  await expect(s.locator('#fundProg')).toHaveText('0 / 5,000 gems claimed');
+  await expect(s.locator('#fundProg')).toHaveText('0 / 5,000 Gems claimed');
   const gems = await thaw(page, (t) => t.city.gems);
   await s.locator('[data-fund="0"]').click();
-  await expect(s.locator('#fundProg')).toHaveText('300 / 5,000 gems claimed');
+  await expect(s.locator('#fundProg')).toHaveText('300 / 5,000 Gems claimed');
   await expect(s.locator('#shFund [data-fund]')).toHaveCount(1);
   expect(await thaw(page, (t) => t.city.gems)).toBe(gems + 300);
   await s.locator('[data-fund="1"]').click();
-  await expect(s.locator('#fundProg')).toHaveText('700 / 5,000 gems claimed');
+  await expect(s.locator('#fundProg')).toHaveText('700 / 5,000 Gems claimed');
   await close(page);
   await expect(page.locator('#shopDot')).toBeHidden({ timeout: 5000 });
   expect(errors).toEqual([]);
@@ -314,7 +314,7 @@ test('builders: the 🔨 pill, the tip when the builder is busy, and the Second 
   await buy.click();
   await expect(s.locator('.bs-slot.free')).toBeVisible();
   await expect(s.locator('#bsBuy')).toHaveCount(0);
-  await expect(page.locator('#mtoasts')).toContainText('New builder!');
+  await expect(page.locator('#mtoasts')).toContainText('Builder unlocked!');
   expect(await page.evaluate(() => (window as unknown as BuildThaw).THAW.city.builder2)).toBe(true);
   await close(page);
   await expect(page.locator('#bldN')).toHaveText('1/2');
@@ -337,12 +337,12 @@ test('builders: the Build menu leads to the Builders screen; without the app, ge
   await expect(s.locator('#bldScreen')).toBeVisible();
   // the store price waits for the app; gems work here
   await expect(s.locator('#bsBuy')).toBeDisabled();
-  await expect(s).toContainText('The $4.99 price is paid in the THAWLINE app');
+  await expect(s).toContainText('The $4.99 purchase is available in the THAWLINE app');
   const gem = s.locator('#bsGem');
   await expect(gem).toHaveClass(/short/);
   // too few gems: the shop opens on top-up
   await gem.click();
-  await expect(page.locator('#mtoasts')).toContainText('You need 600 more gems');
+  await expect(page.locator('#mtoasts')).toContainText('600 more needed');
   await expect(s.locator('#shopScreen')).toBeVisible();
   await close(page);
   await page.evaluate(() => {
@@ -352,11 +352,11 @@ test('builders: the Build menu leads to the Builders screen; without the app, ge
   await expect(gem).not.toHaveClass(/short/);
   // the first tap asks, the second buys
   await gem.click();
-  await expect(gem).toContainText('TAP AGAIN');
+  await expect(gem).toContainText('CONFIRM');
   expect(await page.evaluate(() => (window as unknown as GemThaw).THAW.city.builder2)).toBe(false);
   await gem.click();
   await expect(s.locator('.bs-slot.free')).toHaveCount(2);
-  await expect(page.locator('#mtoasts')).toContainText('New builder!');
+  await expect(page.locator('#mtoasts')).toContainText('Builder unlocked!');
   const after = await page.evaluate(() => {
     const c = (window as unknown as GemThaw).THAW.city;
     return { gems: c.gems, builder2: c.builder2 };
@@ -388,26 +388,26 @@ test('buildings: the later ones wait for the Furnace level; Build and the Furnac
   const s = sheet(page);
   const later = s.locator('#bmLater [data-plot]');
   await expect(later).toHaveCount(21);
-  await expect(s).toContainText('More buildings · your Furnace is Lv.3');
+  await expect(s).toContainText('More Buildings · Furnace Lv.3');
   // sorted by the level that opens them, each with what it does and costs
   const first = later.first();
   await expect(first).toHaveAttribute('data-plot', 'workshop');
   await expect(first).toContainText('Workshop');
-  await expect(first).toContainText('Opens at Furnace Lv.4');
-  await expect(first).toContainText('Builds and upgrades go faster');
+  await expect(first).toContainText('Unlocks at Furnace Lv.4');
+  await expect(first).toContainText('Increases building speed');
   await expect(first.locator('.cost')).toHaveCount(2);
-  await expect(later.last()).toContainText('Opens at Furnace Lv.15');
+  await expect(later.last()).toContainText('Unlocks at Furnace Lv.15');
   // the second wave is there too, each with its effect
-  await expect(s.locator('#bmLater [data-plot="yard"]')).toContainText('Troops train faster');
-  await expect(s.locator('#bmLater [data-plot="hall"]')).toContainText('Opens at Furnace Lv.13');
+  await expect(s.locator('#bmLater [data-plot="yard"]')).toContainText('Increases troop training speed');
+  await expect(s.locator('#bmLater [data-plot="hall"]')).toContainText('Unlocks at Furnace Lv.13');
   // and the third: a building for each of the army's systems
-  await expect(s.locator('#bmLater [data-plot="barracks"]')).toContainText('Bigger armies on the world map');
-  await expect(s.locator('#bmLater [data-plot="barracks"]')).toContainText('Opens at Furnace Lv.6');
-  await expect(s.locator('#bmLater [data-plot="medtent"]')).toContainText('Wounded troops heal faster');
-  await expect(s.locator('#bmLater [data-plot="outpost"]')).toContainText('Opens at Furnace Lv.14');
+  await expect(s.locator('#bmLater [data-plot="barracks"]')).toContainText('Increases march capacity');
+  await expect(s.locator('#bmLater [data-plot="barracks"]')).toContainText('Unlocks at Furnace Lv.6');
+  await expect(s.locator('#bmLater [data-plot="medtent"]')).toContainText('Reduces healing time and cost');
+  await expect(s.locator('#bmLater [data-plot="outpost"]')).toContainText('Unlocks at Furnace Lv.14');
   // the button leads to the Furnace, which names what its next level opens
   await s.locator('#bmFurn').click();
-  await expect(s.locator('.f-opens')).toContainText('Lv.4 opens');
+  await expect(s.locator('.f-opens')).toContainText('Lv.4 unlocks');
   await expect(s.locator('.f-opens')).toContainText('Workshop');
   await close(page);
   // at Furnace Lv.4 the Workshop joins the town's list
@@ -417,7 +417,7 @@ test('buildings: the later ones wait for the Furnace level; Build and the Furnac
   await page.locator('#btnBuild').click();
   await expect(later).toHaveCount(20);
   await expect(s.locator('[data-plot="workshop"]')).not.toHaveClass(/bm-locked/);
-  await expect(later.first()).toContainText('Opens at Furnace Lv.5');
+  await expect(later.first()).toContainText('Unlocks at Furnace Lv.5');
   await close(page);
   expect(errors).toEqual([]);
 });

@@ -20,7 +20,7 @@ test('local play: Terms and Privacy on the start screen, and the Account screen 
   await page.goto('/?seed=424242');
   await ready(page);
   const terms = page.locator('#startTerms');
-  await expect(terms).toContainText('By playing you accept the Terms of Service and the Privacy Policy.');
+  await expect(terms).toContainText('By playing, you agree to the Terms of Service and Privacy Policy.');
   const origin = new URL(page.url()).origin;
   await expect(terms.locator('a')).toHaveCount(2);
   await expect(terms.locator('a').first()).toHaveAttribute('href', `${origin}/terms`);

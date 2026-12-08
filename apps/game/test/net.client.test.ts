@@ -517,7 +517,7 @@ describe('ServerSession army', () => {
     const { city } = await h.session.open(h.presenter);
     const port = h.session.armyPort(city);
     expect(port.rename('X')).toBe(false);
-    expect(h.toasts).toContain('Names need 2–16 letters or numbers');
+    expect(h.toasts).toContain('Name must be 2–16 letters or numbers');
     expect(port.rename('Ice Warden')).toBe(true);
     expect(city.chiefName).toBe('Ice Warden');
     await h.session.idle();
@@ -532,7 +532,7 @@ describe('ServerSession army', () => {
     await expect(port.recruit(1)).rejects.toThrow();
     await h.session.idle();
     await h.session.idle();
-    expect(h.toasts).toContain('Not enough gems');
+    expect(h.toasts).toContain('Insufficient Gems');
     expect(h.calls.at(-1)!.path).toBe('/me/sync');
   });
 

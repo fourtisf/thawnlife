@@ -464,12 +464,12 @@ describe('PvP mails', () => {
   it('season reward, raid and scout mails resolve their @ params as i18n keys', () => {
     expect(
       mailTitle({ title: 'mail.season.title', params: { n: 3, board: '@rank.board.arena', rank: 7 } }),
-    ).toBe('Season 3 · Cross-Server Arena #7');
+    ).toBe('Season 3 · Cross-State Arena #7');
     expect(
       mailTitle({ title: 'mail.report.pvp.win.title', params: { name: 'Brenna', tag: '@pvp.noTag' } }),
     ).toBe(t('mail.report.pvp.win.title', { name: 'Brenna', tag: t('pvp.noTag') }));
     expect(mailTitle({ title: 'mail.scout.title', params: { name: 'Brenna', tag: 'WLF' } })).toBe(
-      'Scout report · [WLF] Brenna',
+      'Scout Report · [WLF] Brenna',
     );
   });
 });

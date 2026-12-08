@@ -1,6 +1,7 @@
 /**
  * Heroes screen (prototype openHeroes / recruit), in two tabs. RECRUIT is the gacha: the limited
- * banner with its countdown, a gift box over the ×1 / ×10 buttons, the road to the guaranteed
+ * banner with its countdown, every hero on a ring turning around a gift box over the ×1 / ×10
+ * buttons, the road to the guaranteed
  * banner hero, and the published rates (each hero's own chance) and rules. MY HEROES is the roster
  * with the chosen hero's card: level up, star up, leader. A locked hero leads to RECRUIT, which then
  * says how to get them. Recruits open in a gift box coloured by the best hero inside.
@@ -229,12 +230,30 @@ function recruitPage(
   return `<div class="recbox gacha" id="recBox">
   <div class="gbanner"><div class="gb-glow"></div><div class="gb-art"><canvas data-hero="${bn.hero}" width="240" height="240"></canvas></div><div class="gb-info"><span class="gb-tag">${esc(t('army.heroes.banner'))}</span><div class="gb-name">${esc(bn.name)}</div><div class="gb-chips"><span class="rar ${bd.rar}">${bd.rar}</span><span class="gb-role">${esc(dataText.heroRole(bn.hero))}</span></div><div class="gb-share">${esc(t('army.heroes.bannerShare', { p: Math.round(GACHA_ODDS.bannerShareOfSSR * 100) }))}</div><div class="gb-end">⏳ ${esc(t('army.gacha.endsIn'))} <b id="bnEnd">${fmtT(bn.endsInSec)}</b></div></div></div>
   ${wantRow}
-  <div class="gstage" aria-hidden="true"><i class="gs-rays"></i><i class="gs-glow"></i>${gift('big')}<i class="gs-sp s1"></i><i class="gs-sp s2"></i><i class="gs-sp s3"></i><i class="gs-sp s4"></i><i class="gs-floor"></i></div>
+  ${heroWheel(h, bn.hero)}
   <div class="grec"><button class="btn ice${nudge ? ' pulse' : ''}" id="rec1" ${busy ? 'disabled' : ''}>${esc(t('army.heroes.recruit1'))} · ${icI('gem')} ${recruitCost(1)}</button><div class="g-b"><button class="btn ember" id="rec10" ${busy ? 'disabled' : ''}>${esc(t('army.heroes.recruit10'))} · ${icI('gem')} ${recruitCost(10)}</button>${save > 0 ? `<span class="g-save">${esc(t('army.gacha.save', { p: save }))}</span>` : ''}</div></div>
   <div class="gwallet" id="recGems">${icI('gem')} ${esc(t('army.gacha.wallet', { n: c.gems }))}</div>
   <div class="gpity"><div class="gp-top"><span>${esc(t('army.gacha.pityLeft', { n: left }))}</span><span class="gp-n" id="bnPity">${esc(t('army.heroes.pity', { n: bn.pity, max: bn.pityMax }))}</span></div><div class="gp-track"><div class="gp-bar"><i style="width:${fill.toFixed(1)}%"></i></div><div class="gp-end">${gift('mini gold')}<div class="port gp-port"><canvas data-hero="${bn.hero}" data-still width="64" height="64"></canvas></div></div></div><div class="gp-cap">${esc(t('army.gacha.pityGift', { name: bn.name }))}</div></div>
   <div class="grules" id="odds"><div class="gr-title">${esc(t('army.gacha.rules'))}</div>${rows}<ul>${rules}</ul></div>
 </div>`;
+}
+
+/**
+ * Every hero the recruit can give, on a ring that turns around the gift box (styles: `.gwheel`):
+ * the featured hero first, marked UP, each with their rarity and chance. A recruit spins it fast
+ * before the box opens; tapping a hero shows how to get them (or their card, when owned).
+ */
+function heroWheel(h: ScreenHost, banner: HeroId): string {
+  const A = h.city.army;
+  const pool = oddsRows(banner).flatMap((r) => r.heroes.map((x) => ({ ...x, rar: r.rar })));
+  const cards = pool
+    .map(
+      (x, i) =>
+        `<div class="gw-card ${x.rar}${x.banner ? ' bn' : ''}${A.heroes[x.id] ? ' own' : ''}" style="--i:${i}" data-sel="${x.id}" title="${esc(x.name)}"><span class="gw-port"><canvas data-hero="${x.id}" data-still width="104" height="104"></canvas>${x.banner ? `<em class="gw-up">${esc(t('army.gacha.up'))}</em>` : ''}</span><b>${esc(x.name.split(' ')[0] ?? x.name)}</b><span class="gw-p"><span class="rar ${x.rar}">${x.rar}</span>${x.p}</span></div>`,
+    )
+    .join('');
+  const sparks = [1, 2, 3, 4].map((k) => `<i class="gs-sp s${k}"></i>`).join('');
+  return `<div class="gwheel" id="gWheel" style="--n:${pool.length}"><i class="gs-rays"></i><i class="gs-glow"></i><div class="gw-stage"><div class="gw-ring">${cards}</div><div class="gw-core">${gift('big')}</div></div>${sparks}<i class="gs-floor"></i></div><div class="gw-cap">${esc(t('army.gacha.pool', { n: pool.length }))}</div>`;
 }
 
 /** The hero team: the chosen hero's card (level, stars, power) above the roster. */
@@ -279,9 +298,17 @@ function doRecruit(h: ScreenHost, n: 1 | 10): void {
     return;
   }
   ui.busy = true;
-  if (h.army.online) h.modal.reopen(() => openHeroes(h, ui.sel));
-  h.army.recruit(n).then(
-    (r) => {
+  for (const b of [h.modal.$('rec1'), h.modal.$('rec10')]) b?.setAttribute('disabled', '');
+  // the hero wheel spins up while the recruit goes through, then the gift box opens
+  const wheel = h.modal.$('gWheel');
+  const still = !wheel || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (wheel && !still) {
+    wheel.classList.add('go');
+    h.sfx('ui');
+  }
+  const spin = new Promise<void>((done) => setTimeout(done, still ? 0 : SPIN_MS));
+  Promise.all([h.army.recruit(n), spin]).then(
+    ([r]) => {
       ui.busy = false;
       if (tabUi.want && c.army.heroes[tabUi.want]) tabUi.want = null;
       showReveal(h, r);
@@ -325,6 +352,9 @@ export function showReveal(h: ScreenHost, r: RecruitResult): void {
   const ok = h.modal.$('recOk');
   if (ok) ok.onclick = () => openHeroes(h, ui.sel);
 }
+
+/** How long the hero wheel spins before the gift box opens (styles: `.gwheel.go`). */
+const SPIN_MS = 1500;
 
 /** Seconds the gift box takes to burst open before the first card flips out (styles: `.gopen`). */
 const OPEN_S = 1.15;

@@ -9513,16 +9513,255 @@ b.st-h {
   color: var(--muted);
   margin: 2px 0 4px;
 }
-/* the stage: a gift box bobbing in a ring of light */
-.gstage {
+/* the stage: every hero the recruit can give, on a ring turning around a gift box in a ring of
+   light. The ring's angle (--gw-a) turns slowly; a recruit adds a fast spin (--gw-b) before the
+   box opens. Each card faces the viewer, and dims as it swings round the back. */
+@property --gw-a {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --gw-b {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+.gwheel {
+  --r: 214px;
+  --cw: 84px;
+  --lift: 44px;
   position: relative;
-  height: 150px;
+  height: 290px;
+  margin: 8px 0 0;
+  overflow: hidden;
+  border-radius: 18px;
+  perspective: 820px;
+  perspective-origin: 50% 30%;
+  background:
+    radial-gradient(46% 34% at 50% 80%, rgba(255, 176, 96, 0.2), transparent 70%),
+    radial-gradient(70% 80% at 50% 50%, rgba(120, 70, 170, 0.22), transparent 72%);
+}
+.gw-stage {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.gw-ring {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform-style: preserve-3d;
+  animation: gwTurn 30s linear infinite;
+}
+/* a pointer over the ring holds it still, to read or tap a hero */
+.gwheel:not(.go):hover .gw-ring {
+  animation-play-state: paused;
+}
+.gwheel.go .gw-card {
+  pointer-events: none;
+}
+.gw-card {
+  --t: calc(var(--gw-a) + var(--gw-b) + var(--i) * 360deg / var(--n));
+  position: absolute;
+  left: calc(var(--cw) / -2);
+  top: calc(var(--cw) * -0.7);
+  width: var(--cw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 4px 6px;
+  border-radius: 14px;
+  border: 1.5px solid #5b7a94;
+  background: linear-gradient(180deg, #1c2d45, #0b1524);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  /* round the ring, raised at the back so the ring reads as seen from above */
+  transform: translateY(calc(var(--lift) * cos(var(--t)))) rotateY(var(--t)) translateZ(var(--r))
+    rotateY(calc(var(--t) * -1));
+  filter: brightness(calc(0.52 + 0.48 * cos(var(--t))));
+}
+.gw-card.SR {
+  border-color: #7cc4ff;
+  background: linear-gradient(180deg, #1d3554, #0b1626);
+}
+.gw-card.SSR {
+  border-color: #ffb06a;
+  background: linear-gradient(180deg, #4a2a4e, #1a1020);
+  box-shadow:
+    0 10px 20px rgba(0, 0, 0, 0.45),
+    0 0 16px rgba(255, 150, 70, 0.35);
+}
+.gw-card.bn {
+  border-color: #ffd98a;
+  box-shadow:
+    0 10px 20px rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(255, 190, 100, 0.65);
+}
+.gw-port {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #3a5878, #101c2c);
+}
+.gw-card.SR .gw-port {
+  background: radial-gradient(circle at 50% 35%, #6fb6ff, #17304e);
+}
+.gw-card.SSR .gw-port {
+  background: radial-gradient(circle at 50% 35%, #ffb36a, #7a2e6a);
+}
+.gw-port canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gw-up {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  font:
+    italic 900 9px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #ff5f6d, #ffb347);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.gw-card b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    800 11.5px Inter,
+    system-ui,
+    sans-serif;
+  color: #fff3df;
+}
+.gw-p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font:
+    700 10px Inter,
+    system-ui,
+    sans-serif;
+  color: #cfe3f5;
+}
+.gw-p .rar {
+  padding: 1px 4px;
+  font-size: 8.5px;
+}
+.gw-card.own::after {
+  content: '✓';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  margin: 6px 0 4px;
-  overflow: hidden;
-  border-radius: 16px;
-  background: radial-gradient(60% 70% at 50% 62%, rgba(255, 190, 110, 0.16), transparent 70%);
+  font:
+    900 10px/1 Inter,
+    system-ui,
+    sans-serif;
+  background: #36d39a;
+  color: #052012;
+}
+.gw-core {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  transform: translate(-50%, -50%);
+}
+.gw-core .gift.big {
+  font-size: 30px;
+}
+.gw-cap {
+  margin: 2px 0 8px;
+  text-align: center;
+  font:
+    600 11.5px Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+@keyframes gwTurn {
+  to {
+    --gw-a: 360deg;
+  }
+}
+/* a recruit: the ring whips round, the box shakes and the light flares */
+.gwheel.go .gw-ring {
+  animation:
+    gwTurn 30s linear infinite,
+    gwSpin 1.5s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+}
+.gwheel.go .gw-core .gift.big {
+  animation: gwShake 0.32s ease-in-out infinite;
+}
+.gwheel.go .gs-glow {
+  animation: gwFlare 1.5s ease-in forwards;
+}
+.gwheel.go .gw-card {
+  filter: brightness(calc(0.8 + 0.4 * cos(var(--t)))) saturate(1.2);
+}
+@keyframes gwSpin {
+  to {
+    --gw-b: 1440deg;
+  }
+}
+@keyframes gwShake {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(-7deg) scale(1.04);
+  }
+  75% {
+    transform: rotate(7deg) scale(1.04);
+  }
+}
+@keyframes gwFlare {
+  to {
+    opacity: 1;
+    transform: scale(1.9);
+  }
+}
+@media (max-width: 600px) {
+  .gwheel {
+    --r: 122px;
+    --cw: 60px;
+    --lift: 42px;
+    height: 250px;
+    perspective: 620px;
+  }
+  .gw-card b {
+    font-size: 10px;
+  }
+  .gw-p {
+    font-size: 9px;
+  }
+  .gw-core .gift.big {
+    font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gw-ring,
+  .gwheel.go .gw-ring {
+    animation: none;
+  }
+}
+html.fx-lite .gwheel .gw-card {
+  filter: none;
+  box-shadow: none;
 }
 .gs-rays,
 .go-rays {
@@ -9554,14 +9793,13 @@ b.st-h {
   );
   animation: gpulse 2.4s ease-in-out infinite;
 }
-.gstage .gift.big,
+.gw-core .gift.big,
 .hempty .gift.big,
 .gp-end .gift,
 .h-lock .gift {
   animation: gbob 2.8s ease-in-out infinite;
 }
-.gstage .gift.big {
-  z-index: 1;
+.gw-core .gift.big {
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
 }
 .gs-floor {
@@ -10177,7 +10415,7 @@ b.st-h {
   .gopen-wrap .g-late {
     animation-delay: 0s !important;
   }
-  .gstage .gift.big,
+  .gw-core .gift.big,
   .hempty .gift.big,
   .gp-end .gift,
   .h-lock .gift,
@@ -10198,12 +10436,6 @@ b.st-h {
   }
   .gb-name {
     font-size: 17px;
-  }
-  .gstage {
-    height: 128px;
-  }
-  .gstage .gift.big {
-    font-size: 28px;
   }
   .grec .btn {
     font-size: 12.5px;

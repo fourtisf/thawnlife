@@ -4,6 +4,7 @@
  * phone runs out of first), no multisampling, half-resolution ground textures (a quarter of the
  * memory), less falling snow, and a slower heat-mask refresh.
  * Both tiers draw the city behind an open menu at a reduced rate (the sheet and a blur cover it).
+ * The low tier also drops the live blur behind panels (`fx-lite` on <html>).
  *
  * The tier is picked once at boot: the player's choice from Settings, else detected from the
  * device. Changing it saves the choice and reloads, like the language.
@@ -31,6 +32,11 @@ export interface QualityProfile {
   maskEvery: number;
   /** Frames a second for the city or the world map behind an open menu. */
   menuFps: number;
+  /**
+   * Lighten the look at run time when the device can't keep up (`render/adaptive.ts`): only on
+   * Auto, a chosen tier stays as chosen.
+   */
+  adaptive: boolean;
 }
 
 /** What the browser tells about the device (all optional: browsers hide some). */
@@ -79,7 +85,8 @@ export function qualityProfile(tier: Quality, pref: QualityPref, dpr: number): Q
         snow: 0.55,
         groundScale: 0.5,
         maskEvery: 0.2,
-        menuFps: 12,
+        menuFps: 8,
+        adaptive: pref === 'auto',
       }
     : {
         tier,
@@ -89,7 +96,8 @@ export function qualityProfile(tier: Quality, pref: QualityPref, dpr: number): Q
         snow: 1,
         groundScale: 1,
         maskEvery: 0.08,
-        menuFps: 20,
+        menuFps: 15,
+        adaptive: pref === 'auto',
       };
 }
 

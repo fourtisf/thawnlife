@@ -561,6 +561,17 @@ export class WorldView {
     return { x: (x - this.cam.x) * this.Z + this.vw / 2, y: (y - this.cam.y) * this.Z + this.vh / 2 };
   }
 
+  /**
+   * The low tier's lighter painting from now on: fewer glows and flames, less snow. False when it
+   * already paints that way.
+   */
+  lighten(): boolean {
+    if (this.frame.lite) return false;
+    this.frame.lite = true;
+    this.screen.setSnow(0.55);
+    return true;
+  }
+
   drawMinimap(canvas: HTMLCanvasElement): void {
     const c = this.city;
     const Z = this.Z;

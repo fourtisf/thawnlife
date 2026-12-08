@@ -82,6 +82,11 @@ async function boot(): Promise<void> {
   applyUiSize(loadUiSize(browserStore));
   // M8: graphics tier (Settings choice, else detected; `?quality=` for QA)
   const quality = chooseQuality(readQualityPref(browserStore, params.get('quality')));
+  // automated browsers (tests, store screenshots, the perf probe) keep the full look; `?fx=auto`
+  // turns the run-time lightening back on to measure it
+  if (navigator.webdriver && params.get('fx') !== 'auto') quality.adaptive = false;
+  // the low tier never blurs behind panels (a phone's GPU pays for it on every frame)
+  if (quality.tier === 'low') document.documentElement.classList.add('fx-lite');
   const game = await Game.create({
     root,
     version: __APP_VERSION__,

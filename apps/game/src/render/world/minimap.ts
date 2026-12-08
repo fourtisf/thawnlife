@@ -51,6 +51,10 @@ let baseKey = '';
 /** The warm ground for a mask version and size. */
 let warm: HTMLCanvasElement | null = null;
 let warmKey = '';
+let warmSize = '';
+let warmAt = -Infinity;
+/** The thawed ground is repainted at most this often while it keeps changing (a blizzard). */
+const WARM_EVERY_MS = 1000;
 /** Scratch canvases for smoothing the mask (downsample, then upsample). */
 let small: HTMLCanvasElement | null = null;
 let tiny: HTMLCanvasElement | null = null;
@@ -304,9 +308,13 @@ export function drawMinimap(
 
   // the thawed ground
   const wk = `${version}:${w}x${h}`;
-  if (!warm || warmKey !== wk) {
+  const size = `${w}x${h}`;
+  const at = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (!warm || warmSize !== size || (warmKey !== wk && at - warmAt >= WARM_EVERY_MS)) {
     warm = paintWarm(w, h, sx, sy, mask);
     warmKey = wk;
+    warmSize = size;
+    warmAt = at;
   }
   g.drawImage(warm, 0, 0);
 

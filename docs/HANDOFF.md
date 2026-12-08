@@ -283,7 +283,7 @@ This matches Michael's stack: Next.js 14 · Fastify · Prisma · PostgreSQL · R
 - Layers: ground (frozen/thawed blend via a mask render texture), y-sorted world objects, particles, lighting (a darkness render texture with erase-blend lights plus additive glows), weather, HUD (DOM overlay or Pixi UI; the DOM is fine and lets you reuse the prototype CSS).
 - Game logic in plain TS modules (ECS-light). Fixed 60 Hz update. Port these first: `updGather`, `toolPose`, the heat/thaw grid, worker AI, the blizzard and the camera.
 - **Capacitor 6**: portrait on phones (landscape allowed on tablets), safe areas, Haptics on impacts, `@capacitor/push-notifications` (FCM/APNs), `@capacitor/app` (pause/resume → resync), IAP via **RevenueCat** (`@revenuecat/purchases-capacitor`) or `cordova-plugin-purchase`.
-- Performance budget: 60 fps on a mid-range Android (Snapdragon 6-series), DPR capped at 2, half-resolution lighting, pooled particles, culling.
+- Performance budget: 60 fps on a mid-range Android (Snapdragon 6-series), DPR capped at 2, half-resolution lighting, pooled particles, culling. Every animation loop is capped at 60 fps (90–144 Hz screens included), and on Auto graphics the game lightens itself while the page shows under 42 fps: blur behind panels off, then resolution down to 1, then the Low tier's painting (`render/adaptive.ts`, QA_DEVICE.md).
 - Networking: REST for actions, WebSocket for pushes. **Optimistic UI**: show instantly, roll back if the server rejects.
 
 ### 5.3 Server (`apps/server`)

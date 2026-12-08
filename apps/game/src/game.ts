@@ -37,6 +37,7 @@ import { fishingQA } from './hud/screens/fishing';
 import { endColossus, forceColossus, startColossus } from './sim/colossus';
 import { ensureLocalPvp } from './sim/pvp';
 import { qualityProfile, type QualityProfile } from './render/quality';
+import { FrameCap, FrameWatch } from './render/adaptive';
 
 export interface GameOptions {
   root: HTMLElement;
@@ -145,12 +146,24 @@ export class Game {
   private loopErr = 0;
   /** Seconds until the scene behind an open menu is drawn again (M8). */
   private menuT = 0;
+  /** At most 60 frames a second, also on 90–144 Hz screens. */
+  private readonly cap = new FrameCap(60);
+  /** On Auto graphics: lightens the look while the device can't keep up (null when off). */
+  private readonly watch: FrameWatch | null;
   private readonly opts: GameOptions;
 
   private constructor(opts: GameOptions, app: Application, relay: Relay, boot: CityBoot) {
     this.opts = opts;
     this.app = app;
     this.quality = opts.quality ?? qualityProfile('high', 'high', app.renderer.resolution);
+    this.watch = this.quality.adaptive
+      ? new FrameWatch([
+          () => this.dropBlur(),
+          () => this.lowerResolution(),
+          () => this.lowerResolution(),
+          () => this.world.lighten(),
+        ])
+      : null;
     this.relay = relay;
     const city = boot.city;
     this.hadSave = boot.hadSave;
@@ -333,6 +346,8 @@ export class Game {
 
   private readonly frame = (now: number): void => {
     requestAnimationFrame(this.frame);
+    this.watch?.frame(now, this.started && !document.hidden);
+    if (!this.cap.ready(now)) return;
     try {
       this.frame0(now);
     } catch (err) {
@@ -404,6 +419,23 @@ export class Game {
     if (this.started) this.hud.update(uiDt);
     const w = window as unknown as { __THAW_READY__?: boolean };
     if (!w.__THAW_READY__) w.__THAW_READY__ = true;
+  }
+
+  /** Adaptive step 1: no live blur behind the HUD panels and menus (`fx-lite`, as on the low tier). */
+  private dropBlur(): boolean {
+    const root = document.documentElement.classList;
+    if (root.contains('fx-lite')) return false;
+    root.add('fx-lite');
+    return true;
+  }
+
+  /** Adaptive step 2: draw the scene with fewer device pixels (2 → 1.5 → 1), one step at a time. */
+  private lowerResolution(): boolean {
+    const R = this.app.renderer;
+    const next = Math.max(1, Math.round((R.resolution - 0.5) * 4) / 4);
+    if (next >= R.resolution - 0.01) return false;
+    R.resize(R.screen.width, R.screen.height, next);
+    return true;
   }
 
   /** Debug handle (prototype `window.THAW`), for QA and Playwright. */

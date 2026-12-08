@@ -15,6 +15,7 @@ import {
   type Kit,
   type Pose,
 } from '../render/painters/fighters';
+import { FrameCap } from '../render/adaptive';
 
 const TAU = Math.PI * 2;
 
@@ -104,12 +105,16 @@ export class CampYard {
     return (this.seed - 1) / 2147483646;
   }
 
+  /** At most 60 frames a second, also on 90–144 Hz screens. */
+  private readonly cap = new FrameCap(60);
+
   private readonly frame = (now: number): void => {
     if (this.stopped || !this.cv.isConnected) {
       this.stopped = true;
       return;
     }
     this.raf = requestAnimationFrame(this.frame);
+    if (!this.cap.ready(now)) return;
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0;
     this.last = now;
     this.fit();

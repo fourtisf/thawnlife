@@ -10,7 +10,9 @@
  *   node apps/game/scripts/perf.mjs [--cpu 4] [--secs 8] [--width 360 --height 780 --dpr 2]
  *                                   [--quality auto|high|low] [--json out.json]
  *
- * Scenes: the town at dusk, a blizzard with wolves, the world map, and an expedition battle.
+ * Scenes: the town at dusk, a blizzard with wolves, the world map, the Heroes screen, the
+ * Expedition screen, the prep sheet and an expedition battle. `fps` counts the frames the page
+ * shows (menus and their animated canvases included); the js columns are the game's frame only.
  * The preview server (port 4173) is started when nothing answers there.
  */
 import { spawn } from 'node:child_process';
@@ -130,7 +132,13 @@ async function main() {
   await page.evaluate(() => {
     const g = window.THAW.game;
     const orig = g.frame0;
-    window.__perf = { js: [], gap: [], last: 0 };
+    window.__perf = { js: [], gap: [], last: 0, raf: 0 };
+    // frames the page actually shows, menus and DOM animations included
+    const count = () => {
+      window.__perf.raf++;
+      requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
     g.frame0 = function (now) {
       const P = window.__perf;
       if (P.last) P.gap.push(now - P.last);
@@ -155,6 +163,7 @@ async function main() {
       window.__perf.js = [];
       window.__perf.gap = [];
       window.__perf.last = 0;
+      window.__perf.raf = 0;
     });
     const m0 = await metrics();
     const prof = args.profile === name || args.profile === 'all';
@@ -172,6 +181,7 @@ async function main() {
     const row = {
       scene: name,
       frames: p.js.length,
+      fps: r1(p.raf / secs),
       jsAvg: r1(avg(p.js)),
       jsP95: r1(pct(p.js, 0.95)),
       jsMax: r1(Math.max(0, ...p.js)),
@@ -186,7 +196,7 @@ async function main() {
     };
     results.push(row);
     console.log(
-      `${name.padEnd(8)} frames ${String(row.frames).padStart(4)}  js avg ${row.jsAvg} p95 ${row.jsP95} max ${row.jsMax} ms` +
+      `${name.padEnd(8)} fps ${String(row.fps).padStart(4)}  frames ${String(row.frames).padStart(4)}  js avg ${row.jsAvg} p95 ${row.jsP95} max ${row.jsMax} ms` +
         `  >16.7ms ${row.over16}  script ${row.scriptMsPerS} style ${row.styleMsPerS} layout ${row.layoutMsPerS} ms/s` +
         `  heap ${row.heapMB} MB`,
     );
@@ -202,15 +212,33 @@ async function main() {
     await page.locator('#btnWorld').click();
     await page.waitForFunction(() => window.THAW.map.objects.length > 10, null, { timeout: 30_000 });
   });
-  await measure('battle', async () => {
+  // menus: the Heroes screen, the Expedition screen and the prep sheet, with their animated scenes
+  await measure('heroes', async () => {
     await page.evaluate(() => {
       window.THAW.hud.closeMap?.();
       window.THAW.hud.closeModal();
-      window.THAW.systems.grantHero(window.THAW.city, 'sera', false);
+      for (const id of ['sera', 'bram', 'nika']) window.THAW.systems.grantHero(window.THAW.city, id, false);
       window.THAW.city.army.energy = 30;
     });
+    await page.locator('#btnHeroes').click();
+    await page.locator('#sheet canvas').first().waitFor({ timeout: 30_000 });
+  });
+  await measure('exped', async () => {
+    await page.evaluate(() => window.THAW.hud.closeModal());
     await page.locator('#btnBattle').click();
-    await page.locator('#sheet #goExp').click({ timeout: 30_000 });
+    await page.locator('#sheet #goExp').waitFor({ timeout: 30_000 });
+  });
+  await measure('prep', async () => {
+    await page.locator('#sheet #teamEdit').click();
+    await page.locator('#sheet .lp-foe').first().waitFor({ timeout: 30_000 });
+  });
+  await measure('battle', async () => {
+    await page.locator('#sheet #lpFight, #sheet #tpOk').first().click({ timeout: 30_000 });
+    const fight = page.locator('#sheet #goExp');
+    if (await fight.isVisible()) {
+      await fight.click();
+      await page.locator('#sheet #lpFight').click({ timeout: 30_000 });
+    }
     await page.locator('#sheet .battle').waitFor({ timeout: 30_000 });
   });
   if (errors.length) console.log('page errors:', errors);

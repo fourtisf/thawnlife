@@ -78,8 +78,8 @@ test('behind an open menu the scene is drawn less often', async ({ page }) => {
   await page.locator('.chief .av').click();
   await expect(page.locator('#sheet .m-kicker').first()).toBeVisible();
   const menu = await draws(2000);
-  // at most menuFps (20) a second behind the menu, plus the lighting pass's own draws
-  expect(menu).toBeLessThanOrEqual(2 * 20 * 2 + 4);
+  // at most menuFps (15) a second behind the menu, plus the lighting pass’s own draws
+  expect(menu).toBeLessThanOrEqual(2 * 15 * 2 + 4);
   expect(menu).toBeGreaterThan(0);
   if (open > 2 * 25 * 2) expect(menu).toBeLessThan(open);
 });

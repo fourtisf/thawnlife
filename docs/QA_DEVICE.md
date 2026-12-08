@@ -30,6 +30,19 @@ Run this on real hardware before the soft launch. The cloud CI renders WebGL in 
       If a mid-tier phone is detected as Low, loosen `autoTier`. The client's own work per frame
       can be compared between builds with `pnpm --filter @thawline/game perf` (CPU slowed 4×;
       the GPU's share needs the real phone).
+- [ ] **Smoothness on Auto** (`apps/game/src/render/adaptive.ts`):
+  - Every loop (the game, the battle, the War Camp yard) draws at most 60 frames a second, also
+    on 90–144 Hz screens.
+  - On Auto, when the page shows fewer than 42 fps for two 2-second windows in a row, the game
+    lightens itself one step at a time:
+    1. no live blur behind panels and menus (`fx-lite` on `<html>`, as on the Low tier);
+    2. resolution 2 → 1.5 → 1;
+    3. the Low tier's painting (fewer glows and flames, less snow).
+
+    A chosen High or Low stays as chosen. Check that a slow phone settles smooth within about
+    15 seconds and that a fast one keeps the full look. Automated browsers keep the full look
+    (`?fx=auto` turns it back on); `scripts/perf.mjs` also reports the shown fps per scene,
+    menus included.
 - [ ] **Thermals:** after 20 minutes of play the device is not throttling below target. Record
       battery drain per 30 minutes.
 - [ ] **Memory:** no growth over 30 minutes; the app is not killed when sent to the background

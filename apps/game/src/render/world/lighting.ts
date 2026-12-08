@@ -82,6 +82,7 @@ export class LightingLayer {
   private readonly out = new Sprite();
   private vw = 0;
   private vh = 0;
+  private res = 0;
 
   constructor(private readonly renderer: Renderer) {
     this.view.eventMode = 'none';
@@ -95,15 +96,18 @@ export class LightingLayer {
   }
 
   private ensureTarget(vw: number, vh: number): void {
-    if (this.rt && vw === this.vw && vh === this.vh) return;
+    // the renderer's resolution can drop at run time (a slow device, `Game` lowers it)
+    const res = this.renderer.resolution;
+    if (this.rt && vw === this.vw && vh === this.vh && res === this.res) return;
     this.vw = vw;
     this.vh = vh;
+    this.res = res;
     this.rt?.destroy(true);
     // Half resolution like the prototype's lightC.
     this.rt = RenderTexture.create({
       width: Math.max(2, Math.ceil(vw / 2)),
       height: Math.max(2, Math.ceil(vh / 2)),
-      resolution: this.renderer.resolution,
+      resolution: res,
     });
     this.out.texture = this.rt;
     this.out.scale.set(2);

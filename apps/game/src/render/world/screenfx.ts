@@ -92,11 +92,11 @@ export class ScreenFx {
   private vh = 0;
   private streaks = false;
 
-  /** `snow`: share of the flakes drawn (the low graphics tier draws fewer, M8). */
+  /** `snow`: share of the flakes drawn (the low graphics tier draws fewer, M8; `setSnow` later). */
   constructor(
     initW: number,
     initH: number,
-    private readonly snow = 1,
+    private snow = 1,
   ) {
     this.view.eventMode = 'none';
     this.warm.tint = 0xffbe8c;
@@ -170,6 +170,11 @@ export class ScreenFx {
       if (d.y > vh + 20) d.y -= vh + 40;
       if (d.y < -20) d.y += vh + 40;
     }
+  }
+
+  /** Draw a smaller share of the flakes from now on (the game lightens itself on a slow device). */
+  setSnow(share: number): void {
+    this.snow = Math.min(this.snow, Math.max(0, share));
   }
 
   draw(f: ScreenFxFrame): void {

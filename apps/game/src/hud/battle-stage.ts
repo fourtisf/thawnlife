@@ -5,13 +5,17 @@
  * (wolves, wisps, ice golems) and arena rivals with troops of their own.
  *
  * The armies march in, then each hit of the replayed battle script becomes an attack: the leader
- * swings or shoots (a dash, an arrow, fireball, lightning arrow, light orb, bomb or ice shard)
- * while the squad charges, thrusts or looses a volley; the target flashes, is knocked back, shows
- * the damage, and loses soldiers as its HP drops. Between blows the front lines trade jabs and
- * the archers keep shooting. Heroes and their troops use skills (`skill`): a banner with the
- * skill's name, then meteors, lightning, an arrow storm, a bomb, a quake, a heal or a shield wall
- * on the squads it reaches. At the end the losers fall and the winners cheer. Purely visual: the
- * outcome comes from the rules (`battleScript`, `BattleReplay`).
+ * swings or shoots (a lunge with a wind-up and after-images, an arrow, fireball, lightning arrow,
+ * light orb, bomb or ice shard, each leaving a streak) while the squad charges, thrusts or looses a
+ * volley. A blow lands with a burst of light rays, a slash or claw marks, flying sparks, a brief
+ * hit-stop and a shake (a crit also punches the camera in); the target flashes, is knocked back,
+ * shows the damage (numbers never cover each other) and loses soldiers as its HP drops. Between
+ * blows soldiers from the front lines run out and clash in the middle, and the archers keep
+ * shooting. Heroes and their troops use skills (`skill`): the field dims, the caster lights up,
+ * a banner shows the skill's name, then meteors, lightning, an arrow storm, a bomb, a quake, a
+ * heal or a shield wall play on the squads it reaches. The fallen go down and fade away (the ice
+ * titan and its golems shatter, wraiths thin into wisps). At the end the losers fall and the
+ * winners cheer. Purely visual: the outcome comes from the rules (`battleScript`, `BattleReplay`).
  */
 import { GAME_DATA } from '@thawline/content';
 import type { SquadSpec, TroopKind } from './army-model';
@@ -88,15 +92,15 @@ const RANGED = new Set<TroopKind>(['bow', 'wisp']);
  * their numbers do not pile up on each other.
  */
 const LANES: readonly (readonly (readonly [number, number])[])[] = [
-  [[0.36, 0.8]],
+  [[0.39, 0.8]],
   [
-    [0.36, 0.73],
-    [0.27, 0.92],
+    [0.39, 0.73],
+    [0.3, 0.92],
   ],
   [
-    [0.36, 0.79],
-    [0.27, 0.93],
-    [0.19, 0.665],
+    [0.39, 0.79],
+    [0.31, 0.93],
+    [0.22, 0.665],
   ],
 ];
 /** How long a skill's name stays up (s). */
@@ -114,6 +118,25 @@ function heroKit(id: string): Kit {
 
 /** Out, hold, back: the shape of a dash or a lunge through `p` 0..1. */
 const dash = (p: number): number => (p < 0.45 ? ease(p / 0.45) : p < 0.55 ? 1 : 1 - ease((p - 0.55) / 0.45));
+/** Fast start, soft landing. */
+const outCubic = (v: number): number => 1 - (1 - v) ** 3;
+/** Overshoots a little past 1 and settles (a number popping in). */
+const outBack = (v: number): number => 1 + 2.7 * (v - 1) ** 3 + 1.7 * (v - 1) ** 2;
+/**
+ * A leader's melee lunge through `p` 0..1: a crouch back (wind-up), a burst forward, a hold
+ * while the blow lands (it lands at 0.5), then the walk back. `lungeOut` is the way to the target
+ * (0..1), `lungeBack` the wind-up's step back (0..1).
+ */
+const lungeOut = (p: number): number =>
+  p < 0.16 ? 0 : p < 0.42 ? outCubic((p - 0.16) / 0.26) : p < 0.62 ? 1 : 1 - ease((p - 0.62) / 0.38);
+const lungeBack = (p: number): number => (p < 0.16 ? ease(p / 0.16) : p < 0.24 ? 1 - (p - 0.16) / 0.08 : 0);
+/** Two front-line soldiers run at each other and trade a blow between the big hits (s). */
+const CLASH = 0.62;
+/** How long the fallen stay on the field before they are gone (s): leaders, soldiers. */
+const LEAD_GONE = 1.3;
+const MAN_GONE = 1.05;
+/** The ice titan and its golems shatter rather than topple; this fast (s). */
+const CRUMBLE = 0.45;
 
 interface Act {
   t: number;
@@ -146,6 +169,12 @@ interface Man {
   kb: number;
   /** Ambient jab progress (s); 0 = none. */
   poke: number;
+  /** Clash progress (s; 0 = none): the soldier runs to (cx, cy) and trades a blow there. */
+  clash: number;
+  cx: number;
+  cy: number;
+  /** This one of the pair shows the clash's sparks. */
+  cfx: boolean;
   banner: boolean;
   /** Shot (or hit home) in the current squad move. */
   shot: boolean;
@@ -193,10 +222,28 @@ interface Proj {
   /** Bigger (meteors, the coal bomb), and how high a lobbed one flies (px at scale 1). */
   size?: number;
   lob?: number;
+  /** The ground under a lobbed shot where it starts and lands (its shadow runs along it). */
+  gy0?: number;
+  gy1?: number;
 }
 
 type FxKind =
-  'slash' | 'claw' | 'burst' | 'ring' | 'zap' | 'num' | 'puff' | 'spark' | 'dust' | 'pillar' | 'wave';
+  | 'slash'
+  | 'claw'
+  | 'burst'
+  | 'ring'
+  | 'zap'
+  | 'num'
+  | 'puff'
+  | 'spark'
+  | 'dust'
+  | 'pillar'
+  | 'wave'
+  | 'impact'
+  | 'debris'
+  | 'chunk'
+  | 'smoke'
+  | 'shock';
 interface Fx {
   k: FxKind;
   x: number;
@@ -208,8 +255,13 @@ interface Fx {
   text?: string;
   big?: boolean;
   pts?: number[];
-  /** Scale of a burst, ring or pillar. */
+  /** Scale of a burst, ring, pillar, impact, chunk or smoke. */
   size?: number;
+  /** Speed (px/s at scale 1) of debris and ice chunks, which fall as they fly. */
+  v?: number;
+  /** A number's push up out of the way of newer ones: now and where it is heading (px). */
+  off?: number;
+  offT?: number;
   /** A ground wave runs from (x, y) to here. */
   x2?: number;
   y2?: number;
@@ -266,6 +318,12 @@ export class BattleStage {
   private stunT: Record<Side, number> = { ally: 0, enemy: 0 };
   /** A white flash over the field (lightning, the bomb). */
   private flash = 0;
+  /** Hit-stop: the stage all but freezes this long after a big blow lands (s). */
+  private stopT = 0;
+  /** A camera punch toward (zx, zy): extra zoom, easing back to 0. */
+  private zoom = 0;
+  private zx = 0;
+  private zy = 0;
   /** Ally squads whose hero skill / troop skill is charged (a glow to tap). */
   private readyH = new Set<number>();
   private readyA = new Set<number>();
@@ -327,12 +385,16 @@ export class BattleStage {
     };
     a.act = { t: 0, dur: Math.max(0.24, Math.min(0.5, durSec * 0.95)), target: d, fired: false, impact };
     if (a.men.some((m) => !m.dead)) {
-      a.sq = { t: 0, dur: CHARGE.has(a.troop) ? 0.8 : RANGED.has(a.troop) ? 0.7 : 0.55, target: d };
-      for (const m of a.men) {
-        m.shot = false;
-        m.poke = 0;
-      }
+      a.sq = { t: 0, dur: CHARGE.has(a.troop) ? 0.8 : RANGED.has(a.troop) ? 0.7 : 0.62, target: d };
+      for (const m of a.men) this.ready(m);
     }
+  }
+
+  /** A soldier joins the squad's move: whatever they were doing between the blows stops. */
+  private ready(m: Man): void {
+    m.shot = false;
+    m.poke = 0;
+    if (!m.dead) m.clash = 0;
   }
 
   /** The end: the losing side falls, the winners cheer. */
@@ -408,15 +470,12 @@ export class BattleStage {
     this.banner = { text: label, side, t: 0 };
     c.glow = 1;
     const windUp = (dur: number, dash = false) => {
-      c.act = { t: 0, dur, target: front ?? c, fired: true, impact: () => {}, inPlace: !dash };
+      c.act = { t: 0, dur, target: front ?? c, fired: true, impact: () => {}, inPlace: !dash || !front };
     };
     const squad = (dur: number) => {
       if (!front || !c.men.some((m) => !m.dead)) return;
       c.sq = { t: 0, dur, target: front };
-      for (const m of c.men) {
-        m.shot = false;
-        m.poke = 0;
-      }
+      for (const m of c.men) this.ready(m);
     };
     let at = 0.5;
     switch (fx) {
@@ -453,8 +512,11 @@ export class BattleStage {
             this.add('zap', p.x, u.hy - 4 * s, 0.34, '#d9c8ff', 1);
             this.add('zap', p.x + (this.rand() - 0.5) * 24 * s, u.hy - 4 * s, 0.26, '#d9c8ff', 1);
             this.add('burst', p.x, p.y, 0.34, 'rgba(200,170,255,0.9)', 1).size = 1.5;
+            this.add('impact', p.x, p.y, 0.3, '#d9c8ff', 1).size = 1.2;
+            this.add('shock', u.hx, u.hy, 0.4, '#c9b8ff', 1).size = 0.9;
             this.flash = Math.max(this.flash, 0.16);
             this.shake = Math.max(this.shake, 4 * s);
+            this.punch(p.x, p.y, 0.05, 0.02);
           }),
         );
         break;
@@ -466,9 +528,13 @@ export class BattleStage {
           if (!front) return;
           const p = this.chest(front);
           this.add('ring', front.hx, front.hy, 0.6, '#ffe7a8', 1).size = 2;
+          this.add('shock', front.hx, front.hy, 0.5, '#ffe7a8', 1).size = 1.6;
           this.add('burst', p.x, p.y, 0.36, '#fff1c8', 1).size = 1.5;
+          this.add('impact', p.x, p.y, 0.32, '#ffe7a8', 1).size = 1.6;
+          this.debris(p.x, p.y, '#fff1c8', 10, -dir);
           for (const u of aim) if (u !== front) this.add('ring', u.hx, u.hy, 0.5, '#ffe7a8', 1);
           this.shake = Math.max(this.shake, 8 * s);
+          this.punch(p.x, p.y, 0.08, 0.04);
         });
         break;
       }
@@ -534,6 +600,8 @@ export class BattleStage {
             col: '#2b2f36',
             size: 2,
             lob: 80,
+            gy0: c.hy,
+            gy1: mid.hy,
             hit: () => {
               this.boom(x1, y1, '#ffb35a', 1.6);
               for (const u of aim) if (u !== mid) this.boom(u.hx, u.hy - 6 * s, '#ff9a4a', 0.8);
@@ -549,8 +617,11 @@ export class BattleStage {
         at = 0.55;
         this.later(0.25, () => {
           this.add('ring', c.hx, c.hy, 0.6, '#e6eef6', 1).size = 1.8;
+          this.add('shock', c.hx, c.hy, 0.5, '#cfe6ff', 1).size = 1.5;
           this.add('dust', c.hx, c.hy, 0.7, '#e8f1fa', 1);
+          this.debris(c.hx, c.hy - 4 * s, '#e8f1fa', 8, 0);
           this.shake = Math.max(this.shake, 7 * s);
+          this.punch(c.hx, c.hy - 30 * s, 0.06, 0.025);
           for (const u of aim) {
             const f = this.add('wave', c.hx, c.hy, 0.32, '#cfe6ff', 1);
             f.x2 = u.hx;
@@ -558,7 +629,10 @@ export class BattleStage {
           }
         });
         this.later(0.55, () => {
-          for (const u of aim) this.add('ring', u.hx, u.hy, 0.45, '#cfe6ff', 1);
+          for (const u of aim) {
+            this.add('ring', u.hx, u.hy, 0.45, '#cfe6ff', 1);
+            this.debris(u.hx, u.hy - 4 * s, '#e8f1fa', 5, 0);
+          }
         });
         break;
       case 'wall':
@@ -598,6 +672,9 @@ export class BattleStage {
     const d = this.unit(side, idx);
     if (!d || !this.g) return;
     this.struck(d, -this.dir(d), hpAfter, dmg, true);
+    const p = this.chest(d);
+    this.add('impact', p.x, p.y, 0.26, '#ffe7a8', 1).size = 1.1;
+    this.punch(p.x, p.y, 0.07, 0.025);
   }
 
   /** A heal on squad `idx` of `side`: up to `hpAfter`; fallen soldiers stand up again. */
@@ -665,15 +742,49 @@ export class BattleStage {
     return best;
   }
 
-  /** An explosion on the ground at (x, y). */
+  /** An explosion on the ground at (x, y): a fireball, a shockwave, flying bits and smoke. */
   private boom(x: number, y: number, col: string, k: number): void {
     const s = this.s;
     this.add('burst', x, y - 10 * s, 0.42, col, 1).size = 1.6 * k;
+    this.add('impact', x, y - 12 * s, 0.3, col, 1).size = 1.3 * k;
+    this.add('shock', x, y, 0.45, col, 1).size = 1.1 * k;
     this.add('ring', x, y, 0.5, col, 1).size = k;
-    for (let i = 0; i < Math.round(8 * k); i++)
-      this.add('spark', x, y - 8 * s, 0.4 + this.rand() * 0.3, col, -Math.PI * this.rand());
+    this.debris(x, y - 8 * s, col, Math.round(9 * k), 0);
+    for (let i = 0; i < Math.round(3 + 2 * k); i++) {
+      const f = this.add(
+        'smoke',
+        x + (this.rand() - 0.5) * 30 * s * k,
+        y - 6 * s - this.rand() * 14 * s * k,
+        0.9 + this.rand() * 0.5,
+        this.rand() < 0.5 ? 'rgba(96,102,116,0.3)' : 'rgba(150,156,170,0.32)',
+        1,
+      );
+      f.size = (0.5 + this.rand() * 0.4) * k;
+    }
     this.add('dust', x, y, 0.6, '#e8f1fa', 1);
     this.shake = Math.max(this.shake, 5 * k * s);
+    this.punch(x, y - 20 * s, 0.05 * Math.min(1.4, k), 0.022 * Math.min(1.4, k));
+  }
+
+  /** Bits flying out of a hit, falling as they go: `dir` -1/1 sprays them that way, 0 all round. */
+  private debris(x: number, y: number, col: string, n: number, dir: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = dir
+        ? (dir > 0 ? 0 : Math.PI) + (this.rand() - 0.5) * 1.9 - dir * 0.35
+        : -Math.PI * (0.08 + this.rand() * 0.84);
+      const f = this.add('debris', x, y, 0.35 + this.rand() * 0.3, col, a);
+      f.v = 120 + this.rand() * 170;
+    }
+  }
+
+  /** Hit-stop for `stop` s and a camera punch toward (x, y). */
+  private punch(x: number, y: number, stop: number, zoom: number): void {
+    this.stopT = Math.max(this.stopT, stop);
+    if (zoom >= this.zoom) {
+      this.zoom = zoom;
+      this.zx = Math.max(this.w * 0.3, Math.min(this.w * 0.7, x));
+      this.zy = Math.max(this.h * 0.35, Math.min(this.h * 0.8, y));
+    }
   }
 
   // ---------------------------------------------------------------- setup
@@ -692,6 +803,10 @@ export class BattleStage {
         hurt: 0,
         kb: 0,
         poke: 0,
+        clash: 0,
+        cx: 0,
+        cy: 0,
+        cfx: false,
         banner: false,
         shot: false,
       });
@@ -746,29 +861,40 @@ export class BattleStage {
 
   private land(a: Unit, d: Unit, hpAfter: number, dmg: number, crit: boolean, done: () => void): void {
     const s = this.s * d.persp;
-    this.struck(d, this.dir(a), hpAfter, dmg, crit);
+    const dir = this.dir(a);
+    this.struck(d, dir, hpAfter, dmg, crit);
     const p = this.chest(d);
     const col = a.kit?.proj ?? (a.attack === 'shard' ? '#bfeaff' : '#ffffff');
+    // the blow's colour: the hero's own, ice for the frost beasts
+    const tint = a.kit?.col ?? (a.attack === 'bite' ? '#cfe2f2' : '#bfeaff');
     switch (a.attack) {
       case 'sword':
-      case 'hammer':
-        this.add('slash', p.x, p.y, 0.26, '#ffffff', this.dir(a));
-        if (a.attack === 'hammer') this.add('ring', d.hx, d.hy, 0.4, '#e6eef6', 1);
+      case 'hammer': {
+        const f = this.add('slash', p.x, p.y, 0.3, tint, dir);
+        f.size = crit ? 1.35 : 1.1;
+        if (a.attack === 'hammer') {
+          this.add('ring', d.hx, d.hy, 0.4, '#e6eef6', 1);
+          this.add('shock', d.hx, d.hy, 0.4, '#e6eef6', 1).size = 0.9;
+        }
         break;
+      }
       case 'bite':
-        this.add('claw', p.x, p.y, 0.3, '#ffffff', this.dir(a));
+        this.add('claw', p.x, p.y, 0.32, tint, dir).size = crit ? 1.3 : 1.1;
         break;
       case 'slam':
         this.add('ring', d.hx, d.hy, 0.5, '#bfeaff', 1);
+        this.add('shock', d.hx, d.hy, 0.45, '#bfeaff', 1).size = 1.3;
         this.add('burst', p.x, p.y + 10 * s, 0.32, '#dff6ff', 1);
         this.shake = Math.max(this.shake, 6 * this.s);
         break;
       default:
         this.add('burst', p.x, p.y, 0.32, col, 1);
     }
-    if (crit) this.shake = Math.max(this.shake, 4 * this.s);
-    for (let k = 0; k < (crit ? 8 : 4); k++)
-      this.add('spark', p.x, p.y, 0.35 + this.rand() * 0.2, col, this.rand() * TAU);
+    this.add('impact', p.x, p.y, crit ? 0.3 : 0.22, a.kit?.proj ?? '#dff6ff', 1).size = crit ? 1.45 : 0.95;
+    this.debris(p.x, p.y, col, crit ? 9 : 5, dir);
+    if (crit) this.shake = Math.max(this.shake, 5 * this.s);
+    else this.shake = Math.max(this.shake, 2.2 * this.s);
+    this.punch(p.x, p.y, crit ? 0.1 : 0.05, crit ? 0.035 : 0);
     if (this.guardN[d.side] > 0 || this.guardHit[d.side] > 0) this.guardHit[d.side] = 0.3;
     done();
   }
@@ -778,33 +904,79 @@ export class BattleStage {
     const s = this.s * d.persp;
     d.hp = hpAfter;
     d.hurt = 0.22;
-    d.kb = from * (crit ? 14 : 9) * s;
+    d.kb = from * (crit ? 18 : 11) * s;
     for (const m of d.men)
       if (!m.dead) {
         m.hurt = 0.2;
-        m.kb = from * (3 + this.rand() * 4) * s;
+        m.kb = from * (4 + this.rand() * 5) * s;
       }
     this.number(d, `-${dmg}${crit ? '!' : ''}`, d.side === 'enemy' ? '#ffe08a' : '#ff9aa6', crit);
     this.casualties(d, false);
     if (hpAfter <= 0 && !d.dead) this.fall(d);
   }
 
-  /** A number over a squad; several at once stack up instead of covering each other. */
+  /**
+   * A number's height over the field at progress `v`. Every number rises at the same steady rate,
+   * so numbers kept apart when they appear stay apart.
+   */
+  private numY(f: Fx, v = clamp01(f.t / f.dur)): number {
+    return f.y + (f.off ?? 0) - 26 * this.s * v;
+  }
+
+  /** Half a number's width (px), near enough to keep them apart. */
+  private numHalf(text: string, big: boolean): number {
+    return (text.length * (big ? 5.8 : 4.6) + 4) * this.s;
+  }
+
+  /**
+   * A number over a squad. Numbers never cover each other: the newest stays where the hit was
+   * and the ones already up (over this squad or a neighbour) are pushed up out of its way.
+   */
   private number(u: Unit, text: string, col: string, big: boolean): void {
     const s = this.s * u.persp;
     const p = this.chest(u);
-    const n = this.fx.filter((f) => f.k === 'num' && f.key === u && f.t < 0.6).length;
-    const fx = this.add(
-      'num',
-      p.x + (n % 2 ? 1 : -1) * Math.min(n, 3) * 8 * s,
-      p.y - 22 * s * u.big - Math.min(n, 4) * 14 * s,
-      0.95,
-      col,
-      1,
-    );
+    const x = p.x + (this.rand() - 0.5) * 14 * s;
+    const y = Math.max(46 * this.s, p.y - 26 * s * u.big);
+    const fx = this.add('num', x, y, 1.05, col, 1);
     fx.text = text;
     fx.big = big;
     fx.key = u;
+    fx.off = 0;
+    fx.offT = 0;
+    this.settleNums(fx);
+  }
+
+  /**
+   * Keeps the numbers on screen apart: `first` stays put, then from the bottom up each one that
+   * would overlap a number already placed (side by side and less than a line apart) is pushed
+   * up just above it. Every number rises at the same rate, so once apart they stay apart.
+   */
+  private settleNums(first: Fx): void {
+    // where a number will be once it has caught up with its push
+    const at = (f: Fx) => this.numY(f) + ((f.offT ?? 0) - (f.off ?? 0));
+    const line = (f: Fx) => (f.big ? 23 : 18) * this.s;
+    const rest = this.fx
+      .filter((f) => f.k === 'num' && f !== first && f.t < f.dur * 0.85)
+      .sort((a, b) => at(b) - at(a));
+    const placed: Fx[] = [first];
+    for (const f of rest) {
+      const half = this.numHalf(f.text ?? '', !!f.big);
+      // push it up past every placed number it overlaps (each push can reveal another)
+      for (let pass = 0; pass < placed.length; pass++) {
+        let moved = false;
+        for (const q of placed) {
+          if (Math.abs(q.x - f.x) >= half + this.numHalf(q.text ?? '', !!q.big)) continue;
+          const gap = Math.max(line(f), line(q));
+          const d = at(f) - at(q);
+          if (d > -gap && d < gap) {
+            f.offT = (f.offT ?? 0) - (d + gap);
+            moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+      placed.push(f);
+    }
   }
 
   /** Soldiers fall as the squad's HP drops, the front ones first. */
@@ -825,7 +997,7 @@ export class BattleStage {
     m.dead = true;
     m.deadT = -delay;
     m.poke = 0;
-    m.kb = -this.dir(u) * (8 + this.rand() * 6) * this.s * u.persp;
+    m.kb += -this.dir(u) * (8 + this.rand() * 6) * this.s * u.persp;
   }
 
   private fall(u: Unit): void {
@@ -836,7 +1008,46 @@ export class BattleStage {
     u.act = null;
     if (A && !A.fired) A.impact();
     u.sq = null;
-    this.add('puff', u.hx, u.hy - 6 * this.s, 0.6, '#eef6ff', 1);
+    const s = this.s * u.persp * u.big;
+    const p = this.pos(u);
+    const lead = u.spec.lead;
+    if (lead.kind === 'beast' && lead.beast === 'titan') {
+      // the ice titan shatters
+      this.shatter(p.x, p.y - 34 * s, 16, 1.5);
+      this.add('shock', p.x, u.hy, 0.55, '#bfeaff', 1).size = 1.8;
+      this.add('burst', p.x, p.y - 36 * s, 0.4, '#dff6ff', 1).size = 2.2;
+      this.shake = Math.max(this.shake, 9 * this.s);
+      this.punch(p.x, p.y - 36 * s, 0.12, 0.04);
+    } else if (lead.kind === 'beast' && lead.beast === 'wraith') {
+      // the wraith comes apart in wisps
+      for (let k = 0; k < 10; k++)
+        this.add(
+          'spark',
+          p.x + (this.rand() - 0.5) * 30 * s,
+          p.y - (20 + this.rand() * 40) * s,
+          0.7 + this.rand() * 0.4,
+          '#bfeaff',
+          -Math.PI / 2 + (this.rand() - 0.5) * 1.2,
+        );
+      this.add('burst', p.x, p.y - 40 * s, 0.45, '#cfefff', 1).size = 1.6;
+    } else this.add('dust', p.x, u.hy, 0.7, '#e8f1fa', 1);
+    this.add('puff', p.x, u.hy - 6 * this.s, 0.6, '#eef6ff', 1);
+  }
+
+  /** Ice breaking into blocks that fly out and fall (the titan, its golems). */
+  private shatter(x: number, y: number, n: number, k: number): void {
+    for (let i = 0; i < n; i++) {
+      const f = this.add(
+        'chunk',
+        x + (this.rand() - 0.5) * 16 * this.s * k,
+        y + (this.rand() - 0.5) * 24 * this.s * k,
+        0.6 + this.rand() * 0.35,
+        this.rand() < 0.5 ? '#cfefff' : '#9fd2ee',
+        -Math.PI * (0.05 + this.rand() * 0.9),
+      );
+      f.v = (70 + this.rand() * 150) * Math.sqrt(k);
+      f.size = (0.6 + this.rand() * 0.8) * k;
+    }
   }
 
   private add(k: FxKind, x: number, y: number, dur: number, col: string, dir: number): Fx {
@@ -851,7 +1062,9 @@ export class BattleStage {
       }
       f.pts = pts;
     }
-    if (this.fx.length < 240 || (k !== 'spark' && k !== 'dust')) this.fx.push(f);
+    // when the field is busy the small stuff is left out first
+    if (this.fx.length < 240 || !(k === 'spark' || k === 'dust' || k === 'debris' || k === 'smoke'))
+      this.fx.push(f);
     return f;
   }
 
@@ -872,19 +1085,37 @@ export class BattleStage {
     return clamp01((this.introT - u.rank * 0.12) / (INTRO - 0.36));
   }
 
-  /** A leader's current position: home + the march + the melee dash + knockback. */
-  private pos(u: Unit): { x: number; y: number } {
+  /**
+   * A leader's current position: home + the march + the melee lunge (or a shot's recoil) +
+   * knockback. `back` (attack progress) gives where they were a moment ago, for the after-images.
+   */
+  private pos(u: Unit, back = 0): { x: number; y: number } {
     let x = u.hx + u.kb + this.march(u);
     let y = u.hy;
     const A = u.act;
-    if (A && MELEE.has(u.attack) && !u.dead && !A.inPlace) {
-      const k = dash(clamp01(A.t / A.dur));
-      const reach = u.attack === 'slam' ? 0.55 : 1;
-      const tx = A.target.hx - this.dir(u) * (22 + 14 * A.target.big) * this.s * A.target.persp;
-      x += (tx - u.hx) * k * reach;
-      y += (A.target.hy - u.hy) * k * reach;
+    if (A && !u.dead) {
+      const p = clamp01(A.t / A.dur - back);
+      const k = this.s * u.persp;
+      if (MELEE.has(u.attack) && !A.inPlace) {
+        const out = lungeOut(p);
+        const reach = u.attack === 'slam' ? 0.55 : 1;
+        const tx = A.target.hx - this.dir(u) * (22 + 14 * A.target.big) * this.s * A.target.persp;
+        x += (tx - u.hx) * out * reach - this.dir(u) * lungeBack(p) * 12 * k;
+        y += (A.target.hy - u.hy) * out * reach;
+      } else if (!MELEE.has(u.attack) && p > 0.3 && p < 0.75)
+        x -= this.dir(u) * Math.sin(((p - 0.3) / 0.45) * Math.PI) * 6 * k; // the shot's kick
     }
     return { x, y };
+  }
+
+  /** A melee leader in the burst of a lunge (out or back), for the after-images and dust. */
+  private lunging(u: Unit): number {
+    const A = u.act;
+    if (!A || u.dead || A.inPlace || !MELEE.has(u.attack)) return 0;
+    const p = A.t / A.dur;
+    if (p > 0.16 && p < 0.46) return Math.sin(((p - 0.16) / 0.3) * Math.PI);
+    if (p > 0.64 && p < 0.92) return Math.sin(((p - 0.64) / 0.28) * Math.PI) * 0.5;
+    return 0;
   }
 
   /** A soldier's progress through the squad's move (0..1), or -1. */
@@ -892,16 +1123,31 @@ export class BattleStage {
     if (m.dead && m.deadT >= 0) return -1;
     if (u.sq) {
       const p = (u.sq.t - m.delay) / u.sq.dur;
-      return p >= 0 && p < 1 ? p : -1;
+      if (p >= 0 && p < 1) return p;
     }
+    if (m.clash > 0) return Math.min(0.999, m.clash / CLASH);
     return m.poke > 0 ? Math.min(0.999, m.poke / POKE) : -1;
+  }
+
+  /** The spot in its formation a soldier stands on (no squad move or clash). */
+  private manHome(u: Unit, m: Man): { x: number; y: number } {
+    const k = this.s * u.persp;
+    return {
+      x: u.hx - this.dir(u) * m.ox * k + this.march(u) + m.kb + u.kb * 0.4,
+      y: u.hy + m.oy * k,
+    };
   }
 
   private manPos(u: Unit, m: Man): { x: number; y: number } {
     const k = this.s * u.persp;
     const dir = this.dir(u);
-    let x = u.hx - dir * m.ox * k + this.march(u) + m.kb + u.kb * 0.4;
-    let y = u.hy + m.oy * k;
+    let { x, y } = this.manHome(u, m);
+    if (m.clash > 0) {
+      // out to the clash (a soldier who falls there stays where they fell)
+      const c = dash(clamp01(m.clash / CLASH));
+      x += (m.cx - x) * c;
+      y += (m.cy - y) * c;
+    }
     const S = u.sq;
     if (S && !(m.dead && m.deadT >= 0)) {
       const c = dash(clamp01((S.t - m.delay) / S.dur));
@@ -909,7 +1155,7 @@ export class BattleStage {
         const tx = S.target.hx - dir * 26 * this.s * S.target.persp;
         x += (tx - u.hx) * c * 0.9;
         y += (S.target.hy - u.hy) * c * 0.55;
-      } else if (!RANGED.has(u.troop)) x += dir * c * 12 * k;
+      } else if (!RANGED.has(u.troop)) x += dir * c * 22 * k; // the shield wall pushes in
     }
     return { x, y };
   }
@@ -949,9 +1195,16 @@ export class BattleStage {
       // the leader's blow
       const A = u.act;
       if (A) {
+        const was = A.t / A.dur;
         A.t += dt;
         const p = A.t / A.dur;
         if (MELEE.has(u.attack)) {
+          if (!A.inPlace && was < 0.16 && p >= 0.16) {
+            // pushing off: a kick of snow behind them
+            const q = this.pos(u);
+            this.add('dust', q.x - this.dir(u) * 8 * s, u.hy, 0.55, '#e8f1fa', 1);
+            this.add('dust', q.x - this.dir(u) * 16 * s, u.hy + 2 * s, 0.5, '#e8f1fa', 1);
+          }
           if (!A.fired && p >= 0.5) {
             A.fired = true;
             A.impact();
@@ -976,7 +1229,8 @@ export class BattleStage {
             // the charge hits home
             m.shot = true;
             const c = this.manChest(u, m);
-            this.add('spark', c.x + this.dir(u) * 8 * s, c.y, 0.3, '#ffffff', this.rand() * TAU);
+            this.add('impact', c.x + this.dir(u) * 10 * s, c.y, 0.2, '#fff6d8', 1).size = 0.55;
+            this.debris(c.x + this.dir(u) * 10 * s, c.y, '#fff6d8', 3, this.dir(u));
             this.add('dust', c.x, this.manPos(u, m).y, 0.5, '#e8f1fa', 1);
           } else if (!CHARGE.has(u.troop) && !RANGED.has(u.troop) && p >= 0.45) m.shot = true;
           if (CHARGE.has(u.troop) && p > 0.05 && p < 0.55 && this.rand() < dt * 9) {
@@ -994,11 +1248,26 @@ export class BattleStage {
           m.deadT += dt;
           if (was < 0 && m.deadT >= 0) {
             const q = this.manPos(u, m);
-            if (u.troop === 'golem')
-              for (let k = 0; k < 5; k++)
-                this.add('spark', q.x, q.y - 14 * s, 0.45, '#dff6ff', this.rand() * TAU);
+            const k = s * u.persp * MAN_SCALE[u.troop];
+            if (u.troop === 'golem') this.shatter(q.x, q.y - 30 * k, 6, 0.8);
+            else if (u.troop === 'wisp')
+              for (let j = 0; j < 4; j++)
+                this.add('spark', q.x, q.y - 40 * k, 0.6, '#bfeaff', -Math.PI / 2 + (this.rand() - 0.5));
             this.add('puff', q.x, q.y - 4 * s, 0.5, '#eef6ff', 1);
           }
+        }
+        if (m.clash > 0 && !m.dead) {
+          const was = m.clash;
+          m.clash += dt;
+          if (m.cfx && was < CLASH * 0.5 && m.clash >= CLASH * 0.5) {
+            // steel on steel (or claw on shield) where the two meet
+            const k = s * u.persp;
+            const x = m.cx + this.dir(u) * 10 * s;
+            const y = m.cy - 20 * k;
+            this.add('impact', x, y, 0.2, '#fff6d8', 1).size = 0.6;
+            this.debris(x, y, '#fff2c8', 4, 0);
+          }
+          if (m.clash >= CLASH) m.clash = 0;
         }
         if (m.poke > 0) {
           const was = m.poke;
@@ -1006,16 +1275,6 @@ export class BattleStage {
           if (RANGED.has(u.troop) && was < POKE * 0.3 && m.poke >= POKE * 0.3) {
             const foe = this.foeOf(u);
             if (foe) this.volley(u, m, foe);
-          } else if (u.rank === 0 && was < POKE * 0.5 && m.poke >= POKE * 0.5) {
-            const q = this.manChest(u, m);
-            this.add(
-              'spark',
-              q.x + this.dir(u) * 26 * s * u.persp * MAN_SCALE[u.troop],
-              q.y,
-              0.25,
-              '#fff6d8',
-              this.rand() * TAU,
-            );
           }
           if (m.poke >= POKE) m.poke = 0;
         }
@@ -1027,27 +1286,56 @@ export class BattleStage {
         const q = m ? this.manPos(u, m) : this.pos(u);
         this.add('dust', q.x, q.y, 0.6, '#e8f1fa', 1);
       }
-    }
-    // the battle between the blows: jabs on the front lines, archers shooting
-    this.amb -= dt;
-    if (this.amb <= 0 && this.introT >= INTRO && !this.result) {
-      this.amb = 0.22 + this.rand() * 0.35;
-      const ready = this.units.filter(
-        (u) => !u.dead && !u.sq && this.stunT[u.side] <= 0 && u.men.some((m) => !m.dead && !m.poke),
-      );
-      const u = ready[Math.floor(this.rand() * ready.length)];
-      if (u) {
-        const alive = u.men.filter((m) => !m.dead && !m.poke);
-        const pick = RANGED.has(u.troop) ? alive : alive.slice(0, 2);
-        const m = pick[Math.floor(this.rand() * pick.length)];
-        if (m) m.poke = 0.0001;
+      // a lunging leader leaves a trail of snow
+      if (this.lunging(u) > 0.4 && this.rand() < dt * 28) {
+        const q = this.pos(u);
+        this.add('dust', q.x - this.dir(u) * 6 * s, u.hy + (q.y - u.hy), 0.45, '#e8f1fa', 1);
       }
     }
-    for (const pr of this.projs) pr.t += dt;
+    // the battle between the blows: the front lines clash, archers keep shooting
+    this.amb -= dt;
+    if (this.amb <= 0 && this.introT >= INTRO && !this.result) {
+      this.amb = 0.14 + this.rand() * 0.24;
+      if (this.rand() >= 0.6 || !this.clash()) {
+        const ready = this.units.filter(
+          (u) =>
+            !u.dead && !u.sq && this.stunT[u.side] <= 0 && u.men.some((m) => !m.dead && !m.poke && !m.clash),
+        );
+        const u = ready[Math.floor(this.rand() * ready.length)];
+        if (u) {
+          const alive = u.men.filter((m) => !m.dead && !m.poke && !m.clash);
+          const pick = RANGED.has(u.troop) ? alive : alive.slice(0, 2);
+          const m = pick[Math.floor(this.rand() * pick.length)];
+          if (m) m.poke = 0.0001;
+        }
+      }
+    }
+    for (const pr of this.projs) {
+      pr.t += dt;
+      // fire and light leave embers, the bomb a smoking fuse
+      if ((pr.kind === 'fire' || pr.kind === 'orb' || pr.kind === 'bomb') && this.rand() < dt * 40) {
+        const q = this.projAt(pr, clamp01(pr.t / pr.dur));
+        if (pr.kind === 'bomb') {
+          const f = this.add('smoke', q.x, q.y, 0.5, 'rgba(120,126,140,0.32)', 1);
+          f.size = 0.35;
+        } else
+          this.add(
+            'spark',
+            q.x,
+            q.y,
+            0.35,
+            pr.kind === 'fire' ? '#ffb35a' : '#fff1b8',
+            Math.atan2(pr.y0 - pr.y1, pr.x0 - pr.x1) + (this.rand() - 0.5),
+          );
+      }
+    }
     const hit = this.projs.filter((p) => p.t >= p.dur);
     this.projs = this.projs.filter((p) => p.t < p.dur);
     for (const p of hit) p.hit();
-    for (const f of this.fx) f.t += dt;
+    for (const f of this.fx) {
+      f.t += dt;
+      if (f.offT !== undefined && f.off !== undefined) f.off += (f.offT - f.off) * Math.min(1, dt * 16);
+    }
     this.fx = this.fx.filter((f) => f.t < f.dur);
     for (const fl of this.snow) {
       fl.y += fl.v * dt;
@@ -1057,6 +1345,41 @@ export class BattleStage {
         fl.x = this.rand() * this.w;
       }
     }
+  }
+
+  /**
+   * Two soldiers from the front lines run at each other and trade a blow halfway (purely for the
+   * look of a battle between the big hits). False when no pair is free.
+   */
+  private clash(): boolean {
+    const free = (u: Unit) =>
+      !u.dead && !u.sq && this.stunT[u.side] <= 0 && !RANGED.has(u.troop) && u.men.some((m) => !m.dead);
+    const pickMan = (u: Unit): Man | undefined => {
+      // one of the front few of the squad who is not busy
+      const ok = u.men.filter((m) => !m.dead && !m.poke && !m.clash).slice(0, 3);
+      return ok[Math.floor(this.rand() * ok.length)];
+    };
+    const A = this.units.filter((u) => u.side === 'ally' && free(u));
+    const E = this.units.filter((u) => u.side === 'enemy' && free(u));
+    const a = A[Math.floor(this.rand() * A.length)];
+    const e = E[Math.floor(this.rand() * E.length)];
+    if (!a || !e) return false;
+    const ma = pickMan(a);
+    const me = pickMan(e);
+    if (!ma || !me) return false;
+    const pa = this.manHome(a, ma);
+    const pe = this.manHome(e, me);
+    const mx = (pa.x + pe.x) / 2 + (this.rand() - 0.5) * 30 * this.s;
+    const my = (pa.y + pe.y) / 2;
+    const gap = 11 * this.s;
+    ma.cx = mx - gap;
+    ma.cy = my + (pa.y - my) * 0.35;
+    me.cx = mx + gap;
+    me.cy = my + (pe.y - my) * 0.35;
+    ma.clash = me.clash = 0.0001;
+    ma.cfx = true;
+    me.cfx = false;
+    return true;
   }
 
   private foeOf(u: Unit): Unit | undefined {
@@ -1073,6 +1396,9 @@ export class BattleStage {
     const x0 = from.x + this.dir(u) * 16 * s;
     const y0 = from.y - 40 * s * u.big;
     if (u.attack === 'bolt') this.add('zap', to.x, to.y, 0.22, '#d9c8ff', 1);
+    // the flash where it leaves the hand
+    this.add('burst', x0, y0, 0.2, col, 1).size = 0.7;
+    this.add('impact', x0, y0, 0.16, col, 1).size = 0.45;
     this.projs.push({
       kind: u.attack,
       x0,
@@ -1117,8 +1443,16 @@ export class BattleStage {
     }
     this.raf = requestAnimationFrame(this.frame);
     if (!this.cap.ready(now)) return;
-    const dt = (this.last ? Math.min(0.05, (now - this.last) / 1000) : 0) * this.speed;
+    const raw = (this.last ? Math.min(0.05, (now - this.last) / 1000) : 0) * this.speed;
     this.last = now;
+    // hit-stop: for a beat after a big blow the whole stage moves at a crawl
+    let dt = raw;
+    if (this.stopT > 0) {
+      this.stopT = Math.max(0, this.stopT - raw);
+      dt = raw * 0.1;
+    }
+    this.zoom *= Math.exp(-raw * 7);
+    if (this.zoom < 0.001) this.zoom = 0;
     this.fit();
     this.runTimers(dt);
     if (!this.w || !this.h) return;
@@ -1208,14 +1542,28 @@ export class BattleStage {
     const { w, h, dpr, s } = this;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
+    // the camera punch: a quick zoom toward a big hit (the field included, so nothing slides)
+    const z = 1 + this.zoom;
+    if (z > 1.002) {
+      g.translate(this.zx, this.zy);
+      g.scale(z, z);
+      g.translate(-this.zx, -this.zy);
+    }
     if (this.bg) g.drawImage(this.bg, 0, 0, w, h);
+    const cast = this.castDim();
+    if (cast > 0) {
+      // a skill dims the field for a moment, so the caster and the blow stand out
+      g.fillStyle = `rgba(6,10,22,${0.34 * cast})`;
+      g.fillRect(0, 0, w, h);
+    }
     if (this.shake > 0.3)
       g.translate(Math.sin(this.time * 93) * this.shake, Math.cos(this.time * 71) * this.shake * 0.6);
-    // everyone, back to front
+    // everyone, back to front (the fallen until they are gone)
     const order: { y: number; u: Unit; m: Man | null }[] = [];
     for (const u of this.units) {
-      order.push({ y: u.hy, u, m: null });
-      for (const m of u.men) order.push({ y: u.hy + m.oy * s * u.persp, u, m });
+      if (!u.dead || u.deadT < this.goneT(u, null)) order.push({ y: u.hy, u, m: null });
+      for (const m of u.men)
+        if (!m.dead || m.deadT < this.goneT(u, m)) order.push({ y: u.hy + m.oy * s * u.persp, u, m });
     }
     order.sort((a, b) => a.y - b.y);
     // shadows, then hero auras
@@ -1224,7 +1572,7 @@ export class BattleStage {
       const u = o.u;
       if (o.m) {
         const m = o.m;
-        if (m.dead && m.deadT > 1.5) continue;
+        if (m.dead && m.deadT > 0.45) continue;
         const p = this.manPos(u, m);
         const k = s * u.persp * MAN_SCALE[u.troop];
         const wide = u.troop === 'lance' || u.troop === 'wolf' ? 24 : u.troop === 'golem' ? 18 : 11;
@@ -1232,6 +1580,7 @@ export class BattleStage {
         g.ellipse(p.x, p.y + 1, wide * k, 3.6 * k, 0, 0, TAU);
         g.fill();
       } else {
+        if (u.dead && u.deadT > 0.45) continue;
         const p = this.pos(u);
         const k = s * u.persp * u.big;
         const lead = u.spec.lead;
@@ -1264,18 +1613,30 @@ export class BattleStage {
     this.drawReady(g);
     for (const u of this.units) {
       if (u.glow <= 0 || u.dead) continue;
-      // the caster lights up in their colour
+      // the caster lights up in their colour, light rays turning behind them
       const p = this.chest(u);
       const r = 54 * s * u.persp * u.big;
+      const col = u.kit?.col ?? '#ffd27a';
       const gl = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
       gl.addColorStop(0, `rgba(255,240,200,${0.55 * u.glow})`);
-      gl.addColorStop(0.5, hexA(u.kit?.col ?? '#ffd27a', 0.35 * u.glow));
+      gl.addColorStop(0.5, hexA(col, 0.35 * u.glow));
       gl.addColorStop(1, 'rgba(0,0,0,0)');
       g.globalAlpha = 1;
       g.fillStyle = gl;
       g.beginPath();
       g.arc(p.x, p.y, r, 0, TAU);
       g.fill();
+      const R = r * 1.5 * (0.7 + 0.3 * (1 - u.glow));
+      g.fillStyle = hexA(col, 0.22 * u.glow);
+      for (let i = 0; i < 10; i++) {
+        const a = this.time * 1.4 + (i / 10) * TAU;
+        g.beginPath();
+        g.moveTo(p.x, p.y);
+        g.lineTo(p.x + Math.cos(a - 0.09) * R, p.y + Math.sin(a - 0.09) * R * 0.8);
+        g.lineTo(p.x + Math.cos(a + 0.09) * R, p.y + Math.sin(a + 0.09) * R * 0.8);
+        g.closePath();
+        g.fill();
+      }
     }
     g.restore();
     for (const o of order) {
@@ -1301,6 +1662,22 @@ export class BattleStage {
     this.drawCall(g);
     this.drawSkillName(g);
     if (this.result) this.drawResult(g);
+  }
+
+  /** How dark a skill makes the field (0..1): in quickly with the skill's name, then back out. */
+  private castDim(): number {
+    const b = this.banner;
+    if (!b || this.result) return 0;
+    return b.t < 0.12 ? b.t / 0.12 : b.t < 0.55 ? 1 : Math.max(0, 1 - (b.t - 0.55) / 0.35);
+  }
+
+  /** How long a fallen leader (`m` null) or soldier stays on the field (s). */
+  private goneT(u: Unit, m: Man | null): number {
+    if (m) return u.troop === 'golem' ? CRUMBLE * 0.8 : u.troop === 'wisp' ? 0.6 : MAN_GONE;
+    const lead = u.spec.lead;
+    if (lead.kind === 'beast' && lead.beast === 'titan') return CRUMBLE;
+    if (lead.kind === 'beast' && lead.beast === 'wraith') return 0.7;
+    return LEAD_GONE;
   }
 
   /** The back of a squad's formation (its last soldier), in px behind the leader. */
@@ -1406,30 +1783,75 @@ export class BattleStage {
     const b = this.banner;
     if (!b || this.result) return;
     const { w, h } = this;
-    const kIn = ease(clamp01(b.t / 0.2));
+    const kIn = outBack(clamp01(b.t / 0.24));
     const ally = b.side === 'ally';
-    const size = Math.round(Math.min(20, Math.max(13, h * 0.07)));
+    const size = Math.round(Math.min(22, Math.max(14, h * 0.075)));
     g.save();
-    g.globalAlpha = b.t > BANNER - 0.3 ? Math.max(0, (BANNER - b.t) / 0.3) : 1;
+    g.globalAlpha = b.t > BANNER - 0.3 ? Math.max(0, (BANNER - b.t) / 0.3) : clamp01(b.t / 0.08);
     g.font = `900 ${size}px Cinzel, ${this.font}`;
     const tw = g.measureText(b.text).width;
-    const pw = tw + size * 2.4;
-    const ph = size * 1.9;
-    const x = w / 2 + (ally ? -1 : 1) * (1 - kIn) * w * 0.35;
+    const pw = tw + size * 3;
+    const ph = size * 2;
+    const x = w / 2 + (ally ? -1 : 1) * (1 - Math.min(1, kIn)) * w * 0.3;
     const y = h * 0.13;
+    const sc = 0.8 + 0.2 * kIn;
+    g.translate(x, y);
+    g.scale(sc, sc);
     const edge = ally ? '#ffb45a' : '#ff6a7a';
-    g.fillStyle = 'rgba(10,16,28,0.82)';
-    rr(g, x - pw / 2, y - ph / 2, pw, ph, ph / 2);
+    const deep = ally ? 'rgba(70,36,8,0.92)' : 'rgba(70,10,22,0.92)';
+    // a glow behind the plate
+    g.shadowColor = edge;
+    g.shadowBlur = 18;
+    const fill = g.createLinearGradient(0, -ph / 2, 0, ph / 2);
+    fill.addColorStop(0, 'rgba(18,26,44,0.95)');
+    fill.addColorStop(1, deep);
+    g.fillStyle = fill;
+    rr(g, -pw / 2, -ph / 2, pw, ph, ph / 2);
     g.fill();
-    g.strokeStyle = edge;
-    g.lineWidth = 2;
+    g.shadowBlur = 0;
+    // a gold rim, brighter on top
+    const rim = g.createLinearGradient(0, -ph / 2, 0, ph / 2);
+    rim.addColorStop(0, '#fff1c4');
+    rim.addColorStop(0.5, edge);
+    rim.addColorStop(1, ally ? '#8a5a1c' : '#8a2434');
+    g.strokeStyle = rim;
+    g.lineWidth = 2.4;
     g.stroke();
+    // a sheen sweeping across once
+    const sw = clamp01((b.t - 0.15) / 0.5);
+    if (sw > 0 && sw < 1) {
+      g.save();
+      rr(g, -pw / 2, -ph / 2, pw, ph, ph / 2);
+      g.clip();
+      const sx = -pw / 2 + (pw + ph) * sw - ph / 2;
+      const sh = g.createLinearGradient(sx - ph, 0, sx + ph, 0);
+      sh.addColorStop(0, 'rgba(255,255,255,0)');
+      sh.addColorStop(0.5, 'rgba(255,248,220,0.35)');
+      sh.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sh;
+      g.fillRect(sx - ph, -ph / 2, ph * 2, ph);
+      g.restore();
+    }
+    // a diamond on each end
+    g.fillStyle = edge;
+    for (const sx of [-pw / 2 + ph * 0.42, pw / 2 - ph * 0.42]) {
+      g.beginPath();
+      g.moveTo(sx, -size * 0.32);
+      g.lineTo(sx + size * 0.22, 0);
+      g.lineTo(sx, size * 0.32);
+      g.lineTo(sx - size * 0.22, 0);
+      g.closePath();
+      g.fill();
+    }
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.shadowColor = edge;
-    g.shadowBlur = 12;
-    g.fillStyle = ally ? '#ffe2a8' : '#ffc4cc';
-    g.fillText(b.text, x, y + 1);
+    g.shadowBlur = 10;
+    const tx = g.createLinearGradient(0, -size / 2, 0, size / 2);
+    tx.addColorStop(0, '#ffffff');
+    tx.addColorStop(1, ally ? '#ffd27a' : '#ffb0bc');
+    g.fillStyle = tx;
+    g.fillText(b.text, 0, 1);
     g.restore();
   }
 
@@ -1449,26 +1871,70 @@ export class BattleStage {
 
   private drawLeader(g: CanvasRenderingContext2D, u: Unit): void {
     const k = this.s * u.persp * u.big;
-    const p = this.pos(u);
     const dir = this.dir(u);
+    const lunge = this.lunging(u);
+    if (lunge > 0.15) {
+      // after-images trailing a lunge, in the hero's colour
+      for (let i = 3; i >= 1; i--) {
+        const q = this.pos(u, i * 0.055);
+        g.save();
+        g.translate(q.x, q.y);
+        g.globalAlpha = lunge * (0.32 - i * 0.08);
+        g.scale(k * dir, k);
+        this.paintLeader(g, u);
+        g.restore();
+      }
+    }
+    const p = this.pos(u);
     g.save();
     g.translate(p.x, p.y);
     if (u.dead) {
-      const e = ease(clamp01(u.deadT / 0.35));
+      const T = u.deadT;
+      const e = ease(clamp01(T / 0.35));
       const lead = u.spec.lead;
-      if (lead.kind === 'beast' && lead.beast === 'wolf') {
-        // four legs: it collapses rather than topples
-        g.rotate(-dir * 0.3 * e);
-        g.scale(1, 1 - 0.45 * e);
-      } else g.rotate(-dir * 1.35 * e);
-      g.globalAlpha = 1 - 0.55 * clamp01(u.deadT / 0.6);
+      const gone = this.goneT(u, null);
+      if (lead.kind === 'beast' && lead.beast === 'titan') {
+        // it shatters (the ice flies off as chunks) and the rest crumbles into the snow
+        const c = clamp01(T / gone);
+        g.scale(1 + 0.25 * c, 1 - 0.8 * ease(c));
+        g.globalAlpha = 1 - c;
+      } else if (lead.kind === 'beast' && lead.beast === 'wraith') {
+        // it rises and thins away
+        const c = clamp01(T / gone);
+        g.translate(0, -16 * k * c);
+        g.scale(1 - 0.4 * c, 1 + 0.35 * c);
+        g.globalAlpha = 1 - c;
+      } else {
+        if (lead.kind === 'beast' && lead.beast === 'wolf') {
+          // four legs: it collapses rather than topples
+          g.rotate(-dir * 0.3 * e);
+          g.scale(1, 1 - 0.45 * e);
+        } else g.rotate(-dir * 1.35 * e);
+        // down for a moment, then gone
+        g.globalAlpha = 1 - clamp01((T - 0.45) / (gone - 0.45));
+      }
+    } else {
+      // squash and stretch: crouching into the wind-up, stretched in the burst, squashed by a hit
+      const A = u.act;
+      let sx = 1;
+      let sy = 1;
+      if (A && MELEE.has(u.attack) && !A.inPlace) {
+        const pa = A.t / A.dur;
+        const crouch = lungeBack(pa);
+        sx += crouch * 0.07 + lunge * 0.1;
+        sy -= crouch * 0.08 + lunge * 0.05;
+      }
+      const hit = u.hurt / 0.22;
+      sx -= hit * 0.08;
+      sy += hit * 0.05;
+      if (sx !== 1 || sy !== 1) g.scale(sx, sy);
     }
     g.scale(k * dir, k);
     this.paintLeader(g, u);
-    if (u.hurt > 0) {
-      // the hit flash: the figure drawn again on top, added (brightened)
+    if (u.hurt > 0 && !u.dead) {
+      // the hit flash: the figure drawn again on top, added (brightened; less on the pale beasts)
       g.globalCompositeOperation = 'lighter';
-      g.globalAlpha *= (u.hurt / 0.22) * 0.85;
+      g.globalAlpha *= (u.hurt / 0.22) * (u.kit ? 0.7 : 0.4);
       this.paintLeader(g, u);
     }
     g.restore();
@@ -1497,22 +1963,31 @@ export class BattleStage {
     g.save();
     g.translate(p.x, p.y);
     if (falling) {
-      const e = ease(clamp01(m.deadT / 0.35));
-      if (u.troop === 'wisp') g.globalAlpha = 1 - clamp01(m.deadT / 0.6);
-      else {
+      const T = m.deadT;
+      const e = ease(clamp01(T / 0.35));
+      const gone = this.goneT(u, m);
+      if (u.troop === 'wisp') {
+        g.translate(0, -10 * k * clamp01(T / gone));
+        g.globalAlpha = 1 - clamp01(T / gone);
+      } else if (u.troop === 'golem') {
+        // shattered: what is left crumbles away
+        const c = clamp01(T / gone);
+        g.scale(1 + 0.25 * c, 1 - 0.8 * ease(c));
+        g.globalAlpha = 1 - c;
+      } else {
         if (u.troop === 'wolf' || u.troop === 'lance') {
           // horses and wolves collapse rather than topple
           g.rotate(-dir * 0.3 * e);
           g.scale(1, 1 - 0.45 * e);
         } else g.rotate(-dir * 1.4 * e);
-        g.globalAlpha = 1 - 0.55 * clamp01(m.deadT / 0.9);
+        g.globalAlpha = 1 - clamp01((T - 0.4) / (gone - 0.4));
       }
     }
     g.scale(k * dir, k);
     this.paintMan(g, u, m);
     if (m.hurt > 0 && !falling) {
       g.globalCompositeOperation = 'lighter';
-      g.globalAlpha *= (m.hurt / 0.2) * 0.8;
+      g.globalAlpha *= (m.hurt / 0.2) * (u.kit ? 0.65 : 0.38);
       this.paintMan(g, u, m);
     }
     g.restore();
@@ -1540,13 +2015,13 @@ export class BattleStage {
         if (u.troop === 'shield') drawInfantry(g, K, u.tier, o);
         else if (u.troop === 'bow') drawCrossbow(g, K, u.tier, o);
         else {
-          const charge = pm >= 0 && u.sq ? (pm < 0.6 ? 1 : 1 - (pm - 0.6) / 0.4) : 0;
+          const charge = pm >= 0 && (u.sq || m.clash > 0) ? (pm < 0.6 ? 1 : 1 - (pm - 0.6) / 0.4) : 0;
           drawCavalry(g, K, u.tier, o, charge);
         }
         break;
       }
       case 'wolf':
-        drawWolf(g, o, walk || (pm >= 0 && !!u.sq), PACK_FUR);
+        drawWolf(g, o, walk || (pm >= 0 && (!!u.sq || m.clash > 0)), PACK_FUR);
         break;
       case 'wisp':
         drawWraith(g, o, true);
@@ -1558,16 +2033,64 @@ export class BattleStage {
     g.restore();
   }
 
+  /** Where a shot is at progress `v` along its path (arcing when lobbed), and its heading. */
+  private projAt(p: Proj, v: number): { x: number; y: number; ang: number } {
+    const s = this.s;
+    const high = p.lob ?? (p.kind === 'bomb' ? 40 : p.kind === 'cbolt' ? 22 : 0);
+    const dl = Math.cos(v * Math.PI) * high * s * Math.PI;
+    return {
+      x: p.x0 + (p.x1 - p.x0) * v,
+      y: p.y0 + (p.y1 - p.y0) * v - Math.sin(v * Math.PI) * high * s,
+      ang: Math.atan2(p.y1 - p.y0 - dl, p.x1 - p.x0),
+    };
+  }
+
+  /** A shot's streak behind it: a fading line in its colour along the last stretch of its path. */
+  private drawTrail(g: CanvasRenderingContext2D, p: Proj, v: number): void {
+    const glow: Partial<Record<ProjKind, [string, number, number]>> = {
+      arrow: ['255,255,255', 2.4, 0.16],
+      bolt: ['200,170,255', 5, 0.22],
+      fire: ['255,140,60', 8, 0.25],
+      orb: ['255,230,150', 7, 0.25],
+      shard: ['200,235,255', 4, 0.2],
+      cbolt: ['255,255,255', 1.6, 0.12],
+    };
+    const tr = glow[p.kind];
+    if (!tr || v <= 0) return;
+    const [rgb, lw, len] = tr;
+    const a = this.projAt(p, Math.max(0, v - len));
+    const b = this.projAt(p, v);
+    const gr = g.createLinearGradient(a.x, a.y, b.x, b.y);
+    gr.addColorStop(0, `rgba(${rgb},0)`);
+    gr.addColorStop(1, `rgba(${rgb},0.75)`);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = gr;
+    g.lineCap = 'round';
+    g.lineWidth = lw * this.s * (p.size ?? 1);
+    g.beginPath();
+    g.moveTo(a.x, a.y);
+    // through the middle of the stretch, so a lobbed shot's streak bends with it
+    const m = this.projAt(p, Math.max(0, v - len / 2));
+    g.quadraticCurveTo(2 * m.x - (a.x + b.x) / 2, 2 * m.y - (a.y + b.y) / 2, b.x, b.y);
+    g.stroke();
+    g.restore();
+  }
+
   private drawProj(g: CanvasRenderingContext2D, p: Proj): void {
     const s = this.s;
     const v = clamp01(p.t / p.dur);
-    const high = p.lob ?? (p.kind === 'bomb' ? 40 : p.kind === 'cbolt' ? 22 : 0);
-    const lob = Math.sin(v * Math.PI) * high * s;
-    const x = p.x0 + (p.x1 - p.x0) * v;
-    const y = p.y0 + (p.y1 - p.y0) * v - lob;
-    // the heading along the arc
-    const dl = Math.cos(v * Math.PI) * high * s * Math.PI;
-    const ang = Math.atan2(p.y1 - p.y0 - dl, p.x1 - p.x0);
+    const { x, y, ang } = this.projAt(p, v);
+    this.drawTrail(g, p, v);
+    if (p.gy0 !== undefined && p.gy1 !== undefined) {
+      // a lobbed shot's shadow on the snow, sharper as it comes down
+      const gy = p.gy0 + (p.gy1 - p.gy0) * v;
+      const up = clamp01((gy - y) / (120 * s));
+      g.fillStyle = `rgba(20,30,45,${0.32 - up * 0.2})`;
+      g.beginPath();
+      g.ellipse(x, gy, (7 + up * 5) * s * (p.size ?? 1), (2.4 + up) * s * (p.size ?? 1), 0, 0, TAU);
+      g.fill();
+    }
     g.save();
     g.translate(x, y);
     if (p.size) g.scale(p.size, p.size);
@@ -1619,16 +2142,42 @@ export class BattleStage {
         g.closePath();
         g.fill();
         break;
-      case 'bomb':
-        g.fillStyle = '#2b2f36';
+      case 'bomb': {
+        // a round coal bomb, tumbling, with a lit fuse
+        g.rotate(this.time * 9);
+        const R = 6 * s;
+        const body = g.createRadialGradient(-2 * s, -2 * s, R * 0.1, 0, 0, R);
+        body.addColorStop(0, '#6b7280');
+        body.addColorStop(0.55, '#2b2f36');
+        body.addColorStop(1, '#14161b');
+        g.fillStyle = body;
         g.beginPath();
-        g.arc(0, 0, 5 * s, 0, TAU);
+        g.arc(0, 0, R, 0, TAU);
         g.fill();
-        g.fillStyle = '#ffd27a';
+        g.strokeStyle = 'rgba(10,12,16,0.9)';
+        g.lineWidth = 1.2 * s;
+        g.stroke();
+        // the iron band and the fuse cap
+        g.strokeStyle = '#8a6a3a';
+        g.lineWidth = 1.6 * s;
         g.beginPath();
-        g.arc(3 * s, -5 * s, 2 * s * (1 + Math.sin(this.time * 40) * 0.4), 0, TAU);
+        g.ellipse(0, 0, R, R * 0.35, 0, 0, TAU);
+        g.stroke();
+        g.fillStyle = '#9aa3ad';
+        g.fillRect(-1.6 * s, -R - 2 * s, 3.2 * s, 2.6 * s);
+        // the spark on the fuse
+        const fl = 1 + Math.sin(this.time * 47) * 0.35;
+        g.globalCompositeOperation = 'lighter';
+        const sp = g.createRadialGradient(0, -R - 3 * s, 0, 0, -R - 3 * s, 6 * s * fl);
+        sp.addColorStop(0, 'rgba(255,250,220,1)');
+        sp.addColorStop(0.4, 'rgba(255,190,90,0.85)');
+        sp.addColorStop(1, 'rgba(255,120,40,0)');
+        g.fillStyle = sp;
+        g.beginPath();
+        g.arc(0, -R - 3 * s, 6 * s * fl, 0, TAU);
         g.fill();
         break;
+      }
       case 'shard':
         g.rotate(ang);
         g.fillStyle = '#dff6ff';
@@ -1669,31 +2218,173 @@ export class BattleStage {
     const v = clamp01(f.t / f.dur);
     g.save();
     switch (f.k) {
-      case 'slash':
+      case 'slash': {
+        // a crescent swept through the target: a glow in the hero's colour, a white edge
+        const k = s * (f.size ?? 1);
         g.translate(f.x, f.y);
         g.scale(f.dir, 1);
-        g.globalAlpha = 1 - v;
-        g.strokeStyle = f.col;
-        g.lineWidth = 5 * s * (1 - v) + 1;
-        g.lineCap = 'round';
+        g.rotate(-0.35 + ease(v) * 0.5);
+        const sweep = outCubic(Math.min(1, v / 0.35));
+        const a0 = -1.5;
+        const a1 = a0 + 2.9 * sweep;
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = v < 0.35 ? 1 : 1 - (v - 0.35) / 0.65;
+        g.fillStyle = hexA(f.col, 0.75);
         g.beginPath();
-        g.arc(-6 * s, 0, 20 * s, -1.2 + v * 0.4, 1.0 + v * 0.4);
-        g.stroke();
+        g.arc(-6 * k, 0, 28 * k, a0, a1);
+        g.arc(-12 * k, 0, 21 * k, a1, a0, true);
+        g.closePath();
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.95)';
+        g.beginPath();
+        g.arc(-6 * k, 0, 28 * k, a0 + 0.1, a1);
+        g.arc(-8 * k, 0, 25 * k, a1, a0 + 0.1, true);
+        g.closePath();
+        g.fill();
         break;
-      case 'claw':
+      }
+      case 'claw': {
+        // three raking claw marks that tear in, then fade
+        const k = s * (f.size ?? 1);
         g.translate(f.x, f.y);
         g.scale(f.dir, 1);
-        g.globalAlpha = 1 - v;
-        g.strokeStyle = f.col;
-        g.lineWidth = 2.6 * s;
+        const run = outCubic(Math.min(1, v / 0.3));
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = v < 0.3 ? 1 : 1 - (v - 0.3) / 0.7;
         g.lineCap = 'round';
-        for (let k = -1; k <= 1; k++) {
-          g.beginPath();
-          g.moveTo(-8 * s + k * 6 * s, -12 * s);
-          g.lineTo(6 * s + k * 6 * s, 12 * s);
-          g.stroke();
+        for (const [col, lw] of [
+          [hexA(f.col, 0.7), 6],
+          ['rgba(255,255,255,0.95)', 2.2],
+        ] as const) {
+          g.strokeStyle = col;
+          g.lineWidth = lw * k;
+          for (let j = -1; j <= 1; j++) {
+            const x0 = -10 * k + j * 7 * k;
+            const y0 = -15 * k;
+            g.beginPath();
+            g.moveTo(x0, y0);
+            g.quadraticCurveTo(x0 + 9 * k, y0 + 12 * k * run, x0 + 15 * k * run, y0 + 30 * k * run);
+            g.stroke();
+          }
         }
         break;
+      }
+      case 'impact': {
+        // a star of light rays and a hot core: the moment a blow lands
+        const k = s * (f.size ?? 1);
+        const e = outCubic(v);
+        g.translate(f.x, f.y);
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = 1 - v;
+        const core = g.createRadialGradient(0, 0, 0, 0, 0, 22 * k * (0.5 + e));
+        core.addColorStop(0, 'rgba(255,255,255,1)');
+        core.addColorStop(0.35, hexA(f.col, 0.8));
+        core.addColorStop(1, hexA(f.col, 0));
+        g.fillStyle = core;
+        g.beginPath();
+        g.arc(0, 0, 22 * k * (0.5 + e), 0, TAU);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.95)';
+        const n = 9;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * TAU + f.dir * 0.4 + (i % 2) * 0.17;
+          const len = (i % 2 ? 22 : 34) * k * (0.35 + e * 0.65);
+          const w0 = (i % 2 ? 1.8 : 3) * k * (1 - v * 0.7);
+          const r0 = 5 * k * e;
+          g.beginPath();
+          g.moveTo(Math.cos(a) * r0 - Math.sin(a) * w0, Math.sin(a) * r0 + Math.cos(a) * w0);
+          g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+          g.lineTo(Math.cos(a) * r0 + Math.sin(a) * w0, Math.sin(a) * r0 - Math.cos(a) * w0);
+          g.closePath();
+          g.fill();
+        }
+        break;
+      }
+      case 'debris': {
+        // a hot streak flying out and falling
+        const sp = (f.v ?? 150) * s;
+        const at = (tt: number) => ({
+          x: f.x + Math.cos(f.dir) * sp * tt,
+          y: f.y + Math.sin(f.dir) * sp * tt + 260 * s * tt * tt,
+        });
+        const tt = f.t;
+        const a = at(Math.max(0, tt - 0.035));
+        const b = at(tt);
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = 1 - v;
+        g.strokeStyle = f.col;
+        g.lineCap = 'round';
+        g.lineWidth = 2 * s * (1 - v * 0.5);
+        g.beginPath();
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
+        g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.9)';
+        g.beginPath();
+        g.arc(b.x, b.y, 1.1 * s, 0, TAU);
+        g.fill();
+        break;
+      }
+      case 'chunk': {
+        // a block of ice tumbling out of a shattered titan or golem
+        const k = s * (f.size ?? 1);
+        const sp = (f.v ?? 120) * s;
+        const tt = f.t;
+        const x = f.x + Math.cos(f.dir) * sp * tt;
+        const y = f.y + Math.sin(f.dir) * sp * tt + 320 * s * tt * tt;
+        g.translate(x, y);
+        g.rotate(tt * (6 + f.dir * 4));
+        g.globalAlpha = v < 0.7 ? 1 : 1 - (v - 0.7) / 0.3;
+        g.fillStyle = f.col;
+        g.strokeStyle = 'rgba(40,80,110,0.8)';
+        g.lineWidth = 1.1 * s;
+        g.beginPath();
+        g.moveTo(-5 * k, -3 * k);
+        g.lineTo(2 * k, -5.5 * k);
+        g.lineTo(6 * k, 1 * k);
+        g.lineTo(1 * k, 5 * k);
+        g.lineTo(-5.5 * k, 3 * k);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.75)';
+        g.beginPath();
+        g.moveTo(-3.5 * k, -2.4 * k);
+        g.lineTo(1.6 * k, -4 * k);
+        g.lineTo(0, -0.5 * k);
+        g.closePath();
+        g.fill();
+        break;
+      }
+      case 'smoke': {
+        // a puff of smoke that swells and drifts up
+        const k = s * (f.size ?? 1);
+        g.globalAlpha = (v < 0.15 ? v / 0.15 : 1 - (v - 0.15) / 0.85) * 0.9;
+        g.fillStyle = f.col;
+        g.beginPath();
+        g.arc(f.x + Math.sin(f.t * 3 + f.x) * 3 * s, f.y - 26 * s * v, (6 + 12 * outCubic(v)) * k, 0, TAU);
+        g.fill();
+        break;
+      }
+      case 'shock': {
+        // a shockwave racing out along the ground
+        const k = s * (f.size ?? 1);
+        const e = outCubic(v);
+        const rx = (12 + 62 * e) * k;
+        const ry = (4 + 17 * e) * k;
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = (1 - v) * 0.8;
+        g.fillStyle = hexA(f.col, 0.18);
+        g.beginPath();
+        g.ellipse(f.x, f.y, rx, ry, 0, 0, TAU);
+        g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.9)';
+        g.lineWidth = (4 - 3 * v) * k;
+        g.beginPath();
+        g.ellipse(f.x, f.y, rx, ry, 0, 0, TAU);
+        g.stroke();
+        break;
+      }
       case 'burst': {
         g.globalCompositeOperation = 'lighter';
         g.globalAlpha = 1 - v;
@@ -1782,15 +2473,38 @@ export class BattleStage {
         break;
       }
       case 'num': {
-        const y = f.y - 26 * s * ease(v);
-        g.globalAlpha = v < 0.7 ? 1 : 1 - (v - 0.7) / 0.3;
-        const size = (f.big ? 17 : 13) * s * (v < 0.12 ? 0.7 + (v / 0.12) * 0.5 : 1.2 - Math.min(0.2, v));
+        // pops in big, settles, drifts up and fades; a crit flares gold behind it
+        const y = this.numY(f);
+        const pop = v < 0.16 ? outBack(v / 0.16) : 1;
+        const size = (f.big ? 19 : 14) * s * (0.5 + 0.5 * pop) * (v > 0.7 ? 1 - (v - 0.7) * 0.3 : 1);
+        g.globalAlpha = v < 0.72 ? 1 : 1 - (v - 0.72) / 0.28;
+        if (f.big && v < 0.45) {
+          g.save();
+          g.globalCompositeOperation = 'lighter';
+          g.globalAlpha = (1 - v / 0.45) * 0.8;
+          const r = size * 1.6;
+          const gl = g.createRadialGradient(f.x, y - size * 0.35, 0, f.x, y - size * 0.35, r);
+          gl.addColorStop(0, 'rgba(255,230,140,0.9)');
+          gl.addColorStop(1, 'rgba(255,170,60,0)');
+          g.fillStyle = gl;
+          g.beginPath();
+          g.arc(f.x, y - size * 0.35, r, 0, TAU);
+          g.fill();
+          g.restore();
+        }
         g.font = `900 ${size.toFixed(1)}px ${this.font}`;
         g.textAlign = 'center';
-        g.lineWidth = 3.4;
-        g.strokeStyle = 'rgba(10,18,30,0.85)';
+        g.lineJoin = 'round';
+        g.lineWidth = Math.max(3, size * 0.26);
+        g.strokeStyle = 'rgba(10,18,30,0.9)';
         g.strokeText(f.text ?? '', f.x, y);
-        g.fillStyle = f.big ? '#ffd23f' : f.col;
+        if (f.big) {
+          const gr = g.createLinearGradient(0, y - size, 0, y);
+          gr.addColorStop(0, '#fffbe0');
+          gr.addColorStop(0.5, '#ffd23f');
+          gr.addColorStop(1, '#ff9a2e');
+          g.fillStyle = gr;
+        } else g.fillStyle = f.col;
         g.fillText(f.text ?? '', f.x, y);
         break;
       }
@@ -1820,12 +2534,19 @@ export class BattleStage {
         }
         break;
       case 'spark': {
+        // a glowing mote: a soft halo round a bright core
         const d = 26 * s * ease(v);
+        const x = f.x + Math.cos(f.dir) * d;
+        const y = f.y + Math.sin(f.dir) * d;
         g.globalCompositeOperation = 'lighter';
-        g.globalAlpha = 1 - v;
+        g.globalAlpha = (1 - v) * 0.35;
         g.fillStyle = f.col;
         g.beginPath();
-        g.arc(f.x + Math.cos(f.dir) * d, f.y + Math.sin(f.dir) * d, 1.8 * s, 0, TAU);
+        g.arc(x, y, 4.2 * s, 0, TAU);
+        g.fill();
+        g.globalAlpha = 1 - v;
+        g.beginPath();
+        g.arc(x, y, 1.8 * s, 0, TAU);
         g.fill();
         break;
       }

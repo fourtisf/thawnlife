@@ -398,8 +398,8 @@ export const CITY_PLOTS: readonly PlotDef[] = [
     fh: 34,
     unlockQ: 0,
     unlockF: 10,
-    name: 'Palisade',
-    desc: 'A log wall around your town. Defenders fight harder in raids',
+    name: 'Town Gate',
+    desc: 'The gate in the log wall around your town. Defenders fight harder in raids',
   },
   {
     id: 'medtent',

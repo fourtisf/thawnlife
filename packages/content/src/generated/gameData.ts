@@ -2917,7 +2917,7 @@ export const GAME_DATA: GameData = {
         ]
       },
       "palisade": {
-        "name": "Palisade",
+        "name": "Town Gate",
         "base": {
           "w": 380,
           "c": 120

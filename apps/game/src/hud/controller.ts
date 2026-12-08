@@ -53,6 +53,7 @@ import { FlyLayer } from './fly';
 import { esc, fmtDec, fmtInt, fmtN, fmtT, icI, rewardHtml } from './format';
 import { Modal } from './modal';
 import {
+  buildingActNow,
   contextBuilding,
   dayPhaseKey,
   guideTarget,
@@ -66,7 +67,14 @@ import {
   type Locate,
   type Point,
 } from './model';
-import { openBuilding, openBuildMenu, openLaws, openResearch, openSurvivors } from './screens/city';
+import {
+  openBuilding,
+  openBuildMenu,
+  openLaws,
+  openResearch,
+  openSurvivors,
+  runBuildingAct,
+} from './screens/city';
 import { openBuilders } from './screens/builders';
 import { canBuyBuilder, freeBuilders, wantBuilder } from './builders-model';
 import { openLogin, startGate } from './screens/account';
@@ -474,8 +482,8 @@ export class Hud implements ScreenHost {
   openHeroes(sel?: string | null): void {
     if (this.started) openHeroes(this, sel);
   }
-  openCamp(): void {
-    if (this.started) openCamp(this);
+  openCamp(focus?: 'heal'): void {
+    if (this.started) openCamp(this, focus);
   }
   openBattle(): void {
     if (this.started) openBattle(this);
@@ -678,6 +686,14 @@ export class Hud implements ScreenHost {
   /** E key / context button: open the building the Chief stands next to. */
   openContext(): void {
     if (this.ctxB) this.openBuilding(this.ctxB.id);
+  }
+
+  /** The near building's own action (RECRUIT at the army buildings, HEAL, HEROES…): button or R. */
+  contextAct(): void {
+    const a = this.ctxB && buildingActNow(this.ctxB);
+    if (!a) return;
+    this.sfx('ui');
+    runBuildingAct(this, a);
   }
 
   closeModal(): void {
@@ -1144,6 +1160,21 @@ export class Hud implements ScreenHost {
         this.text('ctxTxt', label);
       } else cb.classList.add('hide');
     }
+    const ab = this.$('ctxAct');
+    if (ab) {
+      const b = this.ctxB;
+      const a = b && c.P.down <= 0 ? buildingActNow(b) : null;
+      ab.classList.toggle('hide', !a);
+      if (a) {
+        ab.dataset.act = a;
+        this.text('ctxActTxt', t(`hud.ctx.${a}`));
+      }
+    }
+    // the row takes no room (no gap above the health bar) while both are hidden
+    this.$('ctxRow')?.classList.toggle(
+      'hide',
+      !!cb?.classList.contains('hide') && !!ab?.classList.contains('hide'),
+    );
   }
 
   private renderTrow(): void {
@@ -1184,6 +1215,7 @@ export class Hud implements ScreenHost {
     on('btnBuild', () => this.openBuildMenu());
     on('bldPill', () => this.openBuilders());
     on('ctxBtn', () => this.openContext());
+    on('ctxAct', () => this.contextAct());
     on('btnSound', () => this.toggleSound());
     on('zIn', () => this.stepZoom(ZOOM_STEP));
     on('zOut', () => this.stepZoom(1 / ZOOM_STEP));

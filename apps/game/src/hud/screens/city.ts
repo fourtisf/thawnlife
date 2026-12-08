@@ -31,7 +31,7 @@ import type { City } from '../../sim/city';
 import type { BuildTimer, Building, Item, ResearchQueue } from '../../sim/types';
 import { buildingTier, lookStep } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
-import { buildingEffect, cityHopeMul, cityHopeTarget } from '../model';
+import { buildingActNow, buildingEffect, cityHopeMul, cityHopeTarget, type BuildingAct } from '../model';
 import type { ScreenHost } from './host';
 
 type Tab = 'build' | 'surv' | 'laws';
@@ -161,16 +161,9 @@ export function openBuilding(h: ScreenHost, id: string): void {
             : b.kind === 'infirmary'
               ? kv(t('city.building.sickNow'), c.workers.filter((w) => w.sick).length)
               : '';
+    const act = buildingActNow(b);
     const featureBtns = (): string =>
-      (b.kind === 'lab'
-        ? `<button class="btn ice" id="bRes">${esc(t('city.building.research'))}</button>`
-        : '') +
-      (b.kind === 'camp' && b.built
-        ? `<button class="btn ice" id="bTrain">${esc(t('city.building.train'))}</button>`
-        : '') +
-      (b.kind === 'fish'
-        ? `<button class="btn ice" id="bFish">${esc(t('city.building.fish'))}</button>`
-        : '');
+      act ? `<button class="btn ice" id="${ACT_BTN[act]}">${esc(t(ACT_LABEL[act]))}</button>` : '';
     const next = at
       ? b.kind === 'furnace' || !cost
         ? '—'
@@ -256,12 +249,38 @@ export function openBuilding(h: ScreenHost, id: string): void {
       h.sfx('ui');
       h.openBuilders();
     };
-  const rs = h.modal.$('bRes');
-  if (rs) rs.onclick = () => h.openResearch();
-  const tr = h.modal.$('bTrain');
-  if (tr) tr.onclick = () => h.openCamp();
-  const fi = h.modal.$('bFish');
-  if (fi) fi.onclick = () => h.openFishing();
+  const act = buildingActNow(b);
+  const ab2 = act && h.modal.$(ACT_BTN[act]);
+  if (act && ab2)
+    ab2.onclick = () => {
+      h.sfx('ui');
+      runBuildingAct(h, act);
+    };
+}
+
+/** The panel button of each building action, and its label. */
+const ACT_BTN: Record<BuildingAct, string> = {
+  recruit: 'bTrain',
+  heal: 'bHeal',
+  heroes: 'bHeroes',
+  research: 'bRes',
+  fish: 'bFish',
+};
+const ACT_LABEL: Record<BuildingAct, I18nKey> = {
+  recruit: 'city.building.train',
+  heal: 'city.building.heal',
+  heroes: 'city.building.heroes',
+  research: 'city.building.research',
+  fish: 'city.building.fish',
+};
+
+/** Runs a building's own action (the panel button, the floating button by its name, or R). */
+export function runBuildingAct(h: ScreenHost, a: BuildingAct): void {
+  if (a === 'recruit') h.openCamp();
+  else if (a === 'heal') h.openCamp('heal');
+  else if (a === 'heroes') h.openHeroes();
+  else if (a === 'research') h.openResearch();
+  else h.openFishing();
 }
 
 // ------------------------------------------------------------------ build menu

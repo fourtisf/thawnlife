@@ -59,7 +59,8 @@ export interface ScreenHost {
   openSurvivors(): void;
   openLaws(): void;
   openHeroes(sel?: string | null): void;
-  openCamp(): void;
+  /** The War Camp screen; `heal` scrolls to the wounded. */
+  openCamp(focus?: 'heal'): void;
   openBattle(): void;
   openProfile(tab?: ProfileTab): void;
   openMap(): void;

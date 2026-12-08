@@ -195,3 +195,65 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   await expect(sheet(page).locator('#shopScreen')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Army buildings: RECRUIT beside UPGRADE opens the troops; Hero Hall, Medic Tent too', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  /** Stands the Chief by a building. */
+  const near = (id: string) =>
+    page.evaluate((id) => {
+      type Pos = { x: number; y: number };
+      const c = (window as unknown as { THAW: { city: { B: Record<string, Pos>; P: Pos } } }).THAW.city;
+      const b = c.B[id]!;
+      c.P.x = b.x;
+      c.P.y = b.y + 30;
+    }, id);
+  await page.evaluate(() => {
+    const B = (window as unknown as { THAW: Thaw }).THAW.city.B;
+    for (const id of ['camp', 'yard', 'barracks', 'herohall', 'medtent', 'sawmill']) {
+      B[id]!.built = true;
+      B[id]!.lvl = 3;
+    }
+  });
+  const act = page.locator('#ctxAct');
+  // the floating buttons bob forever, so they never count as "stable" for a normal click
+  const tap = (l: typeof act) => l.click({ force: true });
+  for (const id of ['yard', 'barracks', 'camp']) {
+    await near(id);
+    await expect(act).toBeVisible();
+    await expect(act).toHaveText(/RECRUIT/);
+    await expect(page.locator('#ctxBtn')).toBeVisible();
+  }
+  await tap(act);
+  await expect(sheet(page).locator('h2')).toHaveText('Troops');
+  await page.keyboard.press('Escape');
+  // R does the same from the Training Ground
+  await near('yard');
+  await expect(act).toBeVisible();
+  await page.keyboard.press('KeyR');
+  await expect(sheet(page).locator('h2')).toHaveText('Troops');
+  await page.keyboard.press('Escape');
+  // the building panel offers it too
+  await tap(page.locator('#ctxBtn'));
+  await expect(sheet(page).locator('#bTrain')).toHaveText('RECRUIT TROOPS');
+  await sheet(page).locator('#bTrain').click();
+  await expect(sheet(page).locator('h2')).toHaveText('Troops');
+  await page.keyboard.press('Escape');
+  await near('herohall');
+  await expect(act).toHaveText(/HEROES/);
+  await tap(act);
+  await expect(sheet(page).locator('h2')).toHaveText('Heroes');
+  await page.keyboard.press('Escape');
+  await near('medtent');
+  await expect(act).toHaveText(/HEAL/);
+  await tap(act);
+  await expect(sheet(page).locator('#cHeal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // a building with nothing else to do shows UPGRADE alone
+  await near('sawmill');
+  await expect(page.locator('#ctxBtn')).toBeVisible();
+  await expect(act).toBeHidden();
+  expect(errors).toEqual([]);
+});

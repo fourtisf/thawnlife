@@ -151,7 +151,8 @@ export class Input {
     if (hud.paused || !hud.isStarted) return;
     // on the world map only the screen hotkeys work (no skills, no building context)
     const onMap = hud.mapOpen;
-    if (onMap && (e.code === 'Space' || e.code === 'KeyE' || e.code.startsWith('Digit'))) return;
+    if (onMap && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyR' || e.code.startsWith('Digit')))
+      return;
     switch (e.code) {
       case 'Space':
       case 'Digit1':
@@ -166,6 +167,9 @@ export class Input {
         break;
       case 'KeyE':
         hud.openContext();
+        break;
+      case 'KeyR':
+        hud.contextAct();
         break;
       case 'KeyB':
         hud.openBuildMenu();

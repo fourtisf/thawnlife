@@ -66,7 +66,7 @@ function speedBtns(h: ScreenHost, q: TrainQueue | HealQueue, slot: QueueSlot): s
 
 const have = (h: ScreenHost) => ({ wood: h.city.wood, coal: h.city.coal, meat: h.city.meat });
 
-export function openCamp(h: ScreenHost): void {
+export function openCamp(h: ScreenHost, focus?: 'heal'): void {
   const c = h.city;
   const A = c.army;
   const now = c.now();
@@ -113,7 +113,7 @@ export function openCamp(h: ScreenHost): void {
   )}
     <div class="ovgrid">${ov}</div><div class="kv capkv" style="margin-top:8px">${kv(t('army.camp.troopPower'), fmtN(troopPow(A.troops)))}${kv(t('army.camp.inCamp'), t('army.camp.troops', { n: fmtN(cap.inCamp) }))}<div id="cArmyCap"><span>${esc(t('army.camp.armyCap'))}</span><b>${esc(t('army.camp.troops', { n: fmtN(cap.army) }))}</b></div>${L ? `<div id="cBatchCap"><span>${esc(t('army.camp.batchCap'))}</span><b>${esc(t('army.camp.troops', { n: fmtN(cap.batch) }))}</b></div>` : ''}</div>
     <p class="wc-sm capnote">${esc(t('army.camp.capGrow', { a: cap.armyPerCamp, b: cap.batchPerCamp, c: cap.armyPerChief }))}</p>
-    ${L ? '<canvas class="yard" id="cYard" aria-hidden="true"></canvas>' : ''}${L && !tq ? tabs + `<div class="tiers">${tiers}</div>` : ''}${trainBox}<div class="sec">${esc(t('army.camp.infirmary'))}</div>${healBox}`;
+    ${L ? '<canvas class="yard" id="cYard" aria-hidden="true"></canvas>' : ''}${L && !tq ? tabs + `<div class="tiers">${tiers}</div>` : ''}${trainBox}<div class="sec" id="cHeal">${esc(t('army.camp.infirmary'))}</div>${healBox}`;
   const reopen = () => h.modal.reopen(() => openCamp(h));
   const guideGo = () =>
     wireGuide(
@@ -161,6 +161,8 @@ export function openCamp(h: ScreenHost): void {
       : null,
   );
   guideGo();
+  // from the Medic Tent: straight to the wounded
+  if (focus === 'heal') h.modal.$('cHeal')?.scrollIntoView?.({ block: 'start' });
   // the yard: the batch in training marches in; the one just done cheers; otherwise the selection drills
   const yard = h.modal.$('cYard') as HTMLCanvasElement | null;
   if (yard) {

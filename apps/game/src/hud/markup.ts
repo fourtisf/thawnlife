@@ -89,7 +89,7 @@ export function hudMarkup(opts: HudMarkupOptions = {}): string {
   </div>
   <div id="mini" class="glass"><canvas id="miniC" width="312" height="234"></canvas><span id="miniLbl">${tx('hud.mini.label')}</span></div>
   <div class="bc">
-    <button class="ctxbtn hide" id="ctxBtn"><span id="ctxTxt">${tx('hud.ctx.upgrade')}</span><kbd>E</kbd></button>
+    <div class="ctxrow hide" id="ctxRow"><button class="ctxbtn hide" id="ctxBtn"><span id="ctxTxt">${tx('hud.ctx.upgrade')}</span><kbd>E</kbd></button><button class="ctxbtn act hide" id="ctxAct"><span id="ctxActTxt">${tx('hud.ctx.recruit')}</span><kbd>R</kbd></button></div>
     <div class="glass php" id="php"><span>${tx('hud.hp')}</span><div class="bar"><i id="pHp"></i></div></div>
     <div class="glass pack" id="pack"><canvas data-ic="wood" width="48" height="48"></canvas><b id="pWood">0</b><canvas data-ic="coal" width="48" height="48"></canvas><b id="pCoal">0</b><span class="cap" id="pCap">0 / 12</span><span class="zone" id="zoneState">${tx('hud.zone.warm')}</span></div>
   </div>

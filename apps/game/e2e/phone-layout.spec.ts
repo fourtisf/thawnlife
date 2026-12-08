@@ -87,6 +87,29 @@ for (const size of [
     expect(overlap(quest, nav)).toBe(false);
     await expect(page.locator('#ctxBtn kbd')).toBeHidden();
 
+    // by an army building: UPGRADE and RECRUIT both show, clear of the quest card and the skills
+    await page.evaluate(() => {
+      type B = { x: number; y: number; built: boolean; lvl: number };
+      const c = (
+        window as unknown as { THAW: { city: { B: Record<string, B>; P: { x: number; y: number } } } }
+      ).THAW.city;
+      const y = c.B.yard!;
+      y.built = true;
+      y.lvl = 4;
+      c.P.x = y.x;
+      c.P.y = y.y + 30;
+    });
+    await expect(page.locator('#ctxAct')).toBeVisible();
+    await expect(page.locator('#ctxBtn')).toBeVisible();
+    for (const sel of ['#ctxBtn', '#ctxAct']) {
+      const b = await box(page, sel);
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(size.width);
+      expect(overlap(b, await box(page, '#quest')), `${sel} vs the quest card`).toBe(false);
+      for (const sk of await boxes(page, '.skills .skill'))
+        expect(overlap(b, sk), `${sel} vs a skill`).toBe(false);
+    }
+
     // a sheet is full width and sits on the bottom edge
     await page.locator('#btnEvents').click();
     await expect(page.locator('#sheet #evScreen')).toBeVisible();

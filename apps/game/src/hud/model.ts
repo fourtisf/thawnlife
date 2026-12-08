@@ -67,6 +67,38 @@ export const powerBreakdown = (c: City): PowerBreakdown => cityPowerBreakdown(c)
 /** Chief power (prototype `power`). */
 export const power = (c: City): number => powerBreakdown(c).total;
 
+/** What a building does besides levelling up: the second button by its name and in its panel. */
+export type BuildingAct = 'recruit' | 'heal' | 'heroes' | 'research' | 'fish';
+
+/**
+ * The army buildings recruit (War Camp, Training Ground, Barracks all open the troop screen), the
+ * Medic Tent heals, the Hero Hall opens the heroes, the Lab researches and the fishing hut fishes.
+ */
+export function buildingAct(kind: string): BuildingAct | null {
+  switch (kind) {
+    case 'camp':
+    case 'yard':
+    case 'barracks':
+      return 'recruit';
+    case 'medtent':
+      return 'heal';
+    case 'herohall':
+      return 'heroes';
+    case 'lab':
+      return 'research';
+    case 'fish':
+      return 'fish';
+    default:
+      return null;
+  }
+}
+
+/** The action a building offers right now: army buildings need to stand built first. */
+export function buildingActNow(b: Pick<Building, 'kind' | 'built'>): BuildingAct | null {
+  const a = buildingAct(b.kind);
+  return a && (b.built || a === 'research' || a === 'fish') ? a : null;
+}
+
 /** Building whose context button shows when the Chief stands near it (prototype ctxB). */
 export function contextBuilding(c: City): Building | null {
   const P = c.P;

@@ -83,7 +83,11 @@ function shadow(g: Surface, x: number, y: number, rx: number): void {
   g.fill();
 }
 
-function figure(
+/**
+ * A drilling soldier of troop type `k` at (x, y), `YARD.k` big: `p` is the attack progress (-1 =
+ * idle), `dir` -1 faces left, `walk` marches, `cheer` jumps. The War Camp (camp.ts) uses it too.
+ */
+export function troopFigure(
   g: Surface,
   k: string,
   tier: number,
@@ -92,14 +96,19 @@ function figure(
   t: number,
   p: number,
   ph: number,
+  dir = 1,
+  walk = false,
+  cheer = false,
 ): void {
   shadow(g, x, y, 8 * (YARD.k / 0.58) * 1.3);
   g.save();
   g.translate(x, y);
-  g.scale(YARD.k, YARD.k);
+  g.scale(YARD.k * dir, YARD.k);
   pose.t = t;
   pose.p = p;
   pose.ph = ph;
+  pose.walk = walk;
+  pose.cheer = cheer;
   drawTroop(g, k, kitOf(k), tier, pose);
   g.restore();
 }
@@ -307,14 +316,14 @@ export function drawYardExtras(g: Surface, b: BuildingView, f: FrameInfo, sc: nu
   for (let a = archers - 1; a >= 0; a--) {
     const A = YARD.archers[a]!;
     const u = (((t + A.ph) % BOW_T) + BOW_T) % BOW_T;
-    figure(g, 'bow', tier, X + A.x, Y + A.y, t, u < BOW_ATTACK ? u / BOW_ATTACK : -1, A.ph);
+    troopFigure(g, 'bow', tier, X + A.x, Y + A.y, t, u < BOW_ATTACK ? u / BOW_ATTACK : -1, A.ph);
   }
 
   // the spearman and the dummy he drills on
   const su = ((t % SPEAR_T) + SPEAR_T) % SPEAR_T;
   const sc0 = Math.floor(t / SPEAR_T);
   const since = su >= SPEAR_HIT ? su - SPEAR_HIT : su + SPEAR_T - SPEAR_HIT;
-  figure(
+  troopFigure(
     g,
     'shield',
     tier,

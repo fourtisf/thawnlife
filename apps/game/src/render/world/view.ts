@@ -90,6 +90,7 @@ import {
 } from './views';
 import { fmtN } from '../../hud/format';
 import { TownWall } from './wall';
+import { campLights } from './camp';
 import { yardLights } from './yard';
 import { buildingScale } from '../painters/tiers';
 
@@ -980,6 +981,10 @@ export class WorldView {
     for (const b of Object.values(B))
       if (b.kind === 'yard' && b.built && !b.frozen)
         yardLights(b, buildingScale('yard', b.lvl), (x, y) => this.light(x, y, 80 * fl, 0.55, L_TOWER, 0.12));
+      else if (b.kind === 'camp' && b.built && !b.frozen)
+        campLights(b, buildingScale('camp', b.lvl), (x, y, r) =>
+          this.light(x, y, r * fl, 0.65, L_TOWER, 0.16),
+        );
     for (const b of [B.sawmill, B.sawmill2, B.sawmill3])
       if (b?.built) this.light(b.x, b.y - 40, 90, 0.5, L_SAW, 0.08);
     for (const b of [B.shelter, B.shelter2]) if (b?.built) this.light(b.x, b.y - 30, 110, 0.6, L_HOUSE, 0.1);

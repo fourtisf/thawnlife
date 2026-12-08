@@ -29,11 +29,13 @@ import {
   lantern,
   logEnds,
   longHouse,
+  path,
   shade,
   snowLip,
   stones,
   windowAt,
   woodpile,
+  type Pt,
   type Quad,
 } from './kit';
 
@@ -1954,96 +1956,489 @@ export function paintTown() {
   });
 
   const camp = makeSprite(180, 150, 90, 132, (g) => {
+    // A war camp: a stake palisade with a barred gate under a painted crest and two torches, a
+    // tall war standard, two striped pavilions with lamp-lit doorways, and a stone-ringed campfire
+    // with a roasting spit. The fire, the flags, the torch flames, the roast and the soldiers are
+    // drawn live (render/world/camp.ts `CAMP`), on the spots marked here.
     const cx = 90;
     const b = 132;
-    groundShadow(g, cx, b, 86, 16);
-    // a log palisade behind
-    for (let k = 0; k < 15; k++) {
-      const x = cx - 80 + k * 11.4;
-      const hgt = 44 + ((k * 5) % 3) * 3;
-      post(g, x, b - 18, b - 18 - hgt, 9, '#6a4628');
-      g.fillStyle = '#c49a6a';
-      g.beginPath();
-      g.moveTo(x - 4.5, b - 18 - hgt);
-      g.lineTo(x, b - 26 - hgt);
-      g.lineTo(x + 4.5, b - 18 - hgt);
-      g.closePath();
-      g.fill();
-      g.fillStyle = '#ffffff';
-      g.beginPath();
-      g.moveTo(x - 3, b - 20.5 - hgt);
-      g.lineTo(x, b - 25.5 - hgt);
-      g.lineTo(x + 2, b - 22 - hgt);
-      g.closePath();
-      g.fill();
-    }
-    beam(g, [cx - 84, b - 34], [cx + 84, b - 34], 3.4, '#4a2f1c');
+    const fy = b - 7; // the fire's foot
+    groundShadow(g, cx, b - 6, 88, 22, 0.26);
+    // trodden earth round the fire
+    g.save();
+    g.translate(cx, b - 8);
+    g.scale(1, 0.27);
+    const dirt = g.createRadialGradient(0, 0, 4, 0, 0, 62);
+    dirt.addColorStop(0, 'rgba(122,86,56,0.62)');
+    dirt.addColorStop(0.6, 'rgba(122,86,56,0.3)');
+    dirt.addColorStop(1, 'rgba(122,86,56,0)');
+    g.fillStyle = dirt;
+    g.beginPath();
+    g.arc(0, 0, 62, 0, TAU);
+    g.fill();
+    g.restore();
+
+    // ---- the war standard's pole (its banner flies live), behind the gate
+    post(g, cx, b - 70, b - 124, 3.8, '#5a3c26');
+    const fin = g.createLinearGradient(cx - 3, 0, cx + 3, 0);
+    fin.addColorStop(0, '#fff3c0');
+    fin.addColorStop(1, '#b8861e');
     fillPath(
       g,
       [
-        [cx - 86, b - 18],
-        [cx + 86, b - 18],
-        [cx + 86, b - 15],
-        [cx - 86, b - 15],
+        [cx, b - 134],
+        [cx + 3.2, b - 127],
+        [cx, b - 123.5],
+        [cx - 3.2, b - 127],
       ],
-      'rgba(16,24,44,0.25)',
+      fin,
     );
-    // the banner pole in the middle
-    post(g, cx, b - 6, b - 128, 4, '#5a3c26');
-    g.fillStyle = '#2f6fb8';
-    g.beginPath();
-    g.moveTo(cx + 2, b - 126);
-    g.lineTo(cx + 34, b - 124);
-    g.lineTo(cx + 30, b - 112);
-    g.lineTo(cx + 34, b - 100);
-    g.lineTo(cx + 2, b - 102);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#ff8a3a';
-    g.beginPath();
-    g.moveTo(cx + 12, b - 120);
-    g.lineTo(cx + 22, b - 114);
-    g.lineTo(cx + 12, b - 107);
-    g.closePath();
-    g.fill();
-    // two tents and a campfire between
-    ridgeTent(g, { x: cx - 78, b, w: 46, h: 36, d: 18, col: '#efe4cc', trim: '#c0432f' });
-    ridgeTent(g, { x: cx + 30, b, w: 46, h: 36, d: 18, col: '#efe4cc', trim: '#2f6fb0' });
-    for (const tx of [cx - 55, cx + 53]) {
-      g.fillStyle = '#3a2a1a';
+
+    // ---- the palisade: sharpened stakes with bark, knots and snow on the points
+    for (let k = 0; k < 15; k++) {
+      const dx = -79.8 + k * 11.4;
+      if (Math.abs(dx) < 15) continue; // the gate
+      const x = cx + dx;
+      const top = b - 20 - (44 + ((k * 7) % 4) * 2);
+      post(g, x, b - 18, top, 9.2, k % 2 ? '#7a5030' : '#6c4628');
+      g.strokeStyle = 'rgba(40,24,12,0.38)';
+      g.lineWidth = 0.7;
       g.beginPath();
-      g.moveTo(tx - 7, b);
-      g.lineTo(tx, b - 20);
-      g.lineTo(tx + 7, b);
+      g.moveTo(x - 1.8, top + 6);
+      g.lineTo(x - 1.3, b - 24);
+      g.moveTo(x + 2.1, top + 11);
+      g.lineTo(x + 2.4, b - 30);
+      g.stroke();
+      g.fillStyle = 'rgba(40,24,12,0.5)';
+      g.beginPath();
+      g.ellipse(x + 0.4, top + 15 + (k % 3) * 7, 1.3, 1.9, 0, 0, TAU);
+      g.fill();
+      fillPath(
+        g,
+        [
+          [x - 4.6, top],
+          [x, top - 9],
+          [x, top],
+        ],
+        '#dcb68a',
+      );
+      fillPath(
+        g,
+        [
+          [x, top],
+          [x, top - 9],
+          [x + 4.6, top],
+        ],
+        '#94683e',
+      );
+      fillPath(
+        g,
+        [
+          [x - 2.8, top - 3.4],
+          [x, top - 8.8],
+          [x + 1.9, top - 4.8],
+          [x + 0.2, top - 3],
+        ],
+        '#ffffff',
+      );
+    }
+    // two rails bound to the stakes with rope
+    for (const s of [-1, 1])
+      for (const yy of [b - 33, b - 57]) {
+        beam(g, [cx + s * 20, yy], [cx + s * 86, yy], 3.8, '#4a2f1c');
+        g.strokeStyle = 'rgba(196,168,118,0.7)';
+        g.lineWidth = 0.8;
+        for (let k = 2; k < 8; k++) {
+          const x = cx + s * (k * 11.4);
+          g.beginPath();
+          g.moveTo(x - 2.4, yy - 2.6);
+          g.lineTo(x + 2.4, yy + 2.2);
+          g.moveTo(x - 2.4, yy + 2.2);
+          g.lineTo(x + 2.4, yy - 2.6);
+          g.stroke();
+        }
+      }
+    fillPath(
+      g,
+      [
+        [cx - 86, b - 20],
+        [cx + 86, b - 20],
+        [cx + 86, b - 16],
+        [cx - 86, b - 16],
+      ],
+      'rgba(16,24,44,0.26)',
+    );
+
+    // ---- the gate: two barred doors under an arch, iron bands and ring pulls
+    const gx0 = cx - 13;
+    const gx1 = cx + 13;
+    const gb = b - 19;
+    const gt = b - 74;
+    const archY = (x: number) => gt - 1 + 5 * ((x - cx) / 13) ** 2;
+    const dg = g.createLinearGradient(gx0, 0, gx1, 0);
+    dg.addColorStop(0, '#80583a');
+    dg.addColorStop(0.5, '#6a4628');
+    dg.addColorStop(1, '#4a301a');
+    g.fillStyle = dg;
+    g.beginPath();
+    g.moveTo(gx0, gb);
+    g.lineTo(gx0, gt + 4);
+    g.quadraticCurveTo(cx, gt - 6, gx1, gt + 4);
+    g.lineTo(gx1, gb);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(30,18,10,0.55)';
+    g.lineWidth = 0.8;
+    for (let k = 1; k < 6; k++) {
+      const x = gx0 + (k * 26) / 6;
+      g.beginPath();
+      g.moveTo(x, gb);
+      g.lineTo(x, archY(x) + 1);
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(20,12,6,0.8)';
+    g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(cx, gb);
+    g.lineTo(cx, archY(cx));
+    g.stroke();
+    for (const yy of [gb - 13, gt + 13]) {
+      g.fillStyle = '#353a42';
+      g.fillRect(gx0, yy, 26, 2.8);
+      g.fillStyle = '#7a838e';
+      g.fillRect(gx0, yy, 26, 0.8);
+      g.fillStyle = '#b4bcc6';
+      for (let k = 0; k < 6; k++) g.fillRect(gx0 + 2 + k * 4.4, yy + 1, 1.1, 1.1);
+    }
+    g.strokeStyle = '#d4ac52';
+    g.lineWidth = 1.1;
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.arc(cx + s * 3.4, b - 45, 2.1, 0, TAU);
+      g.stroke();
+    }
+    drift(g, gx0, gx1, gb, 3, 1961);
+    // the gate posts, banded in iron, and the lintel
+    for (const s of [-1, 1]) {
+      const x = cx + s * 16.5;
+      post(g, x, b - 17, b - 90, 8.4, '#6a4428');
+      fillPath(
+        g,
+        [
+          [x - 4.2, b - 90],
+          [x, b - 99],
+          [x, b - 90],
+        ],
+        '#d8b282',
+      );
+      fillPath(
+        g,
+        [
+          [x, b - 90],
+          [x, b - 99],
+          [x + 4.2, b - 90],
+        ],
+        '#8e643c',
+      );
+      fillPath(
+        g,
+        [
+          [x - 2.6, b - 93.4],
+          [x, b - 98.6],
+          [x + 1.8, b - 94.6],
+          [x + 0.2, b - 93],
+        ],
+        '#ffffff',
+      );
+      g.fillStyle = '#353a42';
+      g.fillRect(x - 4.2, b - 40, 8.4, 2.2);
+      g.fillRect(x - 4.2, b - 66, 8.4, 2.2);
+    }
+    beam(g, [cx - 23, b - 81], [cx + 23, b - 81], 5.2, '#5a3a20');
+    snowLip(g, [cx - 23, b - 84], [cx + 23, b - 84], 2.2);
+    // the camp's crest over the gate: a red roundel, crossed swords, a gold rim and boss
+    const crest = g.createRadialGradient(cx - 3, b - 86, 1, cx, b - 82, 10);
+    crest.addColorStop(0, '#ec6a5a');
+    crest.addColorStop(1, '#8a2219');
+    g.fillStyle = crest;
+    g.beginPath();
+    g.arc(cx, b - 82, 9.2, 0, TAU);
+    g.fill();
+    g.strokeStyle = '#f0c85a';
+    g.lineWidth = 1.9;
+    g.stroke();
+    for (const s of [-1, 1]) {
+      g.strokeStyle = '#eef3f7';
+      g.lineWidth = 1.7;
+      g.beginPath();
+      g.moveTo(cx - s * 5.6, b - 76.6);
+      g.lineTo(cx + s * 5.2, b - 87.6);
+      g.stroke();
+      g.strokeStyle = '#e0b448';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(cx - s * 6.6, b - 79.4);
+      g.lineTo(cx - s * 3, b - 77.4);
+      g.stroke();
+    }
+    const boss = g.createRadialGradient(cx - 0.8, b - 82.8, 0.2, cx, b - 82, 2.8);
+    boss.addColorStop(0, '#fff3c0');
+    boss.addColorStop(1, '#a8781e');
+    g.fillStyle = boss;
+    g.beginPath();
+    g.arc(cx, b - 82, 2.4, 0, TAU);
+    g.fill();
+    // a torch on each post (the flames are live): an iron arm, a stick, a pitch-black head
+    for (const s of [-1, 1]) {
+      const tx = cx + s * 22;
+      g.strokeStyle = '#2b2f36';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(cx + s * 20.4, b - 61);
+      g.lineTo(tx, b - 63);
+      g.stroke();
+      g.strokeStyle = '#5a3c26';
+      g.lineWidth = 2.3;
+      g.beginPath();
+      g.moveTo(tx - s * 0.7, b - 58);
+      g.lineTo(tx, b - 71);
+      g.stroke();
+      g.fillStyle = '#2b2f36';
+      g.fillRect(tx - 2.3, b - 64.5, 4.6, 1.6);
+      g.fillStyle = '#3a2a1e';
+      g.beginPath();
+      g.ellipse(tx, b - 72.5, 2.7, 3.2, 0, 0, TAU);
+      g.fill();
+    }
+
+    // ---- right of the gate: a spear rack with a shield leaning on it
+    post(g, cx + 22.5, b - 18, b - 42, 2, '#5a3c26');
+    post(g, cx + 32.5, b - 18, b - 42, 2, '#4e3422');
+    beam(g, [cx + 21, b - 40], [cx + 34, b - 40], 2.2, '#5a3c26');
+    for (let k = 0; k < 3; k++) {
+      const x = cx + 24 + k * 3.6;
+      g.strokeStyle = '#8a603c';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(x, b - 18);
+      g.lineTo(x + 1.6, b - 60);
+      g.stroke();
+      g.fillStyle = '#e6edf2';
+      g.beginPath();
+      g.moveTo(x + 0.2, b - 60);
+      g.lineTo(x + 1.9, b - 67);
+      g.lineTo(x + 3.4, b - 60);
       g.closePath();
       g.fill();
     }
-    const fire = g.createRadialGradient(cx, b - 8, 1, cx, b - 8, 12);
-    fire.addColorStop(0, '#fff1b0');
-    fire.addColorStop(0.45, '#ff9a36');
-    fire.addColorStop(1, 'rgba(255,90,30,0)');
-    beam(g, [cx - 9, b - 2], [cx + 9, b - 6], 3, '#5a3c26');
-    beam(g, [cx - 9, b - 6], [cx + 9, b - 2], 3, '#5a3c26');
-    g.fillStyle = fire;
+    const sh = g.createRadialGradient(cx + 26, b - 30, 0.5, cx + 27.5, b - 28, 6.4);
+    sh.addColorStop(0, '#5a92e0');
+    sh.addColorStop(1, '#1f4a8e');
+    g.fillStyle = sh;
     g.beginPath();
-    g.arc(cx, b - 10, 12, 0, TAU);
+    g.ellipse(cx + 27.5, b - 27.5, 5.4, 6.2, 0, 0, TAU);
     g.fill();
-    // a rack of spears
-    for (let k = 0; k < 3; k++) {
-      const x = cx - 22 + k * 5;
-      g.strokeStyle = '#8a603c';
-      g.lineWidth = 1.8;
+    g.strokeStyle = '#e8c25a';
+    g.lineWidth = 1.2;
+    g.stroke();
+    g.fillStyle = '#f0d27a';
+    g.beginPath();
+    g.arc(cx + 27.5, b - 27.5, 1.6, 0, TAU);
+    g.fill();
+
+    // ---- two striped pavilions: lamp-lit doorways, a scalloped valance, ropes and pennant poles
+    const pavilion = (x: number, trimCol: string, rope0: number, seed: number) => {
+      const w = 46;
+      const h = 38;
+      const wall = 5;
+      const col = '#f3e8d2';
+      const apex = ridgeTent(g, { x, b, w, h, d: 18, col, wall });
+      const ax = apex[0];
+      const face: Pt[] = [[x, b], [x + w, b], [x + w, b - wall], apex, [x, b - wall]];
+      g.save();
+      path(g, face);
+      g.clip();
+      const sg = g.createLinearGradient(x, apex[1], x + w * 0.7, b);
+      sg.addColorStop(0, shade(trimCol, 0.2));
+      sg.addColorStop(1, shade(trimCol, -0.14));
+      g.fillStyle = sg;
+      for (const k of [1, 3, 5]) {
+        g.beginPath();
+        g.moveTo(ax, apex[1]);
+        g.lineTo(x + (w * k) / 7, b + 1);
+        g.lineTo(x + (w * (k + 1)) / 7, b + 1);
+        g.closePath();
+        g.fill();
+      }
+      // the valance: a band round the low wall with gold scallops
+      g.fillStyle = shade(trimCol, -0.22);
+      g.fillRect(x, b - wall, w, wall);
+      g.fillStyle = '#f0c85a';
+      for (let k = 0; k < 8; k++) {
+        g.beginPath();
+        g.arc(x + 3 + (k * (w - 6)) / 7, b - wall, 2.1, 0, Math.PI);
+        g.fill();
+      }
+      g.restore();
+      // the doorway: a warm, lamp-lit inside between flaps tied back
+      const dTop = apex[1] + 10;
+      const dw = 9;
+      const inside = g.createLinearGradient(0, dTop, 0, b);
+      inside.addColorStop(0, '#4a200e');
+      inside.addColorStop(0.5, '#b4561a');
+      inside.addColorStop(1, '#ffb050');
+      fillPath(
+        g,
+        [
+          [ax, dTop],
+          [ax + dw, b],
+          [ax - dw, b],
+        ],
+        inside,
+      );
+      g.fillStyle = '#5a3a24';
+      g.fillRect(ax - 6, b - 4, 12, 2.4); // a cot inside
+      for (const s of [-1, 1]) {
+        g.fillStyle = s < 0 ? shade(col, 0.04) : shade(col, -0.16);
+        g.beginPath();
+        g.moveTo(ax, dTop - 1);
+        g.quadraticCurveTo(ax + s * (dw - 1), b - 18, ax + s * (dw + 3.6), b);
+        g.lineTo(ax + s * (dw + 0.4), b);
+        g.quadraticCurveTo(ax + s * (dw - 4), b - 12, ax, dTop + 3);
+        g.closePath();
+        g.fill();
+        g.fillStyle = trimCol;
+        g.fillRect(ax + s * (dw + 0.6) - 1.4, b - 11, 2.8, 1.8);
+      }
+      // the roof edge: trim colour with a thin gold line inside
+      g.lineJoin = 'round';
+      g.strokeStyle = trimCol;
+      g.lineWidth = 3.4;
       g.beginPath();
-      g.moveTo(x, b - 4);
-      g.lineTo(x + 3, b - 46);
+      g.moveTo(x, b - wall);
+      g.lineTo(ax, apex[1]);
+      g.lineTo(x + w, b - wall);
       g.stroke();
-      g.fillStyle = '#dfe6ec';
+      g.strokeStyle = 'rgba(240,200,90,0.9)';
+      g.lineWidth = 0.9;
       g.beginPath();
-      g.moveTo(x + 1, b - 46);
-      g.lineTo(x + 3.5, b - 54);
-      g.lineTo(x + 5.5, b - 45);
-      g.closePath();
+      g.moveTo(x + 3, b - wall - 1.5);
+      g.lineTo(ax, apex[1] + 3.2);
+      g.lineTo(x + w - 3, b - wall - 1.5);
+      g.stroke();
+      // the pennant pole on the ridge, a gold knob, and a guy rope to a peg
+      g.strokeStyle = '#4a3220';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(ax, apex[1] + 1);
+      g.lineTo(ax, apex[1] - 13);
+      g.stroke();
+      g.fillStyle = '#f0c85a';
+      g.beginPath();
+      g.arc(ax, apex[1] - 13.5, 1.6, 0, TAU);
       g.fill();
+      rope(g, [x + rope0 * w + (rope0 ? -5 : 5), b - 13], [x + rope0 * w + (rope0 ? 9 : -7), b + 3]);
+      drift(g, x, x + w, b, 3, seed);
+    };
+    pavilion(cx - 78, '#c8402f', 0, 1962);
+    pavilion(cx + 30, '#2f6fb8', 1, 1963);
+
+    // firelight on everything near the fire
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    const warm = g.createRadialGradient(cx, b - 16, 4, cx, b - 16, 80);
+    warm.addColorStop(0, 'rgba(255,140,50,0.3)');
+    warm.addColorStop(0.45, 'rgba(255,120,40,0.1)');
+    warm.addColorStop(1, 'rgba(255,120,40,0)');
+    g.fillStyle = warm;
+    g.fillRect(0, 0, 180, 150);
+    g.restore();
+
+    // ---- in front: a war drum (left) and a stack of firewood (right)
+    const dx = cx - 41;
+    const dy = b + 6;
+    const drum = g.createLinearGradient(dx - 6, 0, dx + 6, 0);
+    drum.addColorStop(0, '#d0503a');
+    drum.addColorStop(0.45, '#a8322a');
+    drum.addColorStop(1, '#5e1812');
+    g.fillStyle = drum;
+    g.fillRect(dx - 6, dy - 9, 12, 9);
+    g.beginPath();
+    g.ellipse(dx, dy, 6, 2.2, 0, 0, Math.PI);
+    g.fill();
+    g.strokeStyle = '#f0c85a';
+    g.lineWidth = 0.9;
+    g.beginPath();
+    for (let k = 0; k <= 6; k++) g.lineTo(dx - 6 + k * 2, dy - (k % 2 ? 1.5 : 7.5));
+    g.stroke();
+    g.fillStyle = '#efe2c4';
+    g.beginPath();
+    g.ellipse(dx, dy - 9, 6, 2.2, 0, 0, TAU);
+    g.fill();
+    g.strokeStyle = '#5a3c26';
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(dx - 5, dy - 13);
+    g.lineTo(dx + 2, dy - 9.5);
+    g.moveTo(dx + 5, dy - 13.5);
+    g.lineTo(dx - 1.5, dy - 9.6);
+    g.stroke();
+    woodpile(g, cx + 29, b + 5, 3, 2.4, '#9a6a3c');
+
+    // ---- the fire pit: ash, a bed of embers, crossed logs, a ring of fire-lit stones, the spit's forks
+    g.fillStyle = '#3a3430';
+    g.beginPath();
+    g.ellipse(cx, fy, 13, 4.6, 0, 0, TAU);
+    g.fill();
+    g.save();
+    g.translate(cx, fy);
+    g.scale(1, 0.4);
+    const bed = g.createRadialGradient(0, 0, 0, 0, 0, 11);
+    bed.addColorStop(0, '#ffe08a');
+    bed.addColorStop(0.45, '#ff7a26');
+    bed.addColorStop(1, 'rgba(150,40,12,0)');
+    g.fillStyle = bed;
+    g.beginPath();
+    g.arc(0, 0, 11, 0, TAU);
+    g.fill();
+    g.restore();
+    beam(g, [cx - 10, fy + 1], [cx + 9, fy - 3], 3.4, '#5a3c26');
+    beam(g, [cx - 9, fy - 3], [cx + 10, fy + 1], 3.4, '#4a3020');
+    g.fillStyle = '#ff9a3a';
+    for (const [x, y] of [
+      [cx - 10, fy + 1],
+      [cx + 10, fy + 1],
+    ] as const) {
+      g.beginPath();
+      g.arc(x, y, 1.3, 0, TAU);
+      g.fill();
+    }
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * TAU;
+      const x = cx + Math.cos(a) * 14;
+      const y = fy + Math.sin(a) * 5;
+      const sg = g.createLinearGradient(0, y - 2.4, 0, y + 2.4);
+      sg.addColorStop(0, '#b0b4ba');
+      sg.addColorStop(1, '#4e545c');
+      g.fillStyle = sg;
+      g.beginPath();
+      g.ellipse(x, y, 3.3, 2.3, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = 'rgba(255,176,96,0.7)';
+      g.beginPath();
+      g.ellipse(x, y - 1, 2.1, 0.9, 0, 0, TAU);
+      g.fill();
+    }
+    for (const s of [-1, 1]) {
+      const x = cx + s * 13;
+      post(g, x, fy + 3, fy - 19, 2.2, '#5a3c26');
+      g.strokeStyle = '#5a3c26';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(x - 2.6, fy - 24);
+      g.lineTo(x, fy - 19);
+      g.lineTo(x + 2.6, fy - 24);
+      g.stroke();
     }
   });
 

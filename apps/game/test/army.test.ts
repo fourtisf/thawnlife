@@ -260,7 +260,13 @@ describe('army view-models', () => {
     const { c } = setup();
     expect(afkView(c.army, T0, 8)).toMatchObject({ any: false, full: false });
     const v = afkView(c.army, T0 + 9 * 3_600_000, 8);
-    expect(v).toMatchObject({ full: true, pct: 100, any: true });
+    expect(v).toMatchObject({ full: true, pct: 100, any: true, bonus: 0 });
+    // the rates per hour behind every reward tile; a Scout Outpost adds its bonus to each
+    expect(Object.keys(v.rate).sort()).toEqual(['a', 'c', 'm', 't', 'w']);
+    expect(v.rate.t).toBeGreaterThan(0);
+    const o = afkView(c.army, T0 + 3_600_000, 8, 2);
+    expect(o.bonus).toBeGreaterThan(0);
+    expect(o.rate.w / v.rate.w).toBeCloseTo(1 + o.bonus / 100);
     const tv = trainView(1, false, c.pacing, null, null);
     expect(tv).toMatchObject({ tier: 0, unlocked: 1, max: 60, n: 60 });
     expect(tv.cost.w).toBeGreaterThan(0);

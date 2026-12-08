@@ -123,6 +123,10 @@ test('Battle: expedition battle plays out and spends Stamina', async ({ page }) 
   await expect(sheet(page).locator('.xb-rw .it')).toHaveCount(2);
   await expect(sheet(page).locator('#xbNext')).toBeVisible();
   await expect(sheet(page).locator('.xi')).toBeVisible();
+  // Idle Rewards: a tile per reward with its rate per hour, and the clock counting up
+  await expect(sheet(page).locator('.xi-r')).toHaveCount(5);
+  await expect(sheet(page).locator('.xi-r small').first()).toContainText('/h');
+  await expect(sheet(page).locator('#afkT')).not.toHaveText('0:00');
   await expect(sheet(page).locator('[data-slot]').first()).toContainText('Sera');
   // the team is the player's pick: open the prep sheet, take Sera out and back in, pick her
   // troops, save

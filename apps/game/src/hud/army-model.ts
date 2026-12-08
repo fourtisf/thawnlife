@@ -7,6 +7,7 @@ import {
   GACHA_ODDS,
   HERO_IDS,
   afkLoot,
+  afkRate,
   aggregate,
   bannerEndsAt,
   bannerHero,
@@ -26,6 +27,7 @@ import {
   levelUpTomes,
   marchCap,
   mulberry32,
+  outpostLootMul,
   ownsHero,
   ownedHeroes,
   recruitCost,
@@ -652,8 +654,23 @@ export function battleScript(
   return { hits, hp };
 }
 
+export type AfkKey = 'w' | 'c' | 'm' | 't' | 'a';
+
+/** The Idle Rewards rows, most valuable first, with their icon. */
+export const AFK_ROWS: readonly { k: AfkKey; ic: string }[] = [
+  { k: 't', ic: 'tome' },
+  { k: 'a', ic: 'alloy' },
+  { k: 'w', ic: 'wood' },
+  { k: 'c', ic: 'coal' },
+  { k: 'm', ic: 'meat' },
+];
+
 export interface AfkView {
-  loot: Partial<Record<'w' | 'c' | 'm' | 't' | 'a', number>>;
+  loot: Partial<Record<AfkKey, number>>;
+  /** What each reward earns per hour at this stage (Scout Outpost bonus included). */
+  rate: Record<AfkKey, number>;
+  /** The Scout Outpost's bonus, in percent (0 without one). */
+  bonus: number;
   hours: number;
   pct: number;
   full: boolean;
@@ -662,8 +679,13 @@ export interface AfkView {
 
 export function afkView(A: ArmyData, now: number, maxHours: number, outpostLv = 0): AfkView {
   const { loot, hours } = afkLoot(A.stage, A.afkAt, now, maxHours, outpostLv);
+  const mul = outpostLootMul(outpostLv);
+  const base = afkRate(A.stage);
+  const rate = Object.fromEntries(AFK_ROWS.map(({ k }) => [k, base[k] * mul])) as Record<AfkKey, number>;
   return {
     loot,
+    rate,
+    bonus: Math.round((mul - 1) * 100),
     hours,
     pct: Math.min(100, (hours / maxHours) * 100),
     full: hours >= maxHours,

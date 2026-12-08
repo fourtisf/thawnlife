@@ -11152,67 +11152,385 @@ html.fx-lite .rl-track.fast {
   color: #ffd2a6;
 }
 .xi {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 12px;
+  gap: 6px 14px;
   margin: 14px 0 4px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: linear-gradient(110deg, rgba(255, 196, 92, 0.12), rgba(63, 176, 240, 0.1));
-  border: 1px solid rgba(255, 210, 130, 0.32);
+  padding: 14px 16px 12px;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 210, 130, 0.34);
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(255, 178, 84, 0.22), transparent 55%),
+    radial-gradient(70% 90% at 100% 100%, rgba(120, 80, 200, 0.18), transparent 60%),
+    linear-gradient(135deg, #182c44, #0d1828 60%, #17142c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 26px rgba(0, 0, 0, 0.3);
+}
+/* with loot waiting, a sheen sweeps across the box */
+.xi.on::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 230, 170, 0.1) 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: xiSheen 4.5s ease-in-out infinite;
 }
 .xi.full {
-  border-color: rgba(255, 210, 130, 0.7);
-  box-shadow: 0 0 18px rgba(255, 190, 90, 0.18);
+  border-color: rgba(255, 214, 138, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 24px rgba(255, 190, 90, 0.28);
 }
+/* the chest, in a ring of light that turns while loot is waiting */
 .xi-ch {
-  width: 56px;
-  height: 56px;
+  position: relative;
+  width: 76px;
+  height: 76px;
   display: grid;
   place-items: center;
-  border-radius: 14px;
-  background: radial-gradient(circle at 50% 60%, rgba(255, 200, 100, 0.22), transparent 70%);
 }
-.xi.on .xi-ch {
-  background: radial-gradient(circle at 50% 60%, rgba(255, 210, 110, 0.45), transparent 72%);
+.xi-rays {
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 214, 140, 0.18) 0deg 10deg, transparent 10deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 22%, transparent 68%);
+  mask: radial-gradient(circle, #000 22%, transparent 68%);
+  opacity: 0.35;
+}
+.xi-glow {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 200, 110, 0.4),
+    rgba(255, 150, 60, 0.08) 55%,
+    transparent 72%
+  );
 }
 .xi-ch canvas {
-  width: 52px;
-  height: 52px;
+  position: relative;
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
 }
-.xi-m b {
-  display: block;
-  margin: 1px 0 4px;
+.xi.on .xi-rays {
+  opacity: 1;
+  animation: gspin 14s linear infinite;
+}
+.xi.on .xi-glow {
+  animation: gpulse 2.4s ease-in-out infinite;
+}
+.xi.on .xi-ch canvas {
+  animation: gbob 3s ease-in-out infinite;
+}
+.xi.full .xi-ch canvas {
+  animation: xiFull 1.6s ease-in-out infinite;
+}
+.xi-sp {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff3c4;
+  box-shadow: 0 0 8px 2px rgba(255, 214, 120, 0.8);
+  opacity: 0;
+}
+.xi.on .xi-sp {
+  animation: gspark 2.6s ease-in-out infinite;
+}
+.xi-sp.s1 {
+  left: 6px;
+  top: 10px;
+}
+.xi-sp.s2 {
+  right: 4px;
+  top: 4px;
+  animation-delay: 0.9s;
+}
+.xi-sp.s3 {
+  right: 10px;
+  bottom: 8px;
+  animation-delay: 1.7s;
+}
+.xi-k {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xi-bonus {
+  padding: 2px 7px;
+  border-radius: 999px;
   font:
-    900 16px Inter,
+    800 9.5px Inter,
     system-ui,
     sans-serif;
+  color: #b8ffe0;
+  background: rgba(54, 211, 154, 0.14);
+  border: 1px solid rgba(54, 211, 154, 0.35);
+}
+/* the time on the clock, out of the most the camp holds */
+.xi-t {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 2px 0 6px;
+}
+.xi-t b,
+.xi-t em {
+  white-space: nowrap;
+}
+.xi-t b {
+  font:
+    900 24px/1.05 Inter,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fff6dc, #ffc46b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.xi-t em {
+  font:
+    700 12px Inter,
+    system-ui,
+    sans-serif;
+  font-style: normal;
+  color: var(--muted);
+}
+.xi-full {
+  align-self: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font:
+    900 10px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.1em;
+  background: linear-gradient(90deg, #ffd9a8, #ff7a3a);
+  color: #3a1204;
+  animation: gpulse 1.4s ease-in-out infinite;
 }
 .xi-m small {
   display: block;
-  margin-top: 4px;
+  margin-top: 6px;
   font:
-    600 10.5px Inter,
+    600 11px/1.35 Inter,
+    system-ui,
+    sans-serif;
+  color: #a9bdd2;
+}
+.xi-bar {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+/* quarter marks: 3h, 6h, 9h on a 12h camp */
+.xi-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent calc(25% - 1px),
+    rgba(255, 255, 255, 0.14) calc(25% - 1px) 25%,
+    transparent 25% calc(50% - 1px),
+    rgba(255, 255, 255, 0.14) calc(50% - 1px) 50%,
+    transparent 50% calc(75% - 1px),
+    rgba(255, 255, 255, 0.14) calc(75% - 1px) 75%,
+    transparent 75%
+  );
+}
+.xi-bar i {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-width: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9a3c, #ffc65c 60%, #ffe9a8);
+  box-shadow: 0 0 10px rgba(255, 190, 90, 0.6);
+  transition: width 0.5s linear;
+}
+.xi-bar i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-100%);
+  animation: xiShine 2.2s ease-in-out infinite;
+}
+.xi-go {
+  align-self: center;
+  min-width: 96px;
+}
+.xi.on .xi-go {
+  animation: xiCall 2s ease-in-out infinite;
+}
+.xi-go:disabled {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: rgba(207, 227, 245, 0.45);
+  box-shadow: none;
+}
+/* a tile per reward: what is waiting, and what it earns per hour */
+.xi-loot {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.xi-r {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 7px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.xi-r canvas {
+  width: 30px;
+  height: 30px;
+}
+.xi-r b {
+  font:
+    900 15px Inter,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff6e6;
+}
+.xi-r small {
+  font:
+    700 10px Inter,
+    system-ui,
+    sans-serif;
+  color: #8fe8b8;
+}
+.xi-r.zero b {
+  color: rgba(255, 246, 230, 0.4);
+}
+.xi-r.zero canvas {
+  opacity: 0.6;
+}
+.xi-tip {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font:
+    600 11px/1.35 Inter,
     system-ui,
     sans-serif;
   color: var(--muted);
 }
-.xi-bar {
-  height: 6px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.08);
+.xi.full .xi-tip {
+  color: #ffd98a;
+  font-weight: 800;
 }
-.xi-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #ffb35c, #ffe08a);
+@keyframes xiSheen {
+  0%,
+  50% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
-.xi-loot {
-  grid-column: 1 / -1;
-  margin: 6px 0 0;
+@keyframes xiShine {
+  0%,
+  40% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes xiCall {
+  0%,
+  100% {
+    box-shadow: 0 6px 16px rgba(255, 140, 60, 0.35);
+  }
+  50% {
+    box-shadow: 0 6px 26px rgba(255, 170, 80, 0.75);
+  }
+}
+@keyframes xiFull {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  68% {
+    transform: rotate(-8deg) scale(1.06);
+  }
+  76% {
+    transform: rotate(7deg) scale(1.06);
+  }
+  84% {
+    transform: rotate(-4deg) scale(1.03);
+  }
+}
+@media (max-width: 600px) {
+  .xi {
+    gap: 6px 10px;
+    padding: 12px 12px 10px;
+  }
+  .xi-ch {
+    width: 60px;
+    height: 60px;
+  }
+  .xi-ch canvas {
+    width: 52px;
+    height: 52px;
+  }
+  .xi-t b {
+    font-size: 19px;
+  }
+  .xi-t em {
+    font-size: 11px;
+  }
+  .xi-go {
+    min-width: 0;
+  }
+  .xi-loot {
+    gap: 6px;
+  }
+  .xi-r b {
+    font-size: 13px;
+  }
+  .xi-r small {
+    font-size: 9px;
+  }
+  .xi-r canvas {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xi.on::before,
+  .xi-rays,
+  .xi-glow,
+  .xi-ch canvas,
+  .xi-sp,
+  .xi-bar i::after,
+  .xi-go,
+  .xi-full {
+    animation: none !important;
+  }
 }
 @media (max-width: 600px) {
   .xb-sc {

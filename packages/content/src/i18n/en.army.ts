@@ -234,9 +234,13 @@ export const enArmy = {
 
   'army.afk.kicker': 'Idle Rewards',
   'army.afk.full': 'FULL',
-  'army.afk.loot': '{t} accumulated',
-  'army.afk.sub': "Your troops keep fighting while you're offline · Stage {stage} · Max {h}h",
-  'army.afk.nothing': 'No rewards yet',
+  'army.afk.of': '/ {t}',
+  'army.afk.sub':
+    "Your squad keeps fighting at Stage {stage} while you're away. Rewards build up for up to {h}h.",
+  'army.afk.rate': '+{n}/h',
+  'army.afk.tip': 'Clear higher stages to earn more per hour.',
+  'army.afk.fullTip': 'Chest full! Collect now to keep earning.',
+  'army.afk.bonus': 'Scout Outpost +{p}%',
   'army.afk.collect': 'COLLECT',
 
   // profile

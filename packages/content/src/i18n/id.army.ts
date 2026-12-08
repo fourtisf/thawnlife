@@ -239,9 +239,13 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
 
   'army.afk.kicker': 'Hadiah Idle',
   'army.afk.full': 'PENUH',
-  'army.afk.loot': '{t} terkumpul',
-  'army.afk.sub': 'Pasukan Anda terus bertempur saat Anda luring · Stage {stage} · Maks. {h} jam',
-  'army.afk.nothing': 'Belum ada hadiah',
+  'army.afk.of': '/ {t}',
+  'army.afk.sub':
+    'Skuad Anda terus bertempur di Stage {stage} saat Anda tidak bermain. Hadiah menumpuk hingga {h} jam.',
+  'army.afk.rate': '+{n}/jam',
+  'army.afk.tip': 'Taklukkan stage yang lebih tinggi untuk hadiah per jam yang lebih besar.',
+  'army.afk.fullTip': 'Peti penuh! Klaim sekarang agar hadiah terus bertambah.',
+  'army.afk.bonus': 'Pos Pengintai +{p}%',
   'army.afk.collect': 'KLAIM',
 
   // profile

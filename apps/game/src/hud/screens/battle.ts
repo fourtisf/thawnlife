@@ -22,7 +22,9 @@ import {
 import {
   BATTLE_TICK_MS,
   SQUAD_HP,
+  AFK_ROWS,
   afkView,
+  type AfkKey,
   battleScript,
   battleView,
   beastShares,
@@ -122,10 +124,42 @@ const shardName = (id: string): string => heroName(id).split(' ')[0] ?? id;
 /** Idle Rewards: the chest that fills while the Chief is away, its loot and COLLECT. */
 function afkBox(h: ScreenHost): string {
   const c = h.city;
+  const max = c.pacing.afkMaxHours;
+  const v = afkView(c.army, c.now(), max, c.kindLvl('outpost'));
+  const tiles = AFK_ROWS.map(
+    ({ k, ic: icon }) =>
+      `<div class="xi-r${v.loot[k] ? '' : ' zero'}">${ic(icon)}<b data-afk="${k}">${fmtN(v.loot[k] ?? 0)}</b><small>${esc(t('army.afk.rate', { n: fmtN(Math.round(v.rate[k])) }))}</small></div>`,
+  ).join('');
+  const sparks = [1, 2, 3].map((k) => `<i class="xi-sp s${k}"></i>`).join('');
+  const bonus =
+    v.bonus > 0 ? `<span class="xi-bonus">${esc(t('army.afk.bonus', { p: v.bonus }))}</span>` : '';
+  const tip = v.full ? t('army.afk.fullTip') : t('army.afk.tip');
+  return `<div class="xi${v.any ? ' on' : ''}${v.full ? ' full' : ''}" id="afkBox"><div class="xi-ch" aria-hidden="true"><i class="xi-rays"></i><i class="xi-glow"></i><canvas data-spr="${v.any ? 'chestOpen' : 'chest'}" width="96" height="96"></canvas>${sparks}</div><div class="xi-m"><div class="xi-k"><span class="m-kicker">${esc(t('army.afk.kicker'))}</span>${bonus}</div><div class="xi-t"><b id="afkT">${esc(fmtT(v.hours * 3600))}</b><em>${esc(t('army.afk.of', { t: fmtT(max * 3600) }))}</em>${v.full ? `<span class="xi-full">${esc(t('army.afk.full'))}</span>` : ''}</div><div class="xi-bar"><i id="afkBar" style="width:${v.pct.toFixed(2)}%"></i></div><small>${esc(t('army.afk.sub', { stage: c.army.stage, h: max }))}</small></div><button class="btn ember sm xi-go" id="afkGo" ${v.any ? '' : 'disabled'}>${esc(t('army.afk.collect'))}</button><div class="xi-loot">${tiles}</div><p class="xi-tip">${v.full ? '' : '💡 '}${esc(tip)}</p></div>`;
+}
+
+/** Every half second: the Idle Rewards timer, bar and amounts count up (a redraw when it fills). */
+function afkTick(h: ScreenHost): void {
+  const box = h.modal.$('afkBox');
+  if (!box) return;
+  const c = h.city;
   const v = afkView(c.army, c.now(), c.pacing.afkMaxHours, c.kindLvl('outpost'));
-  const status = v.full ? t('army.afk.full') : t('army.afk.loot', { t: fmtT(v.hours * 3600) });
-  const loot = itemsHtml(v.loot) || `<span class="wc-sm">${esc(t('army.afk.nothing'))}</span>`;
-  return `<div class="xi${v.any ? ' on' : ''}${v.full ? ' full' : ''}"><div class="xi-ch"><canvas data-spr="${v.any ? 'chestOpen' : 'chest'}" width="96" height="96" aria-hidden="true"></canvas></div><div class="xi-m"><span class="m-kicker">${esc(t('army.afk.kicker'))}</span><b>${esc(status)}</b><div class="xi-bar"><i style="width:${v.pct}%"></i></div><small>${esc(t('army.afk.sub', { stage: c.army.stage, h: c.pacing.afkMaxHours }))}</small></div><button class="btn ember sm xi-go" id="afkGo" ${v.any ? '' : 'disabled'}>${esc(t('army.afk.collect'))}</button><div class="items xi-loot">${loot}</div></div>`;
+  if (v.any !== box.classList.contains('on') || v.full !== box.classList.contains('full')) {
+    h.modal.reopen(() => openBattle(h, false));
+    return;
+  }
+  const tm = h.modal.$('afkT');
+  const txt = fmtT(v.hours * 3600);
+  if (tm && tm.textContent !== txt) tm.textContent = txt;
+  const bar = h.modal.$('afkBar');
+  if (bar) bar.style.width = `${v.pct.toFixed(2)}%`;
+  for (const el of box.querySelectorAll<HTMLElement>('[data-afk]')) {
+    const n = v.loot[el.dataset.afk as AfkKey] ?? 0;
+    const s = fmtN(n);
+    if (el.textContent !== s) {
+      el.textContent = s;
+      el.parentElement?.classList.toggle('zero', n === 0);
+    }
+  }
 }
 
 /** The lineup on the Expedition screen: each hero with stars, level and the troops they lead. */
@@ -209,6 +243,7 @@ export function openBattle(h: ScreenHost, load = true): void {
     // energy regenerates in the paused tick (updArmy); show it as it arrives
     if (ui.tab === 'exp' && h.modal.$('goExp') && c.army.energy !== energy)
       h.modal.reopen(() => openBattle(h));
+    if (ui.tab === 'exp') afkTick(h);
     const nx = ui.tab === 'exp' ? h.modal.$('xbNext') : null;
     if (nx) {
       const s = staminaNextSec(c.army, energyCap(c.vipLv()), c.pacing.energyRegenSec, c.now());

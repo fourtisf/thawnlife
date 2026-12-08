@@ -8,6 +8,8 @@
 import { CITY_PLOTS } from '@thawline/content';
 import { HX, HY, TOWN_WALL, clamp, wallPath, type WallPoint } from '@thawline/shared';
 import type { Surface } from '../ctx';
+import type { SpriteDef } from '../ctx';
+import { tierSprite } from '../painters/tiers';
 import { wallGrade, wallSprites } from '../painters/wall';
 import { buildingScale } from '../../sim/tier';
 import { drawFlame } from './actors';
@@ -121,6 +123,8 @@ export class TownWall {
   on = false;
   grade = 0;
   sc = 1;
+  /** The Palisade's level: the wall is painted its colour, like the gate. */
+  lvl = 1;
   private gx = 0;
   private gy = 0;
   private px = 0;
@@ -144,6 +148,7 @@ export class TownWall {
     if (!b || !this.on) return;
     this.grade = wallGrade(b.lvl);
     this.sc = buildingScale('palisade', b.lvl);
+    this.lvl = b.lvl;
     this.gx = b.x;
     this.gy = b.y;
     this.px = px;
@@ -187,19 +192,24 @@ export class TownWall {
       const back = l.y < HY; // the inner face (rails in front) on the far side
       const pv = l.prev >= 0 ? L[l.prev]! : null;
       if (pv && !back && !this.hidden(pv)) this.rails(g, pv, l, a);
-      g.sprite(S.logs[gr]![l.v]!, l.x, l.y, sc, false, a);
+      g.sprite(this.paint(S.logs[gr]![l.v]!), l.x, l.y, sc, false, a);
       if (pv && back && !this.hidden(pv)) this.rails(g, pv, l, a);
       return;
     }
     if (p.k === 1) {
       const a = this.seeThrough(p.x, p.y, 30, 100 * sc);
-      g.sprite(S.gatePost[gr]!, p.x, p.y, sc, false, a);
+      g.sprite(this.paint(S.gatePost[gr]!), p.x, p.y, sc, false, a);
       if (gr >= 1) drawFlame(g, p.x, p.y - 72 * sc, 0.55 + 0.25 * night, time);
       return;
     }
     const a = this.seeThrough(p.x, p.y, 70, 170 * sc);
-    g.sprite(S.tower[gr]!, p.x, p.y, sc, false, a);
+    g.sprite(this.paint(S.tower[gr]!), p.x, p.y, sc, false, a);
     if (gr < 3) drawFlame(g, p.x, p.y - 122 * sc, 0.6 + 0.3 * night, time);
+  }
+
+  /** A wall piece in the Palisade level's colour (painted once per level, then cached). */
+  private paint(sp: SpriteDef): SpriteDef {
+    return tierSprite(sp, 0, false, this.lvl);
   }
 
   private rails(g: Surface, a: WallLog, b: WallLog, alpha: number): void {
@@ -212,7 +222,7 @@ export class TownWall {
       g.translate(a.x, a.y - h * this.sc);
       g.rotate(ang);
       g.scale(len / S.rail.w, this.sc * 0.8);
-      g.sprite(S.rail, 0, 0, 1, false, alpha);
+      g.sprite(this.paint(S.rail), 0, 0, 1, false, alpha);
       g.restore();
     }
   }

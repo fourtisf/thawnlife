@@ -166,47 +166,44 @@ function canFilter(g: CanvasRenderingContext2D): boolean {
 }
 
 /**
- * Metal accents by tier for buildings whose orange trim is metal (the furnace's copper bands):
- * copper, copper, steel, bronze, silver, gold, amethyst, then frost silver. Null keeps the
- * painted colour.
- */
-const ACCENT: readonly ([number, number, number] | null)[] = [
-  null,
-  null,
-  [150, 166, 184],
-  [214, 112, 44],
-  [226, 234, 242],
-  [240, 192, 72],
-  [196, 146, 255],
-  [206, 236, 255],
-];
-
-/**
  * The building sprite as it looks at `tier` and `lvl` (painted once, then cached). `metal`: the
- * building is iron with metal trim (the furnace): its trim follows the tier's metal and it keeps
- * its colours at every level.
+ * building is iron with metal bands (the furnace): the bands take the level's colour and the iron
+ * an enamel glaze of it.
  */
 export function tierSprite(base: SpriteDef, tier: Tier, metal = false, lvl = 1): SpriteDef {
-  const look = metal ? 1 : lookLv(lvl);
+  const look = lookLv(lvl);
   if (tier === 0 && look === 1) return base;
   let m = cache.get(base);
   if (!m) cache.set(base, (m = new Map()));
   const key = tier * 16 + look;
   let sp = m.get(key);
   if (!sp) {
-    const painted = look > 1 ? levelSprite(base, look) : base;
-    sp = tier ? paintTier(painted, tier, metal) : painted;
+    const painted = look > 1 ? levelSprite(base, look, metal) : base;
+    sp = tier ? paintTier(painted, tier) : painted;
     m.set(key, sp);
     if (m.size > KEEP_LOOKS) m.delete(m.keys().next().value!);
   }
   return sp;
 }
 
-/** The colour a level-up shows off: the level's paint (gold for the furnace and level 1). */
-export function paintOf(base: SpriteDef, lvl: number, metal = false): string {
+/** The colour level `lvl` paints `base` (gold at level 1, which keeps the painted colours). */
+export function paintOf(base: SpriteDef, lvl: number): string {
   const look = lookLv(lvl);
-  if (metal || look === 1) return '#ffd27a';
-  return levelPaints(mainHue(base)?.hue ?? null)[look]!;
+  return look === 1 ? '#ffd27a' : paintsOf(base)[look]!;
+}
+
+/** `paintOf` as "r,g,b", for gradients. */
+export function paintRgb(base: SpriteDef, lvl: number): string {
+  const c = paintOf(base, lvl);
+  return `${parseInt(c.slice(1, 3), 16)},${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)}`;
+}
+
+const paints = new WeakMap<SpriteDef, string[]>();
+/** The colour of every level for this sprite (worked out once). */
+function paintsOf(base: SpriteDef): string[] {
+  let p = paints.get(base);
+  if (!p) paints.set(base, (p = levelPaints(mainHue(base)?.hue ?? null)));
+  return p;
 }
 
 // ------------------------------------------------------------------ level colours
@@ -244,6 +241,9 @@ function rgbOf(h: number, s: number, l: number): [number, number, number] {
               : [c, 0, x];
   return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
 }
+
+/** Below this share of repainted pixels, a building's pale body is tinted too. */
+const PALE_BODY = 0.13;
 
 const hueGap = (a: number, b: number): number => {
   const d = Math.abs(a - b) % 360;
@@ -298,11 +298,14 @@ function mainHue(base: SpriteDef): MainHue | null {
   return found;
 }
 
-/** `base` with its main colour repainted in level `look`'s colour, keeping light and shade. */
-function levelSprite(base: SpriteDef, look: number): SpriteDef {
+/**
+ * `base` with its main colour repainted in level `look`'s colour, keeping light and shade. A
+ * building with little colour of its own (white tents, a felt yurt, a sand ring) also has its pale
+ * body tinted; the furnace (`metal`) gets its bands repainted and its iron glazed.
+ */
+function levelSprite(base: SpriteDef, look: number, metal: boolean): SpriteDef {
   const main = mainHue(base);
-  if (!main) return base;
-  const target = levelPaints(main.hue)[look]!;
+  const target = paintsOf(base)[look]!;
   const tr = parseInt(target.slice(1, 3), 16);
   const tg = parseInt(target.slice(3, 5), 16);
   const tb = parseInt(target.slice(5, 7), 16);
@@ -312,58 +315,55 @@ function levelSprite(base: SpriteDef, look: number): SpriteDef {
   g.drawImage(base.c, 0, 0);
   const img = g.getImageData(0, 0, c.width, c.height);
   const d = img.data;
-  const lift = (tl - 0.5) * 0.35;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3]! < 8) continue;
-    const [hu, sa, li] = hsl(d[i]!, d[i + 1]!, d[i + 2]!);
-    if (sa < main.minSat || li < 0.08 || li > 0.88) continue;
-    if (li > 0.6 && hu > 32 && hu < 62) continue; // lit windows and lamps keep their warm glow
-    const gap = hueGap(hu, main.hue);
-    if (gap > 20) continue;
-    const k = gap < 14 ? 1 : (20 - gap) / 6; // soft edge of the hue window
-    const [r, gg, b] = rgbOf(
-      th,
-      Math.min(0.95, Math.max(sa, ts * 0.85)),
-      Math.min(0.9, Math.max(0.06, li + lift)),
-    );
+  const done = new Uint8Array(d.length / 4);
+  const mix = (i: number, [r, gg, b]: [number, number, number], k: number): void => {
     d[i] = d[i]! + (r - d[i]!) * k;
     d[i + 1] = d[i + 1]! + (gg - d[i + 1]!) * k;
     d[i + 2] = d[i + 2]! + (b - d[i + 2]!) * k;
+  };
+  const lift = (tl - 0.5) * 0.35;
+  let opaque = 0;
+  let changed = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3]! < 8) continue;
+    opaque++;
+    if (!main) continue;
+    const [hu, sa, li] = hsl(d[i]!, d[i + 1]!, d[i + 2]!);
+    if (sa < main.minSat || li < 0.08 || li > 0.88) continue;
+    if (li > 0.6 && hu > 32 && hu < 62) continue; // lit windows and lamps keep their warm glow
+    if (metal && (sa > 0.82 || li > 0.62)) continue; // the furnace's fire keeps burning orange
+    const gap = hueGap(hu, main.hue);
+    if (gap > 20) continue;
+    const k = gap < 14 ? 1 : (20 - gap) / 6; // soft edge of the hue window
+    mix(i, rgbOf(th, Math.min(0.95, Math.max(sa, ts * 0.85)), Math.min(0.9, Math.max(0.06, li + lift))), k);
+    done[i / 4] = 1;
+    changed++;
+  }
+  if (metal) {
+    // an enamel glaze of the level's colour on the iron, above the stone platform
+    const rows = Math.floor(c.height * 0.72);
+    for (let i = 0; i < rows * c.width * 4; i += 4) {
+      if (d[i + 3]! < 8 || done[i / 4]) continue;
+      const [, sa, li] = hsl(d[i]!, d[i + 1]!, d[i + 2]!);
+      if (li < 0.14 || li > 0.6 || sa > 0.3) continue;
+      mix(i, rgbOf(th, 0.55, li * 1.08), 0.34);
+    }
+  } else if (opaque && changed / opaque < PALE_BODY) {
+    // little colour of its own: tint the pale body (canvas, felt, sand), not the snow on it
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3]! < 8 || done[i / 4]) continue;
+      const [hu, sa, li] = hsl(d[i]!, d[i + 1]!, d[i + 2]!);
+      if (li < 0.42 || li > 0.9 || sa > 0.45) continue;
+      if (hu > 185 && hu < 235 && sa > 0.12) continue; // blue snow shade
+      const fade = li > 0.86 ? (0.9 - li) / 0.04 : 1;
+      mix(i, rgbOf(th, Math.min(0.75, ts * 0.62), Math.min(0.86, li * 0.97)), 0.72 * fade);
+    }
   }
   g.putImageData(img, 0, 0);
   return { c, w: base.w, h: base.h, ax: base.ax, ay: base.ay };
 }
 
-/** Repaint copper-orange pixels in `rgb`, keeping their light and shade. */
-function recolourTrim(
-  g: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  rgb: [number, number, number],
-): void {
-  const img = g.getImageData(0, 0, w, h);
-  const d = img.data;
-  const [tr, tg, tb] = rgb;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3]! < 8) continue;
-    const r = d[i]!;
-    const gg = d[i + 1]!;
-    const b = d[i + 2]!;
-    const mx = Math.max(r, gg, b);
-    const mn = Math.min(r, gg, b);
-    const l = (mx + mn) / 510;
-    if (mx !== r || mx - mn < 60 || l < 0.3) continue; // red-dominant, saturated, not dark
-    const hue = ((gg - b) / (mx - mn)) * 60; // 0..60 for reds→yellows
-    if (hue < 14 || hue > 42) continue;
-    const k = l / 0.51; // the painted copper (#c27a42) becomes exactly `rgb`
-    d[i] = Math.min(255, tr * k);
-    d[i + 1] = Math.min(255, tg * k);
-    d[i + 2] = Math.min(255, tb * k);
-  }
-  g.putImageData(img, 0, 0);
-}
-
-function paintTier(base: SpriteDef, tier: Tier, metal: boolean): SpriteDef {
+function paintTier(base: SpriteDef, tier: Tier): SpriteDef {
   const S = TIER_STYLE[tier]!;
   const P = plinthOf(base);
   const padX = Math.max(14, P.rx - base.ax + 8, P.rx - (base.w - base.ax) + 8) + S.rimBlur;
@@ -380,8 +380,6 @@ function paintTier(base: SpriteDef, tier: Tier, metal: boolean): SpriteDef {
   if (S.filter !== 'none' && canFilter(bg)) bg.filter = S.filter;
   bg.drawImage(base.c, 0, 0);
   bg.filter = 'none';
-  const acc = metal ? ACCENT[tier] : null;
-  if (acc) recolourTrim(bg, bc.width, bc.height, acc);
   bg.globalCompositeOperation = 'overlay';
   const sh = bg.createLinearGradient(0, 0, 0, bc.height);
   sh.addColorStop(0, S.sheen[0]);

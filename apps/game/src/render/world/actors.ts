@@ -11,6 +11,7 @@ import {
   buildingScale,
   buildingTier,
   paintOf,
+  paintRgb,
   plinthOf,
   tierSprite,
   type Tier,
@@ -460,6 +461,7 @@ function drawBanner(
   dir: number,
   f: FrameInfo,
   glow: boolean,
+  cloth: string = TIER_STYLE[tier]!.banner,
 ): void {
   const S = TIER_STYLE[tier]!;
   const t = f.time;
@@ -492,7 +494,7 @@ function drawBanner(
   const x1 = 16 * dir;
   const top = -59;
   const bot = -26;
-  g.fillStyle = S.banner;
+  g.fillStyle = cloth;
   g.beginPath();
   g.moveTo(x0, top);
   g.lineTo(x1, top);
@@ -633,7 +635,7 @@ function drawBrazier(
   if (lit) tierFlame(g, x, y - 16 * sc, 0.62 * sc, tier, f.time);
 }
 
-/** Behind the building: the tier's light on the ground (Lv.5+) and slow light rays (furnace Lv.15). */
+/** Behind the building: a glow in the level's colour on the ground (Lv.2+) and slow light rays (furnace Lv.15). */
 function drawTierBack(
   g: Surface,
   b: BuildingView,
@@ -643,7 +645,7 @@ function drawTierBack(
   lvl: number,
   f: FrameInfo,
 ): void {
-  if (lvl < 5 || b.frozen || f.lite) return;
+  if (lvl < 2 || b.frozen || f.lite) return;
   const S = TIER_STYLE[tier]!;
   const P = plinthOf(base);
   const t = f.time;
@@ -654,8 +656,10 @@ function drawTierBack(
   // gradient colours stay fixed (each new colour is a new texture): the pulse is the alpha
   g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 1.8 + b.x * 0.01);
   const gr = g.createRadialGradient(b.x, cy, 0, b.x, cy, r);
-  gr.addColorStop(0, `rgba(${S.light},${(0.08 + 0.025 * tier).toFixed(3)})`);
-  gr.addColorStop(1, `rgba(${S.light},0)`);
+  // the ground glows in the level's colour
+  const glow = paintRgb(base, lvl);
+  gr.addColorStop(0, `rgba(${glow},${(0.1 + 0.025 * tier).toFixed(3)})`);
+  gr.addColorStop(1, `rgba(${glow},0)`);
   g.fillStyle = gr;
   g.beginPath();
   g.ellipse(b.x, cy, r, r * 0.42, 0, 0, TAU);
@@ -697,7 +701,6 @@ function drawTierFront(
   f: FrameInfo,
 ): void {
   if (lvl < 2) return;
-  const S = TIER_STYLE[tier]!;
   const P = plinthOf(base);
   const t = f.time;
   const cy = b.y + P.cy * sc;
@@ -705,9 +708,11 @@ function drawTierFront(
   const bs = clamp(0.7 + base.h / 320, 0.75, 1.25) * (1 + 0.025 * tier);
   const lit = !b.frozen;
   const glow = lvl >= 10;
-  if (lvl >= 5) drawBanner(g, b.x - side, cy, bs, tier, -1, f, glow);
-  else drawFlag(g, b.x - side, cy, S.banner, bs * 1.05, f);
-  if (lvl >= 8) drawBanner(g, b.x + side, cy, bs, tier, 1, f, glow);
+  // flags and banners fly the level's colour, like the building
+  const cloth = paintOf(base, lvl);
+  if (lvl >= 5) drawBanner(g, b.x - side, cy, bs, tier, -1, f, glow, cloth);
+  else drawFlag(g, b.x - side, cy, cloth, bs * 1.05, f);
+  if (lvl >= 8) drawBanner(g, b.x + side, cy, bs, tier, 1, f, glow, cloth);
   else if (lvl >= 4) drawLantern(g, b.x + side, cy, bs, tier, 1, f, lit);
   const braziers = lvl >= 12 ? [Math.PI * 0.2, Math.PI * 0.8] : lvl >= 6 ? [Math.PI * 0.2] : [];
   for (const a of braziers) {
@@ -1145,7 +1150,7 @@ function levelUpOf(
   const was = seenLv.get(b.id);
   seenLv.set(b.id, now);
   if (was !== undefined && now > was && b.anim > 0) {
-    const col = paintOf(base, now, metal);
+    const col = paintOf(base, now);
     const top = b.y - base.ay * buildingScale(b.kind, now);
     const up: LevelUp = { t0: f.time, lvl: now, col, rgb: rgbStr(col), ty: top - 34 };
     showing.set(b.id, up);

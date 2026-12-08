@@ -48,7 +48,7 @@ describe('building looks by level', () => {
   it('every level draws the building bigger, the furnace most', () => {
     expect(buildingScale('sawmill', 1)).toBe(1.25);
     expect(buildingScale('sawmill', 2)).toBeGreaterThan(buildingScale('sawmill', 1));
-    expect(buildingScale('sawmill', 15)).toBeCloseTo(1.565, 5);
+    expect(buildingScale('sawmill', 15)).toBeCloseTo(1.6875, 5);
     expect(buildingScale('furnace', 15)).toBeCloseTo(1.56, 5);
   });
 

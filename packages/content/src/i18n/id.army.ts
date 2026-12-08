@@ -26,6 +26,31 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.heroes.odds':
     'Peluang: SSR {ssr} · SR {sr} · R {r} · pahlawan banner {banner} dari tarikan SSR · SSR banner dijamin pada {pity} tarikan · permatamu {gems}',
 
+  // halaman rekrut (gacha) dan tab tim hero
+  'army.gacha.tabRecruit': 'REKRUT',
+  'army.gacha.tabTeam': 'HERO SAYA · {n}/{all}',
+  'army.gacha.endsIn': 'Berakhir dalam',
+  'army.gacha.save': 'HEMAT {p}%',
+  'army.gacha.wallet': 'Permatamu: {n}',
+  'army.gacha.pityLeft': 'SSR banner pasti dalam {n} rekrut',
+  'army.gacha.pityGift': '{name} pasti',
+  'army.gacha.rules': 'Peluang & aturan',
+  'army.gacha.rule.banner': '{name} mendapat {p} dari semua tarikan SSR. Hero SSR lain berbagi sisanya.',
+  'army.gacha.rule.pity':
+    'Belum dapat SSR dalam {n} rekrut? Rekrut ke-{n} pasti {name}. Hitungan mulai lagi setelah dapat SSR apa pun.',
+  'army.gacha.rule.dupe': 'Dapat hero yang sudah kamu punya? Jadi {n} pecahan untuk naik bintang.',
+  'army.gacha.rule.first': 'Rekrut pertamamu selalu memberi hero SR atau R baru.',
+  'army.gacha.want': 'Mau {name}?',
+  'army.gacha.wantOdds': 'Hero {rar} · peluang {p} di setiap rekrut.',
+  'army.gacha.wantBanner': 'Sedang jadi hero banner: pasti jadi milikmu dalam {n} rekrut.',
+  'army.gacha.tapRecruit': 'Ketuk untuk rekrut',
+  'army.gacha.empty': 'Belum punya hero. Rekrut hero pertamamu!',
+  'army.gacha.goRecruit': 'KE REKRUT',
+  'army.gacha.lv': 'LEVEL',
+  'army.gacha.pow': 'KEKUATAN',
+  'army.gacha.shards': 'PECAHAN',
+  'army.gacha.skip': 'Ketuk untuk lewati',
+
   // panduan cara main
   'guide.ok': 'MENGERTI',
   'army.guide.heroes.title': 'Cara dapat pahlawan',

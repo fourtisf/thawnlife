@@ -9221,3 +9221,985 @@ b.st-h {
     width: min(176px, calc(100vw / var(--ui) - 214px));
   }
 }
+
+/* ---------------------------------------------------------------- heroes: the recruit (gacha) page */
+.htabs .tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+/* a gift box in CSS; `font-size` sets its size (big on the stage, mini in tabs and cards) */
+.gift {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 3.4em;
+  height: 3.2em;
+  font-size: 10px;
+}
+.gift.big {
+  font-size: 34px;
+}
+.gift.mini {
+  font-size: 4.6px;
+}
+.gift i {
+  position: absolute;
+  display: block;
+}
+.gift .g-body {
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+  height: 60%;
+  border-radius: 0.35em;
+  background: linear-gradient(90deg, #ef5a6c 0%, #c62a46 55%, #8a1832 100%);
+  box-shadow: inset 0 0.28em 0 rgba(0, 0, 0, 0.2);
+}
+.gift .g-lid {
+  left: 0;
+  right: 0;
+  top: 26%;
+  height: 22%;
+  border-radius: 0.3em;
+  background: linear-gradient(180deg, #ff8396, #d8344e);
+  box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.22);
+}
+.gift .g-rib {
+  left: 50%;
+  top: 26%;
+  bottom: 0;
+  width: 17%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #fff2bf, #f2c14e 50%, #c48c24);
+}
+.gift .g-bow {
+  left: 50%;
+  top: 0;
+  width: 66%;
+  height: 30%;
+  transform: translateX(-50%);
+}
+.gift .g-bow::before,
+.gift .g-bow::after {
+  content: '';
+  position: absolute;
+  top: 6%;
+  width: 50%;
+  height: 94%;
+  box-sizing: border-box;
+  border: 0.34em solid #f2c14e;
+  border-radius: 60% 40% 12% 60%;
+}
+.gift .g-bow::before {
+  left: 0;
+  transform: rotate(-16deg);
+}
+.gift .g-bow::after {
+  right: 0;
+  transform: rotate(16deg) scaleX(-1);
+}
+.gift.gold .g-body,
+.gift.SSR .g-body {
+  background: linear-gradient(90deg, #ffd56e, #f0a23a 55%, #b0621c);
+}
+.gift.gold .g-lid,
+.gift.SSR .g-lid {
+  background: linear-gradient(180deg, #ffe7a4, #f2b24a);
+}
+.gift.gold .g-rib,
+.gift.SSR .g-rib {
+  background: linear-gradient(90deg, #ff8070, #d8343e 50%, #941c28);
+}
+.gift.gold .g-bow::before,
+.gift.gold .g-bow::after,
+.gift.SSR .g-bow::before,
+.gift.SSR .g-bow::after {
+  border-color: #e2413e;
+}
+.gift.SR .g-body {
+  background: linear-gradient(90deg, #78b0ff, #3d6fe0 55%, #233c8a);
+}
+.gift.SR .g-lid {
+  background: linear-gradient(180deg, #a6caff, #4f82ea);
+}
+.gift.R .g-body {
+  background: linear-gradient(90deg, #74d6c6, #3a9a8e 55%, #215c56);
+}
+.gift.R .g-lid {
+  background: linear-gradient(180deg, #a2eadc, #4ab0a2);
+}
+.recbox.gacha {
+  margin-bottom: 4px;
+}
+/* the limited banner: the featured SSR hero in a glowing frame */
+.gbanner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(120deg, #281c50 0%, #3a2466 48%, #5c2a3c 100%);
+  border: 1px solid rgba(255, 210, 140, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 24px rgba(0, 0, 0, 0.3);
+}
+.gb-glow {
+  position: absolute;
+  left: -12%;
+  top: -40%;
+  width: 62%;
+  height: 180%;
+  background: radial-gradient(closest-side, rgba(255, 170, 90, 0.34), transparent);
+  pointer-events: none;
+}
+.gb-art {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  flex: none;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 200, 120, 0.9);
+  box-shadow: 0 0 22px rgba(255, 150, 70, 0.45);
+  background: radial-gradient(circle at 50% 35%, #ffb36a, #7a2e6a);
+}
+.gb-art canvas,
+.hd-port canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.gb-info {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+.gb-tag {
+  display: inline-block;
+  font:
+    900 10px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.14em;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #ffd9a8, #ff7a3a);
+  color: #3a1204;
+}
+.gb-name {
+  font:
+    900 21px/1.1 Cinzel,
+    Georgia,
+    serif;
+  margin-top: 6px;
+  color: #fff3df;
+  text-shadow: 0 2px 10px rgba(255, 140, 60, 0.45);
+}
+.gb-chips,
+.hd-chips {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.hd-chips {
+  margin-top: 0;
+}
+.gb-role,
+.hd-role {
+  font:
+    700 11px Inter,
+    system-ui,
+    sans-serif;
+  color: #e6d6ff;
+}
+.hd-role {
+  color: var(--muted);
+}
+.gb-share {
+  font:
+    600 12px/1.35 Inter,
+    system-ui,
+    sans-serif;
+  color: #d9c8f0;
+  margin-top: 6px;
+}
+.gb-end {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.32);
+  font:
+    700 11.5px Inter,
+    system-ui,
+    sans-serif;
+  color: #ffe2b8;
+}
+.gb-end b {
+  color: #fff;
+}
+/* the hero you tapped in the roster, and how to get them */
+.gwant {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 210, 120, 0.1);
+  border: 1px solid rgba(255, 210, 120, 0.45);
+  animation: fadeUp 0.4s both;
+}
+.gw-port {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.gwant b {
+  font:
+    800 13px Inter,
+    system-ui,
+    sans-serif;
+  color: #ffe2b8;
+}
+.gw-sub {
+  font:
+    600 12px/1.35 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+  margin: 2px 0 4px;
+}
+/* the stage: a gift box bobbing in a ring of light */
+.gstage {
+  position: relative;
+  height: 150px;
+  display: grid;
+  place-items: center;
+  margin: 6px 0 4px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: radial-gradient(60% 70% at 50% 62%, rgba(255, 190, 110, 0.16), transparent 70%);
+}
+.gs-rays,
+.go-rays {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 220, 150, 0.16) 0deg 8deg, transparent 8deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 66%);
+  mask: radial-gradient(circle, #000 18%, transparent 66%);
+  animation: gspin 18s linear infinite;
+}
+.gs-glow {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 170px;
+  height: 170px;
+  margin: -85px 0 0 -85px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 200, 120, 0.5),
+    rgba(255, 140, 60, 0.14) 45%,
+    transparent 70%
+  );
+  animation: gpulse 2.4s ease-in-out infinite;
+}
+.gstage .gift.big,
+.hempty .gift.big,
+.gp-end .gift,
+.h-lock .gift {
+  animation: gbob 2.8s ease-in-out infinite;
+}
+.gstage .gift.big {
+  z-index: 1;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+}
+.gs-floor {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 120px;
+  height: 16px;
+  margin-left: -60px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.45), transparent);
+}
+.gs-sp {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff3c4;
+  box-shadow: 0 0 8px 2px rgba(255, 214, 120, 0.8);
+  animation: gspark 3s ease-in-out infinite;
+}
+.gs-sp.s1 {
+  left: 33%;
+  top: 28%;
+}
+.gs-sp.s2 {
+  left: 65%;
+  top: 22%;
+  animation-delay: 0.8s;
+}
+.gs-sp.s3 {
+  left: 27%;
+  top: 62%;
+  animation-delay: 1.6s;
+}
+.gs-sp.s4 {
+  left: 71%;
+  top: 58%;
+  animation-delay: 2.2s;
+}
+@keyframes gbob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  40% {
+    transform: translateY(-7px) rotate(0deg);
+  }
+  70% {
+    transform: translateY(0) rotate(0deg);
+  }
+  76% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  82% {
+    transform: translateY(0) rotate(5deg);
+  }
+  88% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  94% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+@keyframes gspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes gpulse {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes gspark {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1);
+  }
+}
+.grec {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.grec .btn {
+  position: relative;
+  width: 100%;
+  padding: 14px 8px;
+  font-size: 14px;
+}
+.g-b {
+  position: relative;
+  min-width: 0;
+}
+.g-save {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: -9px;
+  right: -4px;
+  font:
+    900 9.5px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.06em;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #3fd07a;
+  color: #05250f;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.gwallet {
+  text-align: center;
+  margin-top: 8px;
+  font:
+    700 12px Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+/* the road to the guaranteed banner hero, a gift at its end */
+.gpity,
+.grules {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+}
+.gp-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font:
+    800 12px/1.3 Inter,
+    system-ui,
+    sans-serif;
+  color: #ffe2b8;
+}
+.gp-n {
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gp-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.gp-bar {
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.gp-bar i {
+  display: block;
+  height: 100%;
+  min-width: 8px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff8a3a, #ffd36a);
+  box-shadow: 0 0 10px rgba(255, 180, 90, 0.6);
+}
+.gp-end {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+}
+.gp-end .gift {
+  font-size: 12px;
+  filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.7));
+}
+.gp-port {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #ffd36a;
+  background: #2a1d52;
+}
+.gp-cap {
+  text-align: right;
+  margin-top: 6px;
+  font:
+    700 10.5px Inter,
+    system-ui,
+    sans-serif;
+  color: #ffd36a;
+}
+/* the published rates: each rarity, each hero's own chance, and the rules */
+.gr-title {
+  font:
+    900 11.5px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffcf9f;
+  margin-bottom: 6px;
+}
+.gr-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.gr-title + .gr-row {
+  border-top: 0;
+}
+.gr-rate {
+  flex: none;
+  width: 84px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gr-rate b {
+  font:
+    900 14px Inter,
+    system-ui,
+    sans-serif;
+  color: #fff;
+}
+.gr-heroes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.gr-h {
+  font:
+    600 11.5px Inter,
+    system-ui,
+    sans-serif;
+  color: #cfe0ee;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.gr-h em {
+  font-style: normal;
+  color: #ffd36a;
+  font-weight: 800;
+  margin-left: 2px;
+}
+.gr-h.bn {
+  background: rgba(255, 170, 90, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 190, 110, 0.5);
+}
+.grules ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font:
+    500 12px/1.45 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.grules li {
+  margin: 3px 0;
+}
+/* ---------------------------------------------------------------- heroes: my heroes */
+.hdet.hd2 {
+  gap: 16px;
+  padding: 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+}
+.hd2.SSR {
+  border-color: rgba(255, 180, 110, 0.55);
+  box-shadow: 0 0 22px rgba(255, 140, 60, 0.15);
+}
+.hd2.SR {
+  border-color: rgba(140, 200, 255, 0.5);
+}
+.hd-port {
+  width: 120px;
+  height: 120px;
+  flex: none;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid #5b7a94;
+  background: radial-gradient(circle at 50% 30%, #3a5a7a, #14202e);
+}
+.hd-port.SSR {
+  border-color: #ffb06a;
+  box-shadow: 0 0 18px rgba(255, 140, 60, 0.45);
+  background: radial-gradient(circle at 50% 30%, #ffb36a, #6a2a4a);
+}
+.hd-port.SR {
+  border-color: #7cc4ff;
+  box-shadow: 0 0 14px rgba(110, 180, 255, 0.35);
+  background: radial-gradient(circle at 50% 30%, #7cc4ff, #1d3a6a);
+}
+.hd2 h4 {
+  font-size: 19px;
+  margin-top: 4px;
+}
+.hd-stars {
+  color: #ffcf6a;
+  letter-spacing: 2px;
+  font-size: 14px;
+  margin-top: 2px;
+}
+.hd-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 2px;
+}
+.hd-stats > div {
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  min-width: 0;
+}
+.hd-stats small {
+  display: block;
+  font:
+    800 9px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.hd-stats b {
+  font:
+    900 15px Inter,
+    system-ui,
+    sans-serif;
+  color: #fff;
+}
+.hd-stats b em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.hd-bar {
+  display: block;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  margin-top: 5px;
+  overflow: hidden;
+}
+.hd-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff8a3a, #ffd36a);
+}
+.hd-bar.sh i {
+  background: linear-gradient(90deg, #6fb6ff, #c9f0ff);
+}
+.hd-btns {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* roster cards: owned heroes framed in their rarity, locked ones dark with a gift to recruit them */
+.hcard .hp {
+  position: relative;
+}
+.hcard.SSR:not(.lock) .hp {
+  box-shadow:
+    0 0 0 2px #ffb06a,
+    0 0 14px rgba(255, 140, 60, 0.4);
+}
+.hcard.SR:not(.lock) .hp {
+  box-shadow: 0 0 0 2px #7cc4ff;
+}
+.hcard.R:not(.lock) .hp {
+  box-shadow: 0 0 0 2px #5b7a94;
+}
+.hcard.lock .hp {
+  filter: none;
+}
+.hcard.lock .hp canvas {
+  filter: grayscale(1) brightness(0.35);
+}
+.hcard.lock:hover {
+  border-color: rgba(255, 210, 120, 0.6);
+}
+.h-lock {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 200, 110, 0.35), rgba(20, 14, 30, 0.85) 70%);
+  border: 1.5px solid rgba(255, 210, 120, 0.75);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.h-lock .gift {
+  font-size: 5.6px;
+  margin-top: -2px;
+}
+.h-rec {
+  color: #ffd36a;
+  font:
+    800 10.5px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+}
+.hempty {
+  text-align: center;
+  padding: 18px 12px 6px;
+}
+.hempty .gift.big {
+  font-size: 22px;
+}
+.hempty p {
+  font:
+    700 13px Inter,
+    system-ui,
+    sans-serif;
+  color: #ffe2b8;
+  margin: 10px 0;
+}
+/* ---------------------------------------------------------------- heroes: the recruit reveal */
+.gopen-wrap {
+  position: relative;
+  min-height: 300px;
+}
+.gopen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: goOut 0.35s ease-in 1.15s forwards;
+}
+.gopen .gift.big {
+  font-size: 40px;
+  animation: gShake 0.9s ease-in-out both;
+}
+.gopen-wrap.SSR .gopen .gift {
+  filter: drop-shadow(0 0 18px rgba(255, 170, 80, 0.9));
+}
+.gopen-wrap.SR .gopen .gift {
+  filter: drop-shadow(0 0 14px rgba(120, 180, 255, 0.8));
+}
+.gopen .gift .g-lid {
+  animation: gLid 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) 0.85s forwards;
+}
+.gopen .gift .g-bow {
+  animation: gBow 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) 0.85s forwards;
+}
+.go-rays {
+  top: 50%;
+  width: 380px;
+  height: 380px;
+  margin: -190px 0 0 -190px;
+  opacity: 0;
+  animation:
+    gRays 1s ease-out 0.15s forwards,
+    gspin 10s linear infinite;
+}
+.gopen-wrap.SSR .go-rays {
+  background: repeating-conic-gradient(rgba(255, 196, 100, 0.36) 0deg 7deg, transparent 7deg 20deg);
+}
+.gopen-wrap.SR .go-rays {
+  background: repeating-conic-gradient(rgba(140, 196, 255, 0.3) 0deg 7deg, transparent 7deg 20deg);
+}
+.gopen-wrap.R .go-rays {
+  background: repeating-conic-gradient(rgba(170, 230, 220, 0.22) 0deg 7deg, transparent 7deg 20deg);
+}
+.go-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 226, 160, 0.9) 30%, rgba(255, 160, 60, 0) 70%);
+  opacity: 0;
+  animation: gBurst 0.6s ease-out 0.88s forwards;
+}
+.go-skip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  text-align: center;
+  font:
+    700 11px Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.g-late {
+  opacity: 0;
+  animation: gIn 0.4s ease-out 1.05s forwards;
+}
+.gopen-wrap.skip .gopen {
+  display: none;
+}
+.gopen-wrap.skip .rcard,
+.gopen-wrap.skip .g-late {
+  animation-delay: 0s !important;
+}
+@keyframes gShake {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  25% {
+    transform: scale(1);
+  }
+  35% {
+    transform: rotate(-8deg);
+  }
+  45% {
+    transform: rotate(8deg);
+  }
+  55% {
+    transform: rotate(-10deg) scale(1.04);
+  }
+  65% {
+    transform: rotate(10deg) scale(1.06);
+  }
+  75% {
+    transform: rotate(-6deg) scale(1.08);
+  }
+  88% {
+    transform: rotate(0deg) scale(1.12);
+  }
+  100% {
+    transform: scale(1.15);
+  }
+}
+@keyframes gLid {
+  to {
+    transform: translateY(-170%) rotate(-24deg);
+    opacity: 0;
+  }
+}
+@keyframes gBow {
+  to {
+    transform: translate(-50%, -260%) rotate(30deg);
+    opacity: 0;
+  }
+}
+@keyframes gRays {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes gBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(7);
+  }
+}
+@keyframes goOut {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes gIn {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gopen {
+    display: none;
+  }
+  .gopen-wrap .rcard,
+  .gopen-wrap .g-late {
+    animation-delay: 0s !important;
+  }
+  .gstage .gift.big,
+  .hempty .gift.big,
+  .gp-end .gift,
+  .h-lock .gift,
+  .gs-rays,
+  .gs-glow,
+  .gs-sp {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .gbanner {
+    gap: 11px;
+    padding: 11px;
+  }
+  .gb-art {
+    width: 88px;
+    height: 88px;
+  }
+  .gb-name {
+    font-size: 17px;
+  }
+  .gstage {
+    height: 128px;
+  }
+  .gstage .gift.big {
+    font-size: 28px;
+  }
+  .grec .btn {
+    font-size: 12.5px;
+    padding: 12px 6px;
+  }
+  .gr-rate {
+    width: 72px;
+  }
+  .hdet.hd2 {
+    gap: 12px;
+    padding: 12px;
+  }
+  .hd-port {
+    width: 88px;
+    height: 88px;
+  }
+  .hd-stats {
+    gap: 6px;
+  }
+  .hd-stats b {
+    font-size: 13px;
+  }
+  .h-lock {
+    width: 28px;
+    height: 28px;
+    right: 4px;
+    bottom: 4px;
+  }
+  .h-lock .gift {
+    font-size: 4.6px;
+  }
+}

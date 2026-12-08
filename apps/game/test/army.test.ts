@@ -13,20 +13,25 @@ import {
   heroDotOn,
   heroSquad,
   leadBonus,
+  heroOdds,
+  oddsRows,
   oddsText,
   pickCards,
   pickHero,
   powerParts,
+  pullsToBanner,
   rivalSquad,
   squadSize,
   stageBeasts,
   strongestTeam,
   swapSlot,
   teamSlots,
+  tenPullSaving,
   togglePick,
   trainView,
   typeTotals,
 } from '../src/hud/army-model';
+import { bestRarity } from '../src/hud/screens/heroes';
 import { powerBreakdown } from '../src/hud/model';
 import { LocalArmyPort } from '../src/net/army-port';
 import { applyServerState } from '../src/net/reconcile';
@@ -106,6 +111,43 @@ describe('army view-models', () => {
     expect(s).toContain('R 60%');
     expect(s).toContain('50 pulls');
     expect(s).toContain('321 gems');
+  });
+
+  it("each hero's own chance: the banner takes its share of SSR, the rest split evenly", () => {
+    const o = heroOdds('kaia');
+    const sum = Object.values(o).reduce((a, b) => a + b, 0);
+    expect(sum).toBeCloseTo(1, 9);
+    expect(o.kaia).toBeCloseTo(0.035, 9);
+    expect(o.sera).toBeCloseTo(0.015, 9);
+    expect(o.bram).toBeCloseTo(0.35 / 3, 9);
+    expect(o.oren).toBeCloseTo(0.3, 9);
+    expect(heroOdds('sera').sera).toBeCloseTo(0.035, 9);
+  });
+
+  it('the rates table lists every rarity with its heroes, banner first', () => {
+    const rows = oddsRows('kaia');
+    expect(rows.map((r) => [r.rar, r.p])).toEqual([
+      ['SSR', '5%'],
+      ['SR', '35%'],
+      ['R', '60%'],
+    ]);
+    expect(rows[0]!.heroes.map((h) => [h.id, h.p, h.banner])).toEqual([
+      ['kaia', '3.5%', true],
+      ['sera', '1.5%', false],
+    ]);
+    expect(rows[1]!.heroes.map((h) => h.p)).toEqual(['11.7%', '11.7%', '11.7%']);
+    expect(rows[2]!.heroes.map((h) => h.p)).toEqual(['30%', '30%']);
+    expect(rows.flatMap((r) => r.heroes)).toHaveLength(Object.keys(GAME_DATA.heroes).length);
+  });
+
+  it('pity counts down to the banner hero; ten at once saves 10%; the reveal takes the best rarity', () => {
+    expect(pullsToBanner(0)).toBe(50);
+    expect(pullsToBanner(49)).toBe(1);
+    expect(pullsToBanner(80)).toBe(1);
+    expect(tenPullSaving()).toBe(10);
+    expect(bestRarity(['dax', 'oren'])).toBe('R');
+    expect(bestRarity(['dax', 'nika'])).toBe('SR');
+    expect(bestRarity(['bram', 'kaia', 'dax'])).toBe('SSR');
   });
 
   it('team slots fill from the strongest heroes and a tap cycles to the next free hero', () => {

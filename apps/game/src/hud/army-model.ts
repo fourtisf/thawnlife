@@ -152,6 +152,57 @@ export function oddsText(gems: number): string {
 
 export const canRecruit = (gems: number, n: 1 | 10): boolean => gems >= recruitCost(n);
 
+/**
+ * Each hero's chance on one recruit at the published rates (before the pity guarantee and the
+ * first-recruit gift): the banner hero takes `bannerShareOfSSR` of the SSR rate and the other SSR
+ * heroes share the rest; SR and R heroes split their rate evenly (shared `rollHero`).
+ */
+export function heroOdds(banner: HeroId): Record<HeroId, number> {
+  const pool = (rar: HeroRarity) => HERO_IDS.filter((id) => GAME_DATA.heroes[id].rar === rar);
+  const out = {} as Record<HeroId, number>;
+  const ssr = pool('SSR');
+  const others = ssr.filter((id) => id !== banner);
+  for (const id of ssr)
+    out[id] =
+      id === banner
+        ? GACHA_ODDS.SSR * (others.length ? GACHA_ODDS.bannerShareOfSSR : 1)
+        : (GACHA_ODDS.SSR * (1 - GACHA_ODDS.bannerShareOfSSR)) / others.length;
+  for (const rar of ['SR', 'R'] as const) {
+    const ids = pool(rar);
+    for (const id of ids) out[id] = GACHA_ODDS[rar] / ids.length;
+  }
+  return out;
+}
+
+export interface OddsRow {
+  rar: HeroRarity;
+  /** The rarity's rate, "5%". */
+  p: string;
+  heroes: { id: HeroId; name: string; p: string; banner: boolean }[];
+}
+
+/** The rates table on the recruit page: each rarity with its heroes and their own chance. */
+export function oddsRows(banner: HeroId): OddsRow[] {
+  const odds = heroOdds(banner);
+  return (['SSR', 'SR', 'R'] as const).map((rar) => ({
+    rar,
+    p: pct(GACHA_ODDS[rar]),
+    heroes: HERO_IDS.filter((id) => GAME_DATA.heroes[id].rar === rar)
+      .sort((a, b) => odds[b] - odds[a])
+      .map((id) => ({ id, name: GAME_DATA.heroes[id].name, p: pct(odds[id]), banner: id === banner })),
+  }));
+}
+
+/** "5%" for a chance of 0.05 (one decimal at most). */
+export const oddsPct = (v: number): string => pct(v);
+
+/** Recruits until the banner SSR is certain (the pity count resets on any SSR). */
+export const pullsToBanner = (pity: number): number => Math.max(1, GACHA_ODDS.pity - pity);
+
+/** How much cheaper ×10 is than ten ×1, in whole percent. */
+export const tenPullSaving = (): number =>
+  Math.max(0, Math.round((1 - recruitCost(10) / (10 * recruitCost(1))) * 100));
+
 /** Something to do on the Heroes screen: a star up, a level up, or the free-feeling first recruit. */
 export function heroDotOn(A: ArmyData, tomes: number, gems: number): boolean {
   if (!A.firstRecruit && canRecruit(gems, 1)) return true;

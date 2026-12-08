@@ -24,6 +24,31 @@ export const enArmy = {
   'army.heroes.odds':
     'Rates: SSR {ssr} · SR {sr} · R {r} · banner hero: {banner} of SSR pulls · banner SSR for sure in {pity} pulls · you have {gems} gems',
 
+  // the recruit (gacha) page and the hero team tab
+  'army.gacha.tabRecruit': 'RECRUIT',
+  'army.gacha.tabTeam': 'MY HEROES · {n}/{all}',
+  'army.gacha.endsIn': 'Ends in',
+  'army.gacha.save': 'SAVE {p}%',
+  'army.gacha.wallet': 'You have {n} gems',
+  'army.gacha.pityLeft': 'Banner SSR for sure in {n} recruits',
+  'army.gacha.pityGift': '{name} for sure',
+  'army.gacha.rules': 'Rates & rules',
+  'army.gacha.rule.banner': '{name} gets {p} of all SSR pulls. The other SSR heroes share the rest.',
+  'army.gacha.rule.pity':
+    'No SSR in {n} recruits? Recruit {n} is {name} for sure. The count starts over after any SSR.',
+  'army.gacha.rule.dupe': 'Got a hero you already have? It turns into {n} shards for star ups.',
+  'army.gacha.rule.first': 'Your first recruit always gives a new SR or R hero.',
+  'army.gacha.want': 'Want {name}?',
+  'army.gacha.wantOdds': '{rar} hero · {p} chance on every recruit.',
+  'army.gacha.wantBanner': 'Banner hero now: yours for sure within {n} recruits.',
+  'army.gacha.tapRecruit': 'Tap to recruit',
+  'army.gacha.empty': 'No heroes yet. Recruit your first hero!',
+  'army.gacha.goRecruit': 'GO RECRUIT',
+  'army.gacha.lv': 'LEVEL',
+  'army.gacha.pow': 'POWER',
+  'army.gacha.shards': 'SHARDS',
+  'army.gacha.skip': 'Tap to skip',
+
   // how-it-works guides
   'guide.ok': 'GOT IT',
   'army.guide.heroes.title': 'How to get heroes',

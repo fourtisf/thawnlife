@@ -59,7 +59,13 @@ test('Heroes: odds always shown, recruit ×1 reveals a new hero', async ({ page 
   expect(gems).toBe(150);
   await sheet(page).locator('#recOk').click();
   await expect(sheet(page).locator('.hcard:not(.lock)')).toHaveCount(1);
-  await expect(sheet(page).locator('#odds')).toContainText('150 gems');
+  await expect(sheet(page).locator('#recGems')).toContainText('150');
+  // a locked hero in the roster leads back to the recruit page, with how to get that hero
+  await sheet(page).locator('[data-htab="team"]').click();
+  await expect(sheet(page).locator('[data-hpane="team"]')).toBeVisible();
+  await sheet(page).locator('.hcard.lock').first().click();
+  await expect(sheet(page).locator('[data-hpane="rec"]')).toBeVisible();
+  await expect(sheet(page).locator('#gWant')).toContainText('Want ');
   expect(errors).toEqual([]);
 });
 

@@ -64,14 +64,16 @@ export function heroGuide(signinDay: number): GuideStep[] {
 }
 
 /** The recruit page (the gacha) or the hero team. */
-type Tab = 'rec' | 'team';
+export type HeroTab = 'rec' | 'team';
+type Tab = HeroTab;
 const tabUi = { tab: null as Tab | null, want: null as HeroId | null };
 
 /** A gift box drawn in CSS (styles: `.gift`); `rar` colours it for the recruit reveal. */
 const gift = (cls = ''): string =>
   `<div class="gift ${cls}"><i class="g-body"></i><i class="g-lid"></i><i class="g-rib"></i><i class="g-bow"></i></div>`;
 
-export function openHeroes(h: ScreenHost, sel?: string | null): void {
+/** `to` opens that tab (the recruit page from "Recruit more heroes", the team from "Power up"). */
+export function openHeroes(h: ScreenHost, sel?: string | null, to?: HeroTab): void {
   const c = h.city;
   const A = c.army;
   const all = heroCards(A);
@@ -80,6 +82,7 @@ export function openHeroes(h: ScreenHost, sel?: string | null): void {
   ui.sel = id;
   // a hero asked for by name opens its card; otherwise the last tab, or the recruit page early on
   if (sel && A.heroes[id] && all.find((o) => o.id === id)?.owned) tabUi.tab = 'team';
+  if (to) tabUi.tab = to;
   const tab: Tab = tabUi.tab ?? (ownedN < 3 ? 'rec' : 'team');
   tabUi.tab = tab;
   const bn = bannerView(A, c.now(), c.pacing.bannerRotationSec);

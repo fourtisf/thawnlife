@@ -479,8 +479,8 @@ export class Hud implements ScreenHost {
   openLaws(): void {
     if (this.started) openLaws(this);
   }
-  openHeroes(sel?: string | null): void {
-    if (this.started) openHeroes(this, sel);
+  openHeroes(sel?: string | null, tab?: 'rec' | 'team'): void {
+    if (this.started) openHeroes(this, sel, tab);
   }
   openCamp(focus?: 'heal'): void {
     if (this.started) openCamp(this, focus);

@@ -138,6 +138,8 @@ test('Battle: expedition battle plays out and spends Stamina', async ({ page }) 
   await sheet(page).locator('.tp-card').first().click();
   await expect(sheet(page).locator('.lp-slot:not(.empty)')).toHaveCount(1);
   await expect(sheet(page).locator('.lp-slot:not(.empty) canvas[data-squad^="ally|sera|"]')).toHaveCount(1);
+  // every hero is in: the free slots ask for more heroes (they lead to the recruit page)
+  await expect(sheet(page).locator('.lp-slot.empty.rec[data-recruit]')).toHaveCount(2);
   await sheet(page).locator('[data-tr="sera:shield"]').click();
   await expect(sheet(page).locator('[data-tr="sera:shield"]')).toHaveClass(/\bon\b/);
   await sheet(page).locator('#tpOk').click();
@@ -171,6 +173,13 @@ test('Battle: expedition battle plays out and spends Stamina', async ({ page }) 
   await sheet(page).locator('[data-btab="arena"]').click();
   // M6: the arena needs the game server; local play shows why
   await expect(sheet(page).locator('#arenaOffline')).toBeVisible();
+  // "Recruit more heroes" in the lineup opens the Heroes screen on the recruit page (the gacha)
+  await sheet(page).locator('[data-btab="exp"]').click();
+  await expect(sheet(page).locator('.xl-c.empty.rec[data-recruit]')).toHaveCount(2);
+  await sheet(page).locator('[data-recruit]').first().click();
+  await expect(sheet(page).locator('h2')).toHaveText('Heroes');
+  await expect(sheet(page).locator('[data-htab="rec"]')).toHaveClass(/\bon\b/);
+  await expect(sheet(page).locator('#recBox')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

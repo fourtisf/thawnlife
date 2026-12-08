@@ -2688,14 +2688,34 @@ canvas.ici {
 .lp-tip {
   margin: -6px 0 6px;
 }
-/* Back / Best pick / FIGHT stay in reach while the heroes scroll under them */
+/* Back / Best pick / FIGHT stay in reach while the heroes scroll under them: a solid bar that
+   runs to the sheet's edges (over its padding), so nothing shows around or through the buttons */
 .lp-act {
   position: sticky;
   bottom: 0;
   z-index: 3;
+  isolation: isolate;
   margin-top: 6px;
-  padding: 14px 0 2px;
-  background: linear-gradient(180deg, rgba(8, 19, 31, 0), rgba(8, 19, 31, 0.96) 34%);
+  padding: 12px 0 4px;
+}
+.lp-act::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -18px -26px -30px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 17, 28, 0), #08111c 18px);
+}
+.lp-act::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -26px;
+  right: -26px;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: rgba(143, 227, 255, 0.1);
 }
 /* "Add a hero": the hero list lights up */
 .tp-grid.flash {
@@ -10856,6 +10876,20 @@ b.st-h {
     system-ui,
     sans-serif;
   color: var(--muted);
+}
+/* "Recruit more heroes": a warm card that leads to the recruit page */
+.xl-c.empty.rec,
+.lp-slot.empty.rec {
+  border-color: rgba(255, 176, 106, 0.45);
+  background: rgba(255, 161, 85, 0.06);
+}
+.xl-c.empty.rec .xl-plus,
+.lp-slot.empty.rec .tp-plus {
+  color: #ffb36a;
+}
+.xl-c.empty.rec small,
+.lp-slot.empty.rec b {
+  color: #ffd2a6;
 }
 .xi {
   display: grid;

@@ -700,7 +700,8 @@ export const CITY = {
     ult: { cd: 18 },
   },
   colossus: {
-    dx: 430,
+    // open snow among the west pines, clear of every building (the town has spread out round it)
+    dx: -580,
     dy: -250,
     tiers: [30000, 80000, 150000, 300000, 600000],
     durationSec: 60,

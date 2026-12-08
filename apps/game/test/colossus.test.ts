@@ -3,8 +3,8 @@
  * scoring, the local finish (tier reward, cap, next fight) and members' bolts that never count.
  */
 import { describe, expect, it } from 'vitest';
-import { CITY, QUEST_BINDINGS } from '@thawline/content';
-import { bannerHero, mulberry32 } from '@thawline/shared';
+import { CITY, CITY_PLOTS, QUEST_BINDINGS } from '@thawline/content';
+import { HX, HY, bannerHero, mulberry32, wallReach } from '@thawline/shared';
 import { LocalAlliancePort } from '../src/net/alliance-port';
 import { applyServerState } from '../src/net/reconcile';
 import { City } from '../src/sim/city';
@@ -51,6 +51,22 @@ function makeCity() {
   };
   return { c, clock, toasts, banners, ends, tick };
 }
+
+describe('Frost Colossus stand', () => {
+  it('stands inside the wall on open ground, its body clear of every building', () => {
+    expect(wallReach(COLPOS.x - HX, COLPOS.y - HY)).toBeLessThan(0.85);
+    // the Colossus is ~170 wide and ~230 tall; a building ~200 wide and ~190 tall, the Furnace more
+    const boxes = [
+      { id: 'furnace', x: HX, y: HY, hw: 130, h: 230 },
+      ...CITY_PLOTS.map((p) => ({ id: p.id, x: HX + p.dx, y: HY + p.dy, hw: 100, h: 190 })),
+    ];
+    for (const b of boxes) {
+      const apartX = Math.abs(COLPOS.x - b.x) - b.hw - 85;
+      const apartY = Math.max(COLPOS.y - 230 - (b.y + 10), b.y - b.h - (COLPOS.y + 15));
+      expect(Math.max(apartX, apartY), b.id).toBeGreaterThan(0);
+    }
+  });
+});
 
 describe('Frost Colossus schedule', () => {
   it('follows the server schedule from the sync: warning, start at `at`, end after 60 s', () => {

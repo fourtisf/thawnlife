@@ -1,6 +1,6 @@
 /**
  * Heroes screen (prototype openHeroes / recruit), in two tabs. RECRUIT is the gacha: the limited
- * banner with its countdown, every hero on a ring turning around a gift box over the ×1 / ×10
+ * banner with its countdown, every hero on a reel that spins on a recruit, the ×1 / ×10
  * buttons, the road to the guaranteed
  * banner hero, and the published rates (each hero's own chance) and rules. MY HEROES is the roster
  * with the chosen hero's card: level up, star up, leader. A locked hero leads to RECRUIT, which then
@@ -22,6 +22,7 @@ import {
 } from '../army-model';
 import { esc, fmtN, fmtT, ic, icI } from '../format';
 import { guideCard, wireGuide, type GuideStep } from './guide';
+import { REEL_COPIES, reelOrder, spinReel } from './hero-reel';
 import type { ScreenHost } from './host';
 
 const ui = { sel: null as HeroId | null, busy: false };
@@ -100,6 +101,7 @@ export function openHeroes(h: ScreenHost, sel?: string | null, to?: HeroTab): vo
     if (e) e.textContent = fmtT(b.endsInSec);
     if (b.hero !== bn.hero) h.modal.reopen(() => openHeroes(h, ui.sel));
   });
+  copyReel(h);
   const reopen = () => h.modal.reopen(() => openHeroes(h, ui.sel));
   const show = (to: Tab) => {
     tabUi.tab = to;
@@ -230,7 +232,7 @@ function recruitPage(
   return `<div class="recbox gacha" id="recBox">
   <div class="gbanner"><div class="gb-glow"></div><div class="gb-art"><canvas data-hero="${bn.hero}" width="240" height="240"></canvas></div><div class="gb-info"><span class="gb-tag">${esc(t('army.heroes.banner'))}</span><div class="gb-name">${esc(bn.name)}</div><div class="gb-chips"><span class="rar ${bd.rar}">${bd.rar}</span><span class="gb-role">${esc(dataText.heroRole(bn.hero))}</span></div><div class="gb-share">${esc(t('army.heroes.bannerShare', { p: Math.round(GACHA_ODDS.bannerShareOfSSR * 100) }))}</div><div class="gb-end">⏳ ${esc(t('army.gacha.endsIn'))} <b id="bnEnd">${fmtT(bn.endsInSec)}</b></div></div></div>
   ${wantRow}
-  ${heroWheel(h, bn.hero)}
+  ${heroReel(h, bn.hero)}
   <div class="grec"><button class="btn ice${nudge ? ' pulse' : ''}" id="rec1" ${busy ? 'disabled' : ''}>${esc(t('army.heroes.recruit1'))} · ${icI('gem')} ${recruitCost(1)}</button><div class="g-b"><button class="btn ember" id="rec10" ${busy ? 'disabled' : ''}>${esc(t('army.heroes.recruit10'))} · ${icI('gem')} ${recruitCost(10)}</button>${save > 0 ? `<span class="g-save">${esc(t('army.gacha.save', { p: save }))}</span>` : ''}</div></div>
   <div class="gwallet" id="recGems">${icI('gem')} ${esc(t('army.gacha.wallet', { n: c.gems }))}</div>
   <div class="gpity"><div class="gp-top"><span>${esc(t('army.gacha.pityLeft', { n: left }))}</span><span class="gp-n" id="bnPity">${esc(t('army.heroes.pity', { n: bn.pity, max: bn.pityMax }))}</span></div><div class="gp-track"><div class="gp-bar"><i style="width:${fill.toFixed(1)}%"></i></div><div class="gp-end">${gift('mini gold')}<div class="port gp-port"><canvas data-hero="${bn.hero}" data-still width="64" height="64"></canvas></div></div></div><div class="gp-cap">${esc(t('army.gacha.pityGift', { name: bn.name }))}</div></div>
@@ -239,21 +241,36 @@ function recruitPage(
 }
 
 /**
- * Every hero the recruit can give, on a ring that turns around the gift box (styles: `.gwheel`):
- * the featured hero first, marked UP, each with their rarity and chance. A recruit spins it fast
- * before the box opens; tapping a hero shows how to get them (or their card, when owned).
+ * Every hero the recruit can give, side by side on the reel (see `hero-reel.ts`): rarity frame,
+ * chance per recruit, a check when owned, UP on the featured hero. Tapping a hero shows how to get
+ * them (or their card, when owned). Only the first row paints portraits; the copies copy them.
  */
-function heroWheel(h: ScreenHost, banner: HeroId): string {
+function heroReel(h: ScreenHost, banner: HeroId): string {
   const A = h.city.army;
-  const pool = oddsRows(banner).flatMap((r) => r.heroes.map((x) => ({ ...x, rar: r.rar })));
-  const cards = pool
-    .map(
-      (x, i) =>
-        `<div class="gw-card ${x.rar}${x.banner ? ' bn' : ''}${A.heroes[x.id] ? ' own' : ''}" style="--i:${i}" data-sel="${x.id}" title="${esc(x.name)}"><span class="gw-port"><canvas data-hero="${x.id}" data-still width="104" height="104"></canvas>${x.banner ? `<em class="gw-up">${esc(t('army.gacha.up'))}</em>` : ''}</span><b>${esc(x.name.split(' ')[0] ?? x.name)}</b><span class="gw-p"><span class="rar ${x.rar}">${x.rar}</span>${x.p}</span></div>`,
-    )
-    .join('');
+  const pool = reelOrder(oddsRows(banner).map((r) => r.heroes.map((x) => ({ ...x, rar: r.rar }))));
+  const row = (copy: number) =>
+    pool
+      .map(
+        (x) =>
+          `<div class="rl-card ${x.rar}${x.banner ? ' bn' : ''}${A.heroes[x.id] ? ' own' : ''}" data-sel="${x.id}"${copy ? ' aria-hidden="true"' : ''}><span class="rl-port"><canvas ${copy ? `data-copy="${x.id}"` : `data-hero="${x.id}" data-still`} width="112" height="112"></canvas>${x.banner ? `<em class="rl-up">${esc(t('army.gacha.up'))}</em>` : ''}</span><b>${esc(x.name.split(' ')[0] ?? x.name)}</b><span class="rl-p"><span class="rar ${x.rar}">${x.rar}</span>${x.p}</span></div>`,
+      )
+      .join('');
+  const track = Array.from({ length: REEL_COPIES }, (_, c) => row(c)).join('');
   const sparks = [1, 2, 3, 4].map((k) => `<i class="gs-sp s${k}"></i>`).join('');
-  return `<div class="gwheel" id="gWheel" style="--n:${pool.length}"><i class="gs-rays"></i><i class="gs-glow"></i><div class="gw-stage"><div class="gw-ring">${cards}</div><div class="gw-core">${gift('big')}</div></div>${sparks}<i class="gs-floor"></i></div><div class="gw-cap">${esc(t('army.gacha.pool', { n: pool.length }))}</div>`;
+  return `<div class="reel" id="gReel" style="--n:${pool.length}"><i class="gs-rays"></i><i class="gs-glow"></i>${sparks}<div class="rl-win"><div class="rl-track">${track}</div></div><i class="rl-frame"></i><i class="rl-mark t"></i><i class="rl-mark b"></i></div><div class="rl-cap">${esc(t('army.gacha.pool', { n: pool.length }))}</div>`;
+}
+
+/** The reel's repeated rows: copy the portraits the first row painted. */
+function copyReel(h: ScreenHost): void {
+  const reel = h.modal.$('gReel');
+  if (!reel) return;
+  for (const cv of reel.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]')) {
+    const src = reel.querySelector<HTMLCanvasElement>(`canvas[data-hero="${cv.dataset.copy}"]`);
+    const g = cv.getContext('2d');
+    if (!src || !g) continue;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.drawImage(src, 0, 0, cv.width, cv.height);
+  }
 }
 
 /** The hero team: the chosen hero's card (level, stars, power) above the roster. */
@@ -299,16 +316,14 @@ function doRecruit(h: ScreenHost, n: 1 | 10): void {
   }
   ui.busy = true;
   for (const b of [h.modal.$('rec1'), h.modal.$('rec10')]) b?.setAttribute('disabled', '');
-  // the hero wheel spins up while the recruit goes through, then the gift box opens
-  const wheel = h.modal.$('gWheel');
-  const still = !wheel || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (wheel && !still) {
-    wheel.classList.add('go');
-    h.sfx('ui');
-  }
-  const spin = new Promise<void>((done) => setTimeout(done, still ? 0 : SPIN_MS));
-  Promise.all([h.army.recruit(n), spin]).then(
-    ([r]) => {
+  // the reel spins while the recruit goes through and stops on the best hero, then the box opens
+  const reel = h.modal.$('gReel');
+  const recruit = h.army.recruit(n);
+  const still = !reel || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!still) h.sfx('ui');
+  const banner = bannerView(c.army, c.now(), c.pacing.bannerRotationSec).hero;
+  (still ? recruit : spinReel(reel, banner, recruit)).then(
+    (r) => {
       ui.busy = false;
       if (tabUi.want && c.army.heroes[tabUi.want]) tabUi.want = null;
       showReveal(h, r);
@@ -352,9 +367,6 @@ export function showReveal(h: ScreenHost, r: RecruitResult): void {
   const ok = h.modal.$('recOk');
   if (ok) ok.onclick = () => openHeroes(h, ui.sel);
 }
-
-/** How long the hero wheel spins before the gift box opens (styles: `.gwheel.go`). */
-const SPIN_MS = 1500;
 
 /** Seconds the gift box takes to burst open before the first card flips out (styles: `.gopen`). */
 const OPEN_S = 1.15;

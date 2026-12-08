@@ -9513,92 +9513,90 @@ b.st-h {
   color: var(--muted);
   margin: 2px 0 4px;
 }
-/* the stage: every hero the recruit can give, on a ring turning around a gift box in a ring of
-   light. The ring's angle (--gw-a) turns slowly; a recruit adds a fast spin (--gw-b) before the
-   box opens. Each card faces the viewer, and dims as it swings round the back. */
-@property --gw-a {
-  syntax: '<angle>';
-  inherits: true;
-  initial-value: 0deg;
-}
-@property --gw-b {
-  syntax: '<angle>';
-  inherits: true;
-  initial-value: 0deg;
-}
-.gwheel {
-  --r: 214px;
-  --cw: 84px;
-  --lift: 44px;
+/* the reel: every hero the recruit can give, side by side, sliding slowly past a gold frame (a
+   pointer over it holds it still). A recruit whips it round (hero-reel.ts drives the track) and it
+   stops with the best hero recruited in the frame. */
+.reel {
+  --cw: 104px;
+  --gap: 12px;
   position: relative;
-  height: 290px;
-  margin: 8px 0 0;
+  margin: 10px 0 0;
+  padding: 16px 0;
   overflow: hidden;
   border-radius: 18px;
-  perspective: 820px;
-  perspective-origin: 50% 30%;
+  border: 1px solid rgba(255, 200, 120, 0.16);
   background:
-    radial-gradient(46% 34% at 50% 80%, rgba(255, 176, 96, 0.2), transparent 70%),
-    radial-gradient(70% 80% at 50% 50%, rgba(120, 70, 170, 0.22), transparent 72%);
+    radial-gradient(40% 70% at 50% 50%, rgba(255, 176, 96, 0.2), transparent 72%),
+    linear-gradient(180deg, rgba(60, 34, 84, 0.55), rgba(10, 18, 32, 0.6));
 }
-.gw-stage {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
+.reel .gs-rays {
+  top: 50%;
 }
-.gw-ring {
-  position: absolute;
-  left: 50%;
-  top: 44%;
-  transform-style: preserve-3d;
-  animation: gwTurn 30s linear infinite;
+.reel .gs-glow {
+  top: 50%;
 }
-/* a pointer over the ring holds it still, to read or tap a hero */
-.gwheel:not(.go):hover .gw-ring {
+.rl-win {
+  position: relative;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent);
+}
+.rl-track {
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  width: max-content;
+  padding: 8px 0;
+  will-change: transform;
+  animation: rlSlide calc(var(--n) * 4s) linear infinite;
+}
+.reel:not(.go):hover .rl-track {
   animation-play-state: paused;
 }
-.gwheel.go .gw-card {
-  pointer-events: none;
+.rl-track.fast {
+  filter: blur(1.6px);
 }
-.gw-card {
-  --t: calc(var(--gw-a) + var(--gw-b) + var(--i) * 360deg / var(--n));
-  position: absolute;
-  left: calc(var(--cw) / -2);
-  top: calc(var(--cw) * -0.7);
+@keyframes rlSlide {
+  to {
+    transform: translateX(calc(var(--n) * (var(--cw) + var(--gap)) * -1));
+  }
+}
+.rl-card {
+  position: relative;
+  flex: none;
   width: var(--cw);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 5px 4px 6px;
+  gap: 4px;
+  padding: 6px 5px 8px;
   border-radius: 14px;
   border: 1.5px solid #5b7a94;
   background: linear-gradient(180deg, #1c2d45, #0b1524);
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
   cursor: pointer;
-  /* round the ring, raised at the back so the ring reads as seen from above */
-  transform: translateY(calc(var(--lift) * cos(var(--t)))) rotateY(var(--t)) translateZ(var(--r))
-    rotateY(calc(var(--t) * -1));
-  filter: brightness(calc(0.52 + 0.48 * cos(var(--t))));
 }
-.gw-card.SR {
+.reel.go .rl-card {
+  pointer-events: none;
+}
+.rl-card.SR {
   border-color: #7cc4ff;
   background: linear-gradient(180deg, #1d3554, #0b1626);
 }
-.gw-card.SSR {
+.rl-card.SSR {
   border-color: #ffb06a;
   background: linear-gradient(180deg, #4a2a4e, #1a1020);
   box-shadow:
-    0 10px 20px rgba(0, 0, 0, 0.45),
-    0 0 16px rgba(255, 150, 70, 0.35);
+    0 6px 14px rgba(0, 0, 0, 0.35),
+    0 0 14px rgba(255, 150, 70, 0.3);
 }
-.gw-card.bn {
+.rl-card.bn {
   border-color: #ffd98a;
   box-shadow:
-    0 10px 20px rgba(0, 0, 0, 0.45),
-    0 0 22px rgba(255, 190, 100, 0.65);
+    0 6px 14px rgba(0, 0, 0, 0.35),
+    0 0 18px rgba(255, 190, 100, 0.55);
 }
-.gw-port {
+.rl-port {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
@@ -9606,25 +9604,44 @@ b.st-h {
   overflow: hidden;
   background: radial-gradient(circle at 50% 35%, #3a5878, #101c2c);
 }
-.gw-card.SR .gw-port {
+.rl-card.SR .rl-port {
   background: radial-gradient(circle at 50% 35%, #6fb6ff, #17304e);
 }
-.gw-card.SSR .gw-port {
+.rl-card.SSR .rl-port {
   background: radial-gradient(circle at 50% 35%, #ffb36a, #7a2e6a);
 }
-.gw-port canvas {
+.rl-port canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
-.gw-up {
+/* a sheen sweeps across the SSR portraits */
+.rl-card.SSR .rl-port::after {
+  content: '';
   position: absolute;
-  right: 3px;
-  top: 3px;
-  padding: 2px 5px;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: rlSheen 3.2s ease-in-out infinite;
+}
+@keyframes rlSheen {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+.rl-up {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  z-index: 1;
+  padding: 2px 6px;
   border-radius: 6px;
   font:
-    italic 900 9px Inter,
+    italic 900 10px Inter,
     system-ui,
     sans-serif;
   letter-spacing: 0.04em;
@@ -9632,59 +9649,125 @@ b.st-h {
   color: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
-.gw-card b {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font:
-    800 11.5px Inter,
-    system-ui,
-    sans-serif;
-  color: #fff3df;
-}
-.gw-p {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font:
-    700 10px Inter,
-    system-ui,
-    sans-serif;
-  color: #cfe3f5;
-}
-.gw-p .rar {
-  padding: 1px 4px;
-  font-size: 8.5px;
-}
-.gw-card.own::after {
+.rl-card.own::after {
   content: '✓';
   position: absolute;
   left: 3px;
   top: 3px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font:
-    900 10px/1 Inter,
+    900 11px/1 Inter,
     system-ui,
     sans-serif;
   background: #36d39a;
   color: #052012;
 }
-.gw-core {
+.rl-card b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    800 12.5px Inter,
+    system-ui,
+    sans-serif;
+  color: #fff3df;
+}
+.rl-p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font:
+    700 10.5px Inter,
+    system-ui,
+    sans-serif;
+  color: #cfe3f5;
+}
+.rl-p .rar {
+  padding: 1px 5px;
+  font-size: 9px;
+}
+/* the gold frame in the middle, with a pointer above and below */
+.rl-frame {
   position: absolute;
   left: 50%;
-  top: 47%;
-  transform: translate(-50%, -50%);
+  top: 18px;
+  bottom: 18px;
+  width: calc(var(--cw) + 14px);
+  transform: translateX(-50%);
+  border-radius: 18px;
+  border: 2px solid rgba(255, 214, 138, 0.85);
+  box-shadow:
+    0 0 18px rgba(255, 180, 90, 0.45),
+    inset 0 0 16px rgba(255, 180, 90, 0.25);
+  pointer-events: none;
 }
-.gw-core .gift.big {
-  font-size: 30px;
+.rl-mark {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -9px;
+  border: 9px solid transparent;
+  filter: drop-shadow(0 0 6px rgba(255, 190, 100, 0.8));
+  pointer-events: none;
 }
-.gw-cap {
-  margin: 2px 0 8px;
+.rl-mark.t {
+  top: 4px;
+  border-top-color: #ffd98a;
+  border-bottom: 0;
+}
+.rl-mark.b {
+  bottom: 4px;
+  border-bottom-color: #ffd98a;
+  border-top: 0;
+}
+.reel.go .rl-frame {
+  animation: rlPulse 0.42s ease-in-out infinite;
+}
+.reel.land .rl-frame {
+  animation: none;
+  border-color: #fff4d6;
+  box-shadow:
+    0 0 30px rgba(255, 200, 110, 0.9),
+    inset 0 0 22px rgba(255, 200, 110, 0.45);
+}
+.reel.go .gs-glow {
+  animation: gpulse 0.5s ease-in-out infinite;
+}
+.rl-card.hit {
+  animation: rlHit 0.6s ease-out both;
+}
+.rl-card.hit.SSR {
+  box-shadow: 0 0 34px rgba(255, 170, 80, 0.95);
+}
+.rl-card.hit.SR {
+  box-shadow: 0 0 28px rgba(124, 196, 255, 0.9);
+}
+@keyframes rlPulse {
+  50% {
+    box-shadow:
+      0 0 30px rgba(255, 190, 100, 0.85),
+      inset 0 0 22px rgba(255, 190, 100, 0.4);
+  }
+}
+@keyframes rlHit {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1.07);
+  }
+}
+.rl-cap {
+  margin: 6px 0 8px;
   text-align: center;
   font:
     600 11.5px Inter,
@@ -9692,76 +9775,26 @@ b.st-h {
     sans-serif;
   color: var(--muted);
 }
-@keyframes gwTurn {
-  to {
-    --gw-a: 360deg;
-  }
-}
-/* a recruit: the ring whips round, the box shakes and the light flares */
-.gwheel.go .gw-ring {
-  animation:
-    gwTurn 30s linear infinite,
-    gwSpin 1.5s cubic-bezier(0.45, 0, 0.2, 1) forwards;
-}
-.gwheel.go .gw-core .gift.big {
-  animation: gwShake 0.32s ease-in-out infinite;
-}
-.gwheel.go .gs-glow {
-  animation: gwFlare 1.5s ease-in forwards;
-}
-.gwheel.go .gw-card {
-  filter: brightness(calc(0.8 + 0.4 * cos(var(--t)))) saturate(1.2);
-}
-@keyframes gwSpin {
-  to {
-    --gw-b: 1440deg;
-  }
-}
-@keyframes gwShake {
-  0%,
-  100% {
-    transform: rotate(0deg) scale(1);
-  }
-  25% {
-    transform: rotate(-7deg) scale(1.04);
-  }
-  75% {
-    transform: rotate(7deg) scale(1.04);
-  }
-}
-@keyframes gwFlare {
-  to {
-    opacity: 1;
-    transform: scale(1.9);
-  }
-}
 @media (max-width: 600px) {
-  .gwheel {
-    --r: 122px;
-    --cw: 60px;
-    --lift: 42px;
-    height: 250px;
-    perspective: 620px;
+  .reel {
+    --cw: 82px;
+    --gap: 10px;
   }
-  .gw-card b {
-    font-size: 10px;
+  .rl-card b {
+    font-size: 11px;
   }
-  .gw-p {
-    font-size: 9px;
-  }
-  .gw-core .gift.big {
-    font-size: 24px;
+  .rl-p {
+    font-size: 9.5px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gw-ring,
-  .gwheel.go .gw-ring {
+  .rl-track,
+  .rl-card.SSR .rl-port::after {
     animation: none;
   }
 }
-html.fx-lite .gwheel .gw-card {
+html.fx-lite .rl-track.fast {
   filter: none;
-  box-shadow: none;
 }
 .gs-rays,
 .go-rays {
@@ -9793,14 +9826,10 @@ html.fx-lite .gwheel .gw-card {
   );
   animation: gpulse 2.4s ease-in-out infinite;
 }
-.gw-core .gift.big,
 .hempty .gift.big,
 .gp-end .gift,
 .h-lock .gift {
   animation: gbob 2.8s ease-in-out infinite;
-}
-.gw-core .gift.big {
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
 }
 .gs-floor {
   position: absolute;
@@ -10415,7 +10444,6 @@ html.fx-lite .gwheel .gw-card {
   .gopen-wrap .g-late {
     animation-delay: 0s !important;
   }
-  .gw-core .gift.big,
   .hempty .gift.big,
   .gp-end .gift,
   .h-lock .gift,

@@ -52,12 +52,12 @@ test('Heroes: odds always shown, recruit ×1 reveals a new hero', async ({ page 
   await expect(sheet(page).locator('#odds')).toContainText('SSR 5%');
   await expect(sheet(page).locator('#odds')).toContainText('R 60%');
   await expect(sheet(page).locator('#bnEnd')).toBeVisible();
-  // every hero the recruit can give turns on the wheel; the featured hero is marked UP
-  await expect(sheet(page).locator('#gWheel .gw-card')).toHaveCount(7);
-  await expect(sheet(page).locator('#gWheel .gw-card.bn .gw-up')).toHaveText('UP');
+  // every hero the recruit can give is on the reel; the featured hero is marked UP
+  await expect(sheet(page).locator('#gReel .rl-card:not([aria-hidden])')).toHaveCount(7);
+  await expect(sheet(page).locator('#gReel .rl-card.bn .rl-up').first()).toHaveText('UP');
   await sheet(page).locator('#rec1').click();
-  // the wheel spins up, then the gift box opens
-  await expect(sheet(page).locator('#gWheel')).toHaveClass(/\bgo\b/);
+  // the reel spins and stops on the hero recruited, then the gift box opens
+  await expect(sheet(page).locator('#gReel')).toHaveClass(/\bgo\b/);
   await expect(sheet(page).locator('.reveal .rcard')).toHaveCount(1);
   await expect(sheet(page).locator('.rcard .new')).toHaveText('NEW');
   const gems = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.gems);

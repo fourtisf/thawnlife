@@ -1629,104 +1629,328 @@ export function paintTown() {
     drift(g, cx + 32, cx + 96, b - 2, 6, 26);
   });
 
-  const yard = makeSprite(172, 140, 86, 128, (g) => {
-    const cx = 86;
-    const b = 128;
-    groundShadow(g, cx, b - 6, 82, 22, 0.22);
-    // the trampled ring, then the fence round it
-    const ring = g.createRadialGradient(cx, b - 16, 6, cx, b - 16, 74);
-    ring.addColorStop(0, '#e6dccb');
-    ring.addColorStop(1, '#c8bca6');
-    g.fillStyle = ring;
-    g.beginPath();
-    g.ellipse(cx, b - 16, 76, 18, 0, 0, TAU);
-    g.fill();
-    const fence = (a0: number, a1: number) => {
-      const pts: [number, number][] = [];
-      for (let k = 0; k <= 8; k++) {
-        const a = a0 + ((a1 - a0) * k) / 8;
-        pts.push([cx + Math.cos(a) * 78, b - 16 + Math.sin(a) * 20]);
-      }
-      for (const [x, y] of pts) post(g, x, y + 2, y - 22, 4, '#7a5232');
-      for (const dy of [-18, -9]) {
-        g.strokeStyle = '#6a4628';
-        g.lineWidth = 2.4;
-        g.beginPath();
-        pts.forEach(([x, y], i) => (i ? g.lineTo(x, y + dy) : g.moveTo(x, y + dy)));
-        g.stroke();
-      }
-      for (const [x, y] of pts) snowLip(g, [x - 2.4, y - 22], [x + 2.4, y - 22], 1.6);
-    };
-    fence(Math.PI * 1.05, Math.PI * 1.95);
-    // the flag pole (the flag waves at its top), a weapon rack
-    post(g, cx - 58, b - 14, b - 116, 3.4, '#5a3c26');
-    g.fillStyle = '#d6b25a';
-    g.beginPath();
-    g.arc(cx - 58, b - 117, 2.4, 0, TAU);
-    g.fill();
-    for (let k = 0; k < 4; k++) {
-      const x = cx - 40 + k * 6;
-      g.strokeStyle = '#8a603c';
-      g.lineWidth = 2;
+  const yard = makeSprite(184, 150, 92, 136, (g) => {
+    // A training ground: a stone-rimmed sand arena, an armoury under a red roof with painted
+    // shields, a banner pole with bunting, an archery target and two braziers. The soldiers, the
+    // dummy they strike, the arrows and the fire are drawn live (render/world/yard.ts).
+    const cx = 92;
+    const b = 136;
+    const ay = b - 20; // the arena's centre
+    groundShadow(g, cx, b - 14, 90, 26, 0.24);
+
+    // ---- behind the arena: the armoury (left)
+    const x0 = cx - 84;
+    const x1 = cx - 36;
+    const wallQ: Quad = [
+      [x0, b - 40],
+      [x1, b - 40],
+      [x1, b - 76],
+      [x0, b - 76],
+    ];
+    boards(g, wallQ, 7, '#4e3422', 1811);
+    fillPath(g, wallQ, 'rgba(10,14,24,0.28)');
+    for (const x of [x0, x1]) post(g, x, b - 38, b - 80, 5, '#6e4a2c');
+    // painted shields on the wall: blue, red, green, each with a gold rim and boss
+    const shield = (x: number, y: number, r: number, col: string, mark: string) => {
+      const sg = g.createRadialGradient(x - r * 0.4, y - r * 0.4, 1, x, y, r);
+      sg.addColorStop(0, shade(col, 0.3));
+      sg.addColorStop(1, shade(col, -0.25));
+      g.fillStyle = sg;
       g.beginPath();
-      g.moveTo(x, b - 16);
-      g.lineTo(x + 2, b - 58);
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+      g.strokeStyle = '#e8c25a';
+      g.lineWidth = 1.6;
       g.stroke();
-      g.fillStyle = '#dfe6ec';
+      g.fillStyle = mark;
+      g.fillRect(x - 0.9, y - r + 1.5, 1.8, r * 2 - 3);
+      g.fillRect(x - r + 1.5, y - 0.9, r * 2 - 3, 1.8);
+      const bs = g.createRadialGradient(x - 1, y - 1, 0.3, x, y, 3);
+      bs.addColorStop(0, '#fff3c0');
+      bs.addColorStop(1, '#a8781e');
+      g.fillStyle = bs;
       g.beginPath();
-      g.moveTo(x, b - 58);
-      g.lineTo(x + 2.5, b - 68);
-      g.lineTo(x + 5, b - 58);
+      g.arc(x, y, 2.6, 0, TAU);
+      g.fill();
+    };
+    shield(x0 + 10, b - 62, 7.5, '#2f62b0', 'rgba(255,255,255,0.75)');
+    shield(x0 + 24, b - 64, 8, '#c4372c', 'rgba(255,226,140,0.85)');
+    shield(x0 + 38, b - 62, 7.5, '#2f8a56', 'rgba(255,255,255,0.75)');
+    // crossed swords under the shields, spears in a rack
+    for (const [ax0, ay0, ax1, ay1] of [
+      [x0 + 12, b - 42, x0 + 30, b - 54],
+      [x0 + 30, b - 42, x0 + 12, b - 54],
+    ] as const) {
+      g.strokeStyle = '#d8e2ea';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(ax0, ay0);
+      g.lineTo(ax1, ay1);
+      g.stroke();
+      g.fillStyle = '#c99a3a';
+      g.fillRect(ax0 - 2, ay0 - 1, 4, 2);
+    }
+    for (let k = 0; k < 3; k++) {
+      const x = x1 - 9 + k * 3.2;
+      g.strokeStyle = '#8a603c';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(x - 1, b - 40);
+      g.lineTo(x + 2, b - 74);
+      g.stroke();
+      g.fillStyle = '#e6edf2';
+      g.beginPath();
+      g.moveTo(x + 0.6, b - 74);
+      g.lineTo(x + 2.4, b - 81);
+      g.lineTo(x + 4, b - 74);
       g.closePath();
       g.fill();
     }
-    beam(g, [cx - 44, b - 34], [cx - 16, b - 34], 3, '#5a3c26');
-    // a straw dummy on a post
-    post(g, cx + 4, b - 14, b - 60, 4, '#6a4628');
-    const straw = g.createLinearGradient(cx - 8, 0, cx + 16, 0);
-    straw.addColorStop(0, '#f0d58e');
-    straw.addColorStop(1, '#a8823e');
-    g.fillStyle = straw;
+    // the lean-to roof: red shingles under snow, icicles
+    const roofQ: Quad = [
+      [x0 - 7, b - 76],
+      [x1 + 7, b - 76],
+      back([x1 + 7, b - 84], 12),
+      back([x0 - 7, b - 84], 12),
+    ];
+    roofPlane(g, roofQ, 'shingle', '#c0412e', 3, 1812, 0.06);
+    roofSnow(g, roofQ, 0.5, 1813);
+    trim(g, roofQ[0], roofQ[1], 2.4, '#7a2a1e');
+    snowLip(g, roofQ[0], roofQ[1], 2.4);
+    icicles(g, roofQ[0], roofQ[1], 6, 6, 1814);
+
+    // ---- the banner pole (its flag waves live) and the bunting
+    const px = cx + 16;
+    post(g, px, b - 40, b - 124, 3.6, '#5a3c26');
+    const fin = g.createRadialGradient(px - 1, b - 127, 0.3, px, b - 126, 3.4);
+    fin.addColorStop(0, '#fff3c0');
+    fin.addColorStop(1, '#b8861e');
+    g.fillStyle = fin;
     g.beginPath();
-    g.ellipse(cx + 4, b - 50, 11, 15, 0, 0, TAU);
+    g.arc(px, b - 126, 3, 0, TAU);
     g.fill();
+    const flags = ['#e2483a', '#f2c24a', '#3c8ee0', '#43b06a', '#f4f0e6'];
+    const bunting = (ax: number, ay0: number, bx: number, by: number, n: number, seed: number) => {
+      const sag = 7;
+      const at = (u: number): [number, number] => [
+        ax + (bx - ax) * u,
+        ay0 + (by - ay0) * u + Math.sin(u * Math.PI) * sag,
+      ];
+      g.strokeStyle = 'rgba(70,52,36,0.9)';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      for (let k = 0; k <= 16; k++) {
+        const [x, y] = at(k / 16);
+        if (k) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      g.stroke();
+      for (let k = 0; k < n; k++) {
+        const u = (k + 0.5) / n;
+        const [x, y] = at(u);
+        g.fillStyle = flags[(k + seed) % flags.length]!;
+        g.beginPath();
+        g.moveTo(x - 2.6, y);
+        g.lineTo(x + 2.6, y);
+        g.lineTo(x, y + 6);
+        g.closePath();
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.35)';
+        g.fillRect(x - 2.4, y, 2.4, 1);
+      }
+    };
+    bunting(x1 + 6, b - 78, px, b - 104, 7, 0);
+
+    // ---- the archery target on its easel (right) and a hay bale
+    const tx = cx + 60;
+    const ty = b - 62;
+    beam(g, [tx + 4, b - 40], [tx + 2, ty - 18], 2.6, '#4e3422');
+    beam(g, [tx - 10, b - 38], [tx, ty - 18], 2.8, '#6e4a2c');
+    beam(g, [tx + 12, b - 38], [tx, ty - 18], 2.8, '#6e4a2c');
+    bunting(px, b - 104, tx, ty - 18, 6, 2);
+    // a thick straw boss, then the painted face
+    const st = g.createRadialGradient(tx - 4, ty - 4, 2, tx, ty, 18);
+    st.addColorStop(0, '#f2dc9a');
+    st.addColorStop(1, '#a8823e');
+    g.fillStyle = st;
     g.beginPath();
-    g.arc(cx + 4, b - 72, 8, 0, TAU);
+    g.ellipse(tx + 1.2, ty + 0.8, 17, 17.5, 0, 0, TAU);
     g.fill();
-    beam(g, [cx - 12, b - 56], [cx + 20, b - 56], 3.4, '#c49a52');
-    g.strokeStyle = '#7a5a2a';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(cx - 6, b - 44);
-    g.lineTo(cx + 14, b - 44);
-    g.stroke();
-    g.fillStyle = '#c4452e';
-    g.beginPath();
-    g.arc(cx + 4, b - 52, 3.4, 0, TAU);
-    g.fill();
-    // a target on a stand
-    const tx = cx + 48;
-    const ty = b - 50;
-    beam(g, [tx - 8, b - 14], [tx, ty], 2.4, '#6a4628');
-    beam(g, [tx + 8, b - 14], [tx, ty], 2.4, '#6a4628');
     for (const [r, c] of [
-      [14, '#f4ede0'],
-      [11, '#c4452e'],
-      [7.5, '#f4ede0'],
-      [4, '#c4452e'],
+      [15, '#f6f1e4'],
+      [12, '#2a2d36'],
+      [9, '#2f7fd0'],
+      [6, '#d8382c'],
+      [3, '#f6c63a'],
     ] as const) {
       g.fillStyle = c;
       g.beginPath();
-      g.ellipse(tx, ty, r * 0.86, r, 0, 0, TAU);
+      g.ellipse(tx, ty, r * 0.92, r, 0, 0, TAU);
       g.fill();
     }
-    g.strokeStyle = '#4a2f1c';
-    g.lineWidth = 1.6;
+    g.fillStyle = 'rgba(255,255,255,0.35)';
     g.beginPath();
-    g.moveTo(tx + 1, ty - 1);
-    g.lineTo(tx + 16, ty - 9);
+    g.ellipse(tx - 5, ty - 6, 5, 3, -0.6, 0, TAU);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.ellipse(tx, ty - 16.5, 9, 2.4, 0, Math.PI, 0);
+    g.fill();
+    // hay bale
+    const hx = cx + 76;
+    const hb = b - 34;
+    const hq: Quad = [
+      [hx - 8, hb],
+      [hx + 8, hb],
+      [hx + 8, hb - 10],
+      [hx - 8, hb - 10],
+    ];
+    fillPath(g, hq, '#d9b45a');
+    fillPath(g, [hq[1], back(hq[1], 8), back(hq[2], 8), hq[2]], '#a8823a');
+    fillPath(g, [hq[3], hq[2], back(hq[2], 8), back(hq[3], 8)], '#ecd185');
+    g.strokeStyle = 'rgba(120,80,30,0.6)';
+    g.lineWidth = 0.8;
+    for (const x of [hx - 3, hx + 3]) {
+      g.beginPath();
+      g.moveTo(x, hb);
+      g.lineTo(x, hb - 10);
+      g.stroke();
+    }
+    snowLip(g, hq[3], hq[2], 1.8);
+
+    // ---- the fence behind: dark red rails on posts with brass caps
+    const ring = (a: number, r = 1): [number, number] => [
+      cx + Math.cos(a) * 86 * r,
+      ay + Math.sin(a) * 24 * r,
+    ];
+    const rail = '#8e2e26';
+    const backPts: [number, number][] = [];
+    for (let k = 0; k <= 10; k++) backPts.push(ring(Math.PI * (1.04 + (0.92 * k) / 10)));
+    for (const dy of [-18, -9]) {
+      g.strokeStyle = shade(rail, -0.3);
+      g.lineWidth = 2.6;
+      g.beginPath();
+      backPts.forEach(([x, y], i) => (i ? g.lineTo(x, y + dy) : g.moveTo(x, y + dy)));
+      g.stroke();
+      g.strokeStyle = shade(rail, 0.15);
+      g.lineWidth = 1;
+      g.beginPath();
+      backPts.forEach(([x, y], i) => (i ? g.lineTo(x, y + dy - 0.8) : g.moveTo(x, y + dy - 0.8)));
+      g.stroke();
+    }
+    const cap = (x: number, y: number) => {
+      const cg = g.createRadialGradient(x - 0.8, y - 0.8, 0.2, x, y, 2.6);
+      cg.addColorStop(0, '#fff0b8');
+      cg.addColorStop(1, '#a8781e');
+      g.fillStyle = cg;
+      g.beginPath();
+      g.arc(x, y, 2.4, 0, TAU);
+      g.fill();
+    };
+    for (const [x, y] of backPts) {
+      post(g, x, y + 1, y - 22, 4, '#5a2a22');
+      cap(x, y - 23);
+    }
+
+    // ---- the arena: a ring of cut stone round raked sand
+    const stone = g.createLinearGradient(0, ay - 26, 0, ay + 26);
+    stone.addColorStop(0, '#c9d0d8');
+    stone.addColorStop(1, '#7c8590');
+    g.fillStyle = stone;
+    g.beginPath();
+    g.ellipse(cx, ay + 2, 88, 25, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = '#5c646e';
+    g.beginPath();
+    g.ellipse(cx, ay + 4.5, 88, 25, 0, 0, Math.PI);
+    g.ellipse(cx, ay + 2, 88, 25, 0, Math.PI, 0, true);
+    g.fill();
+    // stone joints round the rim
+    g.strokeStyle = 'rgba(40,46,56,0.45)';
+    g.lineWidth = 0.9;
+    for (let k = 0; k < 28; k++) {
+      const a = (k / 28) * TAU;
+      const [ox, oy] = [cx + Math.cos(a) * 88, ay + 2 + Math.sin(a) * 25];
+      const [ix, iy] = [cx + Math.cos(a) * 79, ay + 1 + Math.sin(a) * 20];
+      g.beginPath();
+      g.moveTo(ox, oy);
+      g.lineTo(ix, iy);
+      g.stroke();
+    }
+    const sand = g.createRadialGradient(cx - 18, ay - 6, 4, cx, ay, 84);
+    sand.addColorStop(0, '#f2dfb4');
+    sand.addColorStop(0.7, '#dcc08c');
+    sand.addColorStop(1, '#bfa070');
+    g.fillStyle = sand;
+    g.beginPath();
+    g.ellipse(cx, ay + 1, 79, 20, 0, 0, TAU);
+    g.fill();
+    // raked lines and the painted sparring circle
+    g.strokeStyle = 'rgba(150,118,72,0.35)';
+    g.lineWidth = 0.8;
+    for (let k = 1; k <= 5; k++) {
+      g.beginPath();
+      g.ellipse(cx, ay + 1, 79 - k * 12, 20 - k * 3, 0, 0.15, Math.PI - 0.15);
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(255,248,232,0.85)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.ellipse(cx + 8, ay + 4, 30, 8, 0, 0, TAU);
     g.stroke();
-    fence(Math.PI * 0.05, Math.PI * 0.95);
+    g.strokeStyle = 'rgba(200,64,48,0.75)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.ellipse(cx + 8, ay + 4, 26, 6.6, 0, 0, TAU);
+    g.stroke();
+    // snow heaped on the back of the rim
+    drift(g, cx - 86, cx - 50, ay - 12, 4, 1815);
+    drift(g, cx + 44, cx + 84, ay - 10, 4, 1816);
+    // highlight on the front of the rim
+    g.strokeStyle = 'rgba(255,255,255,0.55)';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.ellipse(cx, ay + 2, 87, 24, 0, 0.2, Math.PI - 0.2);
+    g.stroke();
+
+    // ---- front corners: iron braziers on stone footings (their fire burns live)
+    for (const bx of [cx - 74, cx + 74]) {
+      const by = b - 4;
+      const fg = g.createLinearGradient(bx - 7, 0, bx + 7, 0);
+      fg.addColorStop(0, '#b8c0ca');
+      fg.addColorStop(1, '#5e6670');
+      g.fillStyle = fg;
+      g.beginPath();
+      g.roundRect(bx - 7, by - 6, 14, 7, 2);
+      g.fill();
+      g.strokeStyle = '#2a2d33';
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.moveTo(bx - 5, by - 6);
+      g.lineTo(bx - 2, by - 24);
+      g.moveTo(bx + 5, by - 6);
+      g.lineTo(bx + 2, by - 24);
+      g.moveTo(bx, by - 6);
+      g.lineTo(bx, by - 24);
+      g.stroke();
+      const bowl = g.createLinearGradient(0, by - 30, 0, by - 22);
+      bowl.addColorStop(0, '#4a4f58');
+      bowl.addColorStop(1, '#1e2126');
+      g.fillStyle = bowl;
+      g.beginPath();
+      g.moveTo(bx - 8, by - 29);
+      g.lineTo(bx + 8, by - 29);
+      g.lineTo(bx + 5, by - 22);
+      g.lineTo(bx - 5, by - 22);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#e8c25a';
+      g.fillRect(bx - 8, by - 30, 16, 1.6);
+      g.fillStyle = '#ff9a3a';
+      g.beginPath();
+      g.ellipse(bx, by - 29, 6.5, 1.8, 0, 0, TAU);
+      g.fill();
+    }
   });
 
   const camp = makeSprite(180, 150, 90, 132, (g) => {

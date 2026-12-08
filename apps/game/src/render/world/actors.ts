@@ -16,6 +16,7 @@ import {
 } from '../painters/tiers';
 import { drawTroop, troopKit, type Kit, type Pose } from '../painters/fighters';
 import { MARCH_FADE, type Bird, type Footprint, type Marcher, type TimedSpot } from './fx';
+import { drawYardExtras } from './yard';
 import {
   iconOf,
   sprOf,
@@ -1173,7 +1174,10 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   if (b.kind === 'shelter') drawFlag(g, b.x - 6, b.y - 98, '#3fb8ea', 0.8, f);
   if (b.kind === 'hunter') drawFlag(g, b.x + 60, b.y - 50, '#c9a77a', 0.7, f);
   if (b.kind === 'lab') drawLabExtras(g, b, f, sc);
-  if (b.kind === 'yard') drawFlag(g, b.x - 58, b.y - 116, '#3fb8ea', 0.75, f);
+  if (b.kind === 'yard') {
+    drawFlag(g, b.x + 16, b.y - 98, '#d8382c', 0.95, f);
+    drawYardExtras(g, b, f, sc);
+  }
   if (b.kind === 'barracks') drawFlag(g, b.x + 2, b.y - 128, '#c4452e', 0.75, f);
   if (b.kind === 'outpost') drawFlag(g, b.x + 2, b.y - 166, '#ffd25a', 0.6, f);
   if (b.kind === 'drill' && !b.frozen) {

@@ -305,6 +305,61 @@ export function openBattle(h: ScreenHost, load = true): void {
   if (tab === 'arena') wireArena(h, load);
 }
 
+/**
+ * The Heroes screen's Battle tab: the next stage with your lead squad against its beasts, BATTLE,
+ * and the lineup to edit, so heroes go from recruit to fight on one screen. `wireBattlePane` hooks
+ * it up; the full Battle screen (idle rewards, the arena) is one tap away.
+ */
+export function battlePane(h: ScreenHost): string {
+  const c = h.city;
+  const v = battleView(c.army, c.vipLv(), c.pacing);
+  return `${stageCard(h)}${v.team.length && v.chance < 1 ? weakTip(c.tomes) : ''}
+    <div class="sec sec-row"><span>${esc(t('army.battle.team'))}</span><button class="btn ghost sm" id="teamEdit">${esc(t('army.team.edit'))}</button></div><div class="xl">${teamHtml(h)}</div>
+    <button class="hb-more" id="hbMore"><span>⚔</span><b>${esc(t('army.heroes.battleMore'))}</b><small>${esc(t('army.heroes.battleMoreSub'))}</small><i>›</i></button>`;
+}
+
+/** Wire the Battle tab: `back` reopens the Heroes screen there; `tab` switches its tabs. */
+export function wireBattlePane(h: ScreenHost, back: () => void, tab: (to: 'rec' | 'team') => void): void {
+  const c = h.city;
+  for (const el of [...h.modal.all('[data-hpane="battle"] [data-slot]'), h.modal.$('teamEdit')])
+    if (el) el.onclick = () => openLineup(h, 'save', back);
+  for (const el of h.modal.all('[data-hpane="battle"] [data-recruit]'))
+    el.onclick = () => {
+      h.sfx('ui');
+      tab('rec');
+    };
+  const g = h.modal.$('goExp');
+  if (g)
+    g.onclick = () => {
+      h.sfx('ui');
+      openLineup(h, 'fight', back);
+    };
+  const wk = h.modal.$('weakGo');
+  if (wk)
+    wk.onclick = () => {
+      h.sfx('ui');
+      const owned = Object.values(c.army.heroes).filter((x) => x && x.stars > 0).length;
+      tab(c.tomes > 0 && owned >= ARMY.heroes.teamSize ? 'team' : 'rec');
+    };
+  const more = h.modal.$('hbMore');
+  if (more)
+    more.onclick = () => {
+      h.sfx('ui');
+      ui.tab = 'exp';
+      h.openBattle();
+    };
+}
+
+/** The Battle tab's stamina countdown, from the screen's refresh. */
+export function battlePaneTick(h: ScreenHost): void {
+  const c = h.city;
+  const nx = h.modal.$('xbNext');
+  if (!nx) return;
+  const s = staminaNextSec(c.army, energyCap(c.vipLv()), c.pacing.energyRegenSec, c.now());
+  const txt = s ? t('army.battle.staminaNext', { t: fmtT(s) }) : t('army.battle.staminaFull');
+  if (nx.textContent !== txt) nx.textContent = txt;
+}
+
 /** A win chance as a whole percent. */
 const pctOf = (p: number): string => `${Math.round(p * 100)}%`;
 /** Green when the team is the favourite, amber for a fair fight, red when it will likely lose. */
@@ -323,8 +378,10 @@ const weakTip = (tomes: number): string =>
  * best pick, then Save or FIGHT, and every owned hero below to tap in or out. The lineup is saved
  * for trips and the arena either way.
  */
-export function openLineup(h: ScreenHost, mode: PrepMode): void {
+export function openLineup(h: ScreenHost, mode: PrepMode, back: (() => void) | null = null): void {
   const A: ArmyData = h.city.army;
+  // Back and Save return where the sheet was opened from: the Battle screen, or the Heroes screen
+  const leave = back ?? (() => openBattle(h, false));
   const size = ARMY.heroes.teamSize;
   const draft = (ui.draft ??= teamSlots(A).filter((x): x is HeroId => !!x));
   const troops = (ui.troops ??= {});
@@ -389,7 +446,7 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
     ${v.bonus < maxBonus ? `<p class="wc-sm lp-tip">💡 ${esc(t('army.prep.tip', { n: maxBonus }))}</p>` : ''}
     <div class="row lp-act"><button class="btn ghost" id="tpBack">${esc(t('army.team.back'))}</button><button class="btn ghost" id="tpAuto">${esc(t('army.prep.best'))}</button>${go}</div>`;
   h.modal.open(html);
-  const redraw = () => h.modal.reopen(() => openLineup(h, mode));
+  const redraw = () => h.modal.reopen(() => openLineup(h, mode, back));
   for (const el of h.modal.all('[data-pick]'))
     el.onclick = () => {
       const id = el.dataset.pick as HeroId;
@@ -444,12 +501,12 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
       ui.troops = bestTroops(A, ui.draft, A.stage);
       redraw();
     };
-  const back = h.modal.$('tpBack');
-  if (back)
-    back.onclick = () => {
+  const backBtn = h.modal.$('tpBack');
+  if (backBtn)
+    backBtn.onclick = () => {
       ui.draft = null;
       ui.troops = null;
-      h.modal.reopen(() => openBattle(h, false));
+      h.modal.reopen(leave);
     };
   // the picks become the saved lineup: the heroes and the troops each of them leads
   const save = (): boolean => {
@@ -466,7 +523,7 @@ export function openLineup(h: ScreenHost, mode: PrepMode): void {
     ok.onclick = () => {
       if (!save()) return;
       h.toast(t('army.prep.saved'), 'ember');
-      h.modal.reopen(() => openBattle(h, false));
+      h.modal.reopen(leave);
     };
   const fightBtn = h.modal.$('lpFight');
   if (fightBtn)

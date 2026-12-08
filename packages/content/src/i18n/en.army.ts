@@ -27,6 +27,9 @@ export const enArmy = {
   // the recruit (gacha) page and the hero team tab
   'army.gacha.tabRecruit': 'RECRUIT',
   'army.gacha.tabTeam': 'MY HEROES · {n}/{all}',
+  'army.gacha.tabBattle': 'BATTLE',
+  'army.heroes.battleMore': 'Full Battle screen',
+  'army.heroes.battleMoreSub': 'Idle Rewards · Arena',
   'army.gacha.endsIn': 'Ends in',
   'army.gacha.save': 'SAVE {p}%',
   'army.gacha.wallet': 'Gems: {n}',

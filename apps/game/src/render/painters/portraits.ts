@@ -213,13 +213,14 @@ export function iconCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, type: stri
 }
 
 /** Paint SPR[`name`] into a DOM canvas (prototype `sprCanvas`); multi-variant sprites use variant 0. */
-/** `name`: a sprite key, or `key@tier` for a building's look at that tier. */
+/** `name`: a sprite key, or `key@tier[@lvl]` for a building's look at that tier (and level). */
 export function sprCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, name: string): void {
-  const [key = '', at] = name.split('@');
+  const [key = '', at, lv] = name.split('@');
   const s = (atlas.SPR as Record<string, SpriteDef | readonly SpriteDef[] | undefined>)[key];
   let sp = Array.isArray(s) ? (s as readonly SpriteDef[])[0] : (s as SpriteDef | undefined);
   const tier = Math.max(0, Math.min(7, Math.floor(Number(at) || 0))) as Tier;
-  if (sp && tier) sp = tierSprite(sp, tier, key === 'furnace');
+  const lvl = Math.max(1, Math.floor(Number(lv) || 1));
+  if (sp && (tier || lvl > 1)) sp = tierSprite(sp, tier, key === 'furnace', lvl);
   fitSprite(cv, sp, 0.92);
 }
 

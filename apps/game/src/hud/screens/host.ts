@@ -59,7 +59,7 @@ export interface ScreenHost {
   openSurvivors(): void;
   openLaws(): void;
   /** The Heroes screen; `tab` opens the recruit page (`rec`) or the hero team (`team`). */
-  openHeroes(sel?: string | null, tab?: 'rec' | 'team'): void;
+  openHeroes(sel?: string | null, tab?: 'rec' | 'team' | 'battle'): void;
   /** The War Camp screen; `heal` scrolls to the wounded. */
   openCamp(focus?: 'heal'): void;
   openBattle(): void;

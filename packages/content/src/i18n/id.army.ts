@@ -29,6 +29,9 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   // halaman rekrut (gacha) dan tab tim hero
   'army.gacha.tabRecruit': 'REKRUT',
   'army.gacha.tabTeam': 'HERO SAYA · {n}/{all}',
+  'army.gacha.tabBattle': 'TEMPUR',
+  'army.heroes.battleMore': 'Layar Pertempuran lengkap',
+  'army.heroes.battleMoreSub': 'Hadiah Idle · Arena',
   'army.gacha.endsIn': 'Berakhir dalam',
   'army.gacha.save': 'HEMAT {p}%',
   'army.gacha.wallet': 'Permata: {n}',

@@ -71,6 +71,20 @@ test('Heroes: odds always shown, recruit ×1 reveals a new hero', async ({ page 
   await sheet(page).locator('.hcard.lock').first().click();
   await expect(sheet(page).locator('[data-hpane="rec"]')).toBeVisible();
   await expect(sheet(page).locator('#gWant')).toContainText('Want ');
+  // the Battle tab: the next stage, BATTLE and the lineup, without leaving the Heroes screen
+  await page.evaluate(() => {
+    (window as unknown as { THAW: Thaw }).THAW.city.army.energy = 5;
+  });
+  await sheet(page).locator('[data-htab="battle"]').click();
+  await expect(sheet(page).locator('[data-hpane="battle"] .xb')).toBeVisible();
+  await expect(sheet(page).locator('[data-hpane="battle"] .xl-c')).toHaveCount(3);
+  await expect(sheet(page).locator('#hbMore')).toBeVisible();
+  await sheet(page).locator('#goExp').click();
+  await expect(sheet(page).locator('#lpFight')).toBeVisible();
+  // Back returns to the Heroes screen's Battle tab
+  await sheet(page).locator('#tpBack').click();
+  await expect(sheet(page).locator('[data-htab="battle"]')).toHaveClass(/\bon\b/);
+  await expect(sheet(page).locator('[data-hpane="battle"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -2,7 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { City } from '../src/sim/city';
 import { nullPresenter } from '../src/sim/presenter';
 import { finishBuild } from '../src/sim/systems';
-import { MAX_LOOK_LV, TIER_LV, buildingScale, buildingTier, lookStep, nextTierLv } from '../src/sim/tier';
+import {
+  LEVEL_PAINT,
+  MAX_LOOK_LV,
+  TIER_LV,
+  buildingScale,
+  buildingTier,
+  hueGap,
+  hueOf,
+  levelPaints,
+  lookLv,
+  lookStep,
+  nextTierLv,
+} from '../src/sim/tier';
 
 describe('building looks by level', () => {
   it('a new material every two levels: Timber, Stone, Iron, Bronze, Silver, Gold, Crystal, Legendary', () => {
@@ -36,8 +48,36 @@ describe('building looks by level', () => {
   it('every level draws the building bigger, the furnace most', () => {
     expect(buildingScale('sawmill', 1)).toBe(1.25);
     expect(buildingScale('sawmill', 2)).toBeGreaterThan(buildingScale('sawmill', 1));
-    expect(buildingScale('sawmill', 15)).toBeCloseTo(1.46, 5);
+    expect(buildingScale('sawmill', 15)).toBeCloseTo(1.565, 5);
     expect(buildingScale('furnace', 15)).toBeCloseTo(1.56, 5);
+  });
+
+  it('every level from 2 paints the building its own colour, never like the one before', () => {
+    expect(LEVEL_PAINT).toHaveLength(MAX_LOOK_LV + 1);
+    expect(hueOf('#ff0000')).toBe(0);
+    expect(hueOf('#0000ff')).toBe(240);
+    expect(hueGap(350, 10)).toBe(20);
+    expect([0, 1, 7, 15, 40].map(lookLv)).toEqual([1, 1, 7, 15, 15]);
+    // a red building, a blue one, a building with no colour of its own
+    for (const own of [3, 212, 186, 40, null]) {
+      const p = levelPaints(own);
+      expect(p).toHaveLength(MAX_LOOK_LV + 1);
+      expect(p[0]).toBe('');
+      expect(p[1]).toBe('');
+      let prev = own;
+      for (let lv = 2; lv <= MAX_LOOK_LV; lv++) {
+        const h = hueOf(p[lv]!);
+        if (own !== null) expect(hueGap(h, own), `own ${own} Lv.${lv}`).toBeGreaterThanOrEqual(45);
+        if (prev !== null) expect(hueGap(h, prev), `own ${own} Lv.${lv}`).toBeGreaterThanOrEqual(45);
+        prev = h;
+      }
+    }
+    // a red building still gets many different colours, none used more than three times
+    const red = levelPaints(6).slice(2);
+    expect(new Set(red).size).toBeGreaterThanOrEqual(8);
+    for (const c of red) expect(red.filter((x) => x === c).length).toBeLessThanOrEqual(3);
+    // with nothing to avoid, each level takes its own palette colour
+    expect(levelPaints(null).slice(2)).toEqual(LEVEL_PAINT.slice(2));
   });
 
   it('every upgrade is celebrated with what it added: a decoration or a new look', () => {

@@ -29,7 +29,7 @@ import { survivorKey } from '../../render/painters';
 import { builderJobs, canBuyBuilder } from '../builders-model';
 import type { City } from '../../sim/city';
 import type { BuildTimer, Building, Item, ResearchQueue } from '../../sim/types';
-import { buildingTier, lookStep } from '../../sim/tier';
+import { MAX_LOOK_LV, buildingTier, lookStep } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
 import { buildingActNow, buildingEffect, cityHopeMul, cityHopeTarget, type BuildingAct } from '../model';
 import type { ScreenHost } from './host';
@@ -130,19 +130,30 @@ function furnaceOpens(c: City): string {
   return `<div class="f-opens"><span>${esc(t('city.building.opensAt', { lvl: next }))}</span><b>${esc(names)}</b></div>`;
 }
 
+/** The building now and at its next level, side by side: every level brings a new look. */
+function lookPreview(b: Building, lv: number): string {
+  if (lv >= MAX_LOOK_LV) return '';
+  const card = (l: number, cls: string): string => {
+    const tr = buildingTier(l);
+    return `<div class="lk-c ${cls}"><div class="port tier${tr}"><canvas data-spr="${esc(b.spr)}@${tr}@${l}" width="168" height="168"></canvas></div><b>${esc(t('city.lv', { lvl: l }))}</b></div>`;
+  };
+  return `<div class="lk-prev" id="lkPrev"><div class="lk-h">${esc(t('city.building.lookPreview'))}</div><div class="lk-row">${card(lv, 'now')}<div class="lk-arr" aria-hidden="true"><i></i><i></i><i></i></div>${card(lv + 1, 'nx')}</div></div>`;
+}
+
 export function openBuilding(h: ScreenHost, id: string): void {
   const c = h.city;
   const b = c.B[id];
   if (!b) return;
   const lvNow = b.kind === 'furnace' ? c.furnace.lvl : b.lvl;
   const tier = b.built ? buildingTier(lvNow) : 0;
-  const icon = `<div class="port tier${tier}" style="width:76px;height:76px"><canvas data-spr="${esc(b.spr)}@${tier}" width="152" height="152"></canvas></div>`;
+  const sprAt = b.built ? `${esc(b.spr)}@${tier}@${lvNow}` : `${esc(b.spr)}@0`;
+  const icon = `<div class="port tier${tier}" style="width:76px;height:76px"><canvas data-spr="${sprAt}" width="152" height="152"></canvas></div>`;
   let body = '';
   const reopen = () => h.modal.reopen(() => openBuilding(h, id));
   if (b.build) {
     const r = remainMs(c, b.build);
     const p = 1 - r / b.build.total;
-    body = `<div class="sec">${esc(b.build.first ? t('city.building.underConstruction') : t('city.building.upgradingTo', { lvl: b.build.toLvl }))}</div><div style="font:900 26px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" id="bTime">${fmtT(r / 1000)}</div><div class="tbar"><i id="bBar" style="width:${p * 100}%"></i></div>${speedBtns(h, b.build)}`;
+    body = `<div class="sec">${esc(b.build.first ? t('city.building.underConstruction') : t('city.building.upgradingTo', { lvl: b.build.toLvl }))}</div><div style="font:900 26px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" id="bTime">${fmtT(r / 1000)}</div><div class="tbar"><i id="bBar" style="width:${p * 100}%"></i></div>${b.build.first ? '' : lookPreview(b, lvNow)}${speedBtns(h, b.build)}`;
   } else {
     const cost = upCost(b);
     const max = bLvlMax(c, b);
@@ -178,8 +189,9 @@ export function openBuilding(h: ScreenHost, id: string): void {
         ? t('city.building.nextDeco', { lvl: lvNow + 1, name: t(`city.deco.${step.deco}`) })
         : step
           ? t('city.building.nextLook', { lvl: lvNow + 1, name: t(`city.tier.${step.tier}`) })
-          : t('city.building.lookMax'));
-    body = `<div class="kv">${kv(t('city.building.now', { lvl: b.lvl }), buildingEffect(c, b.kind, b.lvl))}${kv(at ? t('city.building.maxLevel') : t('city.building.next', { lvl: b.lvl + 1 }), next)}${extra}${b.built ? kv(t('city.building.look'), look) : ''}</div>`;
+          : t('city.building.lookMax')) +
+      (step && b.kind !== 'furnace' ? ' · ' + t('city.building.newColour') : '');
+    body = `<div class="kv">${kv(t('city.building.now', { lvl: b.lvl }), buildingEffect(c, b.kind, b.lvl))}${kv(at ? t('city.building.maxLevel') : t('city.building.next', { lvl: b.lvl + 1 }), next)}${extra}${b.built ? kv(t('city.building.look'), look) : ''}</div>${b.built ? lookPreview(b, lvNow) : ''}`;
     if (!at && cost) {
       const busy = busyBuilders(c) >= maxBuilders(c);
       body += `<div class="sec">${esc(t('city.building.upgradeCost'))}</div><div class="costs">${costHtml(cost, have(h))}<span class="cost">⏱ ${fmtT(upTime(c, b))}</span></div>${busy ? busyBox(c) : ''}

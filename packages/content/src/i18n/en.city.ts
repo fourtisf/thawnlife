@@ -81,6 +81,8 @@ export const enCity = {
   'city.building.nextLook': 'Lv.{lvl} unlocks {name}',
   'city.building.nextDeco': 'Lv.{lvl} adds {name}',
   'city.building.lookMax': 'final look',
+  'city.building.newColour': 'new colour',
+  'city.building.lookPreview': 'Next look',
   'city.building.kicker': 'Building',
   'city.building.frozen': '❄ Frozen — needs heat',
   'city.building.furnaceDesc': 'The heart of your city. Its heat melts the surrounding ice.',

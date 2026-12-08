@@ -479,7 +479,7 @@ export class Hud implements ScreenHost {
   openLaws(): void {
     if (this.started) openLaws(this);
   }
-  openHeroes(sel?: string | null, tab?: 'rec' | 'team'): void {
+  openHeroes(sel?: string | null, tab?: 'rec' | 'team' | 'battle'): void {
     if (this.started) openHeroes(this, sel, tab);
   }
   openCamp(focus?: 'heal'): void {
@@ -1339,7 +1339,7 @@ export class Hud implements ScreenHost {
       row.classList.toggle('frozen', nb.kind === 'frozen');
       const b = c.B[nb.id];
       const lv = b ? (b.kind === 'furnace' ? c.furnace.lvl : b.lvl) : 0;
-      const key = `${nb.spr}@${b?.built ? buildingTier(lv) : 0}`;
+      const key = b?.built ? `${nb.spr}@${buildingTier(lv)}@${lv}` : `${nb.spr}@0`;
       const cv = this.$('tkBc');
       if (cv && key !== this.tkIcon) {
         this.tkIcon = key;

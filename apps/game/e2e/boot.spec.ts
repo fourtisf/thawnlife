@@ -145,5 +145,8 @@ test('a building waits for a busy builder: the job, its time, SPEED UP, then UPG
   });
   await expect(up).toBeEnabled({ timeout: 10_000 });
   await expect(up).toContainText('UPGRADE TO LV.5');
+  // every level brings a new look: the sheet shows it now and at the next level
+  await expect(page.locator('#lkPrev canvas')).toHaveCount(2);
+  await expect(page.locator('#lkPrev canvas').last()).toHaveAttribute('data-spr', 'sawmill@2@5');
   expect(errors).toEqual([]);
 });

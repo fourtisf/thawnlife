@@ -13,13 +13,16 @@
  * | 6    | 13–14  | Crystal: amethyst sheen and rim, crystal clusters             |
  * | 7    | 15     | Legendary: frost-gold sheen, ice-blue aura, ice crystals      |
  *
- * `tierSprite` paints a tier's version of a building sprite once (on first use) and caches it;
+ * On top of that, every level from 2 repaints the building's main colour (its roof or walls) in
+ * the level's own colour (`levelPaints`), so each level up is a visible change.
+ *
+ * `tierSprite` paints a level's version of a building sprite once (on first use) and caches it;
  * the world layer (`drawBuilding`) adds the level's decorations (flag, lantern, banners,
- * braziers, sparkles, floating crystals). Each level also grows the building a little
- * (`buildingScale`).
+ * braziers, sparkles, floating crystals) and the level-up light show. Each level also grows the
+ * building (`buildingScale`).
  */
 import { TAU, densityOf, makeCanvas, makeSprite, type SpriteDef } from '../ctx';
-import type { Tier } from '../../sim/tier';
+import { levelPaints, lookLv, type Tier } from '../../sim/tier';
 
 export { TIER_LV, buildingScale, buildingTier, type Tier } from '../../sim/tier';
 
@@ -149,7 +152,9 @@ export const plinthOf = (sp: SpriteDef): { rx: number; ry: number; cy: number; h
   return { rx, ry, cy: -ry * 0.45, h: 5 + rx * 0.05 };
 };
 
-const cache = new WeakMap<SpriteDef, (SpriteDef | undefined)[]>();
+/** Painted looks per base sprite, by `tier * 16 + level` (a few per sprite, oldest dropped first). */
+const cache = new WeakMap<SpriteDef, Map<number, SpriteDef>>();
+const KEEP_LOOKS = 8;
 let filterOk: boolean | null = null;
 function canFilter(g: CanvasRenderingContext2D): boolean {
   if (filterOk === null) {
@@ -176,12 +181,157 @@ const ACCENT: readonly ([number, number, number] | null)[] = [
   [206, 236, 255],
 ];
 
-/** The building sprite as it looks at `tier` (painted once, then cached). `metal`: recolour its trim. */
-export function tierSprite(base: SpriteDef, tier: Tier, metal = false): SpriteDef {
-  if (tier === 0) return base;
-  let list = cache.get(base);
-  if (!list) cache.set(base, (list = []));
-  return (list[tier] ??= paintTier(base, tier, metal));
+/**
+ * The building sprite as it looks at `tier` and `lvl` (painted once, then cached). `metal`: the
+ * building is iron with metal trim (the furnace): its trim follows the tier's metal and it keeps
+ * its colours at every level.
+ */
+export function tierSprite(base: SpriteDef, tier: Tier, metal = false, lvl = 1): SpriteDef {
+  const look = metal ? 1 : lookLv(lvl);
+  if (tier === 0 && look === 1) return base;
+  let m = cache.get(base);
+  if (!m) cache.set(base, (m = new Map()));
+  const key = tier * 16 + look;
+  let sp = m.get(key);
+  if (!sp) {
+    const painted = look > 1 ? levelSprite(base, look) : base;
+    sp = tier ? paintTier(painted, tier, metal) : painted;
+    m.set(key, sp);
+    if (m.size > KEEP_LOOKS) m.delete(m.keys().next().value!);
+  }
+  return sp;
+}
+
+/** The colour a level-up shows off: the level's paint (gold for the furnace and level 1). */
+export function paintOf(base: SpriteDef, lvl: number, metal = false): string {
+  const look = lookLv(lvl);
+  if (metal || look === 1) return '#ffd27a';
+  return levelPaints(mainHue(base)?.hue ?? null)[look]!;
+}
+
+// ------------------------------------------------------------------ level colours
+
+/** RGB (0–255) → [hue 0–360, saturation 0–1, lightness 0–1]. */
+function hsl(r: number, g: number, b: number): [number, number, number] {
+  const mx = Math.max(r, g, b) / 255;
+  const mn = Math.min(r, g, b) / 255;
+  const l = (mx + mn) / 2;
+  const d = mx - mn;
+  if (d < 1e-4) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const R = r / 255;
+  const G = g / 255;
+  const B = b / 255;
+  const h = mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+function rgbOf(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] =
+    h < 60
+      ? [c, x, 0]
+      : h < 120
+        ? [x, c, 0]
+        : h < 180
+          ? [0, c, x]
+          : h < 240
+            ? [0, x, c]
+            : h < 300
+              ? [x, 0, c]
+              : [c, 0, x];
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+
+const hueGap = (a: number, b: number): number => {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+};
+
+/** A sprite's main colour: its hue and how saturated a pixel must be to count as that paint. */
+interface MainHue {
+  hue: number;
+  minSat: number;
+}
+const hues = new WeakMap<SpriteDef, MainHue | null>();
+
+/**
+ * The hue most of a sprite's coloured pixels share (its roof or walls). Bold paint counts first;
+ * a building with little of it (bare wood, a purple barn in soft paint) falls back to its softer
+ * colours, and one with hardly any colour at all (a coal shed, white tents) has none.
+ */
+function mainHue(base: SpriteDef): MainHue | null {
+  if (hues.has(base)) return hues.get(base)!;
+  const { width: w, height: h } = base.c;
+  const d = base.c.getContext('2d')!.getImageData(0, 0, w, h).data;
+  let found: MainHue | null = null;
+  for (const minSat of [0.42, 0.26]) {
+    const bins = new Float64Array(24);
+    const sums = new Float64Array(24);
+    let all = 0;
+    for (let y = 0; y < h; y += 2)
+      for (let x = 0; x < w; x += 2) {
+        const i = (y * w + x) * 4;
+        if (d[i + 3]! < 200) continue;
+        all++;
+        const [hu, sa, li] = hsl(d[i]!, d[i + 1]!, d[i + 2]!);
+        if (sa < minSat || li < 0.22 || li > 0.72) continue;
+        const k = Math.floor(hu / 15) % 24;
+        bins[k]!++;
+        sums[k]! += hu;
+      }
+    let best = 0;
+    let bk = 0;
+    for (let k = 0; k < 24; k++) {
+      const n = bins[(k + 23) % 24]! * 0.5 + bins[k]! + bins[(k + 1) % 24]! * 0.5;
+      if (n > best) [best, bk] = [n, k];
+    }
+    const share = all ? best / all : 0;
+    if (share >= 0.08 || (minSat < 0.3 && share >= 0.03)) {
+      found = { hue: sums[bk]! / Math.max(1, bins[bk]!), minSat: minSat - 0.12 };
+      break;
+    }
+  }
+  hues.set(base, found);
+  return found;
+}
+
+/** `base` with its main colour repainted in level `look`'s colour, keeping light and shade. */
+function levelSprite(base: SpriteDef, look: number): SpriteDef {
+  const main = mainHue(base);
+  if (!main) return base;
+  const target = levelPaints(main.hue)[look]!;
+  const tr = parseInt(target.slice(1, 3), 16);
+  const tg = parseInt(target.slice(3, 5), 16);
+  const tb = parseInt(target.slice(5, 7), 16);
+  const [th, ts, tl] = hsl(tr, tg, tb);
+  const c = makeCanvas(base.c.width, base.c.height);
+  const g = c.getContext('2d')!;
+  g.drawImage(base.c, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  const lift = (tl - 0.5) * 0.35;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3]! < 8) continue;
+    const [hu, sa, li] = hsl(d[i]!, d[i + 1]!, d[i + 2]!);
+    if (sa < main.minSat || li < 0.08 || li > 0.88) continue;
+    if (li > 0.6 && hu > 32 && hu < 62) continue; // lit windows and lamps keep their warm glow
+    const gap = hueGap(hu, main.hue);
+    if (gap > 20) continue;
+    const k = gap < 14 ? 1 : (20 - gap) / 6; // soft edge of the hue window
+    const [r, gg, b] = rgbOf(
+      th,
+      Math.min(0.95, Math.max(sa, ts * 0.85)),
+      Math.min(0.9, Math.max(0.06, li + lift)),
+    );
+    d[i] = d[i]! + (r - d[i]!) * k;
+    d[i + 1] = d[i + 1]! + (gg - d[i + 1]!) * k;
+    d[i + 2] = d[i + 2]! + (b - d[i + 2]!) * k;
+  }
+  g.putImageData(img, 0, 0);
+  return { c, w: base.w, h: base.h, ax: base.ax, ay: base.ay };
 }
 
 /** Repaint copper-orange pixels in `rgb`, keeping their light and shade. */

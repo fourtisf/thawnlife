@@ -10,6 +10,7 @@ import {
   TIER_STYLE,
   buildingScale,
   buildingTier,
+  paintOf,
   plinthOf,
   tierSprite,
   type Tier,
@@ -1105,13 +1106,256 @@ export function drawScaffold(g: Surface, b: BuildingView, sp: SpriteDef, f: Fram
   if (fx && f.rand() < 0.03) fx.puff(b.x + rnd(f, -w / 2, w / 2), y1 - 2, 1, '#d8cbb8');
 }
 
+// ------------------------------------------------------------------ level-up light show
+
+/** A level-up being celebrated: when it started, the new level and its colour. */
+interface LevelUp {
+  t0: number;
+  lvl: number;
+  col: string;
+  rgb: string;
+  /** Where the "LV n" plaque starts (world y; it rises with its text). */
+  ty: number;
+}
+/** How long the "LV n" plaque and its text float up (s), and how fast (px/s, as `Fx` floats). */
+const PLAQUE_S = 2.2;
+const FLOAT_RISE = 30;
+/** How long the level-up light show lasts (s). */
+const LEVEL_UP_S = 2.6;
+/** The level each building was last drawn at (0: not built yet), and the shows playing. */
+const seenLv = new Map<string, number>();
+const showing = new Map<string, LevelUp>();
+
+const rgbStr = (hex: string): string =>
+  `${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)}`;
+
+/**
+ * The level-up show for `b`, if one is playing. A show starts when a building is drawn at a higher
+ * level than last time right after finishing a build (`b.anim`, so a loaded save does not set every
+ * building off), and bursts its sparkles, rings and "LV n" once at the start.
+ */
+function levelUpOf(
+  b: BuildingView,
+  lvl: number,
+  base: SpriteDef,
+  metal: boolean,
+  f: FrameInfo,
+): LevelUp | null {
+  const now = b.built && !(b.build && b.build.first) ? lvl : 0;
+  const was = seenLv.get(b.id);
+  seenLv.set(b.id, now);
+  if (was !== undefined && now > was && b.anim > 0) {
+    const col = paintOf(base, now, metal);
+    const top = b.y - base.ay * buildingScale(b.kind, now);
+    const up: LevelUp = { t0: f.time, lvl: now, col, rgb: rgbStr(col), ty: top - 34 };
+    showing.set(b.id, up);
+    if (f.fx && !f.lite) {
+      f.fx.ring({ x: b.x, y: b.y - 6, r0: 20, r1: 190, dur: 0.9, c: up.rgb, w: 12 });
+      f.fx.ring({ x: b.x, y: b.y - 6, r0: 10, r1: 130, dur: 1.2, c: '255,236,180', w: 5, a: 0.8 });
+      f.fx.sparkle(b.x, top + base.ay * 0.4, 26, col);
+      f.fx.sparkle(b.x, top + base.ay * 0.2, 14, '#fff4dc');
+    }
+    f.fx?.floats.push({
+      x: b.x,
+      y: up.ty,
+      txt: `LV ${now}`,
+      col: '#ffffff',
+      l: PLAQUE_S,
+      m: PLAQUE_S,
+      big: true,
+    });
+  }
+  const up = showing.get(b.id);
+  if (!up) return null;
+  if (f.time - up.t0 > LEVEL_UP_S || f.time < up.t0) {
+    showing.delete(b.id);
+    return null;
+  }
+  return up;
+}
+
+/** Behind the building: a column of light in the level's colour and a glowing ground disc. */
+function drawLevelUpBack(
+  g: Surface,
+  b: BuildingView,
+  base: SpriteDef,
+  sc: number,
+  up: LevelUp,
+  f: FrameInfo,
+): void {
+  const u = (f.time - up.t0) / LEVEL_UP_S;
+  const env = u < 0.12 ? u / 0.12 : Math.max(0, 1 - (u - 0.12) / 0.88) ** 1.4;
+  const P = plinthOf(base);
+  const hgt = base.ay * sc * 1.9 + 120;
+  const w = Math.max(40, base.w * 0.34 * sc) * (0.75 + 0.25 * Math.min(1, u * 4));
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  // the pillar: a wide soft beam in the level's colour around a white-hot core, in bands that fade
+  // towards the sky
+  const beam = g.createLinearGradient(b.x - w, 0, b.x + w, 0);
+  beam.addColorStop(0, `rgba(${up.rgb},0)`);
+  beam.addColorStop(0.5, `rgba(${up.rgb},0.55)`);
+  beam.addColorStop(1, `rgba(${up.rgb},0)`);
+  const cw = w * 0.32;
+  const core = g.createLinearGradient(b.x - cw, 0, b.x + cw, 0);
+  core.addColorStop(0, 'rgba(255,250,235,0)');
+  core.addColorStop(0.5, 'rgba(255,250,235,0.7)');
+  core.addColorStop(1, 'rgba(255,250,235,0)');
+  const BANDS = 6;
+  for (let k = 0; k < BANDS; k++) {
+    const y0 = b.y - (hgt * k) / BANDS;
+    const y1 = b.y - (hgt * (k + 1)) / BANDS;
+    const w0 = w * (0.8 + (0.2 * k) / BANDS);
+    const w1 = w * (0.8 + (0.2 * (k + 1)) / BANDS);
+    const a = env * (1 - k / BANDS) ** 1.3;
+    g.beginPath();
+    g.moveTo(b.x - w0, y0);
+    g.lineTo(b.x - w1, y1);
+    g.lineTo(b.x + w1, y1);
+    g.lineTo(b.x + w0, y0);
+    g.closePath();
+    // painted first so the colour reads on bright snow, then lit up
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = a * 0.75;
+    g.fillStyle = beam;
+    g.fill();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = a * 0.6;
+    g.fill();
+    g.globalAlpha = a * 0.9;
+    g.fillStyle = core;
+    g.fillRect(b.x - cw, y1, cw * 2, y0 - y1);
+  }
+  g.restore();
+  // a glowing disc on the ground
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = env;
+  const cy = b.y + P.cy * sc;
+  const r = P.rx * sc * (1.2 + 0.5 * Math.min(1, u * 2));
+  const disc = g.createRadialGradient(b.x, cy, 0, b.x, cy, r);
+  disc.addColorStop(0, `rgba(${up.rgb},0.6)`);
+  disc.addColorStop(0.6, `rgba(${up.rgb},0.22)`);
+  disc.addColorStop(1, `rgba(${up.rgb},0)`);
+  g.fillStyle = disc;
+  g.beginPath();
+  g.ellipse(b.x, cy, r, r * 0.42, 0, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+/** The building itself flashes bright as it takes its new look. */
+function drawLevelUpFlash(
+  g: Surface,
+  b: BuildingView,
+  sp: SpriteDef,
+  sc: number,
+  up: LevelUp,
+  f: FrameInfo,
+): void {
+  const u = (f.time - up.t0) / LEVEL_UP_S;
+  // two pulses: a strong one as the new look lands, a softer echo
+  const k = Math.max(0, 1 - u / 0.22) * 0.75 + Math.max(0, 1 - Math.abs(u - 0.36) / 0.1) * 0.3;
+  if (k <= 0.01) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.sprite(sp, b.x, b.y, sc, false, k * b.fade);
+  g.restore();
+}
+
+/** In front: rising light motes and two shimmering rings climbing the building. */
+function drawLevelUpFront(
+  g: Surface,
+  b: BuildingView,
+  base: SpriteDef,
+  sc: number,
+  up: LevelUp,
+  f: FrameInfo,
+): void {
+  const u = (f.time - up.t0) / LEVEL_UP_S;
+  const env = u < 0.1 ? u / 0.1 : Math.max(0, 1 - (u - 0.1) / 0.9);
+  const P = plinthOf(base);
+  const H = base.ay * sc;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 2; k++) {
+    const v = (u * 1.6 - k * 0.32) % 1;
+    if (v < 0 || u * 1.6 - k * 0.32 > 1.6) continue;
+    const y = b.y + P.cy * sc - v * H * 1.05;
+    const rx = P.rx * sc * (1.05 - 0.45 * v);
+    g.globalAlpha = env * (1 - v) * 0.9;
+    g.strokeStyle = `rgba(${up.rgb},0.95)`;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.ellipse(b.x, y, rx, rx * 0.3, 0, 0, TAU);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,248,225,0.9)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.ellipse(b.x, y, rx, rx * 0.3, 0, 0, TAU);
+    g.stroke();
+  }
+  g.restore();
+  // the "LV n" plaque under its rising text: the level's colour in a gold frame
+  const age = f.time - up.t0;
+  if (age < PLAQUE_S) {
+    const pop = age < 0.16 ? 1 + 0.7 * (1 - age / 0.16) : 1;
+    const pw = (up.lvl >= 10 ? 74 : 64) * pop;
+    const ph = 28 * pop;
+    const px = b.x - pw / 2;
+    const py = up.ty - FLOAT_RISE * age - 7 * pop - ph / 2;
+    g.save();
+    g.globalAlpha = Math.min(1, ((PLAQUE_S - age) / PLAQUE_S) * 1.6);
+    g.globalCompositeOperation = 'lighter';
+    const halo = g.createRadialGradient(b.x, py + ph / 2, 0, b.x, py + ph / 2, pw * 0.9);
+    halo.addColorStop(0, `rgba(${up.rgb},0.55)`);
+    halo.addColorStop(1, `rgba(${up.rgb},0)`);
+    g.fillStyle = halo;
+    g.fillRect(b.x - pw, py - pw * 0.4, pw * 2, ph + pw * 0.8);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(8,14,24,0.45)';
+    rr(g, px + 1.5, py + 3, pw, ph, ph / 2);
+    g.fill();
+    const body = g.createLinearGradient(0, py, 0, py + ph);
+    body.addColorStop(0, `rgba(${up.rgb},1)`);
+    body.addColorStop(1, 'rgba(14,22,36,1)');
+    g.fillStyle = body;
+    rr(g, px, py, pw, ph, ph / 2);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.22)';
+    rr(g, px + 4, py + 2, pw - 8, ph * 0.38, ph * 0.19);
+    g.fill();
+    g.strokeStyle = '#ffd36a';
+    g.lineWidth = 2;
+    rr(g, px, py, pw, ph, ph / 2);
+    g.stroke();
+    g.restore();
+  }
+  if (f.fx && !f.lite && u < 0.75 && f.rand() < 0.5) {
+    const x = b.x + rnd(f, -1, 1) * P.rx * sc * 0.8;
+    f.fx.add({
+      k: 'glow',
+      x,
+      y: b.y - rnd(f, 0, H * 0.6),
+      vx: rnd(f, -8, 8),
+      vy: rnd(f, -110, -60),
+      l: 1.1,
+      m: 1.1,
+      s: rnd(f, 2, 3.5),
+      c: up.rgb,
+    });
+  }
+}
+
 export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   const base = sprOf(f.atlas, b.spr);
   const first = !!b.build && b.build.first;
   const lvl = b.kind === 'furnace' ? f.furnaceLvl : b.lvl;
   const look = first || !b.built ? 1 : lvl; // the level the look follows (a first build is plain)
   const tier: Tier = buildingTier(look);
-  const sp = tierSprite(base, tier, b.kind === 'furnace');
+  const metal = b.kind === 'furnace';
+  const sp = tierSprite(base, tier, metal, look);
+  const lvUp = levelUpOf(b, lvl, base, metal, f);
   const a = b.anim > 0 ? easeBack(1 - b.anim) : 1;
   const k0 = buildingScale(b.kind, lvl);
   const behind =
@@ -1128,7 +1372,9 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   }
   const sc = (0.6 + 0.4 * a) * k0;
   drawTierBack(g, b, base, sc, tier, look, f);
+  if (lvUp) drawLevelUpBack(g, b, base, sc, lvUp, f);
   g.sprite(sp, b.x, b.y, sc, false, b.fade);
+  if (lvUp) drawLevelUpFlash(g, b, sp, sc, lvUp, f);
   if (b.kind === 'furnace') {
     drawFurnaceFire(g, sc, b.fade, f, tier);
     drawFurnaceExtras(g, sc, f, tier, look);
@@ -1262,6 +1508,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   }
   g.restore();
   drawTierFront(g, b, base, sc, tier, look, f);
+  if (lvUp) drawLevelUpFront(g, b, base, sc, lvUp, f);
   if (b.build)
     drawScaffold(g, b, base, f, clamp(1 - remainMs(b.build, f.nowMs) / Math.max(1, b.build.total), 0, 1), sc);
   if (b.frozen) {

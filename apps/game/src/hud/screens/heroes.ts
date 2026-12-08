@@ -22,6 +22,7 @@ import {
 } from '../army-model';
 import { esc, fmtN, fmtT, ic, icI } from '../format';
 import { guideCard, wireGuide, type GuideStep } from './guide';
+import { battlePane, battlePaneTick, wireBattlePane } from './battle';
 import { REEL_COPIES, reelOrder, spinReel } from './hero-reel';
 import type { ScreenHost } from './host';
 
@@ -65,8 +66,8 @@ export function heroGuide(signinDay: number): GuideStep[] {
   return steps;
 }
 
-/** The recruit page (the gacha) or the hero team. */
-export type HeroTab = 'rec' | 'team';
+/** The recruit page (the gacha), the hero team, or Battle (the next stage and the lineup). */
+export type HeroTab = 'rec' | 'team' | 'battle';
 type Tab = HeroTab;
 const tabUi = { tab: null as Tab | null, want: null as HeroId | null };
 
@@ -91,14 +92,16 @@ export function openHeroes(h: ScreenHost, sel?: string | null, to?: HeroTab): vo
   const busy = ui.busy;
   // early on (few heroes, gems for a recruit) the recruit button pulses
   const nudge = ownedN < 3 && canRecruit(c.gems, 1) && !busy;
-  const tabs = `<div class="tabs htabs" role="tablist"><button class="tab ${tab === 'rec' ? 'on' : ''}" data-htab="rec">${gift('mini')}${esc(t('army.gacha.tabRecruit'))}</button><button class="tab ${tab === 'team' ? 'on' : ''}" data-htab="team">${esc(t('army.gacha.tabTeam', { n: ownedN, all: all.length }))}</button></div>`;
+  const tabs = `<div class="tabs htabs" role="tablist"><button class="tab ${tab === 'rec' ? 'on' : ''}" data-htab="rec">${gift('mini')}${esc(t('army.gacha.tabRecruit'))}</button><button class="tab ${tab === 'team' ? 'on' : ''}" data-htab="team">${esc(t('army.gacha.tabTeam', { n: ownedN, all: all.length }))}</button><button class="tab hb-tab ${tab === 'battle' ? 'on' : ''}" data-htab="battle"><i aria-hidden="true">⚔</i>${esc(t('army.gacha.tabBattle'))}</button></div>`;
   const html = `<div class="m-kicker">${esc(t('army.heroes.kicker'))} · ${icI('tome')} ${esc(t('army.heroes.tomes', { n: c.tomes }))}</div><h2>${esc(t('army.heroes.title'))}</h2>${guideCard('heroes', t('army.guide.heroes.title'), heroGuide(c.signin.day))}${tabs}
   <div class="hpane${tab === 'rec' ? '' : ' hide'}" data-hpane="rec">${recruitPage(h, bn, busy, nudge)}</div>
-  <div class="hpane${tab === 'team' ? '' : ' hide'}" data-hpane="team">${teamPage(h, id, ownedN)}</div>`;
+  <div class="hpane${tab === 'team' ? '' : ' hide'}" data-hpane="team">${teamPage(h, id, ownedN)}</div>
+  <div class="hpane${tab === 'battle' ? '' : ' hide'}" data-hpane="battle">${battlePane(h)}</div>`;
   h.modal.open(html, null, () => {
     const b = bannerView(c.army, c.now(), c.pacing.bannerRotationSec);
     const e = h.modal.$('bnEnd');
     if (e) e.textContent = fmtT(b.endsInSec);
+    if (tabUi.tab === 'battle') battlePaneTick(h);
     if (b.hero !== bn.hero) h.modal.reopen(() => openHeroes(h, ui.sel));
   });
   copyReel(h);
@@ -112,6 +115,8 @@ export function openHeroes(h: ScreenHost, sel?: string | null, to?: HeroTab): vo
     el.onclick = () => {
       h.sfx('ui');
       show(el.dataset.htab as Tab);
+      // the tabs sit under the guide: bring the page just opened into view
+      el.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
   const toRecruit = () => {
     show('rec');
@@ -184,12 +189,18 @@ export function openHeroes(h: ScreenHost, sel?: string | null, to?: HeroTab): vo
       sign: toSign,
       battle: () => {
         h.sfx('ui');
-        h.openBattle();
+        show('battle');
+        h.modal.$('goExp')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       },
     },
     reopen,
   );
   for (const sg of h.modal.all('[data-sign]')) sg.onclick = toSign;
+  wireBattlePane(
+    h,
+    () => openHeroes(h, null, 'battle'),
+    (to) => (to === 'rec' ? toRecruit() : show(to)),
+  );
 }
 
 /**

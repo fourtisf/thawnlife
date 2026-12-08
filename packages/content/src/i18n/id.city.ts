@@ -80,6 +80,8 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.building.nextLook': 'Lv.{lvl} membuka {name}',
   'city.building.nextDeco': 'Lv.{lvl} menambah {name}',
   'city.building.lookMax': 'tampilan akhir',
+  'city.building.newColour': 'warna baru',
+  'city.building.lookPreview': 'Tampilan berikutnya',
   'city.building.kicker': 'Bangunan',
   'city.building.frozen': '❄ Beku — butuh panas',
   'city.building.furnaceDesc': 'Jantung kota Anda. Panasnya mencairkan es di sekitarnya.',

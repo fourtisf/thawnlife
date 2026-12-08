@@ -16,8 +16,7 @@ export const idAlliance: { [K in keyof typeof enAlliance]: string } = {
 
   // join / create
   'ally.join.title': 'Gabung Aliansi',
-  'ally.join.sub':
-    'Anggota mempercepat pembangunanmu, ikut menyerang Frost Colossus bersamamu, dan mengirim hadiah.',
+  'ally.join.sub': 'Anggota mempercepat pembangunanmu, bertempur bersamamu, dan mengirim hadiah.',
   'ally.join.search': 'Cari berdasarkan tag atau nama…',
   'ally.join.searchBtn': 'CARI',
   'ally.join.rowTitle': '[{tag}] {name} · Lv.{lv}',
@@ -57,7 +56,7 @@ export const idAlliance: { [K in keyof typeof enAlliance]: string } = {
   'ally.sys.titanDown': 'Titan Es Lv.{lv} berhasil dikalahkan!',
 
   // members
-  'ally.mem.info': 'Kekuatan {power} · Tungku Lv.{fl} · Colossus terbaik {col}',
+  'ally.mem.info': 'Kekuatan {power} · Tungku Lv.{fl}',
   'ally.mem.you': 'kamu',
   'ally.mem.kick': 'KELUARKAN',
   'ally.mem.up': 'NAIKKAN',

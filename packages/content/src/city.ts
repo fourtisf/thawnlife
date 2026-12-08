@@ -700,6 +700,11 @@ export const CITY = {
     ult: { cd: 18 },
   },
   colossus: {
+    /**
+     * Off: the Frost Colossus never wakes in the town (no fight, no timer, no event row). Its
+     * rules stay for an easy return; set true to bring it back.
+     */
+    enabled: false as boolean,
     // open snow among the west pines, clear of every building (the town has spread out round it)
     dx: -580,
     dy: -250,
@@ -837,7 +842,8 @@ export const QUEST_BINDINGS: readonly QuestBinding[] = [
   { metric: { m: 'buildingLvl', id: 'sawmill' }, target: 'sawmill' },
   { metric: { m: 'heroCount' } },
   { metric: { m: 'maxStar' } },
-  { metric: { m: 'colossusBestK' } },
+  // was the Frost Colossus damage quest, now a later Trip stage (the Colossus is switched off)
+  { metric: { m: 'expeditionCleared' } },
   { metric: { m: 'furnaceLvl' }, target: 'furnace' },
   { metric: { m: 'stat', key: 'deep' } },
   { metric: { m: 'stat', key: 'rescued' } },

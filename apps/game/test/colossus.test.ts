@@ -2,7 +2,7 @@
  * M5 client: the Frost Colossus city fight. Schedule from the server sync or the local save, hit
  * scoring, the local finish (tier reward, cap, next fight) and members' bolts that never count.
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CITY, CITY_PLOTS, QUEST_BINDINGS } from '@thawline/content';
 import { HX, HY, bannerHero, mulberry32, wallReach } from '@thawline/shared';
 import { LocalAlliancePort } from '../src/net/alliance-port';
@@ -52,6 +52,52 @@ function makeCity() {
   return { c, clock, toasts, banners, ends, tick };
 }
 
+/** The Colossus is switched off in the game; the rules below are for one switched on. */
+const SWITCH = CITY.colossus as { enabled: boolean };
+function switchedOn(): void {
+  beforeAll(() => {
+    SWITCH.enabled = true;
+  });
+  afterAll(() => {
+    SWITCH.enabled = false;
+  });
+}
+
+describe('Frost Colossus switched off', () => {
+  it('never wakes in the town: no schedule, no warning, no fight, no timer, no event row', () => {
+    expect(CITY.colossus.enabled).toBe(false);
+    const { c, toasts, banners, ends, tick } = makeCity();
+    c.quest = COL.startQuest + 5;
+    tick(COL.firstDelaySec + COL.durationSec + 60);
+    expect(c.colossus.at).toBeNull();
+    expect(colossusIn(c)).toBeNull();
+    expect(c.col.actor).toBeNull();
+    expect(toasts).toEqual([]);
+    expect(banners).toEqual([]);
+    expect(ends).toEqual([]);
+    expect(eventRows(c).map((r) => r.id)).toEqual(['bliz']);
+  });
+
+  it('ignores a schedule the server still sends', () => {
+    const { c, toasts, tick } = makeCity();
+    c.serverAuth = true;
+    applyServerState(c, {
+      ...payloadOf(c, T0),
+      alliance: { ...allySync(), colossus: { n: 4, at: T0 + 10_000, best: 0, cap: 500_000 } },
+    });
+    c.quest = COL.startQuest;
+    expect(colossusIn(c)).toBeNull();
+    tick(COL.durationSec + 20);
+    expect(c.col.actor).toBeNull();
+    expect(toasts).toEqual([]);
+  });
+
+  it('asks for a Trip stage where the main quests asked for Colossus damage', () => {
+    expect(QUEST_BINDINGS.some((q) => q.metric.m === 'colossusBestK')).toBe(false);
+    expect(QUEST_BINDINGS[22]!.metric).toEqual({ m: 'expeditionCleared' });
+  });
+});
+
 describe('Frost Colossus stand', () => {
   it('stands inside the wall on open ground, its body clear of every building', () => {
     expect(wallReach(COLPOS.x - HX, COLPOS.y - HY)).toBeLessThan(0.85);
@@ -69,6 +115,7 @@ describe('Frost Colossus stand', () => {
 });
 
 describe('Frost Colossus schedule', () => {
+  switchedOn();
   it('follows the server schedule from the sync: warning, start at `at`, end after 60 s', () => {
     const { c, clock, toasts, banners, ends, tick } = makeCity();
     const at = T0 + 100_000;
@@ -142,6 +189,7 @@ describe('Frost Colossus schedule', () => {
 });
 
 describe('Frost Colossus fight', () => {
+  switchedOn();
   it('scores round(d × 820 × jitter) per hit on my damage, members’ bolts on the alliance total', () => {
     const { c } = makeCity();
     c.colossus = { n: 0, at: T0, best: 0 };
@@ -157,10 +205,6 @@ describe('Frost Colossus fight', () => {
     hitEnemy(c, a, 10, a.x, a.y, 'ally');
     expect(c.col.ally).toBe(Math.round(10 * 820 * 1.1));
     expect(c.col.dmg).toBe(20 * 820 + Math.round(10 * 820 * 0.9));
-    // the live damage counts for the Colossus quest locally
-    const qi = QUEST_BINDINGS.findIndex((b) => b.metric.m === 'colossusBestK');
-    c.quest = qi;
-    expect(c.questValue()).toBe(Math.floor(c.col.dmg / 1000));
     const e = endColossus(c)!;
     expect(e).toEqual({ n: 0, dmg: c.col.dmg, ally: c.col.ally, tier: 0 });
     expect(targets(c)).not.toContain(a);
@@ -187,6 +231,7 @@ describe('Frost Colossus fight', () => {
 });
 
 describe('Frost Colossus finish (local play)', () => {
+  switchedOn();
   const setup = () => {
     const m = makeCity();
     let saves = 0;

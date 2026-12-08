@@ -6167,13 +6167,13 @@ export const GAME_DATA: GameData = {
     },
     {
       "n": 23,
-      "text": "Deal 150K damage to the Frost Colossus",
-      "target": 150,
+      "text": "Clear Trip stage 6",
+      "target": 6,
       "reward": {
         "g": 100,
         "t": 100
       },
-      "hint": "Check EVENTS"
+      "hint": "Tap BATTLE"
     },
     {
       "n": 24,

@@ -21,8 +21,7 @@ export const idBoost: { [K in keyof typeof enBoost]: string } = {
   'boost.bought': '{name} ×{n} dibeli',
   'shop.tab.topup': 'TOP-UP',
   'shop.tab.items': 'ITEM',
-  'shop.items.sub':
-    'Beli penguat tempur dengan gems dan pakai sebelum bertempur, menyerbu, atau melawan Colossus.',
+  'shop.items.sub': 'Beli penguat tempur dengan gems dan pakai sebelum bertempur atau menyerbu.',
   'hud.aria.boosts': 'Penguat aktif',
   'net.error.boost_none': 'Kamu tidak punya item ini',
   'net.error.boost_full': 'Kamu bisa menyimpan paling banyak 99 per item',

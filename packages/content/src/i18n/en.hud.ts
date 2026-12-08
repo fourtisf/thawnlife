@@ -74,7 +74,7 @@ export const enHud = {
   'hud.skill.info.hold': 'Hold a skill button to see what it does.',
   'hud.skill.when.flare': 'Use it when wolves or raiders get close to you.',
   'hud.skill.when.over': 'Use it when a blizzard hits, if you have enough coal.',
-  'hud.skill.when.fight': 'Use it when lots of enemies are around you or the Colossus is near.',
+  'hud.skill.when.fight': 'Use it when lots of enemies are around you.',
   'hud.skill.when.heal': 'Use it when your HP is low or people are sick.',
   'hud.skill.when.fuel': 'Use it when the Furnace is almost out of fuel.',
   'hud.skill.when.rush': 'Use it while a building or research is in progress.',

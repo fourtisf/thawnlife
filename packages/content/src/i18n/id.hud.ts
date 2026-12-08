@@ -76,7 +76,7 @@ export const idHud: { [K in keyof typeof enHud]: string } = {
   'hud.skill.info.hold': 'Tahan tombol skill untuk melihat fungsinya.',
   'hud.skill.when.flare': 'Pakai saat serigala atau perampok mendekatimu.',
   'hud.skill.when.over': 'Pakai saat badai salju datang, kalau batu bara cukup.',
-  'hud.skill.when.fight': 'Pakai saat banyak musuh di sekitarmu atau Colossus mendekat.',
+  'hud.skill.when.fight': 'Pakai saat banyak musuh di sekitarmu.',
   'hud.skill.when.heal': 'Pakai saat HP-mu rendah atau ada warga yang sakit.',
   'hud.skill.when.fuel': 'Pakai saat tungku hampir kehabisan bahan bakar.',
   'hud.skill.when.rush': 'Pakai saat ada bangunan atau riset yang sedang berjalan.',

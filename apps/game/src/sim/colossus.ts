@@ -78,11 +78,11 @@ export function targets(c: City): Target[] {
 
 export const isColossus = (e: Target): e is ColossusActor => e.kind === 'colossus';
 
-/** Seconds until the next fight (null while locked), or 0 while it is live. */
+/** Seconds until the next fight (null while locked or switched off), or 0 while it is live. */
 export function colossusIn(c: City): number | null {
   const s = c.colossus;
-  if (s.at === null) return null;
   if (c.col.actor) return 0;
+  if (!COL.enabled || s.at === null) return null;
   return Math.max(0, (s.at - c.now()) / 1000);
 }
 
@@ -141,6 +141,8 @@ export function updColossus(c: City, dt: number, combat: boolean, hurt: (c: City
     else if (combat) fight(c, dt, hurt);
     return;
   }
+  // switched off (CITY.colossus.enabled): it never wakes; a fight already on still runs out
+  if (!COL.enabled) return;
   if (!c.serverAuth) settleColossus(s, now, c.quest, c.pacing);
   if (s.at === null || c.quest < COL.startQuest) return;
   const ph = colossusPhase(s, now);

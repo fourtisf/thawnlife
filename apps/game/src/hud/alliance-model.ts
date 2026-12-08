@@ -66,7 +66,7 @@ export function memberRows(members: readonly AllianceMemberWire[], myId: string 
         name: m.name,
         rank: m.rank,
         badge: { cls: rankCls(m.rank), text: rankText(m.rank) },
-        info: t('ally.mem.info', { power: fmtN(m.power), fl: m.furnaceLvl, col: fmtN(m.colBest) }),
+        info: t('ally.mem.info', { power: fmtN(m.power), fl: m.furnaceLvl }),
         you,
         canKick: !you && mine >= 4 && m.rank < mine,
         up: lead && m.rank < 4 ? ((m.rank + 1) as AllianceRank) : null,
@@ -348,7 +348,8 @@ export function eventRows(c: City): EventRow[] {
   else col.desc = t('events.colNext', { t: fmtT(inS), n: fmtN(c.colossus.best) });
   const z = c.bliz;
   return [
-    col,
+    // the Colossus is switched off: no row for it (unless a fight is somehow on)
+    ...(CITY.colossus.enabled || c.col.actor ? [col] : []),
     {
       id: 'bliz',
       title: t('events.bliz'),

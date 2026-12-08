@@ -14,7 +14,7 @@ export const enAlliance = {
 
   // join / create
   'ally.join.title': 'Join an Alliance',
-  'ally.join.sub': 'Members speed up your builds, fight the Frost Colossus with you and send gifts.',
+  'ally.join.sub': 'Members speed up your builds, fight beside you and send gifts.',
   'ally.join.search': 'Search by tag or name…',
   'ally.join.searchBtn': 'SEARCH',
   'ally.join.rowTitle': '[{tag}] {name} · Lv.{lv}',
@@ -54,7 +54,7 @@ export const enAlliance = {
   'ally.sys.titanDown': 'The Ice Titan Lv.{lv} was defeated!',
 
   // members
-  'ally.mem.info': 'Power {power} · Furnace Lv.{fl} · Colossus best {col}',
+  'ally.mem.info': 'Power {power} · Furnace Lv.{fl}',
   'ally.mem.you': 'you',
   'ally.mem.kick': 'KICK',
   'ally.mem.up': 'PROMOTE',

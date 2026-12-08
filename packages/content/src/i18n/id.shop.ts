@@ -65,7 +65,7 @@ export const idShop: { [K in keyof typeof enShop]: string } = {
   'pass.free': 'Gratis',
   'pass.premium': 'Premium',
   'pass.how':
-    'Dapatkan XP dengan membangun, meriset, melawan monster, menyelamatkan penyintas, bertahan dari badai, Colossus, misi, ekspedisi, arena, dan melatih pasukan.',
+    'Dapatkan XP dengan membangun, meriset, melawan monster, menyelamatkan penyintas, bertahan dari badai, misi, ekspedisi, arena, dan melatih pasukan.',
 
   // ------------------------------------------------------------------ Hall of Chiefs
   'hall.title': 'Hall of Chiefs',

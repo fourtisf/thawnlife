@@ -62,7 +62,7 @@ export const enShop = {
   'pass.free': 'Free',
   'pass.premium': 'Premium',
   'pass.how':
-    'Get XP from building, research, fighting monsters, saving survivors, surviving storms, the Frost Colossus, quests, trips, the Arena and training troops.',
+    'Get XP from building, research, fighting monsters, saving survivors, surviving storms, quests, trips, the Arena and training troops.',
 
   // ------------------------------------------------------------------ Hall of Chiefs
   'hall.title': 'Hall of Chiefs',

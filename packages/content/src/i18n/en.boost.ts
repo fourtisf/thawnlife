@@ -19,7 +19,7 @@ export const enBoost = {
   'boost.bought': '{name} ×{n} bought',
   'shop.tab.topup': 'TOP-UP',
   'shop.tab.items': 'ITEMS',
-  'shop.items.sub': 'Buy combat boosts with gems. Use them before a battle, a raid or the Frost Colossus.',
+  'shop.items.sub': 'Buy combat boosts with gems. Use them before a battle or a raid.',
   'hud.aria.boosts': 'Active boosts',
   'net.error.boost_none': "You don't have this item",
   'net.error.boost_full': 'You can have up to 99 of each item',

@@ -6,6 +6,7 @@
  */
 import {
   BUNDLE_IDS,
+  CITY,
   FUND,
   GAME_DATA,
   GEM_PACK_IDS,
@@ -89,6 +90,8 @@ export interface ShopCardView {
   /** Button text: the price, OWNED or ACTIVE. */
   btn: string;
   disabled: boolean;
+  /** Bought already (one-time products, the active Pass): no VIP line, no value ribbon. */
+  owned: boolean;
 }
 
 /** A gem pack tile: the gems, the bonus inside them and the ribbon. */
@@ -141,13 +144,14 @@ export function shopView(b: ShopBody, o: ShopViewOptions): ShopView {
     if (id === 'growth') desc = t('shop.product.growth.short', { hero: heroShort(o.bannerHero) });
     let btn = price;
     let disabled = off;
-    if (owned.has(id)) {
+    const has = owned.has(id);
+    if (has) {
       btn = t(id === 'pass' ? 'shop.activeBtn' : 'shop.ownedBtn');
       disabled = true;
     }
     if (id === 'monthly' && b.monthlyUntil !== null && b.monthlyUntil > o.now)
       desc = t('shop.monthly.left', { n: Math.ceil((b.monthlyUntil - o.now) / DAY) });
-    return { id, title: productName(id), desc, btn, disabled };
+    return { id, title: productName(id), desc, btn, disabled, owned: has };
   };
   return {
     kicker: t('shop.kicker', { lv: b.vip.lv }),
@@ -179,6 +183,62 @@ function gemCard(id: ProductId, tier: number, price: string, off: boolean): GemC
   };
 }
 
+// ------------------------------------------------------------------ honest value and VIP points
+
+/** VIP points a product gives: its reference price in US cents ($2.99 = 299 points). */
+export const vipOf = (id: ProductId): number => Math.round((productOf(id)?.cents ?? 0) * SHOP.vipPerCent);
+
+/** "+299 VIP" for a buy button. */
+export const vipChip = (id: ProductId): string => t('shop.vipChip', { n: fmtN(vipOf(id)) });
+
+const REF_PACK = productOf('gems500');
+/** Gems one US cent buys in the smallest gem pack: the yardstick of a pack's value. */
+const GEMS_PER_CENT = (REF_PACK?.reward.g ?? 0) / (REF_PACK?.cents ?? 1);
+
+/** A pack's value shows only from this multiple up (a smaller one is not worth a ribbon). */
+const VALUE_MIN_X = 1.3;
+
+/**
+ * What a product's contents would cost in gems inside the game: its gems, its speed-ups at the gem
+ * price of finishing a timer, its combat boosts at their gem price, and the Growth Fund's total.
+ * Resources, shards, perks and outfits have no gem price and count for nothing, so the figure
+ * never overstates a pack.
+ */
+export function gemWorth(id: ProductId): number {
+  const p = productOf(id);
+  if (!p) return 0;
+  const r = p.reward;
+  const sp = CITY.speedups;
+  let g = (r.g ?? 0) + ((r.s5 ?? 0) * sp.s5Sec + (r.s60 ?? 0) * sp.s60Sec) / sp.secPerGem;
+  for (const [b, n] of Object.entries(p.boosts ?? {}) as [BoostId, number][])
+    g += boostDef(b).gems * (n ?? 0);
+  if (p.perk === 'fund') g += fundTotal();
+  return Math.round(g);
+}
+
+export interface ValueView {
+  /** "Worth 950 Gems". */
+  worth: string;
+  /** "1.9× VALUE": the worth against what the price buys in the smallest gem pack. */
+  x: string;
+}
+
+/**
+ * A pack's value, worked out from the game's own gem prices (`gemWorth`) against the smallest gem
+ * pack, rounded down. Null for gem packs (their bonus says it) and for packs below 1.3×.
+ */
+export function valueView(id: ProductId): ValueView | null {
+  const p = productOf(id);
+  if (!p || p.kind === 'gems' || GEMS_PER_CENT <= 0) return null;
+  const w = gemWorth(id);
+  const x = w / (p.cents * GEMS_PER_CENT);
+  if (!(x >= VALUE_MIN_X)) return null;
+  return {
+    worth: t('shop.value.worth', { n: fmtN(w) }),
+    x: t('shop.value.x', { x: fmtDec(Math.floor(x * 10) / 10) }),
+  };
+}
+
 // ------------------------------------------------------------------ first top-up
 
 export interface FirstStripView {
@@ -186,12 +246,15 @@ export interface FirstStripView {
   btn: string;
 }
 
-/** The strip at the top of the shop (prototype `fbStrip`); null once the gift is claimed. */
-export function firstStrip(state: 0 | 1 | 2): FirstStripView | null {
+/**
+ * The strip at the top of the shop (prototype `fbStrip`); null once the gift is claimed. `from` is
+ * the cheapest price, so the player sees that the smallest pack is enough.
+ */
+export function firstStrip(state: 0 | 1 | 2, from: string): FirstStripView | null {
   if (state === 2) return null;
   return state === 1
     ? { desc: t('shop.firstTopUp.stripReady'), btn: t('shop.firstTopUp.claim') }
-    : { desc: t('shop.firstTopUp.stripDesc'), btn: t('shop.firstTopUp.view') };
+    : { desc: t('shop.firstTopUp.stripDesc', { price: from }), btn: t('shop.firstTopUp.view') };
 }
 
 // ------------------------------------------------------------------ VIP
@@ -239,6 +302,8 @@ export interface OfferView {
   left: string;
   price: string;
   disabled: boolean;
+  /** The offer's value, where its contents have a gem price (null otherwise). */
+  value: ValueView | null;
 }
 
 export function offerView(
@@ -268,6 +333,7 @@ export function offerView(
     left: fmtT(Math.max(0, o.until - now) / 1000),
     price: priceOf(product, price),
     disabled: block !== null,
+    value: valueView(product),
   };
 }
 
@@ -538,6 +604,14 @@ export interface PackItem {
   label: string;
 }
 
+/** Combat boost items as chips ("3× War Horn"). */
+export function boostItems(boosts: Partial<Record<BoostId, number>> | null | undefined): PackItem[] {
+  const out: PackItem[] = [];
+  for (const [b, n] of Object.entries(boosts ?? {}) as [BoostId, number][])
+    if (n) out.push({ ic: null, boost: boostDef(b).kind, label: `${n}× ${t(`boost.${b}.name`)}` });
+  return out;
+}
+
 /** What a product gives, as chips: its items, then its combat boosts. */
 export function packItems(id: ProductId): PackItem[] {
   const p = productOf(id);
@@ -547,9 +621,7 @@ export function packItems(id: ProductId): PackItem[] {
   if (r.g) out.push({ ic: 'gem', boost: null, label: fmtN(r.g) });
   if (r.s60) out.push({ ic: 'speed', boost: null, label: `${r.s60}× ${fmtHours(1)}` });
   if (r.s5) out.push({ ic: 'speed', boost: null, label: `${r.s5}× ${fmtMin(5)}` });
-  for (const [b, n] of Object.entries(p.boosts ?? {}) as [BoostId, number][])
-    if (n) out.push({ ic: null, boost: boostDef(b).kind, label: `${n}× ${t(`boost.${b}.name`)}` });
-  return out;
+  return out.concat(boostItems(p.boosts));
 }
 
 export interface DealView {

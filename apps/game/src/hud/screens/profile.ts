@@ -404,7 +404,7 @@ export function openProfile(h: ScreenHost, tab?: ProfileTab): void {
   for (const b of h.modal.all('[data-skshop]'))
     b.onclick = () => {
       h.sfx('ui');
-      h.openShop('topup');
+      h.openShop('topup', 'gems');
     };
   for (const b of h.modal.all('[data-buysk]'))
     b.onclick = () => {

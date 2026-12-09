@@ -80,7 +80,9 @@ test('online shop: a test-receipt gem pack granted once, then the First Top-Up G
   const receipts = await thaw(page, (t) => t.iap?.finished ?? []);
   expect(receipts).toHaveLength(1);
   expect(receipts[0]).toMatch(/^test:/);
-  await expect(page.locator('.toast')).toContainText(['+299']);
+  const receipt = page.locator('#rcpt');
+  await expect(receipt).toContainText('+299 VIP Points');
+  await expect(receipt).toContainText('Handful of Gems');
 
   // the same receipt again: a replay, nothing more is granted
   const again = await W(page)(
@@ -100,7 +102,10 @@ test('online shop: a test-receipt gem pack granted once, then the First Top-Up G
   await expect.poll(() => thaw(page, (t) => t.city.live.firstTopUp)).toBe(1);
   await expect(page.locator('#btnFirst')).toHaveClass(/ready/);
   await expect(sheet(page).locator('#fbOpen')).toContainText('Ready to claim');
-  await sheet(page).locator('#fbOpen').click();
+  // the receipt leads straight to the gift
+  await expect(receipt).toContainText('First Top-Up Gift unlocked');
+  await receipt.locator('#rcptFirst').click();
+  await expect(receipt).toHaveCount(0);
   await expect(sheet(page).locator('#fbScreen')).toBeVisible();
   await sheet(page).locator('#fbGo').click();
   await expect(sheet(page).locator('#fbScreen .pill2.good')).toBeVisible({ timeout: 30_000 });

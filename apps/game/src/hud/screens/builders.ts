@@ -109,7 +109,7 @@ export function openBuilders(h: ScreenHost): void {
     if (c.gems < BUILDER_GEMS) {
       h.toast(esc(t('city.builders.gemShort', { n: fmtN(BUILDER_GEMS - c.gems) })), 'bad');
       h.shop.trigger('not_enough_gems');
-      h.openShop('topup');
+      h.openShop('topup', 'gems');
       return;
     }
     if (Date.now() > armed) {

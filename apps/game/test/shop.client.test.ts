@@ -27,12 +27,16 @@ import {
   fmtUsd,
   fmtOdds,
   fundView,
+  gemWorth,
   hallView,
   liveDots,
   liveEventRows,
   offerView,
   passView,
   shopView,
+  valueView,
+  vipChip,
+  vipOf,
   vipUp,
   vipView,
   wheelTarget,
@@ -238,10 +242,44 @@ describe('shop view models', () => {
     expect(coal.items.map(([i]) => i)).toContain('coal');
   });
 
+  it("pack value comes from the game's own gem prices, never from a made-up discount", () => {
+    // 800 gems + 10 × 5-minute speed-ups (15 gems each); resources and the perk count for nothing
+    expect(gemWorth('starter')).toBe(950);
+    // 500 gems + 2 × 1h (180 each) + War Horn 150 + Iron Ward 150 + Chief's Fury 120
+    expect(gemWorth('daily')).toBe(1280);
+    // 300 gems + Battle Banner 600 + Bulwark 600 + 3 × 150 + 3 × 150 + 3 × 120
+    expect(gemWorth('warchest')).toBe(2760);
+    expect(gemWorth('fund')).toBe(5000);
+    // against the Handful of Gems: $2.99 buys 500 gems, so the Welcome Pack is 1.9× and the War
+    // Chest ($4.99 → 834 gems) 3.3×, rounded down
+    expect(valueView('starter')).toEqual({ worth: 'Worth 950 Gems', x: '1.9× VALUE' });
+    expect(valueView('warchest')!.x).toBe('3.3× VALUE');
+    expect(valueView('daily')!.x).toBe('2.5× VALUE');
+    // no ribbon for gem packs, for what has no gem price, or below 1.3×
+    expect(valueView('gems2100')).toBeNull();
+    expect(valueView('coal')).toBeNull();
+    expect(valueView('monthly')).toBeNull();
+    expect(valueView('offer.coal')).toBeNull();
+    for (const p of PRODUCTS) {
+      const v = valueView(p.id);
+      if (v) expect(Number(v.x.replace('× VALUE', ''))).toBeGreaterThanOrEqual(1.3);
+    }
+    const offer = offerView({ id: 'gems', until: NOW + 60_000 }, NOW, 'sera', () => null, null);
+    expect(offer.value?.x).toBe('1.4× VALUE');
+  });
+
+  it('every product shows the VIP points it gives: its price in US cents', () => {
+    expect(vipOf('gems500')).toBe(299);
+    expect(vipOf('gems26000')).toBe(9999);
+    expect(vipChip('fund')).toBe('+999 VIP');
+    for (const p of PRODUCTS) expect(vipOf(p.id)).toBe(p.cents * SHOP.vipPerCent);
+  });
+
   it('first top-up strip and VIP', () => {
-    expect(firstStrip(0)!.btn).toBe('VIEW');
-    expect(firstStrip(1)!.btn).toBe('CLAIM');
-    expect(firstStrip(2)).toBeNull();
+    expect(firstStrip(0, '$2.99')!.btn).toBe('VIEW');
+    expect(firstStrip(0, '$2.99')!.desc).toContain('from $2.99');
+    expect(firstStrip(1, '$2.99')!.btn).toBe('CLAIM');
+    expect(firstStrip(2, '$2.99')).toBeNull();
     const v = vipView(200);
     expect(v.lv).toBe(1);
     expect(v.pct).toBe(50);

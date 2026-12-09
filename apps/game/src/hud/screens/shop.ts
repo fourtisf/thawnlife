@@ -4,27 +4,34 @@
  * (`ShopPort.buy`): this screen only shows what the server granted. Where buying is not possible
  * (the web, local play) the buttons are off and a note says why.
  */
-import { SHOP, dataText, productOf, t, type ProductId } from '@thawline/content';
+import { SHOP, dataText, productOf, t, type I18nKey, type ProductId } from '@thawline/content';
 import { bannerHero, type PurchaseResultBody } from '@thawline/shared';
+import { clientPlatform } from '../../net/native';
 import { localShopBody } from '../../net/shop-port';
 import { esc, ic } from '../format';
 import {
   firstStrip,
   isProduct,
   offerView,
+  priceOf,
   productName,
   shopView,
+  vipChip,
   vipView,
   type GemCardView,
   type ShopCardView,
 } from '../shop-model';
 import { lootHtml, tk } from '../world-model';
+import { legalLinks } from './account';
 import type { ScreenHost } from './host';
 import { itemsTab, itemsTick, wireItemsTab } from './items';
-import { bundlesHtml, dealHtml, dealNextText, fundHtml, wireFund } from './topup';
+import { showReceipt } from './receipt';
+import { bundlesHtml, dealHtml, dealNextText, fundHtml, valueRow, vipLine, wireFund } from './topup';
 
 /** The shop's tabs (M10): top-up products, and combat boosts for gems. */
 export type ShopTab = 'topup' | 'items';
+/** A section of TOP-UP to scroll to as the shop opens (the gem `+` and "not enough gems"). */
+export type ShopFocus = 'gems';
 const shopUi = { tab: 'topup' as ShopTab };
 
 const heroOf = (h: ScreenHost): string => bannerHero(h.city.now(), h.city.pacing.bannerRotationSec);
@@ -32,12 +39,15 @@ const heroOf = (h: ScreenHost): string => bannerHero(h.city.now(), h.city.pacing
 /**
  * Buy one product through the store and the server, then tell the player what came in (prototype
  * `buy`: VIP points toast, VIP level banner, the First Top-Up Gift unlocking). Null when nothing
- * was bought (cancelled, refused, pending at the store, or not possible here).
+ * was bought (cancelled, refused, pending at the store, or not possible here). With `receipt` (the
+ * shop and the offer pop-up) one receipt card lists it all instead of the toasts and banners;
+ * screens that show the result themselves (the Builders, the Frost Pass) keep the toasts.
  */
 export async function buyProduct(
   h: ScreenHost,
   id: ProductId,
   from: HTMLElement | null,
+  o: { receipt?: boolean } = {},
 ): Promise<PurchaseResultBody | null> {
   if (h.shop.busy) return null;
   const c = h.city;
@@ -51,6 +61,11 @@ export async function buyProduct(
     return r;
   }
   h.fly.reward(r.reward, from);
+  if (o.receipt) {
+    showReceipt(h, r, { firstNew: first0 === 0 && r.firstTopUp >= 1, vipUp: r.vip > vip0 ? r.vip : null });
+    h.save();
+    return r;
+  }
   h.toast(t('shop.vipGain', { name: esc(productName(r.product)), n: r.vipPts }), 'ember');
   if (r.duplicateGems) h.toast(esc(t('shop.duplicate', { g: r.duplicateGems })), '');
   // M10: a legendary outfit is worn at once; boosts wait in ITEMS
@@ -69,7 +84,7 @@ export async function buyProduct(
 function cardHtml(v: ShopCardView, busy: boolean): string {
   const title = v.id.startsWith('gems') ? `${ic('gem')} ${esc(v.title)}` : esc(v.title);
   const off = v.disabled || busy;
-  return `<div class="card"><h4>${title}</h4><div class="d">${esc(v.desc)}</div><button class="btn ${v.disabled ? 'ghost' : 'ice'}" data-buy="${esc(v.id)}" ${off ? 'disabled' : ''}>${esc(v.btn)}</button></div>`;
+  return `<div class="card"><h4>${title}</h4><div class="d">${esc(v.desc)}</div>${v.owned ? '' : valueRow(v.id)}<button class="btn ${v.disabled ? 'ghost' : 'ice'}" data-buy="${esc(v.id)}" ${off ? 'disabled' : ''}>${esc(v.btn)}</button>${v.owned ? '' : vipLine(v.id)}</div>`;
 }
 
 /** Gem piles, back row first: [x, y, width] in a 120×80 box, one more row per tier. */
@@ -141,17 +156,51 @@ function gemsHtml(cards: GemCardView[], busy: boolean): string {
       const bonus = g.bonus
         ? `<span class="gem-bonus">${esc(g.bonus)}</span>`
         : '<span class="gem-bonus none"></span>';
-      return `<button class="gem-card t${g.tier}${g.tag ? ' ' + g.tag.kind : ''}" data-buy="${esc(g.id)}" ${g.disabled || busy ? 'disabled' : ''}>${tag}${more}${gemArt(g.tier)}<b class="gem-n">${esc(g.gems)}</b><span class="gem-name">${esc(g.title)}</span>${bonus}<span class="gem-price">${esc(g.btn)}</span></button>`;
+      return `<button class="gem-card t${g.tier}${g.tag ? ' ' + g.tag.kind : ''}" data-buy="${esc(g.id)}" ${g.disabled || busy ? 'disabled' : ''}>${tag}${more}${gemArt(g.tier)}<b class="gem-n">${esc(g.gems)}</b><span class="gem-name">${esc(g.title)}</span>${bonus}<span class="gem-price">${esc(g.btn)}</span><span class="gem-vip">${esc(vipChip(g.id))}</span></button>`;
     })
     .join('');
-  return `<section class="gem-shop">${GEM_DEFS}<div class="gem-head">${ic('gem')}<div><h3>${esc(t('shop.gems.title'))}</h3><p>${esc(t('shop.gems.sub'))}</p></div></div><div class="gem-grid">${tiles}</div></section>`;
+  return `<section class="gem-shop" id="shGems">${GEM_DEFS}<div class="gem-head">${ic('gem')}<div><h3>${esc(t('shop.gems.title'))}</h3><p>${esc(t('shop.gems.sub'))}</p></div></div><div class="gem-grid">${tiles}</div></section>`;
 }
 
 const offerItems = (items: [string, string][]): string =>
   items.map(([icon, s]) => `<span class="it">${icon ? ic(icon) + ' ' : ''}${esc(s)}</span>`).join('');
 
+/** The store that takes the payment, by platform (the web build names both). */
+const STORE_KEY: Record<ReturnType<typeof clientPlatform>, I18nKey> = {
+  android: 'shop.trust.store.android',
+  ios: 'shop.trust.store.ios',
+  web: 'shop.trust.store.web',
+};
+
+/** The foot of TOP-UP: who takes the payment, when items arrive, what to do if one is missing. */
+function trustHtml(h: ScreenHost): string {
+  const help = t(h.shop.canRestore ? 'shop.trust.help' : 'shop.trust.helpNoRestore');
+  const restore = h.shop.canRestore
+    ? `<button class="btn ghost sm" id="shopRestore">${esc(t('shop.restore'))}</button>`
+    : '';
+  const links = restore + legalLinks(h, ['support']);
+  return `<div class="shtrust" id="shTrust"><b>🔒 ${esc(t('shop.trust.title', { store: t(STORE_KEY[clientPlatform()]) }))}</b><ul><li>${esc(t('shop.trust.deliver'))}</li><li>${esc(help)}</li></ul>${links ? `<div class="row">${links}</div>` : ''}<p>${esc(t('shop.vipNote'))}</p><p>${esc(t('shop.value.note'))}</p></div>`;
+}
+
+/** VIP level, the bar to the next one and the points still needed; opens the VIP screen. */
+function vipBarHtml(pts: number): string {
+  const v = vipView(pts);
+  return `<button class="shvip" id="shVip"><span class="vipb">VIP ${v.lv}</span><span class="shvip-bar"><i style="width:${v.pct.toFixed(1)}%"></i></span><small>${esc(v.note)}</small></button>`;
+}
+
+/** Jump chips for the long TOP-UP page; they stay at the top while it scrolls. */
+function navHtml(): string {
+  const chips: [string, I18nKey][] = [
+    ['shOffers', 'shop.nav.offers'],
+    ['shGems', 'shop.nav.gems'],
+    ['shSkins', 'shop.nav.skins'],
+    ['shMore', 'shop.nav.more'],
+  ];
+  return `<nav class="shnav" aria-label="${esc(t('shop.title'))}">${chips.map(([id, k]) => `<button data-jump="${id}">${esc(t(k))}</button>`).join('')}</nav>`;
+}
+
 /** Opens on TOP-UP unless a tab is named (the HUD boost badges open ITEMS). */
-export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
+export function openShop(h: ScreenHost, tab: ShopTab = 'topup', focus?: ShopFocus): void {
   shopUi.tab = tab;
   const c = h.city;
   let body = localShopBody(c);
@@ -160,31 +209,34 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
   const draw = () => {
     shownFirst = c.live.firstTopUp;
     const now = c.now();
+    const price = (id: ProductId) => h.shop.price(id);
     const v = shopView(body, {
       now,
       block: h.shop.buyBlock,
-      price: (id) => h.shop.price(id),
+      price,
       bannerHero: heroOf(h),
       offer: h.shop.offer(),
     });
-    const strip = firstStrip(c.live.firstTopUp);
+    const strip = firstStrip(c.live.firstTopUp, priceOf('gems500', price));
     const fb = strip
       ? `<button class="fbstrip" id="fbOpen"><span class="fbs-t">${esc(t('shop.firstTopUp.strip'))}</span><span class="fbs-d">${esc(strip.desc)}</span><b>${esc(strip.btn)}</b></button>`
       : '';
     const test = h.shop.testStore ? t(h.shop.online ? 'shop.testStore' : 'shop.testLocal') : null;
     const notes = [v.block, test].filter((x): x is string => !!x);
     const note = notes.map((n) => `<div class="note" id="shopNote">${esc(n)}</div>`).join('');
+    const busy = h.shop.busy;
+    const busyNote = busy ? `<div class="shbusy" id="shopBusy">${esc(t('shop.busy'))}</div>` : '';
     const o = v.offer;
     const offer = o
-      ? `<div class="feat"><span class="ftag" id="shOfT">${esc(t('shop.offerTag', { t: o.left }))}</span><h3>${esc(o.title)}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,sans-serif">${esc(o.desc)}</div><div class="items">${offerItems(o.items)}</div><button class="btn ember" data-buy="${esc(o.product)}" ${o.disabled || h.shop.busy ? 'disabled' : ''}>${esc(o.price)}</button></div>`
+      ? `<div class="feat"><span class="ftag" id="shOfT">${esc(t('shop.offerTag', { t: o.left }))}</span><h3>${esc(o.title)}</h3><div class="feat-d">${esc(o.desc)}</div><div class="items">${offerItems(o.items)}</div>${valueRow(o.product)}<button class="btn ember" data-buy="${esc(o.product)}" ${o.disabled || busy ? 'disabled' : ''}>${esc(o.price)}</button>${vipLine(o.product)}</div>`
       : '';
     const s = v.starter;
-    const starter = `<div class="feat"><span class="ftag">${esc(t('shop.welcome.tag'))}</span><h3>${esc(s.title)}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,sans-serif">${esc(t('shop.welcome.sub'))}</div>
+    // once bought, the Welcome Pack leaves the page
+    const starter = s.owned
+      ? ''
+      : `<div class="feat" id="shStarter"><span class="ftag">${esc(t('shop.welcome.tag'))}</span><h3>${esc(s.title)}</h3><div class="feat-d">${esc(t('shop.welcome.sub'))}</div>
       <div class="items"><span class="it">${esc(t('shop.perk.speed'))}</span><span class="it">${esc(t('shop.perk.carry'))}</span>${lootHtml(productOf('starter')?.reward)}</div>
-      <button class="btn ember" data-buy="starter" ${s.disabled || h.shop.busy ? 'disabled' : ''}>${esc(s.btn)}</button></div>`;
-    const restore = h.shop.canRestore
-      ? `<div class="row" style="margin-top:10px"><button class="btn ghost sm" id="shopRestore">${esc(t('shop.restore'))}</button></div>`
-      : '';
+      ${valueRow('starter', t('shop.welcome.plus'))}<button class="btn ember" data-buy="starter" ${s.disabled || busy ? 'disabled' : ''}>${esc(s.btn)}</button>${vipLine('starter')}</div>`;
     const tabs = (['topup', 'items'] as const)
       .map(
         (k) =>
@@ -193,10 +245,9 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
       .join('');
     const head = `<div id="shopScreen"><div class="m-kicker">${esc(v.kicker)}</div><h2>${esc(t('shop.title'))}</h2><div class="tabs">${tabs}</div>`;
     if (shopUi.tab === 'items') return `${head}${itemsTab(h)}</div>`;
-    const busy = h.shop.busy;
-    return `${head}<p class="sub">${esc(t('shop.sub'))}</p>${note}${fb}${gemsHtml(v.gems, busy)}${offer}${dealHtml(h, body, busy)}${starter}${fundHtml(h, body, busy)}${bundlesHtml(h, body, busy)}
-      <div class="grid3">${v.grid.map((g) => cardHtml(g, h.shop.busy)).join('')}</div>
-      <div class="note">${esc(t('shop.vipNote'))}</div>${restore}</div>`;
+    const offers = `<section class="shsec" id="shOffers"><div class="shsec-h"><h3>${esc(t('shop.offers.title'))}</h3><p>${esc(t('shop.offers.sub'))}</p></div>${offer}${starter}${dealHtml(h, body, busy)}</section>`;
+    const more = `<section class="shsec" id="shMore"><div class="shsec-h"><h3>${esc(t('shop.more.title'))}</h3></div><div class="grid3">${v.grid.map((g) => cardHtml(g, busy)).join('')}</div></section>`;
+    return `${head}${note}${busyNote}${vipBarHtml(c.vipPts)}${navHtml()}${fb}${offers}${gemsHtml(v.gems, busy)}${fundHtml(h, body, busy)}<section class="shsec" id="shSkins">${bundlesHtml(h, body, busy)}</section>${more}${trustHtml(h)}</div>`;
   };
   const boostTick = itemsTick(h, () => h.modal.reopen(open));
   const tick = () => {
@@ -240,15 +291,22 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
         const id = b.dataset.buy ?? '';
         if (!isProduct(id) || h.shop.busy) return;
         if (id.startsWith('offer.')) h.track('offer_click', { id: id.slice(6), from: 'shop' });
-        const p = buyProduct(h, id, b);
+        const p = buyProduct(h, id, b, { receipt: true });
         h.modal.reopen(open);
         void p.then((r) => {
           if (r) void refresh();
           else if (h.modal.$('shopScreen')) h.modal.reopen(open);
         });
       };
+    for (const b of h.modal.all('[data-jump]'))
+      b.onclick = () => {
+        h.sfx('ui');
+        h.modal.$(b.dataset.jump ?? '')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
     const fb = h.modal.$('fbOpen');
     if (fb) fb.onclick = () => h.openFirstBuy();
+    const vb = h.modal.$('shVip');
+    if (vb) vb.onclick = () => h.openVip();
     const rs = h.modal.$('shopRestore');
     if (rs) rs.onclick = () => void h.shop.restore();
   };
@@ -259,6 +317,7 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup'): void {
     h.modal.reopen(open);
   };
   open();
+  if (focus === 'gems' && shopUi.tab === 'topup') h.modal.$('shGems')?.scrollIntoView({ block: 'start' });
   h.track('shop_open', { first: c.live.firstTopUp });
   void refresh();
 }
@@ -328,7 +387,7 @@ export function openOffer(h: ScreenHost): void {
       ? t('shop.testStore')
       : null;
   const html = `<div id="offerScreen"><div class="center"><div class="m-kicker">${esc(t('offer.kicker'))} · <span id="ofT">${esc(v.left)}</span></div><h2>${esc(v.title)}</h2><p class="sub">${esc(v.desc)}</p></div>
-    <div class="feat"><span class="ftag">${esc(t('offer.tag'))}</span><div class="items" style="justify-content:center">${offerItems(v.items)}</div><div class="center"><button class="btn ember" id="ofBuy" ${v.disabled ? 'disabled' : ''}>${esc(v.price)}</button></div></div>${block ? `<div class="note">${esc(block)}</div>` : ''}</div>`;
+    <div class="feat"><div class="items" style="justify-content:center">${offerItems(v.items)}</div>${valueRow(v.product)}<div class="center"><button class="btn ember" id="ofBuy" ${v.disabled ? 'disabled' : ''}>${esc(v.price)}</button>${vipLine(v.product)}</div></div>${block ? `<div class="note">${esc(block)}</div>` : ''}</div>`;
   h.modal.open(html, null, () => {
     const now = h.shop.offer();
     if (!now || now.id !== o.id) {
@@ -342,7 +401,7 @@ export function openOffer(h: ScreenHost): void {
   if (b)
     b.onclick = () => {
       b.setAttribute('disabled', '');
-      void buyProduct(h, v.product, b).then((r) => {
+      void buyProduct(h, v.product, b, { receipt: true }).then((r) => {
         if (r) {
           if (h.modal.$('offerScreen')) h.modal.close();
         } else if (h.modal.$('offerScreen')) b.removeAttribute('disabled');

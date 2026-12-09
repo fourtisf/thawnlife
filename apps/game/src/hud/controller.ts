@@ -100,7 +100,7 @@ import {
 } from './guide-model';
 import { buildingTier } from '../sim/tier';
 import { openPass } from './screens/pass';
-import { openFirstBuy, openOffer, openShop, openVip, type ShopTab } from './screens/shop';
+import { openFirstBuy, openOffer, openShop, openVip, type ShopFocus, type ShopTab } from './screens/shop';
 import { boostIcon } from './screens/items';
 import { runningBoostViews } from './boost-model';
 import { liveDots, passTierOf } from './shop-model';
@@ -541,8 +541,8 @@ export class Hud implements ScreenHost {
   openRank(): void {
     if (this.started) openRank(this);
   }
-  openShop(tab?: ShopTab): void {
-    if (this.started) openShop(this, tab);
+  openShop(tab?: ShopTab, focus?: ShopFocus): void {
+    if (this.started) openShop(this, tab, focus);
   }
   openVip(): void {
     if (this.started) openVip(this);
@@ -1236,7 +1236,7 @@ export class Hud implements ScreenHost {
     this.wireSkill('over');
     this.wireSkill('ult');
     on('btnShop', () => this.openShop());
-    on('gemPlus', () => this.openShop('topup'));
+    on('gemPlus', () => this.openShop('topup', 'gems'));
     on('btnGift', () => this.openDaily());
     on('qGo', () => this.go(this.qAct));
     on('tkB', () => this.go(this.nb?.act ?? null));

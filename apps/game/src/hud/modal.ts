@@ -34,6 +34,11 @@ export class Modal {
     return !this.el.classList.contains('hide');
   }
 
+  /** Paint the icon canvases of markup shown outside the sheet (the purchase receipt). */
+  paint(el: ParentNode): void {
+    fillIcons(el, this.atlas);
+  }
+
   /** The sheet element, for wiring buttons after `open`. */
   get root(): HTMLElement {
     return this.sheet;

@@ -7,7 +7,15 @@
 import { t, type ProductId } from '@thawline/content';
 import type { FundBody, ShopBody } from '@thawline/shared';
 import { esc, fmtN, ic } from '../format';
-import { bundleViews, dealView, fundView, type PackItem, type ShopViewOptions } from '../shop-model';
+import {
+  bundleViews,
+  dealView,
+  fundView,
+  valueView,
+  vipChip,
+  type PackItem,
+  type ShopViewOptions,
+} from '../shop-model';
 import type { ScreenHost } from './host';
 import { boostIcon } from './items';
 
@@ -30,10 +38,20 @@ export const packChips = (xs: PackItem[]): string =>
 
 const off = (disabled: boolean, busy: boolean): string => (disabled || busy ? 'disabled' : '');
 
+/** "+299 VIP" under a buy button. */
+export const vipLine = (id: ProductId): string => `<small class="vipc">${esc(vipChip(id))}</small>`;
+
+/** The value ribbon and "Worth 950 Gems" (the game's own gem prices, `valueView`), if it has one. */
+export function valueRow(id: ProductId, extra = ''): string {
+  const v = valueView(id);
+  if (!v) return '';
+  return `<div class="valrow"><span class="valx">${esc(v.x)}</span><span class="worth">${ic('gem')} ${esc(v.worth)}</span>${extra ? `<small>${esc(extra)}</small>` : ''}</div>`;
+}
+
 export function dealHtml(h: ScreenHost, b: ShopBody, busy: boolean): string {
   const v = dealView(b, optsOf(h));
   const next = v.next ? `<small id="dealNext">${esc(t('shop.deal.next', { t: v.next }))}</small>` : '';
-  return `<div class="deal" id="shDeal"><div class="deal-h"><span class="ftag">${esc(t('shop.deal.kicker'))}</span>${next}</div><h3>${esc(v.title)}</h3><div class="d">${esc(v.desc)}</div><div class="items">${packChips(v.items)}</div><button class="btn ${v.next ? 'ghost' : 'ember'}" data-buy="daily" ${off(v.disabled, busy)}>${esc(v.btn)}</button></div>`;
+  return `<div class="deal" id="shDeal"><div class="deal-h"><span class="ftag">${esc(t('shop.deal.kicker'))}</span>${next}</div><h3>${esc(v.title)}</h3><div class="d">${esc(v.desc)}</div><div class="items">${packChips(v.items)}</div>${v.next ? '' : valueRow('daily')}<button class="btn ${v.next ? 'ghost' : 'ember'}" data-buy="daily" ${off(v.disabled, busy)}>${esc(v.btn)}</button>${v.next ? '' : vipLine('daily')}</div>`;
 }
 
 /** The "new deal in" line, refreshed by the shop's tick. */
@@ -53,7 +71,7 @@ export function fundHtml(h: ScreenHost, b: ShopBody, busy: boolean): string {
     })
     .join('');
   const action = v.btn
-    ? `<button class="btn ember" data-buy="fund" ${off(v.disabled, busy)}>${esc(v.btn)}</button>`
+    ? `${valueRow('fund')}<button class="btn ember" data-buy="fund" ${off(v.disabled, busy)}>${esc(v.btn)}</button>${vipLine('fund')}`
     : `<div class="fund-prog" id="fundProg">${esc(v.progress ?? '')}</div>`;
   return `<div class="fund ${v.on ? 'on' : ''}" id="shFund"><h3>${esc(v.title)}</h3><div class="d">${esc(v.desc)}</div><div class="fund-steps">${steps}</div>${action}</div>`;
 }
@@ -62,7 +80,7 @@ export function bundlesHtml(h: ScreenHost, b: ShopBody, busy: boolean): string {
   const cards = bundleViews(b, optsOf(h))
     .map(
       (v) =>
-        `<div class="lgb ${v.owned ? 'own' : ''}" style="--aura:${esc(v.aura)}"><canvas data-skin="${esc(v.skin)}" width="160" height="160"></canvas><b>${esc(v.name)}</b><small>${esc(v.bonus)}</small><div class="items">${packChips(v.items)}</div><button class="btn ${v.owned ? 'ghost' : 'ember'}" data-buy="${esc(v.id)}" ${off(v.disabled, busy)}>${esc(v.btn)}</button></div>`,
+        `<div class="lgb ${v.owned ? 'own' : ''}" style="--aura:${esc(v.aura)}"><canvas data-skin="${esc(v.skin)}" width="160" height="160"></canvas><b>${esc(v.name)}</b><small>${esc(v.bonus)}</small><div class="items">${packChips(v.items)}</div>${v.owned ? '' : valueRow(v.id)}<button class="btn ${v.owned ? 'ghost' : 'ember'}" data-buy="${esc(v.id)}" ${off(v.disabled, busy)}>${esc(v.btn)}</button>${v.owned ? '' : vipLine(v.id)}</div>`,
     )
     .join('');
   return `<div class="m-kicker" style="margin-top:16px">${esc(t('shop.legend.kicker'))}</div><p class="sub">${esc(t('shop.legend.sub'))}</p><div class="lgb-row" id="shBundles">${cards}</div>`;

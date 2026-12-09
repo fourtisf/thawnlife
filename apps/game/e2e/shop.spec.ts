@@ -57,6 +57,14 @@ test('shop local: catalogue with buying off and why, first top-up gift, VIP', as
   await expect(sheet(page)).toContainText('$2.99');
   await expect(sheet(page).locator('.gem-card')).toHaveCount(6);
   await expect(sheet(page).locator('[data-buy="gems26000"]')).toContainText('BEST VALUE');
+  await expect(sheet(page).locator('[data-buy="gems26000"]')).toContainText('+9,999 VIP');
+  // value worked out from the game's gem prices, and how the payment and delivery work
+  await expect(sheet(page).locator('#shStarter')).toContainText('1.9× VALUE');
+  await expect(sheet(page).locator('#shStarter')).not.toContainText('−80%');
+  await expect(sheet(page).locator('#shTrust')).toContainText('Safe payment through');
+  await expect(sheet(page).locator('#shTrust')).toContainText('$2.99 = 299 points');
+  await expect(sheet(page).locator('#shVip')).toContainText('VIP 0');
+  await expect(sheet(page).locator('#fbOpen')).toContainText('from $2.99');
   // every buy button is off, and the note says purchases need the app and the server
   const buys = sheet(page).locator('[data-buy]');
   expect(await buys.count()).toBeGreaterThanOrEqual(10);
@@ -251,9 +259,24 @@ test('test shop (?testshop, the offline test APK): products bought free, kept in
   const s = sheet(page);
   await expect(s.locator('#shopNote')).toContainText('Test build: purchases are free');
   await expect(s.locator('[data-buy="daily"]')).toBeEnabled();
+  await expect(s.locator('[data-buy="daily"] + .vipc')).toHaveText('+299 VIP');
   await s.locator('[data-buy="daily"]').click();
+  // the receipt lists what came in, the VIP points and the First Top-Up Gift it unlocked
+  const receipt = page.locator('#rcpt');
+  await expect(receipt).toContainText('Daily Deal');
+  await expect(receipt).toContainText('+299 VIP Points');
+  await expect(receipt).toContainText('VIP 1 unlocked');
+  await expect(receipt.locator('#rcptFirst')).toBeVisible();
+  await receipt.locator('#rcptOk').click();
+  await expect(receipt).toHaveCount(0);
   await expect(s.locator('[data-buy="daily"]')).toBeDisabled();
   await s.locator('[data-buy="bundle.phoenix"]').click();
+  await expect(receipt).toContainText('Phoenix of the Thaw Skin — equipped');
+  await expect(receipt.locator('#rcptFirst')).toHaveCount(0);
+  // Esc closes the receipt, not the shop under it
+  await page.keyboard.press('Escape');
+  await expect(receipt).toHaveCount(0);
+  await expect(s.locator('#shopScreen')).toBeVisible();
   await expect(s.locator('[data-buy="bundle.phoenix"]')).toBeDisabled();
   await close(page);
   const after = await thaw(page, (t) => ({

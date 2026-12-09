@@ -106,7 +106,7 @@ export function playReplay(h: ScreenHost, rep: Replay, after?: () => void): void
   h.sfx('whoosh');
   const timers = [
     setTimeout(() => cv.isConnected && h.sfx('chop'), 900),
-    setTimeout(() => cv.isConnected && h.sfx(win ? 'win' : 'hurt'), 4300),
+    setTimeout(() => cv.isConnected && h.sfx(win ? 'victory' : 'defeat'), 4300),
   ];
 
   const drawU = (u: Unit, tm: number, intro: number, clash: boolean) => {

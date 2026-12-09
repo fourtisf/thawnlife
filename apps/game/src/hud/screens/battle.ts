@@ -656,7 +656,7 @@ function arenaResult(h: ScreenHost, r: ArenaBattleResultBody): void {
   h.fillIcons(box);
   const back = h.modal.$('bBack');
   if (back) back.onclick = () => h.modal.reopen(() => openBattle(h, false));
-  h.sfx(r.win ? 'win' : 'hurt');
+  h.sfx(r.win ? 'victory' : 'defeat');
   h.save();
 }
 
@@ -919,7 +919,8 @@ function fight(h: ScreenHost, f: FightView): void {
       inflight = Math.max(0, inflight - 1);
       if (over) return;
       card(b.side, b.idx, b.hp, true);
-      h.sfx('hit');
+      // marksmen's blows land as arrows, the rest as blades and blows
+      h.sfx(a >= 0 && (foe === 'ally' ? f.allies : f.enemies)[a]?.troop === 'bow' ? 'arrow' : 'hit');
       stage?.setGuard(b.side, replay.guarded(b.side));
       for (const sl of slots)
         if (sl.side === b.side && sl.idx === b.idx) sl.p = Math.min(1, sl.p + HIT_CHARGE);
@@ -1104,5 +1105,5 @@ function showResult(h: ScreenHost, r: ExpeditionResult): void {
   h.fillIcons(box);
   const back = h.modal.$('bBack');
   if (back) back.onclick = () => h.modal.reopen(() => openBattle(h));
-  h.sfx(r.win ? 'win' : 'hurt');
+  h.sfx(r.win ? 'victory' : 'defeat');
 }

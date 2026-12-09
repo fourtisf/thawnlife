@@ -98,7 +98,7 @@ function meTab(h: ScreenHost): string {
 
 /**
  * Settings: the language and graphics (M8), the notification switches (M7, sent with the push
- * token), Account (M8).
+ * token), Account (M8) and the credits for the music and sounds.
  */
 function settingsHtml(h: ScreenHost): string {
   const p = h.push.prefs();
@@ -129,7 +129,7 @@ function settingsHtml(h: ScreenHost): string {
       `<button class="${k === curUi ? 'on' : ''}" data-ui="${k}" aria-pressed="${k === curUi}">${esc(t(`settings.ui.${k}`))}</button>`,
   ).join('');
   const ui = `<div class="list" id="pfUi"><div class="li"><div class="grow"><h4>${esc(t('settings.ui'))}</h4><p>${esc(t('settings.ui.note'))}</p></div><div class="seg" role="group" aria-label="${esc(t('settings.ui'))}">${uis}</div></div></div>`;
-  return `<div class="sec">${esc(t('settings.title'))}</div>${lang}${ui}${gfx}<div class="sec">${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}${accountRow()}`;
+  return `<div class="sec">${esc(t('settings.title'))}</div>${lang}${ui}${gfx}<div class="sec">${esc(t('settings.push'))}</div><div class="list" id="pfPush">${PUSH_CATEGORIES.map((k) => row(k, !p.off.includes(k))).join('')}${row('quiet', p.quiet)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}${accountRow()}<div class="sec">${esc(t('settings.credits'))}</div><div class="note" id="pfCredits">${esc(t('settings.credits.audio'))}</div>`;
 }
 
 function gearTab(h: ScreenHost): string {

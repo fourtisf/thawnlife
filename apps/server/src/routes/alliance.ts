@@ -1,6 +1,7 @@
 /**
  * M5 routes: alliances (list, membership, ranks), chat (REST; the socket in ws.ts takes the same
- * lines), HELP ALL, gifts, tech donations, the alliance shop, Titan rallies and the Frost Colossus.
+ * lines), HELP ALL, gifts, tech donations, the alliance shop, Titan rallies, the Frost Colossus and
+ * the weekly alliance boss (Ice Wyrm).
  * Rules live in the shared alliance module and `game/alliance.ts` / `game/rally.ts`. Writes that
  * grant or roll something require an Idempotency-Key so a retry never pays twice.
  */
@@ -13,6 +14,7 @@ import {
   HERO_IDS,
   type AllianceListBody,
   type AllianceMeBody,
+  type BossAttackResultBody,
   type ColossusFinishResultBody,
   type HeroId,
 } from '@thawline/shared';
@@ -38,6 +40,7 @@ import {
   setRank,
   shopBuy,
 } from '../game/alliance';
+import { attackBoss, bossBoard } from '../game/boss';
 import { pacing } from '../game/model';
 import { joinRally, ralliesWire, startRally } from '../game/rally';
 import { grant } from '../game/rewards';
@@ -69,15 +72,16 @@ const newSeed = (): number => randomInt(1, 2 ** 31 - 1);
 /** Everything the ALLIANCE screen shows (shared data; no city lock needed). */
 export async function meBody(tx: Tx | Db, playerId: string, now: number): Promise<AllianceMeBody> {
   const m = await tx.allianceMember.findUnique({ where: { playerId }, select: { allianceId: true } });
-  if (!m) return { alliance: null, members: [], helps: [], rallies: [] };
+  if (!m) return { alliance: null, members: [], helps: [], rallies: [], boss: null };
   const id = m.allianceId;
-  const [alliance, members, helps, rallies] = await Promise.all([
+  const [alliance, members, helps, rallies, boss] = await Promise.all([
     allianceWire(tx, id),
     membersWire(tx, id),
     helpsWire(tx, id, playerId, now),
     ralliesWire(tx, id, now),
+    bossBoard(tx, id, playerId, now),
   ]);
-  return { alliance, members, helps, rallies };
+  return { alliance, members, helps, rallies, boss };
 }
 
 export async function allianceRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
@@ -249,6 +253,19 @@ export async function allianceRoutes(app: FastifyInstance, ctx: AppContext): Pro
         });
         return r;
       }),
+    );
+  });
+  /**
+   * Ice Wyrm: one attack with the saved lineup (no body). The server computes the damage from the
+   * player's own army, spends one of today's attacks, updates the alliance's pool and mails broken
+   * phases to every member. Idempotent: a retried key replays the first result.
+   */
+  app.post('/alliance/boss/attack', async (req) => {
+    requireKey(req);
+    return cityIntent(ctx, req, (a, now, tx) =>
+      idempotent(tx, req, 'alliance/boss/attack', (): Promise<BossAttackResultBody> =>
+        attackBoss(tx, a, now, newSeed()),
+      ),
     );
   });
 }

@@ -98,6 +98,51 @@ export const ALLIANCE = {
     /** A titan kill sends every alliance member one gift. */
     killGifts: 1,
   },
+  /**
+   * The weekly alliance boss, the Ice Wyrm: one shared HP pool per alliance in five phases,
+   * reset at the UTC week boundary (Monday 00:00). It is fought from the ALLIANCE screen through
+   * the battle stage, never in the town. `@thawline/shared` (alliance/boss) reads every value.
+   */
+  boss: {
+    /** Free attacks per member per UTC day. */
+    attacksPerDay: 3,
+    /** HP of phases 1–5 at boss Lv.1; each level above 1 multiplies them by `hpGrowth`. */
+    phaseHp: [500_000, 1_000_000, 1_500_000, 2_500_000, 4_500_000],
+    hpGrowth: 1.5,
+    maxLv: 30,
+    /**
+     * Next week's level: +1 after the alliance defeated it, −1 when it stopped before phase
+     * `holdFrom` was broken (or nobody fought), otherwise the same.
+     */
+    holdFrom: 3,
+    /** The troop type the boss fights like in each phase; the type that beats it is its weakness. */
+    fightsLike: ['lance', 'bow', 'shield', 'lance', 'bow'] as const,
+    /** Share of the boss's army of that type (the rest split evenly over the other two). */
+    mainShare: 0.8,
+    /**
+     * An attack is a fixed-length fight with no troop losses. Damage = round((the lineup's
+     * battle damage × troopMul + its Hero Power × heroMul) × (1 ± spread)).
+     */
+    troopMul: 10,
+    heroMul: 100,
+    spread: 0.05,
+    /** Every attack pays this at once. */
+    attackReward: { g: 10, t: 15, s5: 1 },
+    /**
+     * When the alliance breaks phase n, every member gets reward n by mail (`sh`: Hero Shards of
+     * the banner hero). Gems and EXP Tomes grow by `rewardPerLv` for each boss level above 1.
+     */
+    phaseReward: [
+      { g: 40, t: 40, s5: 2 },
+      { g: 60, t: 60, s5: 3 },
+      { g: 90, t: 90, s60: 1 },
+      { g: 140, t: 140, s60: 1, sh: 5 },
+      { g: 220, t: 220, s60: 2, sh: 10 },
+    ] as readonly Partial<Record<'g' | 't' | 's5' | 's60' | 'sh', number>>[],
+    rewardPerLv: 0.1,
+    /** Local play: simulated alliance members and how hard each hits next to the player. */
+    sim: { members: 6, mul: [1.3, 1.1, 0.9, 0.8, 0.6, 0.5] as readonly number[], minBase: 20_000 },
+  },
 } as const;
 
 /** GAME_DATA tech rows (names and descriptions). */

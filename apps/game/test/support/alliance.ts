@@ -20,5 +20,6 @@ export const allySync = (o: Partial<AllianceSync> = {}): AllianceSync => ({
   rallies: { today: 0, limit: 3 },
   joinedOnce: true,
   colossus: { n: 0, at: null, best: 0, cap: 1e9 },
+  boss: null,
   ...o,
 });

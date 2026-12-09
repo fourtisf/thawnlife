@@ -80,6 +80,7 @@ const me = (): AllianceMeBody => ({
   ],
   helps: [],
   rallies: [rally()],
+  boss: null,
 });
 
 class FakeWs implements WebSocketLike {

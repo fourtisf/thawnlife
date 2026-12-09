@@ -69,8 +69,8 @@ export interface ScreenHost {
   /** A frontier chapter's scene (read, and choose once found). */
   openScene(ch: number): void;
   openFishing(): void;
-  /** The ALLIANCE screen (button, L key). */
-  openAlliance(): void;
+  /** The ALLIANCE screen (button, L key); `boss` opens the Ice Wyrm tab. */
+  openAlliance(tab?: 'boss'): void;
   /** The Events calendar (Frost Colossus, Blizzard). */
   openEvents(): void;
   /** Rankings (profile RANKINGS button, K key). */

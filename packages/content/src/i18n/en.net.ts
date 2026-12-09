@@ -122,6 +122,8 @@ export const enNet = {
   'net.error.colossus_locked': 'The Frost Colossus has not awakened yet',
   'net.error.colossus_live': 'Battle still in progress',
   'net.error.colossus_gone': 'This battle has ended',
+  'net.error.boss_no_attacks': 'No attacks left today. They reset at 00:00 UTC',
+  'net.error.boss_defeated': 'The Ice Wyrm is defeated. It returns next week',
   'net.error.bad_damage': 'Damage could not be recorded',
   'net.error.banned': 'This account is suspended',
   'net.error.account_gone': 'This account no longer exists',

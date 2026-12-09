@@ -4,6 +4,8 @@ export const enApp = {
   'fmt.thousands': '{n}K',
   'fmt.millions': '{n}M',
   'fmt.hm': '{h}h {m}m',
+  // long countdowns (the weekly alliance boss): "3d 4h"
+  'fmt.dh': '{d}d {h}h',
   // speedup items and rewards: "5m", "1h"
   'fmt.minutes': '{n}m',
   'fmt.hours': '{n}h',

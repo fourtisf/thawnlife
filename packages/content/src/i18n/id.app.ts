@@ -5,6 +5,7 @@ export const idApp: { [K in keyof typeof enApp]: string } = {
   'fmt.thousands': '{n}rb',
   'fmt.millions': '{n}jt',
   'fmt.hm': '{h}j {m}m',
+  'fmt.dh': '{d}h {h}j',
   'fmt.minutes': '{n}m',
   'fmt.hours': '{n}j',
 

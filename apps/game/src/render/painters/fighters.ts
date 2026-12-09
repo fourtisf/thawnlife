@@ -1182,6 +1182,218 @@ export function drawTitan(g: Ctx2D, o: Pose, I: Ice = TITAN_ICE): void {
   g.restore();
 }
 
+// ------------------------------------------------------------------ the Ice Wyrm (alliance boss)
+
+type P2 = readonly [number, number];
+/** A point on a cubic Bézier. */
+const bz = (v: number, a: P2, b: P2, c: P2, d: P2): P2 => {
+  const u = 1 - v;
+  const k0 = u * u * u;
+  const k1 = 3 * u * u * v;
+  const k2 = 3 * u * v * v;
+  const k3 = v * v * v;
+  return [k0 * a[0] + k1 * b[0] + k2 * c[0] + k3 * d[0], k0 * a[1] + k1 * b[1] + k2 * c[1] + k3 * d[1]];
+};
+
+/** A thick outlined curve (the wyrm's body, neck and tail). */
+function tube(g: Ctx2D, w: number, col: string, a: P2, b: P2, c: P2, d: P2): void {
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(a[0], a[1]);
+  g.bezierCurveTo(b[0], b[1], c[0], c[1], d[0], d[1]);
+  g.strokeStyle = INK;
+  g.lineWidth = w + 2.6;
+  g.stroke();
+  g.strokeStyle = col;
+  g.lineWidth = w;
+  g.stroke();
+}
+
+/** A frost wing from the shoulder (sx, sy): three bones and a scalloped membrane. */
+function wyrmWing(g: Ctx2D, sx: number, sy: number, flap: number, s: number, front: boolean): void {
+  const tips: P2[] = [
+    [sx - 44 * s, sy - 40 * s + flap],
+    [sx - 54 * s, sy - 14 * s + flap * 0.7],
+    [sx - 44 * s, sy + 10 * s + flap * 0.4],
+  ];
+  g.beginPath();
+  g.moveTo(sx, sy);
+  g.lineTo(tips[0]![0], tips[0]![1]);
+  for (let i = 1; i < tips.length; i++) {
+    const a = tips[i - 1]!;
+    const b = tips[i]!;
+    g.quadraticCurveTo((a[0] + b[0]) / 2 + 8 * s, (a[1] + b[1]) / 2, b[0], b[1]);
+  }
+  g.quadraticCurveTo(sx - 18 * s, sy + 8 * s, sx + 4 * s, sy + 6 * s);
+  g.closePath();
+  g.fillStyle = front ? 'rgba(196,236,255,0.78)' : 'rgba(120,176,214,0.82)';
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.4;
+  g.lineJoin = 'round';
+  g.stroke();
+  for (const tp of tips) seg(g, 1.6, front ? '#e8f8ff' : '#a9d2ec', sx, sy, tp[0], tp[1]);
+}
+
+/**
+ * The Ice Wyrm, the weekly alliance boss: a frost serpent rearing out of its coils with ice wings,
+ * swept horns and a crown of ice crystals in a cold aura. It rears back and breathes frost when it
+ * attacks. About 110 units tall, standing at (0, 0) and facing +x like every figure here.
+ */
+export function drawWyrm(g: Ctx2D, o: Pose): void {
+  const t = o.t + o.ph;
+  const p = o.p;
+  const rear = p < 0 ? 0 : p < 0.4 ? ease(p / 0.4) : p < 0.75 ? 1 - ease((p - 0.4) / 0.35) : 0;
+  const lunge = p >= 0.4 && p < 0.75 ? Math.sin(((p - 0.4) / 0.35) * Math.PI) : 0;
+  const jaw = 0.1 + (p < 0 ? 0.04 * Math.sin(t * 2) : 0.5 * lunge);
+  const sway = Math.sin(t * 1.5) * 2.4;
+  const flap = Math.sin(t * 2.2) * 4;
+  if (o.cheer) g.translate(0, -Math.abs(Math.sin(t * 4)) * 3);
+  // the cold aura
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const au = g.createRadialGradient(2, -62, 6, 2, -62, 70);
+  au.addColorStop(0, 'rgba(140,220,255,0.30)');
+  au.addColorStop(1, 'rgba(140,220,255,0)');
+  g.fillStyle = au;
+  g.beginPath();
+  g.arc(2, -62, 70, 0, TAU);
+  g.fill();
+  g.restore();
+  // the far wing, the tail coiled on the snow
+  wyrmWing(g, -4, -60 - rear * 4, flap, 1, false);
+  tube(g, 14, '#4f7fa3', [-20, -8], [-46, -2], [-66, -14], [-52, -26]);
+  tube(g, 8, '#5e8fb3', [-52, -26], [-44, -32], [-34, -26], [-38, -20]);
+  // the body rising from the coils
+  const b0: P2 = [-26, -10];
+  const b1: P2 = [6, -2];
+  const b2: P2 = [12, -34];
+  const b3: P2 = [-2, -50];
+  tube(g, 26, '#7fb3d6', b0, b1, b2, b3);
+  // belly plates
+  g.lineCap = 'butt';
+  for (let i = 1; i < 8; i++) {
+    const q = bz(i / 8, b0, b1, b2, b3);
+    g.fillStyle = '#d9f1ff';
+    g.beginPath();
+    g.ellipse(q[0] + 7, q[1], 5.5, 2.2, -0.5 + i * 0.12, 0, TAU);
+    g.fill();
+  }
+  // the neck, arching up to the head
+  const hx = 18 + sway - rear * 10 + lunge * 8;
+  const hy = -86 - rear * 8 + lunge * 4;
+  const n0: P2 = b3;
+  const n1: P2 = [-12, -62];
+  const n2: P2 = [hx - 18, hy + 10];
+  const n3: P2 = [hx - 4, hy + 2];
+  tube(g, 16, '#86bbdd', n0, n1, n2, n3);
+  // ice spines down the back
+  for (let i = 0; i < 9; i++) {
+    const v = i / 9;
+    const q = i < 5 ? bz(v * 1.6, n3, n2, n1, n0) : bz((v - 0.55) * 2, b3, b2, b1, b0);
+    const hh = 9 - i * 0.6;
+    g.beginPath();
+    g.moveTo(q[0] - 9, q[1] - 2);
+    g.lineTo(q[0] - 13 - hh * 0.4, q[1] - hh);
+    g.lineTo(q[0] - 6, q[1] - 6);
+    g.closePath();
+    fillOut(g, '#e6f8ff', 1.1);
+  }
+  // the near wing over the body
+  wyrmWing(g, 2, -56 - rear * 4, flap * 1.2, 0.82, true);
+  // the head: horns, lower jaw (open to breathe), upper jaw, crown
+  g.save();
+  g.translate(hx, hy);
+  g.rotate(-rear * 0.35 + lunge * 0.12);
+  for (const [x0, y0, x1, y1] of [
+    [-4, -6, -24, -20],
+    [0, -7, -16, -24],
+  ] as const) {
+    g.beginPath();
+    g.moveTo(x0 - 2, y0 + 2);
+    g.quadraticCurveTo(x0 - 6, y1 + 6, x1, y1);
+    g.quadraticCurveTo(x0 - 1, y0 - 4, x0 + 4, y0);
+    g.closePath();
+    fillOut(g, '#eaf8ff', 1.2);
+  }
+  g.save();
+  g.translate(-2, 3);
+  g.rotate(jaw);
+  g.beginPath();
+  g.moveTo(-6, -2);
+  g.lineTo(20, 0);
+  g.lineTo(18, 5);
+  g.lineTo(-4, 6);
+  g.closePath();
+  fillOut(g, '#5f93ba', 1.4);
+  g.fillStyle = '#f4fbff';
+  for (let k = 0; k < 4; k++) {
+    g.beginPath();
+    g.moveTo(3 + k * 4.5, 0);
+    g.lineTo(5 + k * 4.5, -3);
+    g.lineTo(7 + k * 4.5, 0);
+    g.fill();
+  }
+  g.restore();
+  g.beginPath();
+  g.moveTo(-10, -4);
+  g.quadraticCurveTo(-6, -12, 6, -10);
+  g.lineTo(24, -3);
+  g.lineTo(23, 2);
+  g.lineTo(-6, 4);
+  g.closePath();
+  fillOut(g, '#9fcbe6', 1.5);
+  g.fillStyle = 'rgba(255,255,255,0.3)';
+  g.beginPath();
+  g.moveTo(-4, -8);
+  g.quadraticCurveTo(4, -11, 14, -7);
+  g.lineTo(4, -5);
+  g.closePath();
+  g.fill();
+  // glowing eye
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  dot(g, 7, -5, 6, 'rgba(120,230,255,0.35)');
+  g.restore();
+  g.fillStyle = '#8ff0ff';
+  g.beginPath();
+  g.ellipse(7, -5, 2.6, 1.6, -0.2, 0, TAU);
+  g.fill();
+  // the crown of ice crystals
+  for (const [x, hh, w] of [
+    [-2, 14, 3.6],
+    [4, 18, 4.2],
+    [10, 12, 3.2],
+  ] as const) {
+    g.beginPath();
+    g.moveTo(x - w, -9);
+    g.lineTo(x, -9 - hh);
+    g.lineTo(x + w, -9);
+    g.closePath();
+    fillOut(g, '#bff2ff', 1.1);
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.beginPath();
+    g.moveTo(x - w * 0.3, -10);
+    g.lineTo(x, -9 - hh * 0.8);
+    g.lineTo(x + w * 0.15, -10);
+    g.fill();
+  }
+  // frost breath at the open jaw
+  if (lunge > 0.05) {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const br = g.createRadialGradient(26, 2, 1, 26, 2, 22 * lunge + 4);
+    br.addColorStop(0, `rgba(230,250,255,${(0.9 * lunge).toFixed(2)})`);
+    br.addColorStop(1, 'rgba(150,220,255,0)');
+    g.fillStyle = br;
+    g.beginPath();
+    g.arc(26, 2, 22 * lunge + 4, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+  g.restore();
+}
+
 // ------------------------------------------------------------------ banner
 
 const EMBLEM: Readonly<Record<string, string>> = { shield: 'shield', lance: 'horse', bow: 'bow' };

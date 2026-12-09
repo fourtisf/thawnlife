@@ -22,6 +22,7 @@ import {
   drawHero,
   drawInfantry,
   drawTitan,
+  drawWyrm,
   drawWolf,
   drawWraith,
   ease,
@@ -56,7 +57,7 @@ const HERO_ATTACK: Readonly<Record<string, Attack>> = {
 const MELEE = new Set<Attack>(['sword', 'hammer', 'bite', 'slam']);
 
 /** The leader's size in the scene. */
-const LEAD_SCALE: Readonly<Record<string, number>> = { wolf: 1.32, wraith: 1.14, titan: 0.86 };
+const LEAD_SCALE: Readonly<Record<string, number>> = { wolf: 1.32, wraith: 1.14, titan: 0.86, wyrm: 0.78 };
 /** A soldier's size, and how far apart they stand. */
 const MAN_SCALE: Readonly<Record<string, number>> = {
   shield: 0.8,
@@ -96,7 +97,8 @@ export function parseSquad(v: string): SquadScene {
   };
 }
 
-const isBeast = (lead: string): boolean => lead === 'wolf' || lead === 'wraith' || lead === 'titan';
+const isBeast = (lead: string): boolean =>
+  lead === 'wolf' || lead === 'wraith' || lead === 'titan' || lead === 'wyrm';
 
 function heroKit(id: string): Kit {
   const H0 = (GAME_DATA.heroes as Readonly<Record<string, Partial<Kit> | undefined>>)[id];
@@ -110,7 +112,7 @@ function heroKit(id: string): Kit {
 
 function attackOf(lead: string): Attack {
   if (lead === 'wolf') return 'bite';
-  if (lead === 'wraith') return 'shard';
+  if (lead === 'wraith' || lead === 'wyrm') return 'shard';
   if (lead === 'titan') return 'slam';
   return HERO_ATTACK[lead] ?? 'sword';
 }
@@ -157,7 +159,11 @@ function backdrop(s: SquadScene, k: Kit | null, pw: number, ph: number): HTMLCan
   g.fillRect(0, 0, W, H);
   // an aurora ribbon
   const au = g.createLinearGradient(0, 10, W, 40);
-  const ac = enemy ? (s.lead === 'titan' ? '127,227,255' : '255,110,140') : '120,255,214';
+  const ac = enemy
+    ? s.lead === 'titan' || s.lead === 'wyrm'
+      ? '127,227,255'
+      : '255,110,140'
+    : '120,255,214';
   au.addColorStop(0, `rgba(${ac},0)`);
   au.addColorStop(0.45, `rgba(${ac},0.16)`);
   au.addColorStop(1, `rgba(${ac},0)`);
@@ -221,7 +227,13 @@ function backdrop(s: SquadScene, k: Kit | null, pw: number, ph: number): HTMLCan
   g.fillStyle = lit;
   g.fillRect(0, 80, W, H - 80);
   // the leader's colour glowing behind them
-  const glowCol = k ? k.col : s.lead === 'wolf' ? '#7fe3ff' : s.lead === 'titan' ? '#9fe8ff' : '#c9e6ff';
+  const glowCol = k
+    ? k.col
+    : s.lead === 'wolf'
+      ? '#7fe3ff'
+      : s.lead === 'titan' || s.lead === 'wyrm'
+        ? '#9fe8ff'
+        : '#c9e6ff';
   const gl = g.createRadialGradient(lx, 62, 2, lx, 62, 62);
   gl.addColorStop(0, hexA(glowCol, 0.32));
   gl.addColorStop(1, hexA(glowCol, 0));
@@ -332,6 +344,7 @@ export function paintSquadScene(g: CanvasRenderingContext2D, s: SquadScene, t: n
       if (!beast) drawHero(c, s.lead, kit!, o, MELEE.has(atk));
       else if (s.lead === 'wraith') drawWraith(c, o);
       else if (s.lead === 'titan') drawTitan(c, o);
+      else if (s.lead === 'wyrm') drawWyrm(c, o);
       else drawWolf(c, o, false);
     },
   });

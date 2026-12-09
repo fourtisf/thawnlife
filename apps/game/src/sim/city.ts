@@ -63,6 +63,7 @@ import {
   type PvpSync,
   needsWarmLand,
 } from '@thawline/shared';
+import type { LocalBoss } from './boss';
 import { newFight, type ColossusEnd, type ColossusFight } from './colossus';
 import type { Presenter } from './presenter';
 import { defaultWorldInfo, freshWorld, type LocalWorld, type WorldInfo } from './world';
@@ -254,6 +255,8 @@ export class City {
   col: ColossusFight = newFight();
   /** A fight ended: the game finishes it with the server or locally and shows the result. */
   onColossusEnd?: (e: ColossusEnd) => void;
+  /** Ice Wyrm, the weekly alliance boss, in local play (online it comes with `ally.boss`). */
+  lboss: LocalBoss | null = null;
 
   // PvP (M6)
   /** Peace Shield, newbie protection, raids on their way here and recent scouts (online: the server's). */

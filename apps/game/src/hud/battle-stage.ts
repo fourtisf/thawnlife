@@ -32,6 +32,7 @@ import {
   drawTitan,
   drawWolf,
   drawWraith,
+  drawWyrm,
   ease,
   paintField,
   rr,
@@ -135,6 +136,8 @@ const CLASH = 0.62;
 /** How long the fallen stay on the field before they are gone (s): leaders, soldiers. */
 const LEAD_GONE = 1.3;
 const MAN_GONE = 1.05;
+/** The Ice Wyrm (the alliance boss) towers over every squad on the stage. */
+const WYRM_BIG = 1.8;
 /** The ice titan and its golems shatter rather than topple; this fast (s). */
 const CRUMBLE = 0.45;
 
@@ -280,6 +283,8 @@ interface Flake {
 export interface StageText {
   victory: string;
   defeat: string;
+  /** Shown instead when a fixed-length fight ends with both sides standing (the alliance boss). */
+  end?: string;
   /** Shown as the armies meet. */
   fight?: string;
 }
@@ -304,7 +309,7 @@ export class BattleStage {
   private raf = 0;
   private stopped = false;
   private trimmed = false;
-  private result: { win: boolean; t: number } | null = null;
+  private result: { win: boolean; t: number; stand?: boolean } | null = null;
   private font = 'Inter, system-ui, sans-serif';
   private seed = 7;
   private readonly pose: Pose = { t: 0, p: -1, walk: false, cheer: false, ph: 0 };
@@ -397,22 +402,25 @@ export class BattleStage {
     if (!m.dead) m.clash = 0;
   }
 
-  /** The end: the losing side falls, the winners cheer. */
-  finish(win: boolean): void {
+  /**
+   * The end: the losing side falls, the winners cheer. `fall = false` (a fixed-length fight, the
+   * alliance boss): nobody falls and the time-up call (`text.end`) shows.
+   */
+  finish(win: boolean, fall = true): void {
     this.timers = [];
     this.stunT = { ally: 0, enemy: 0 };
     this.readyH.clear();
     this.readyA.clear();
     for (const u of this.units) {
       if (u.act) u.act.impact();
-      if (u.side === (win ? 'enemy' : 'ally')) {
+      if (fall && u.side === (win ? 'enemy' : 'ally')) {
         u.hp = 0;
         u.sq = null;
         if (!u.dead) this.fall(u);
         for (const m of u.men) if (!m.dead) this.kill(u, m, this.rand() * 0.5);
       }
     }
-    this.result = { win, t: 0 };
+    this.result = { win, t: 0, ...(fall ? {} : { stand: true }) };
   }
 
   /** Skip: drop every blow in flight and jump to the final HP. */
@@ -820,7 +828,7 @@ export class BattleStage {
       attack:
         f.kind === 'hero'
           ? (HERO_ATTACK[f.id] ?? 'sword')
-          : f.beast === 'wraith'
+          : f.beast === 'wraith' || f.beast === 'wyrm'
             ? 'shard'
             : f.beast === 'titan'
               ? 'slam'
@@ -829,7 +837,16 @@ export class BattleStage {
       hx: 0,
       hy: 0,
       persp: 1,
-      big: f.kind === 'beast' ? (f.beast === 'titan' ? 1.35 : f.beast === 'wolf' ? 1.12 : 1.05) : 1,
+      big:
+        f.kind === 'beast'
+          ? f.beast === 'wyrm'
+            ? WYRM_BIG
+            : f.beast === 'titan'
+              ? 1.35
+              : f.beast === 'wolf'
+                ? 1.12
+                : 1.05
+          : 1,
       hp: 100,
       trail: 100,
       dead: false,
@@ -1950,6 +1967,7 @@ export class BattleStage {
     if (lead.kind === 'hero') drawHero(g, lead.id, u.kit!, o, MELEE.has(u.attack));
     else if (lead.beast === 'wraith') drawWraith(g, o);
     else if (lead.beast === 'titan') drawTitan(g, o);
+    else if (lead.beast === 'wyrm') drawWyrm(g, o);
     else drawWolf(g, o, !!A || walk);
     g.restore();
   }
@@ -2559,7 +2577,15 @@ export class BattleStage {
     const p = this.pos(u);
     const lead = u.spec.lead;
     const tall =
-      (lead.kind === 'beast' ? (lead.beast === 'wolf' ? 54 : lead.beast === 'wraith' ? 86 : 94) : 82) *
+      (lead.kind === 'beast'
+        ? lead.beast === 'wolf'
+          ? 54
+          : lead.beast === 'wraith'
+            ? 86
+            : lead.beast === 'wyrm'
+              ? 112
+              : 94
+        : 82) *
       s *
       u.big;
     const w = 36 * s;
@@ -2609,7 +2635,7 @@ export class BattleStage {
     const r = this.result!;
     const { w, h } = this;
     const k = ease(clamp01(r.t / 0.35));
-    const label = r.win ? this.text.victory : this.text.defeat;
+    const label = r.stand && this.text.end ? this.text.end : r.win ? this.text.victory : this.text.defeat;
     g.save();
     g.globalAlpha = k;
     g.translate(w / 2, h * 0.3);

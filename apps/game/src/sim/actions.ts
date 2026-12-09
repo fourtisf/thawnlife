@@ -92,6 +92,51 @@ export function startUpgrade(c: City, b: Building): boolean {
   return true;
 }
 
+/** What a new plot still costs: its price less what the Chief already carried there. */
+export function plotNeed(b: Building): Cost {
+  return { w: Math.max(0, (b.cost?.w ?? 0) - b.pw), c: Math.max(0, (b.cost?.c ?? 0) - b.pc), m: 0 };
+}
+/** Seconds a new building takes to put up (Dax builds faster). */
+export function plotTime(c: City): number {
+  return CITY.furnace.firstBuildSec * (c.hero === 'dax' ? DAX : 1);
+}
+
+/**
+ * Build a new plot straight from the Build shop: pay what is still owed from the stockpile and
+ * start the construction (a builder walks over to it). Same rules as carrying the resources there.
+ */
+export function buildPlot(c: City, b: Building): boolean {
+  if (b.built || b.build || !b.cost) return false;
+  if (!c.plotUnlocked(b)) {
+    c.fx.toast(
+      b.unlockF !== undefined && c.furnace.lvl < b.unlockF
+        ? tr('sim.toast.furnaceFirst', { lvl: b.unlockF })
+        : tr('sim.toast.plotLocked', { n: (b.unlockQ ?? 0) + 1 }),
+      'bad',
+    );
+    return false;
+  }
+  if (!c.plotLand(b)) {
+    c.fx.toast(tr('sim.toast.plotFrozen'), 'bad');
+    c.fx.sfx('ui');
+    return false;
+  }
+  const k = plotNeed(b);
+  if (!canAfford(have(c), k)) {
+    c.fx.toast(tr('sim.toast.noRes'), 'bad');
+    c.fx.sfx('ui');
+    return false;
+  }
+  pay(c, k);
+  b.pw = b.cost.w;
+  b.pc = b.cost.c;
+  startFirst(c, b);
+  c.fx.toast(tr('sim.toast.buildStarted', { name: b.name }), 'ember');
+  c.onBuildingChanged?.(b);
+  c.onAction?.({ t: 'build', slot: b.id });
+  return true;
+}
+
 export function startResearch(c: City, id: ResearchId): boolean {
   const lab = c.B.lab!;
   const L = c.res[id] + 1;

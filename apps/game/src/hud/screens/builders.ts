@@ -11,14 +11,10 @@ import { builderSig, builderSlots, freeBuilders, type BuilderSlot } from '../bui
 import { nextBuild } from '../guide-model';
 import { priceOf } from '../shop-model';
 import { buyBuilderGems, maxBuilders } from '../../sim/actions';
+import { builderFace as face } from '../builder-face';
 import { guideCard, wireGuide } from './guide';
 import { buyProduct } from './shop';
 import type { ScreenHost } from './host';
-
-/** A builder's face: a bundled-up villager, the same one every time. */
-const COLS = ['#f0a040', '#5cc4a0', '#9a8cf0'];
-const face = (n: number): string =>
-  `<canvas class="bs-av" data-surv="Builder ${n}|${COLS[(n - 1) % COLS.length]}|strong|0" width="96" height="96" aria-hidden="true"></canvas>`;
 
 function slotHtml(h: ScreenHost, s: BuilderSlot): string {
   const name = esc(t('city.builders.name', { n: s.n }));

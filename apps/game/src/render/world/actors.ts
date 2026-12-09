@@ -20,6 +20,7 @@ import { drawTroop, troopKit, type Kit, type Pose } from '../painters/fighters';
 import { MARCH_FADE, type Bird, type Footprint, type Marcher, type TimedSpot } from './fx';
 import { drawCampExtras } from './camp';
 import { drawYardExtras } from './yard';
+import { CREW_COLS } from './crew';
 import {
   iconOf,
   sprOf,
@@ -1091,15 +1092,20 @@ export function drawScaffold(g: Surface, b: BuildingView, sp: SpriteDef, f: Fram
   if (u < 0.6) drawLoad(g, xj + sway, yl + 11 * s, s, Math.floor(cyc) % 2 === 1);
   g.restore();
 
-  // two builders hammering on the lower decks (the timer card sits over the top one)
-  const crew = [
-    { x: x0 + w * 0.26, deck: 2, dir: 1 },
-    { x: x0 + w * 0.76, deck: 1, dir: -1 },
-  ];
+  // the builder who walked over (in their own hard hat) and a helper, hammering on the lower decks
+  // once they are there (the timer card sits over the top one)
+  const who = b.crew ?? 1;
+  const crew =
+    who > 0
+      ? [
+          { x: x0 + w * 0.26, deck: 2, dir: 1 },
+          { x: x0 + w * 0.76, deck: 1, dir: -1 },
+        ]
+      : [];
   crew.forEach((m, i) => {
     const y = y1 - (h * m.deck) / 3 - 1.5;
     const ph = (t * 1.5 + i * 0.47 + seed) % 1;
-    const [coat, hat] = CREW[i]!;
+    const [coat, hat] = i === 0 ? ['#36577f', CREW_COLS[(who - 1) % CREW_COLS.length]!] : CREW[i]!;
     const head = drawBuilder(g, m.x, y, s, m.dir, ph, coat, hat);
     if (fx && ph > 0.95 && f.rand() < 0.35) {
       fx.sparkle(head.x, head.y, 1, '#ffd6a8');

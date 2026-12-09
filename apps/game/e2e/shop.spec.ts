@@ -386,38 +386,44 @@ test('buildings: the later ones wait for the Furnace level; Build and the Furnac
   });
   await page.locator('#btnBuild').click();
   const s = sheet(page);
-  const later = s.locator('#bmLater [data-plot]');
+  const later = s.locator('#bsGrid .bs-card.st-furnace');
   await expect(later).toHaveCount(21);
-  await expect(s).toContainText('More Buildings · Furnace Lv.3');
-  // sorted by the level that opens them, each with what it does and costs
+  // sorted by the level that opens them, each with what it does, costs and takes
   const first = later.first();
-  await expect(first).toHaveAttribute('data-plot', 'workshop');
+  await expect(first).toHaveAttribute('data-card', 'workshop');
   await expect(first).toContainText('Workshop');
-  await expect(first).toContainText('Unlocks at Furnace Lv.4');
+  await expect(first.locator('.bs-badge')).toContainText('FURNACE LV.4');
+  await expect(first.locator('.bs-tip')).toContainText('Upgrade the Furnace to Lv.4 to unlock it.');
   await expect(first).toContainText('Increases building speed');
-  await expect(first.locator('.cost')).toHaveCount(2);
-  await expect(later.last()).toContainText('Unlocks at Furnace Lv.15');
+  await expect(first.locator('.bs-meta .cost:not(.bs-time)')).toHaveCount(2);
+  await expect(first.locator('.bs-time')).toHaveCount(1);
+  await expect(later.last().locator('.bs-badge')).toContainText('FURNACE LV.15');
   // the second wave is there too, each with its effect
-  await expect(s.locator('#bmLater [data-plot="yard"]')).toContainText('Increases troop training speed');
-  await expect(s.locator('#bmLater [data-plot="hall"]')).toContainText('Unlocks at Furnace Lv.13');
+  await expect(s.locator('[data-card="yard"]')).toContainText('Increases troop training speed');
+  await expect(s.locator('[data-card="hall"] .bs-badge')).toContainText('FURNACE LV.13');
   // and the third: a building for each of the army's systems
-  await expect(s.locator('#bmLater [data-plot="barracks"]')).toContainText('Increases march capacity');
-  await expect(s.locator('#bmLater [data-plot="barracks"]')).toContainText('Unlocks at Furnace Lv.6');
-  await expect(s.locator('#bmLater [data-plot="medtent"]')).toContainText('Reduces healing time and cost');
-  await expect(s.locator('#bmLater [data-plot="outpost"]')).toContainText('Unlocks at Furnace Lv.14');
+  await expect(s.locator('[data-card="barracks"]')).toContainText('Increases march capacity');
+  await expect(s.locator('[data-card="barracks"] .bs-badge')).toContainText('FURNACE LV.6');
+  await expect(s.locator('[data-card="medtent"]')).toContainText('Reduces healing time and cost');
+  await expect(s.locator('[data-card="outpost"] .bs-badge')).toContainText('FURNACE LV.14');
+  // the category tabs narrow the shop: the Barracks is military, not defence
+  await s.locator('.bs-tab[data-shop="mil"]').click();
+  await expect(s.locator('#bsGrid [data-card="barracks"]')).toHaveCount(1);
+  await expect(s.locator('#bsGrid [data-card="tower1"], #bsGrid [data-card="workshop"]')).toHaveCount(0);
+  await s.locator('.bs-tab[data-shop="all"]').click();
   // the button leads to the Furnace, which names what its next level opens
-  await s.locator('#bmFurn').click();
+  await first.locator('[data-act="furn"]').click();
   await expect(s.locator('.f-opens')).toContainText('Lv.4 unlocks');
   await expect(s.locator('.f-opens')).toContainText('Workshop');
   await close(page);
-  // at Furnace Lv.4 the Workshop joins the town's list
+  // at Furnace Lv.4 the Workshop opens up in the shop
   await page.evaluate(() => {
     (window as unknown as LateThaw).THAW.city.furnace.lvl = 4;
   });
   await page.locator('#btnBuild').click();
   await expect(later).toHaveCount(20);
-  await expect(s.locator('[data-plot="workshop"]')).not.toHaveClass(/bm-locked/);
-  await expect(later.first()).toContainText('Unlocks at Furnace Lv.5');
+  await expect(s.locator('[data-card="workshop"]')).not.toHaveClass(/st-furnace/);
+  await expect(later.first().locator('.bs-badge')).toContainText('FURNACE LV.5');
   await close(page);
   expect(errors).toEqual([]);
 });

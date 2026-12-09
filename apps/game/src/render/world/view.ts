@@ -14,7 +14,7 @@ import { Container, type Application } from 'pixi.js';
 import { GAME_DATA } from '@thawline/content';
 import { C, D2, DRILL_COAL_INDEX, H, HX, HY, W, cellCX, cellCY, clamp, lerp } from '@thawline/shared';
 import type { City } from '../../sim/city';
-import { freeMs, remainMs } from '../../sim/actions';
+import { freeMs, maxBuilders, remainMs } from '../../sim/actions';
 import { colossusLeft } from '../../sim/colossus';
 import type { FxSink } from '../../sim/presenter';
 import type { Building, Coal, Enemy, Worker } from '../../sim/types';
@@ -92,6 +92,17 @@ import { fmtN } from '../../hud/format';
 import { TownWall } from './wall';
 import { campLights } from './camp';
 import { yardLights } from './yard';
+import {
+  Crew,
+  YARD_DX,
+  YARD_DY,
+  bodyBox,
+  drawTukang,
+  drawWorkbench,
+  type Box,
+  type CrewSite,
+  type Tukang,
+} from './crew';
 import { buildingScale } from '../painters/tiers';
 
 export interface WorldViewOptions {
@@ -181,6 +192,8 @@ export class WorldView {
   private readonly buildingViews = new Map<string, BuildingView>();
   /** The Palisade's ring round the town. */
   private readonly wall = new TownWall();
+  private readonly crew = new Crew();
+  private readonly crewSites: CrewSite[] = [];
   private readonly allWorkerViews: WorkerView[] = [];
   private readonly dlPool: DlEntry[] = [];
   private readonly order: DlEntry[] = [];
@@ -805,6 +818,7 @@ export class WorldView {
       t.total = bd.total;
       v.build = t;
     } else v.build = null;
+    v.crew = this.crew.builderAt(b.id);
     return v;
   }
 
@@ -825,6 +839,28 @@ export class WorldView {
   private drawActors(g: Pen, F: FrameInfo, vis: Vis): void {
     const c = this.city;
     this.order.length = 0;
+    // the builders first: the scaffolds show them only once they have walked over
+    const sites = this.crewSites;
+    let ns = 0;
+    for (const id in c.B) {
+      const bd = c.B[id]!.build;
+      if (!bd) continue;
+      const b = c.B[id]!;
+      const s = sites[ns] ?? (sites[ns] = { id, x: 0, y: 0, fw: 0, startAt: 0, total: 0 });
+      s.id = id;
+      s.x = b.x;
+      s.y = b.y;
+      s.fw = b.fw;
+      s.startAt = bd.startAt;
+      s.total = bd.total;
+      ns++;
+    }
+    sites.length = ns;
+    this.crew.update(sites, maxBuilders(c), F.nowMs, F.time, F.furnaceX, F.furnaceY, this.crewBoxes);
+    const yx = F.furnaceX + YARD_DX;
+    const yy = F.furnaceY + YARD_DY;
+    if (vis(yx, yy, 90)) this.dl(yy, 15, null);
+    for (const k of this.crew.list) if (vis(k.x, k.y, 50)) this.dl(k.y, 16, k);
     for (const t of c.trees) if (vis(t.x, t.y, 150)) this.dl(t.y, 0, t);
     const drillBuilt = !!c.B.drill?.built;
     for (let i = 0; i < c.coals.length; i++) {
@@ -909,9 +945,31 @@ export class WorldView {
         case 14:
           this.wall.draw(g, o, F.time, F.night);
           break;
+        case 15:
+          drawWorkbench(g, F.furnaceX + YARD_DX, F.furnaceY + YARD_DY, F.time, F.night);
+          break;
+        case 16:
+          drawTukang(g, it.o as Tukang, F.time);
+          break;
       }
     }
   }
+
+  /** What the builders walk round: every standing building's body, and the Furnace's platform. */
+  private readonly crewBoxes = (): Box[] => {
+    const c = this.city;
+    const out: Box[] = [];
+    for (const id in c.B) {
+      const b = c.B[id]!;
+      if (!b.built && !b.build) continue;
+      out.push(
+        b.kind === 'furnace'
+          ? { x0: b.x - 172, x1: b.x + 172, y0: b.y - 210, y1: b.y + 48 }
+          : bodyBox(b.x, b.y, b.fw, b.kind === 'pylon' ? 70 : 125),
+      );
+    }
+    return out;
+  };
 
   /** The live Frost Colossus as the painters see it (null when no fight is on). */
   private colView(): ColossusView | null {

@@ -126,6 +126,8 @@ export interface BuildingView {
   buf: number;
   /** visual */
   fade: number;
+  /** The builder on the scaffold (their number), 0 while they are still walking over. */
+  crew?: number;
 }
 
 /** An unbuilt plot (prototype `plots` entry). */

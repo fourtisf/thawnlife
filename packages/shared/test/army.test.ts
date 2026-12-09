@@ -30,6 +30,7 @@ import {
   collectAfk,
   cutTroops,
   emptyTroops,
+  fitTroops,
   energyCap,
   expeditionBattle,
   feedPet,
@@ -64,7 +65,11 @@ import {
   stageRamp,
   starUpHero,
   startHeal,
+  startPromote,
   startTrain,
+  promoteCost,
+  promoteSeconds,
+  TIER_COUNT,
   teamOf,
   tiersUnlocked,
   trainCost,
@@ -193,8 +198,15 @@ const wallet = (o: Partial<Wallet> = {}): Wallet => ({
   tomes: 0,
   ...o,
 });
+/** The prototype's four tiers of an army (ours has six), to compare with it. */
+const four = (tr: Troops): Troops => ({
+  shield: tr.shield.slice(0, 4),
+  lance: tr.lance.slice(0, 4),
+  bow: tr.bow.slice(0, 4),
+});
+/** A random army in the prototype's shape (four tiers). */
 const randTroops = (rng: () => number, max: number): Troops => {
-  const t = emptyTroops();
+  const t = four(emptyTroops());
   for (const k of ['shield', 'lance', 'bow'] as const)
     for (let i = 0; i < 4; i++) t[k][i] = rng() < 0.3 ? 0 : Math.floor(rng() * max);
   return t;
@@ -278,10 +290,12 @@ describe('troop formulas', () => {
       P.B.camp = { built: camp > 0, lvl: camp };
       P.B.infirmary = { built: camp > 0, lvl: camp };
       P.S.chiefLv = camp + 2;
-      expect(tiersUnlocked(camp)).toBe(P.tierMax(camp));
-      expect(batchMax(camp)).toBe(P.batchMax());
-      expect(woundCap(camp)).toBe(P.woundCap());
-      expect(marchCap(camp, camp + 2)).toBe(P.marchCap());
+      // the prototype's four tiers, then Warlords at camp Lv.12 and Legends at Lv.15
+      expect(tiersUnlocked(camp)).toBe(P.tierMax(camp) + (camp >= 12 ? 1 : 0) + (camp >= 15 ? 1 : 0));
+      // armies are bigger than the prototype's (40 + 20/camp, 300 + 150/infirmary, 120 + 60/camp + 10/chief)
+      expect(batchMax(camp)).toBe(100 + 40 * Math.max(1, camp));
+      expect(woundCap(camp)).toBe(500 + 250 * camp);
+      expect(marchCap(camp, camp + 2)).toBe(300 + 100 * Math.max(1, camp) + 20 * (camp + 2));
       for (let t = 0; t < 4; t++)
         for (const n of [1, 7, 40, 300]) {
           expect(trainCost(t, n)).toEqual(P.trainCost(t, n));
@@ -358,16 +372,19 @@ describe('battle model', () => {
       const theirs = structuredClone(tr);
       const lostO = cutTroops(ours, frac);
       const lostP = P.cut(theirs, frac);
-      expect(lostO).toEqual(lostP);
-      expect(ours).toEqual(theirs);
+      expect(four(lostO)).toEqual(lostP);
+      expect(four(ours)).toEqual(four(theirs));
       const inf = Math.floor(rng() * 4);
       P.B.infirmary = { built: inf > 0, lvl: inf };
-      P.S.wounded = emptyTroops();
-      expect(woundedShare(lostO, 0.5, woundCap(inf))).toEqual(P.toWounded(lostP, 0.5));
+      P.S.wounded = four(emptyTroops());
+      // the prototype's infirmary room (ours is bigger), to compare the filling order
+      expect(four(woundedShare(lostO, 0.5, P.woundCap()))).toEqual(P.toWounded(lostP, 0.5));
       const pow = Math.floor(rng() * 20000);
       const w = { shield: rng() * 3, lance: rng() * 3, bow: rng() * 3 + 0.1 };
       const mt = Math.floor(rng() * 4);
-      expect(makeArmy(pow, w, mt)).toEqual(P.makeArmy(pow, w, mt));
+      expect(four(makeArmy(pow, w, mt))).toEqual(P.makeArmy(pow, w, mt));
+      // NPC armies keep to the classic tiers even when asked for more
+      expect(makeArmy(pow, w, mt + 3).shield.slice(4)).toEqual([0, 0]);
     }
   });
 
@@ -575,16 +592,59 @@ describe('troop actions', () => {
     expect(code(() => startTrain(ctxOf({ campLv: 0 }), A, W, 'shield', 0, 10))).toBe('camp_required');
     expect(code(() => startTrain(ctxOf({ campLv: 2 }), A, W, 'shield', 1, 10))).toBe('tier_locked');
     const q = startTrain(ctxOf({ campLv: 1 }), A, W, 'bow', 0, 500);
-    expect(q.n).toBe(60); // clamped to the batch
-    expect(W.wood).toBe(10_000 - 6 * 60);
-    expect(q.endAt - q.startAt).toBe(Math.round(60 * 1.2 * 1000));
+    expect(q.n).toBe(140); // clamped to the batch
+    expect(W.wood).toBe(10_000 - 6 * 140);
+    expect(q.endAt - q.startAt).toBe(Math.round(140 * 1.2 * 1000));
     expect(code(() => startTrain(ctxOf(), A, W, 'bow', 0, 1))).toBe('train_busy');
     expect(settleQueues(A, W, q.endAt - 1).trained).toBeNull();
     const s = settleQueues(A, W, q.endAt);
-    expect(s.trained).toMatchObject({ k: 'bow', n: 60 });
-    expect(A.troops.bow[0]).toBe(40 + 60);
-    expect(A.chiefXp).toBe(12);
+    expect(s.trained).toMatchObject({ k: 'bow', n: 140 });
+    expect(A.troops.bow[0]).toBe(80 + 140);
+    expect(A.chiefXp).toBe(28);
     expect(code(() => startTrain(ctxOf(), A, wallet(), 'bow', 0, 1))).toBe('not_enough_resources');
+  });
+
+  it('promotes troops a tier up for the difference in cost and time, in the training queue', () => {
+    const A = newArmy(T0);
+    const W = wallet({ wood: 100_000, coal: 100_000, meat: 100_000 });
+    expect(TIER_COUNT).toBe(6);
+    expect(A.troops.shield).toEqual([100, 0, 0, 0, 0, 0]);
+    // the next tier must be unlocked: Veterans need camp Lv.3
+    expect(code(() => startPromote(ctxOf({ campLv: 2 }), A, W, 'shield', 0, 10))).toBe('tier_locked');
+    expect(code(() => startPromote(ctxOf({ campLv: 0 }), A, W, 'shield', 0, 10))).toBe('camp_required');
+    expect(code(() => startPromote(ctxOf({ campLv: 15 }), A, W, 'shield', 5, 10))).toBe('bad_tier');
+    expect(code(() => startPromote(ctxOf({ campLv: 6 }), A, W, 'shield', 1, 10))).toBe('nothing_to_promote');
+    // at most the troops there are (and a batch)
+    const q = startPromote(ctxOf({ campLv: 3 }), A, W, 'shield', 0, 500);
+    expect(q).toMatchObject({ k: 'shield', t: 1, from: 0, n: 100 });
+    expect(A.troops.shield[0]).toBe(0);
+    expect(promoteCost(0, 100)).toEqual({ w: 400, c: 200, m: 300 });
+    expect(W).toMatchObject({ wood: 100_000 - 400, coal: 100_000 - 200, meat: 100_000 - 300 });
+    const secs = promoteSeconds(0, 100, 3, false, DEMO_PACING.troopTrainSecondsEach);
+    expect(secs).toBeCloseTo((100 * (1.8 - 1.2)) / (1 + 0.08 * 2), 9);
+    expect(q.endAt - q.startAt).toBe(Math.round(secs * 1000));
+    expect(code(() => startPromote(ctxOf({ campLv: 3 }), A, W, 'lance', 0, 5))).toBe('train_busy');
+    expect(code(() => startTrain(ctxOf({ campLv: 3 }), A, W, 'lance', 0, 5))).toBe('train_busy');
+    const s = settleQueues(A, W, q.endAt);
+    expect(s.trained).toMatchObject({ t: 1, from: 0, n: 100 });
+    expect(A.troops.shield).toEqual([0, 100, 0, 0, 0, 0]);
+    // power grows with the tier
+    expect(troopPow(A.troops)).toBe(100 * 6 + 80 * 3 * 2);
+    // Legends: camp Lv.15, the top tier
+    A.troops.bow[4] = 7;
+    const L = applyArmyIntent(ctxOf({ campLv: 15 }), A, W, { t: 'troops.promote', k: 'bow', tier: 4, n: 3 });
+    expect(L).toMatchObject({ t: 5, n: 3 });
+    expect(A.troops.bow[4]).toBe(4);
+  });
+
+  it('pads saves made with four tiers', () => {
+    const old = { shield: [5, 4, 3, 2], lance: [1, null, 2], bow: [] } as never;
+    expect(fitTroops(old)).toEqual({
+      shield: [5, 4, 3, 2, 0, 0],
+      lance: [1, 0, 2, 0, 0, 0],
+      bow: [0, 0, 0, 0, 0, 0],
+    });
+    expect(fitTroops(null)).toEqual(emptyTroops());
   });
 
   it('heals every wounded troop for 40% of the cost', () => {
@@ -781,7 +841,7 @@ describe('Chief, gear, pets and skins', () => {
       1 * 90 +
       4 * 200;
     expect(p.total).toBe(expected);
-    expect(p.troops).toBe(60 * 3 + 40 * 3 + 40 * 3);
+    expect(p.troops).toBe(100 * 3 + 80 * 3 + 80 * 3);
   });
 });
 

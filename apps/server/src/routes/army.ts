@@ -22,6 +22,7 @@ import {
   rngFor,
   SKIN_IDS,
   tailwind,
+  TIER_COUNT,
   TROOP_TYPES,
   type ArmyIntent,
   type ArmyIntentType,
@@ -40,6 +41,8 @@ const Hero = enumOf(HERO_IDS);
 const Pet = enumOf(PET_IDS);
 const Skin = enumOf(SKIN_IDS);
 const Empty = z.object({});
+/** A troop tier index (0 = Recruit). */
+const Tier = z.number().int().min(0);
 
 /** Request bodies (the intent without `t`). Unknown keys are dropped. */
 const BODIES: Record<ArmyIntentType, z.ZodTypeAny> = {
@@ -53,7 +56,13 @@ const BODIES: Record<ArmyIntentType, z.ZodTypeAny> = {
   }),
   'troops.train': z.object({
     k: enumOf(TROOP_TYPES),
-    tier: z.number().int().min(0).max(3),
+    tier: Tier.max(TIER_COUNT - 1),
+    n: z.number().int().min(1).max(100_000),
+  }),
+  'troops.promote': z.object({
+    k: enumOf(TROOP_TYPES),
+    /** The tier to promote from: the top tier has none above it. */
+    tier: Tier.max(TIER_COUNT - 2),
     n: z.number().int().min(1).max(100_000),
   }),
   'troops.heal': Empty,

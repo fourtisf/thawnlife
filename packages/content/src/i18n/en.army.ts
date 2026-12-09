@@ -118,6 +118,18 @@ export const enArmy = {
   'army.camp.train': 'TRAIN',
   'army.camp.training': 'Training {n} {tier} {name}',
   'army.camp.left': '{t} left',
+  'army.camp.promoteTitle': 'PROMOTE TROOPS',
+  'army.camp.promoteText': 'Raise troops you already have to the next tier. You only pay the difference.',
+  'army.camp.promote': 'PROMOTE',
+  'army.camp.promoting': 'Promoting {n} {name} to {tier}',
+  'army.camp.promoteGain': 'Each troop gains',
+  'army.camp.promoteNone': 'No {name} to promote yet. Train some first.',
+  'army.camp.promoteTop':
+    'Your {name} are all at the best tier unlocked. War Camp Lv.{lvl} unlocks the next one.',
+  'army.camp.promoteMax': 'Your {name} are all at the highest tier.',
+  'army.camp.promoteBusy': 'The camp is busy. Promote when this batch is done.',
+  'army.camp.promoteLocked': 'Needs War Camp Lv.{lvl}',
+  'army.camp.promoteOwn': '{n} ready',
   'army.camp.buildTitle': 'Build the War Camp',
   'army.camp.buildText': 'Located southeast of the Furnace. Build it to train all troop types.',
   'army.camp.showMe': 'SHOW ME',
@@ -305,6 +317,7 @@ export const enArmy = {
 
   // toasts and banners
   'army.toast.trained': '{n} {tier} {name} trained',
+  'army.toast.promoted': '{n} {name} promoted to {tier}',
   'army.toast.healed': '{n} troops healed',
   'army.toast.levelUp': '{name} → Lv.{lvl}',
   'army.toast.noGemsRecruit': 'Insufficient Gems — open chests or complete quests',

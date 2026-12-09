@@ -47,6 +47,8 @@ export const enNet = {
   'net.error.no_energy': 'Insufficient Stamina — regenerates over time',
   'net.error.camp_required': 'Build the War Camp first',
   'net.error.tier_locked': 'Upgrade the War Camp to unlock this tier',
+  'net.error.nothing_to_promote': 'No troops of this tier to promote',
+  'net.error.bad_tier': 'These troops cannot be promoted further',
   'net.error.train_busy': 'Training already in progress',
   'net.error.heal_busy': 'The Infirmary is already healing',
   'net.error.nothing_to_heal': 'No wounded troops',

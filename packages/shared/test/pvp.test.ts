@@ -57,6 +57,7 @@ import {
   type WorldWallet,
 } from '../src';
 import { loadProto } from './support/proto-world';
+import { four, protoStarter, protoStarter6 } from './support/troops';
 
 const T0 = 1_790_000_000_000;
 const POW = 18_000;
@@ -86,7 +87,7 @@ interface Rig {
 const rig = (): Rig => {
   const map = protoMap(4242);
   const A = newArmy(T0);
-  A.troops = starterTroops();
+  A.troops = protoStarter6();
   return {
     ctx: {
       now: T0,
@@ -163,7 +164,7 @@ describe('prototype rivals (local play) match the prototype', () => {
         const b = protoRivals[i]!;
         const mem = newRivalMemory(t);
         expect(rivalPow(a, POW, t)).toBe(WM.rivalPow(b));
-        expect(rivalArmy(a, POW, t, mem)).toEqual(WM.rivalArmy(b));
+        expect(four(rivalArmy(a, POW, t, mem))).toEqual(WM.rivalArmy(b));
         expect(rivalRes(a, POW, t, mem)).toEqual(WM.rivalRes(b));
         expect(rivalShield(a, t)).toBe(WM.rivalShield(b));
       }
@@ -184,7 +185,7 @@ describe('prototype rivals (local play) match the prototype', () => {
     const a = map.rivals[i]!;
     const b = protoRivals[i]!;
     P.setNow(T0);
-    P.S.troops = starterTroops();
+    P.S.troops = protoStarter();
     P.S.marches.length = 0;
     (P.S as unknown as { wm: { rv: Record<string, unknown> } }).wm.rv = {};
     const n = { shield: 60, lance: 40, bow: 40 };
@@ -215,8 +216,8 @@ describe('prototype rivals (local play) match the prototype', () => {
     };
     const out = settleAt(r, m.ta);
     expect(m.st).toBe('back');
-    expect(m.tr).toEqual(pm.tr);
-    expect(r.A.wounded).toEqual(P.S.wounded);
+    expect(four(m.tr)).toEqual(pm.tr);
+    expect(four(r.A.wounded)).toEqual(P.S.wounded);
     expect(nz(m.res as Record<string, number>)).toEqual(nz(pm.res));
     const rv = (P.S as unknown as { wm: { rv: Record<string, { dmg: number; loot: number }> } }).wm.rv[b.id]!;
     expect(mem.dmg).toBeCloseTo(rv.dmg, 10);

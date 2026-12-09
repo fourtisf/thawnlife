@@ -128,14 +128,24 @@ function dot(g: Ctx2D, x: number, y: number, r: number, col: string): void {
   g.fill();
 }
 
-/** Armour by troop tier: Recruit leather, Veteran iron, Elite steel, Champion gold. */
+/**
+ * Armour by troop tier: Recruit leather, Veteran iron, Elite steel, Champion gold, Warlord
+ * blackened steel with crimson, Legend frost crystal.
+ */
 const METAL = [
   { a: '#8a6a48', b: '#5b432c', hi: '#d4b48a' },
   { a: '#8f9aa6', b: '#5d6873', hi: '#d5dde6' },
   { a: '#bcd0e2', b: '#7b94ab', hi: '#f2f8ff' },
   { a: '#ffd36b', b: '#b8822a', hi: '#fff4c8' },
+  { a: '#4b5266', b: '#b3262e', hi: '#ff9a7a' },
+  { a: '#a8ecff', b: '#3d93cc', hi: '#f4feff' },
 ] as const;
-const metal = (tier: number) => METAL[Math.max(0, Math.min(3, tier))]!;
+/** The highest tier the painters draw (later tiers keep its look). */
+export const TOP_TIER = METAL.length - 1;
+const tierOf = (tier: number): number => Math.max(0, Math.min(TOP_TIER, Math.floor(tier) || 0));
+const metal = (tier: number) => METAL[tierOf(tier)]!;
+/** The gem on Warlord and Legend gear. */
+const GEM_OF = ['', '', '', '', '#ff4a3a', '#7fe0ff'] as const;
 
 /** The weapon arm's angle through an attack (0 = forward, negative = up). */
 export function armAngle(p: number, melee: boolean): number {
@@ -481,7 +491,7 @@ function helmHead(g: Ctx2D, tier: number, K: Kit, x: number, y: number, r: numbe
   g.arc(x + 1, y, r, 0, TAU);
   fillOut(g, SKIN, 1.3);
   dot(g, x + 1 + r * 0.6, y - 0.4, 1.15, '#1d1416');
-  switch (Math.max(0, Math.min(3, tier))) {
+  switch (tierOf(tier)) {
     case 0: // a leather cap
       g.beginPath();
       g.arc(x + 0.5, y - 1, r + 0.8, Math.PI, 0);
@@ -515,7 +525,37 @@ function helmHead(g: Ctx2D, tier: number, K: Kit, x: number, y: number, r: numbe
       g.quadraticCurveTo(x - r * 1.6, y - r * (1.6 * tall), x - r * 2.2, y - r * 0.4);
       g.quadraticCurveTo(x - r * 1.2, y - r * 1.05, x + 1.5, y - r - 0.5);
       g.closePath();
-      fillOut(g, K.col, 1.2);
+      fillOut(g, tier >= 4 ? M.b : K.col, 1.2);
+      if (tierOf(tier) === 4) {
+        // Warlord: two curved horns, tipped red-hot
+        for (const sx of [-1, 1]) {
+          const bx = x + 0.5 + sx * r * 0.7;
+          const by = y - r * 0.55;
+          g.beginPath();
+          g.moveTo(bx - sx * 1.6, by);
+          g.quadraticCurveTo(bx + sx * r * 0.9, by - r * 0.4, bx + sx * r * 0.75, by - r * 1.5);
+          g.quadraticCurveTo(bx + sx * r * 0.35, by - r * 0.6, bx + sx * 1.4, by - 1.2);
+          g.closePath();
+          fillOut(g, '#e9dcc0', 1.1);
+          dot(g, bx + sx * r * 0.74, by - r * 1.42, 1, M.hi);
+        }
+      } else if (tier >= 5) {
+        // Legend: a crown of ice spikes with a glowing gem
+        g.fillStyle = M.hi;
+        for (const [dx, hh] of [
+          [-0.55, 0.85],
+          [0, 1.25],
+          [0.55, 0.85],
+        ] as const) {
+          g.beginPath();
+          g.moveTo(x + 0.5 + dx * r - 1.8, y - r * 0.85);
+          g.lineTo(x + 0.5 + dx * r, y - r * (0.85 + hh));
+          g.lineTo(x + 0.5 + dx * r + 1.8, y - r * 0.85);
+          g.closePath();
+          fillOut(g, M.hi, 1);
+        }
+        dot(g, x + 0.5, y - r * 0.95, 1.4, GEM_OF[5]);
+      }
     }
   }
 }
@@ -600,16 +640,23 @@ export function drawInfantry(g: Ctx2D, K: Kit, tier: number, o: Pose): void {
     g.lineTo(sx + 2.4, -22);
     g.closePath();
     g.fill();
-    dot(g, sx + 5.75, -32, 1.6, M.hi);
+    dot(g, sx + 5.75, -32, 1.6, tier >= 4 ? GEM_OF[tierOf(tier)]! : M.hi);
+    if (tier >= 4) {
+      // Warlord and Legend: a rim of the tier's trim round the shield
+      g.strokeStyle = M.hi;
+      g.lineWidth = 0.9;
+      rr(g, sx + 0.6, -38.4, 10.3, 29.8, 2.8);
+      g.stroke();
+    }
   }
 }
 
 /** Lancers: a rider on a horse with a lance; `charge` 0..1 lowers the lance and gallops. */
 export function drawCavalry(g: Ctx2D, K: Kit, tier: number, o: Pose, charge: number): void {
   const M = metal(tier);
-  const T = Math.max(0, Math.min(3, tier));
-  const HORSE = ['#8a5c3a', '#5a3a26', '#a8b2bc', '#f2f6fa'][T]!;
-  const MANE = ['#3a2416', '#24160e', '#5e6873', '#d9c58a'][T]!;
+  const T = tierOf(tier);
+  const HORSE = ['#8a5c3a', '#5a3a26', '#a8b2bc', '#f2f6fa', '#33303a', '#e4f6ff'][T]!;
+  const MANE = ['#3a2416', '#24160e', '#5e6873', '#d9c58a', '#b3262e', '#6fcff5'][T]!;
   const gal = o.walk || charge > 0.05;
   const ph = o.t * (gal ? 13 : 2.2) + o.ph;
   const bob = gal ? Math.sin(ph * 2) * 1.8 : Math.sin(ph) * 0.5;
@@ -665,7 +712,7 @@ export function drawCavalry(g: Ctx2D, K: Kit, tier: number, o: Pose, charge: num
     g.lineTo(-13, -23 + bob);
     g.closePath();
     fillOut(g, K.col2, 1.3);
-    g.fillStyle = T >= 3 ? '#ffcf5a' : K.col;
+    g.fillStyle = T >= 5 ? '#9fe6ff' : T >= 4 ? '#e0353d' : T >= 3 ? '#ffcf5a' : K.col;
     g.fillRect(-13, -25.6 + bob, 21, 2.6);
   }
   // neck + head
@@ -856,7 +903,7 @@ export function troopPortrait(cv: HTMLCanvasElement, v: string): void {
   const g = cv.getContext('2d');
   if (!g) return;
   const [k = 'shield', ts = '0'] = v.split(':');
-  const tier = Math.max(0, Math.min(3, Number(ts) || 0));
+  const tier = tierOf(Number(ts) || 0);
   const K = troopKit(k);
   const W = cv.width;
   const H = cv.height;
@@ -866,9 +913,23 @@ export function troopPortrait(cv: HTMLCanvasElement, v: string): void {
   bg.addColorStop(1, shade(K.col, -0.82));
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
-  // gold dust for Champions, a lighter glow for Elites
+  // a lighter glow for Elites, gold dust for Champions, embers for Warlords, frost for Legends
+  if (tier >= 4) {
+    const rim = g.createRadialGradient(W * 0.5, H * 0.5, W * 0.2, W * 0.5, H * 0.5, W * 0.72);
+    rim.addColorStop(0, 'rgba(0,0,0,0)');
+    rim.addColorStop(1, tier >= 5 ? 'rgba(140,225,255,0.55)' : 'rgba(255,80,60,0.5)');
+    g.fillStyle = rim;
+    g.fillRect(0, 0, W, H);
+  }
   if (tier >= 2) {
-    g.fillStyle = tier >= 3 ? 'rgba(255,214,107,0.5)' : 'rgba(255,255,255,0.28)';
+    g.fillStyle =
+      tier >= 5
+        ? 'rgba(200,245,255,0.7)'
+        : tier >= 4
+          ? 'rgba(255,120,80,0.6)'
+          : tier >= 3
+            ? 'rgba(255,214,107,0.5)'
+            : 'rgba(255,255,255,0.28)';
     for (let i = 0; i < 9; i++) {
       g.beginPath();
       g.arc(((i * 37) % 100) * W * 0.01, ((i * 53) % 70) * H * 0.01, W * 0.018, 0, TAU);

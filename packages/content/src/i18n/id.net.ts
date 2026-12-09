@@ -49,6 +49,8 @@ export const idNet: { [K in keyof typeof enNet]: string } = {
   'net.error.no_energy': 'Stamina tidak cukup — pulih seiring waktu',
   'net.error.camp_required': 'Bangun Kamp Perang terlebih dahulu',
   'net.error.tier_locked': 'Tingkatkan Kamp Perang untuk membuka tingkat ini',
+  'net.error.nothing_to_promote': 'Tidak ada pasukan di tingkat ini untuk dinaikkan',
+  'net.error.bad_tier': 'Pasukan ini tidak bisa dinaikkan lagi',
   'net.error.train_busy': 'Pelatihan sedang berlangsung',
   'net.error.heal_busy': 'Rumah Sakit sedang merawat',
   'net.error.nothing_to_heal': 'Tidak ada pasukan terluka',

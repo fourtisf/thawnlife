@@ -3,7 +3,7 @@
  * dig, explore), contested objects, recall, Tailwind, the frontier story and ice fishing.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WORLD, type NodeKind } from '@thawline/content';
+import { GAME_DATA, WORLD, type NodeKind } from '@thawline/content';
 import { FISH, marchCap, minReelMs, nodeAmount, objDef } from '@thawline/shared';
 import type { TimerJob } from '../src/jobs/timers';
 import { makeApp, type Harness } from './support/harness';
@@ -170,7 +170,7 @@ describe('marches', () => {
     expect(m).toMatchObject({ k: 'gather', tid: node.id, st: 'out', x: node.x, y: node.y });
     expect(m.seed).toBeUndefined();
     expect(r.body.state.world.marches).toHaveLength(1);
-    expect(r.body.state.army.troops.shield[0]).toBe(10);
+    expect(r.body.state.army.troops.shield[0]).toBe(GAME_DATA.troops.rules.starterTroops.shield - 50);
     expect(jobs.some((j) => j.playerId === g.playerId && j.ref === `m:${m.id}` && j.at === m.ta)).toBe(true);
 
     // a retry with the same key replays the march instead of sending another one
@@ -181,7 +181,7 @@ describe('marches', () => {
     );
     expect(again.body.result.march.id).toBe(m.id);
     expect(again.body.state.world.marches).toHaveLength(1);
-    expect(again.body.state.army.troops.shield[0]).toBe(10);
+    expect(again.body.state.army.troops.shield[0]).toBe(GAME_DATA.troops.rules.starterTroops.shield - 50);
 
     h.clock.t = m.ta + 1;
     const atWork = await march(g, m.id);
@@ -200,7 +200,7 @@ describe('marches', () => {
     h.clock.t = back.tb + 1;
     const s = await sync(g);
     expect(s.world.marches).toHaveLength(0);
-    expect(s.army.troops.shield[0]).toBe(60);
+    expect(s.army.troops.shield[0]).toBe(GAME_DATA.troops.rules.starterTroops.shield);
     expect(s.events).toContainEqual(
       expect.objectContaining({ type: 'march.done', id: m.id, res: { w: atWork.want } }),
     );
@@ -373,7 +373,7 @@ describe('marches', () => {
     h.clock.t += 2001;
     const home = await sync(g);
     expect(home.world.marches).toHaveLength(0);
-    expect(home.army.troops.lance[0]).toBe(40);
+    expect(home.army.troops.lance[0]).toBe(GAME_DATA.troops.rules.starterTroops.lance);
   });
 
   it('Frost Owl Tailwind brings every march on the road in at once', async () => {

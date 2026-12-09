@@ -197,6 +197,8 @@ export const enData = {
   'data.troop.tier.1': 'Veteran',
   'data.troop.tier.2': 'Elite',
   'data.troop.tier.3': 'Champion',
+  'data.troop.tier.4': 'Warlord',
+  'data.troop.tier.5': 'Legend',
   'data.pet.fox.passive': 'Gathering speed',
   'data.pet.fox.skill': 'Forage',
   'data.pet.fox.sd': 'Instantly gathers 250 × pet level wood and coal',
@@ -344,7 +346,7 @@ export const enData = {
   'data.quest.40.text': 'Catch 3 fish at the Ice Fishing Hut',
   'data.quest.40.hint': 'Go to the Ice Fishing Hut',
   'data.quest.41.text': 'Enact your first law',
-  'data.quest.41.hint': 'BUILD → LAWS',
+  'data.quest.41.hint': 'CITY → LAWS',
   'data.quest.42.text': 'Explore a story site',
   'data.quest.42.hint': 'Tap WORLD',
 } as const;

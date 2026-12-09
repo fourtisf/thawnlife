@@ -15,6 +15,7 @@ import {
   setTeam,
   starUpHero,
   startHeal,
+  startPromote,
   startTrain,
   upgradeGear,
   usePetSkill,
@@ -30,6 +31,8 @@ export type ArmyIntent =
   | { t: 'heroes.leader'; id: HeroId }
   | { t: 'heroes.team'; ids: HeroId[]; troops?: Partial<Record<HeroId, TroopType>> }
   | { t: 'troops.train'; k: TroopType; tier: number; n: number }
+  /** Move `n` troops of `k` from `tier` up to the next tier. */
+  | { t: 'troops.promote'; k: TroopType; tier: number; n: number }
   | { t: 'troops.heal' }
   | { t: 'afk.collect' }
   | { t: 'gear.upgrade'; slot: GearSlotId }
@@ -49,6 +52,7 @@ export const ARMY_INTENT_TYPES: readonly ArmyIntentType[] = [
   'heroes.leader',
   'heroes.team',
   'troops.train',
+  'troops.promote',
   'troops.heal',
   'afk.collect',
   'gear.upgrade',
@@ -96,6 +100,8 @@ export function applyArmyIntent(ctx: ArmyCtx, A: ArmyData, W: Wallet, i: ArmyInt
       return { team: A.team, lineup: A.lineup };
     case 'troops.train':
       return startTrain(ctx, A, W, i.k, i.tier, i.n);
+    case 'troops.promote':
+      return startPromote(ctx, A, W, i.k, i.tier, i.n);
     case 'troops.heal':
       return startHeal(ctx, A, W);
     case 'afk.collect':

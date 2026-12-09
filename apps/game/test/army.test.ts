@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ARMY, CITY, GAME_DATA, t } from '@thawline/content';
-import { armyBonus, grantHero as armyGrantHero, heroMul, mulberry32, starUpShards } from '@thawline/shared';
+import {
+  armyBonus,
+  grantHero as armyGrantHero,
+  heroMul,
+  mulberry32,
+  promoteCost,
+  starUpShards,
+} from '@thawline/shared';
 import {
   BATTLE_TICKS,
   afkView,
@@ -32,6 +39,7 @@ import {
   tenPullSaving,
   togglePick,
   trainView,
+  promoteView,
   typeTotals,
 } from '../src/hud/army-model';
 import { bestRarity } from '../src/hud/screens/heroes';
@@ -218,20 +226,23 @@ describe('army view-models', () => {
 
   it('on the battle stage every hero leads a squad of their troops; beasts bring a pack', () => {
     const { c } = setup();
-    // starter troops: 60 Shieldwall, 40 Lancers, 40 Crossbows, all Recruits
+    // starter troops: 100 Shieldwall, 80 Lancers, 80 Crossbows, all Recruits
     expect(heroSquad(c.army, 'bram')).toEqual({
       lead: { kind: 'hero', id: 'bram' },
       troop: 'shield',
       tier: 0,
-      size: 5,
+      size: squadSize(100),
     });
-    expect(heroSquad(c.army, 'sera')).toMatchObject({ troop: 'lance', tier: 0, size: 4 });
+    expect(heroSquad(c.army, 'sera')).toMatchObject({ troop: 'lance', tier: 0, size: squadSize(80) });
     expect(heroSquad(c.army, 'kaia')).toMatchObject({ troop: 'bow' });
     // the best tier owned sets the armour; the count sets the squad (3 to 7)
     c.army.troops.bow = [0, 0, 5, 0];
     expect(heroSquad(c.army, 'oren')).toMatchObject({ troop: 'bow', tier: 2, size: 3 });
     c.army.troops.shield = [400, 0, 0, 2];
     expect(heroSquad(c.army, 'dax')).toMatchObject({ tier: 3, size: 7 });
+    // Legends wear the top armour
+    c.army.troops.shield = [0, 0, 0, 0, 0, 9];
+    expect(heroSquad(c.army, 'dax')).toMatchObject({ tier: 5 });
     expect([0, 20, 60, 110, 5000].map(squadSize)).toEqual([3, 3, 5, 7, 7]);
     expect(beastSquad('wolf', 1)).toEqual({
       lead: { kind: 'beast', beast: 'wolf' },
@@ -268,9 +279,32 @@ describe('army view-models', () => {
     expect(o.bonus).toBeGreaterThan(0);
     expect(o.rate.w / v.rate.w).toBeCloseTo(1 + o.bonus / 100);
     const tv = trainView(1, false, c.pacing, null, null);
-    expect(tv).toMatchObject({ tier: 0, unlocked: 1, max: 60, n: 60 });
+    expect(tv).toMatchObject({ tier: 0, unlocked: 1, max: 140, n: 140 });
     expect(tv.cost.w).toBeGreaterThan(0);
-    expect(trainView(1, false, c.pacing, 3, 999)).toMatchObject({ tier: 0, n: 60 });
+    expect(trainView(1, false, c.pacing, 3, 999)).toMatchObject({ tier: 0, n: 140 });
+    expect(trainView(15, false, c.pacing, null, null)).toMatchObject({ tier: 5, unlocked: 6 });
+  });
+
+  it('the promotion box picks a step with troops and an unlocked tier above it', () => {
+    const { c } = setup();
+    const tr = c.army.troops; // 100 / 80 / 80 Recruits
+    // camp Lv.1: Veterans are locked, so nothing can move up yet
+    const locked = promoteView(tr, 'shield', 1, false, c.pacing, null, null);
+    expect(locked).toMatchObject({ from: null, why: 'top', nextCamp: 3, n: 0 });
+    expect(locked.steps).toHaveLength(5);
+    expect(locked.steps[0]).toEqual({ from: 0, own: 100, needCamp: 3 });
+    // camp Lv.3: Recruits → Veterans, for the difference in cost
+    const v = promoteView(tr, 'shield', 3, false, c.pacing, null, 30);
+    expect(v).toMatchObject({ from: 0, why: null, n: 30, max: 100, gain: { atk: 6, hp: 18 } });
+    expect(v.cost).toEqual(promoteCost(0, 30));
+    expect(v.seconds).toBeGreaterThan(0);
+    // a step with no troops falls back to one that has them
+    expect(promoteView(tr, 'shield', 6, false, c.pacing, 1, null).from).toBe(0);
+    // nobody of the type at all; everyone already a Legend
+    const none = { shield: [0, 0, 0, 0, 0, 0], lance: [0, 0, 0, 0, 0, 0], bow: [0, 0, 0, 0, 0, 0] };
+    expect(promoteView(none, 'bow', 15, false, c.pacing, null, null).why).toBe('none');
+    none.bow[5] = 4;
+    expect(promoteView(none, 'bow', 15, false, c.pacing, null, null).why).toBe('max');
   });
 
   it("the War Camp shows its capacities and every type's attack and health", () => {

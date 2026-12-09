@@ -152,7 +152,13 @@ export function settleArmy(a: CityAgg, now: number): void {
     const q = r.trained;
     st2(a, 'trained', q.n);
     a.events.push({ type: 'timer.done', kind: 'train', ref: `${q.k}:${q.t}`, lvl: q.n });
-    a.events.push({ type: 'army.trained', k: q.k, t: q.t, n: q.n });
+    a.events.push({
+      type: 'army.trained',
+      k: q.k,
+      t: q.t,
+      n: q.n,
+      ...(q.from !== undefined ? { from: q.from } : {}),
+    });
   }
   if (r.healed) {
     st2(a, 'healed', r.healed.n);

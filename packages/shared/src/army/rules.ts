@@ -129,10 +129,12 @@ const BEATS = Object.fromEntries(TROOP_TYPES.map((k) => [k, GAME_DATA.troops.typ
 >;
 const BEATEN_BY = GAME_DATA.troops.beatenBy as Record<TroopType, TroopType>;
 
-/** Troop counts by type, each an array by tier (0 = Recruit … 3 = Warden). */
+/** Troop counts by type, each an array by tier (0 = Recruit … 5 = Legend). */
 export type Troops = Record<TroopType, number[]>;
 
-export const emptyTroops = (): Troops => ({ shield: [0, 0, 0, 0], lance: [0, 0, 0, 0], bow: [0, 0, 0, 0] });
+/** One count per tier, all zero but the first. */
+const tierRow = (first = 0): number[] => Array.from({ length: TIER_COUNT }, (_, i) => (i ? 0 : first));
+export const emptyTroops = (): Troops => ({ shield: tierRow(), lance: tierRow(), bow: tierRow() });
 export const cloneTroops = (t: Troops): Troops => ({
   shield: t.shield.slice(),
   lance: t.lance.slice(),
@@ -140,8 +142,27 @@ export const cloneTroops = (t: Troops): Troops => ({
 });
 export const starterTroops = (): Troops => {
   const s = GAME_DATA.troops.rules.starterTroops;
-  return { shield: [s.shield, 0, 0, 0], lance: [s.lance, 0, 0, 0], bow: [s.bow, 0, 0, 0] };
+  return { shield: tierRow(s.shield), lance: tierRow(s.lance), bow: tierRow(s.bow) };
 };
+
+/**
+ * `t` with one count per tier for every type: saves made when there were fewer tiers are padded
+ * with zeros, and holes or bad values read as 0.
+ */
+export function fitTroops(
+  t: Partial<Record<TroopType, readonly (number | null)[]>> | null | undefined,
+): Troops {
+  const out = emptyTroops();
+  for (const k of TROOP_TYPES) {
+    const row = t?.[k];
+    if (!Array.isArray(row)) continue;
+    for (let i = 0; i < TIER_COUNT; i++) {
+      const v = Number(row[i]);
+      out[k][i] = Number.isFinite(v) && v > 0 ? v : 0;
+    }
+  }
+  return out;
+}
 
 /** a += sign × b, floored at 0 (prototype `addT`). */
 export function addTroops(a: Troops, b: Troops, sign = 1): Troops {
@@ -176,6 +197,42 @@ export interface Cost3 {
 export function trainCost(tier: number, n: number): Cost3 {
   const c = TIERS[tier]!.cost;
   return { w: c.w * n, c: c.c * n, m: c.m * n };
+}
+
+/**
+ * Promoting `n` troops from tier `from` to the next tier: the difference between the two tiers'
+ * training costs (`ARMY.troops.promote.costShare` of it).
+ */
+export function promoteCost(from: number, n: number): Cost3 {
+  const a = TIERS[from]!.cost;
+  const b = TIERS[from + 1]!.cost;
+  const k = ARMY.troops.promote.costShare * n;
+  return {
+    w: Math.max(0, Math.round((b.w - a.w) * k)),
+    c: Math.max(0, Math.round((b.c - a.c) * k)),
+    m: Math.max(0, Math.round((b.m - a.m) * k)),
+  };
+}
+
+/**
+ * Promotion seconds: like training, on the difference of the two tiers' times per troop
+ * (`ARMY.troops.promote.timeShare` of it).
+ */
+export function promoteSeconds(
+  from: number,
+  n: number,
+  campLv: number,
+  drills: boolean,
+  secsEach: readonly number[],
+  yardLv = 0,
+): number {
+  const R = ARMY.troops;
+  const each = Math.max(0, (secsEach[from + 1] ?? 0) - (secsEach[from] ?? 0)) * R.promote.timeShare;
+  return Math.max(
+    R.minTrainSec,
+    ((n * each) / (1 + R.trainCampBonus * (Math.max(1, campLv) - 1)) / (drills ? R.drillsDivisor : 1)) *
+      yardTrainMul(yardLv),
+  );
 }
 
 /** Training Ground: what training time is multiplied by (−3 % per level). */
@@ -315,11 +372,17 @@ export function woundedShare(lost: Troops, frac: number, room: number): Troops {
   return w;
 }
 
+/**
+ * NPC armies (beasts, rivals, the Titan) use the four classic tiers: Warlords and Legends are
+ * the players' own.
+ */
+export const NPC_TOP_TIER = 3;
+
 /** An NPC army of `pow` power split by type weights (prototype `makeArmy`). */
 export function makeArmy(pow: number, wts: Record<TroopType, number>, maxTier: number): Troops {
   const tr = emptyTroops();
   const tot = wts.shield + wts.lance + wts.bow;
-  const tt = Math.min(TIER_COUNT - 1, maxTier);
+  const tt = Math.min(NPC_TOP_TIER, maxTier);
   for (const k of TROOP_TYPES) {
     let p = (pow * wts[k]) / tot;
     for (let t = tt; t >= 0 && p > 0; t--) {

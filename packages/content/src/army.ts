@@ -47,11 +47,11 @@ export const ARMY = {
   },
   troops: {
     /** Batch = base + perCamp × max(1, camp level). */
-    batch: { base: 40, perCamp: 20 },
+    batch: { base: 100, perCamp: 40 },
     /** March capacity = base + perCamp × max(1, camp) + perChief × chief level. */
-    marchCap: { base: 120, perCamp: 60, perChief: 10 },
+    marchCap: { base: 300, perCamp: 100, perChief: 20 },
     /** Wounded capacity = base + perInfirmary × infirmary level. */
-    woundCap: { base: 300, perInfirmary: 150 },
+    woundCap: { base: 500, perInfirmary: 250 },
     /** Training-time divisor per camp level above 1, and the Militia Drills law divisor. */
     trainCampBonus: 0.08,
     drillsDivisor: 1.15,
@@ -60,6 +60,12 @@ export const ARMY = {
     heal: { costShare: 0.4, secPerTroop: 0.25, minSec: 3 },
     /** Chief XP per troops trained (prototype `chiefXP(ceil(n/5))`). */
     xpPerTrained: 5,
+    /**
+     * Promotion: troops move up one tier for the difference between the two tiers' training costs
+     * (`costShare` of it) and the difference of their training times (`timeShare` of it), in the
+     * training queue. A batch is capped like training.
+     */
+    promote: { costShare: 1, timeShare: 1 },
   },
   battle: {
     counterBonus: 0.35,

@@ -25,7 +25,7 @@ export interface Pacing {
   /** Building time multiplier per level (index = target level). 1 = prototype formula. */
   buildTimeMultByLevel: number[];
   /** Troop training seconds per troop, by tier index (overrides the prototype's demo values). */
-  troopTrainSecondsEach: [number, number, number, number];
+  troopTrainSecondsEach: [number, number, number, number, number, number];
   /** Titan rallies allowed per day; `null` = unlimited (prototype instant re-level). */
   titanRalliesPerDay: number | null;
   /** Titan rally gather window, seconds (prototype 15 s; real members need time to join). */
@@ -60,7 +60,7 @@ export const DEMO_PACING: Pacing = {
   blizzardDurationSec: { base: 42, perLevel: 5 },
   blizzardWarnSec: 20,
   buildTimeMultByLevel: Array.from({ length: 16 }, () => 1),
-  troopTrainSecondsEach: [1.2, 1.8, 2.7, 4],
+  troopTrainSecondsEach: [1.2, 1.8, 2.7, 4, 6, 9],
   titanRalliesPerDay: null,
   rallyGatherSec: 15,
   colossusIntervalSec: 420,
@@ -88,7 +88,7 @@ export const PRODUCTION_PACING: Pacing = {
   blizzardDurationSec: { base: 42, perLevel: 5 },
   blizzardWarnSec: 60,
   buildTimeMultByLevel: [1, 1, 1, 1, 1, 1, 3, 3.5, 4, 5, 6, 7, 8, 9, 9.5, 10],
-  troopTrainSecondsEach: [6, 12, 24, 40],
+  troopTrainSecondsEach: [6, 12, 24, 40, 60, 90],
   titanRalliesPerDay: 3,
   rallyGatherSec: 60,
   colossusIntervalSec: 4 * 3600,

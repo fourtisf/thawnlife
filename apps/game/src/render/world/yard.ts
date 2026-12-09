@@ -60,8 +60,9 @@ export function boltSpot(n: number, a: number): { x: number; y: number } {
   return { x: Math.cos(ang) * r * 0.92, y: Math.sin(ang) * r };
 }
 
-/** The troop tier the drilling soldiers wear: better kit as the yard levels. */
-export const yardTier = (lvl: number): number => (lvl >= 9 ? 2 : lvl >= 5 ? 1 : 0);
+/** The armour the Training Ground's soldiers wear by its level: one more tier at 5, 9, 11, 13 and 15. */
+export const yardTier = (lvl: number): number =>
+  lvl >= 15 ? 5 : lvl >= 13 ? 4 : lvl >= 11 ? 3 : lvl >= 9 ? 2 : lvl >= 5 ? 1 : 0;
 
 const kits = new Map<string, Kit>();
 const kitOf = (k: string): Kit => {

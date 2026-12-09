@@ -12,6 +12,7 @@ import {
   productionRates,
   prodMul,
   offlineWindow,
+  fitTroops,
   newArmy,
   pylonClearOfPlots,
   grantHero,
@@ -365,7 +366,14 @@ export function restore(o: CitySave, fx: Presenter): { city: City; offline: Offl
 /** The saved army merged over a fresh one (new fields get defaults), or one built from M1 heroes. */
 function restoreArmy(o: CitySave, now: number): ArmyData {
   const base = newArmy(now);
-  if (o.army) return { ...base, ...(JSON.parse(JSON.stringify(o.army)) as ArmyData) };
+  if (o.army) {
+    const A = { ...base, ...(JSON.parse(JSON.stringify(o.army)) as ArmyData) };
+    // saves from before the Warlord and Legend tiers hold four counts per type: pad them
+    A.troops = fitTroops(A.troops);
+    A.wounded = fitTroops(A.wounded);
+    if (A.healQ) A.healQ = { ...A.healQ, tr: fitTroops(A.healQ.tr) };
+    return A;
+  }
   for (const id of o.heroes ?? []) grantHero(base, id as HeroId);
   if (o.hero && base.heroes[o.hero as HeroId]?.stars) base.leader = o.hero as HeroId;
   return base;

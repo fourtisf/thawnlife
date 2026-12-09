@@ -101,7 +101,7 @@ test('War Camp: train troops and finish them with a speed-up', async ({ page }) 
   });
   await page.locator('#btnTroops').click();
   await expect(sheet(page).locator('h2')).toHaveText('Troops');
-  await expect(sheet(page).locator('.tcard')).toHaveCount(4);
+  await expect(sheet(page).locator('.tcard')).toHaveCount(6);
   await sheet(page).locator('#cR').fill('20');
   await expect(sheet(page).locator('#cN')).toHaveText('20');
   await sheet(page).locator('#cGo').click();
@@ -119,6 +119,41 @@ test('War Camp: train troops and finish them with a speed-up', async ({ page }) 
     )
     .toBe(before + 20);
   await expect(sheet(page).locator('#cGo')).toBeVisible({ timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test('War Camp: promote Recruits to Veterans and finish with a speed-up', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  const before = await page.evaluate(() => {
+    const c = (window as unknown as { THAW: Thaw }).THAW.city;
+    c.B.camp!.built = true;
+    c.B.camp!.lvl = 3;
+    c.wood = c.coal = c.meat = 100_000;
+    c.gems = 5000;
+    return { t1: c.army.troops.shield![0]!, t2: c.army.troops.shield![1]! };
+  });
+  await page.locator('#btnTroops').click();
+  await expect(sheet(page).locator('#cProm')).toBeVisible();
+  await expect(sheet(page).locator('.pstep')).toHaveCount(5);
+  await expect(sheet(page).locator('.pstep.sel')).toContainText('T1');
+  await sheet(page).locator('#pR').fill('30');
+  await expect(sheet(page).locator('#pN')).toHaveText('30');
+  await sheet(page).locator('#pGo').click();
+  await expect(sheet(page).locator('#cTime')).toBeVisible();
+  await expect(sheet(page).locator('.li h4').first()).toContainText('Promoting 30');
+  await sheet(page).locator('[data-qsp^="train:"]').last().click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const c = (window as unknown as { THAW: Thaw }).THAW.city;
+          const s = c.army.troops.shield!;
+          return c.army.trainQ === null ? [s[0], s[1]] : null;
+        }),
+      { timeout: 30_000 },
+    )
+    .toEqual([before.t1 - 30, before.t2 + 30]);
   expect(errors).toEqual([]);
 });
 

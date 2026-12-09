@@ -283,7 +283,7 @@ export class Game {
     for (const e of fresh) {
       if (e.type === 'offline' && this.started && e.secs >= 60)
         this.hud.showWelcome({ secs: e.secs, eff: e.eff, w: e.w, c: e.c, m: e.m, builds: e.builds });
-      else if (e.type === 'army.trained') announceTrained(c, e.k, e.t, e.n);
+      else if (e.type === 'army.trained') announceTrained(c, e.k, e.t, e.n, e.from);
       else if (e.type === 'army.healed') announceHealed(c, e.n);
       else if (e.type === 'chief.level') ups.push({ lv: e.lv, reward: e.reward, owl: e.owl });
     }

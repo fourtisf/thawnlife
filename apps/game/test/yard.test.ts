@@ -94,7 +94,7 @@ describe('the Training Ground', () => {
   });
 
   it('dresses the drilling soldiers better as the yard levels', () => {
-    expect([1, 4, 5, 8, 9, 15].map(yardTier)).toEqual([0, 0, 1, 1, 2, 2]);
+    expect([1, 4, 5, 8, 9, 11, 13, 15].map(yardTier)).toEqual([0, 0, 1, 1, 2, 3, 4, 5]);
   });
 
   it('throws straw once per thrust and once per bolt; a second crossbowman joins at level 5', () => {

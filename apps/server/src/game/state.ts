@@ -8,9 +8,11 @@ import {
   createHeatField,
   emptyGear,
   emptyTroops,
+  fitTroops,
   isHeroId,
   newArmy,
   type ArmyData,
+  type HealQueue,
   type HeroId,
   heatSignature,
   heatSources,
@@ -484,10 +486,12 @@ function armyFromRows(
   const A = newArmy(p.lastSeenAt.getTime());
   if (r) {
     const j = <T>(v: unknown, d: T): T => (v === null || v === undefined ? d : (v as T));
-    A.troops = j(r.troops, emptyTroops());
-    A.wounded = j(r.wounded, emptyTroops());
+    // saves from before the Warlord and Legend tiers hold four counts per type: pad them
+    A.troops = fitTroops(j(r.troops, emptyTroops()));
+    A.wounded = fitTroops(j(r.wounded, emptyTroops()));
     A.trainQ = j(r.trainQ, null);
-    A.healQ = j(r.healQ, null);
+    const hq = j<HealQueue | null>(r.healQ, null);
+    A.healQ = hq ? { ...hq, tr: fitTroops(hq.tr) } : null;
     A.gear = { ...emptyGear(), ...j(r.gear, {}) };
     A.pets = j(r.pets, A.pets);
     A.skins = j(r.skins, A.skins);

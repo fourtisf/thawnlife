@@ -25,6 +25,7 @@ import {
   drawWolf,
   drawWraith,
   ease,
+  TOP_TIER,
   type Kit,
   type Pose,
 } from './fighters';
@@ -90,7 +91,7 @@ export function parseSquad(v: string): SquadScene {
     side: side === 'enemy' ? 'enemy' : 'ally',
     lead,
     troop,
-    tier: Math.max(0, Math.min(3, Math.floor(Number(tier) || 0))),
+    tier: Math.max(0, Math.min(TOP_TIER, Math.floor(Number(tier) || 0))),
     men: Math.max(0, Math.min(SPOTS.length, Math.floor(Number(men) || 0))),
   };
 }

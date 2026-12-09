@@ -238,6 +238,8 @@ export const GameDataSchema = z
         woundCap: z.string(),
         trainTime: z.string(),
         heal: z.string(),
+        /** Promotion: how troops move up a tier (text; the numbers are in ARMY.troops.promote). */
+        promote: z.string().optional(),
         starterTroops: z.object({ shield: z.number(), lance: z.number(), bow: z.number() }),
       }),
     }),

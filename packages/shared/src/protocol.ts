@@ -116,7 +116,7 @@ export type WireReward = Partial<
 
 export type GameEvent =
   | { type: 'timer.done'; kind: 'build' | 'research' | 'train' | 'heal'; ref: string; lvl: number }
-  | { type: 'army.trained'; k: TroopType; t: number; n: number }
+  | { type: 'army.trained'; k: TroopType; t: number; n: number; from?: number }
   | { type: 'army.healed'; n: number }
   | { type: 'chief.level'; lv: number; reward: { g: number; a: number }; owl: boolean }
   | { type: 'storm.start'; level: number; endAt: number }

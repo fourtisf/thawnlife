@@ -214,6 +214,8 @@ export const idData: { [K in keyof typeof enData]: string } = {
   'data.troop.tier.1': 'Veteran',
   'data.troop.tier.2': 'Elite',
   'data.troop.tier.3': 'Juara',
+  'data.troop.tier.4': 'Panglima',
+  'data.troop.tier.5': 'Legenda',
 
   // pets (names stay English)
   'data.pet.fox.passive': 'Kecepatan mengumpulkan',

@@ -215,9 +215,9 @@ describe('building formulas', () => {
 
   it('the third wave: Barracks, Hero Hall, Palisade, Medic Tent, Pet Lodge, Scout Outpost', () => {
     // Barracks: +30 troops in each army per level
-    expect(marchCap(1, 0)).toBe(180);
+    expect(marchCap(1, 0)).toBe(400);
     expect(marchCap(1, 0, 0)).toBe(marchCap(1, 0));
-    expect(marchCap(1, 0, 5)).toBe(330);
+    expect(marchCap(1, 0, 5)).toBe(550);
     expect(marchCap(3, 4, 99)).toBe(marchCap(3, 4) + 450);
     // Hero Hall: 3 % fewer tomes per level (whole tomes, rounded up)
     expect(levelUpTomes(5)).toBe(40);

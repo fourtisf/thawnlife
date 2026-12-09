@@ -4208,19 +4208,50 @@
      "m": 21
     },
     "unlockCampLvl": 9
+   },
+   {
+    "tier": 5,
+    "name": "Warlord",
+    "atk": 68,
+    "hp": 199,
+    "power": 48,
+    "load": 22,
+    "trainSecondsEach": 6,
+    "cost": {
+     "w": 42,
+     "c": 21,
+     "m": 34
+    },
+    "unlockCampLvl": 12
+   },
+   {
+    "tier": 6,
+    "name": "Legend",
+    "atk": 110,
+    "hp": 322,
+    "power": 96,
+    "load": 26,
+    "trainSecondsEach": 9,
+    "cost": {
+     "w": 68,
+     "c": 34,
+     "m": 55
+    },
+    "unlockCampLvl": 15
    }
   ],
   "rules": {
-   "batch": "40+20*campLvl",
-   "marchCap": "120+60*campLvl+10*chiefLvl",
-   "woundCap": "300+150*infirmaryLvl",
+   "batch": "100+40*campLvl",
+   "marchCap": "300+100*campLvl+20*chiefLvl",
+   "woundCap": "500+250*infirmaryLvl",
    "trainTime": "n*T_TIME/(1+0.08*(campLvl-1)), /1.15 with Militia Drills law, min 3s",
    "heal": "40% of wood+meat training cost, 0.25s per troop",
    "starterTroops": {
-    "shield": 60,
-    "lance": 40,
-    "bow": 40
-   }
+    "shield": 100,
+    "lance": 80,
+    "bow": 80
+   },
+   "promote": "pay the training cost difference between the tiers, time = difference of train time"
   }
  },
  "battleModel": "Per side and type: A=sum(n*atk), H=sum(n*hp). Damage = sum_k A_k*(1+0.35*enemyShare(beats(k))-0.25*enemyShare(beatenBy(k)))*atkBonus. Time to kill = enemyH*enemyHpBonus/damage; lower time wins. Winner loss=min(0.85,0.5*tWin/tLose); loser loses 75% (attacker) or 100% (defender). Beast losses 100% wounded, PvP attacker 50% wounded, city defense 80% wounded (capped by infirmary). Hero leader bonus = rarityMult*0.05*heroMul (hp 60% of that).",

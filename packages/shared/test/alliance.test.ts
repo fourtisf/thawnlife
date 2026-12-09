@@ -35,7 +35,6 @@ import {
   rollGifts,
   settleColossus,
   settleWorld,
-  starterTroops,
   tailwind,
   techNeed,
   titanMaxHp,
@@ -51,6 +50,7 @@ import {
 } from '../src';
 import { protoBlock, protoLine } from './support/prototype';
 import { loadProto } from './support/proto-world';
+import { four, protoStarter, protoStarter6 } from './support/troops';
 
 const T0 = 1_790_000_000_000;
 
@@ -186,7 +186,7 @@ describe('Titan rally', () => {
       S.st2.rallies = 0;
       S.wm.titanHp = hp || P.WM.titanMax();
       const titan = P.WM.objs.find((o) => o.k === 'titan')!;
-      const tr = starterTroops();
+      const tr = protoStarter();
       for (const k of ['shield', 'lance', 'bow'] as const) tr[k] = tr[k].map((n) => n * mul);
       P.S.troops = cloneTroops(tr);
       expect(P.sendMarch('rally', titan, cloneTroops(tr), null)).toBe(true);
@@ -197,7 +197,7 @@ describe('Titan rally', () => {
       expect(pm.allies).toBe(6);
       const allyP = Math.round(P.powT(tr) * (0.6 + 0.25 * 6));
       const allies = makeArmy(allyP, { shield: 1, lance: 1, bow: 1 }, 2);
-      expect(allies).toEqual(P.makeArmy(allyP, { shield: 1, lance: 1, bow: 1 }, 2));
+      expect(four(allies)).toEqual(P.makeArmy(allyP, { shield: 1, lance: 1, bow: 1 }, 2));
       P.setNow(pm.ta);
       P.updMarches();
 
@@ -215,7 +215,7 @@ describe('Titan rally', () => {
       // the leader's own troops take the rally's share of losses
       const left = cloneTroops(tr);
       cutTroops(left, b.result.lossA);
-      expect(left).toEqual(pm.tr);
+      expect(four(left)).toEqual(pm.tr);
     }
   });
 
@@ -230,7 +230,7 @@ describe('Titan rally', () => {
   const rig = (): Rig => {
     const map = protoMap(4242);
     const A = newArmy(T0);
-    A.troops = starterTroops();
+    A.troops = protoStarter6();
     const objs = new Map(map.objs.map((d) => [d.id, newObj(d)]));
     return {
       ctx: {
@@ -282,9 +282,9 @@ describe('Titan rally', () => {
     (P.S as unknown as { seed: number }).seed = 4242;
     P.WM.gen();
     P.setNow(T0);
-    P.S.troops = starterTroops();
+    P.S.troops = protoStarter();
     const pt = P.WM.objs.find((o) => o.k === 'titan')!;
-    P.sendMarch('rally', pt, starterTroops(), null);
+    P.sendMarch('rally', pt, protoStarter(), null);
     const pm = P.S.marches[0]!;
 
     const r = rig();
@@ -316,9 +316,9 @@ describe('Titan rally', () => {
     expect(waiting.reports).toHaveLength(0);
     expect(m.st).toBe('out');
 
-    const allies = makeArmy(Math.round(P.powT(starterTroops()) * 2.1), { shield: 1, lance: 1, bow: 1 }, 2);
+    const allies = makeArmy(Math.round(P.powT(protoStarter()) * 2.1), { shield: 1, lance: 1, bow: 1 }, 2);
     const b = rallyBattle(
-      [starterTroops(), allies],
+      [protoStarter6(), allies],
       armyBonus(r.A, null, ta),
       { lv: 1, hp: titanMaxHp(1) },
       ta,
@@ -339,8 +339,8 @@ describe('Titan rally', () => {
     P.updMarches();
     P.setNow(pm.ta);
     P.updMarches();
-    expect(m.tr).toEqual(pm.tr);
-    expect(r.A.wounded).toEqual(P.S.wounded);
+    expect(four(m.tr)).toEqual(pm.tr);
+    expect(four(r.A.wounded)).toEqual(P.S.wounded);
 
     const home = settleAt(r, m.tb!);
     expect(home.returned).toHaveLength(1);
@@ -360,11 +360,11 @@ describe('Titan rally', () => {
     const out = settleAt(r, T0 + 1000);
     expect(out.returned).toHaveLength(1);
     expect(r.D.marches).toHaveLength(0);
-    expect(r.A.troops).toEqual(starterTroops());
+    expect(r.A.troops).toEqual(protoStarter6());
 
     join(r, tg + 100_000, ta + 100_000, 'r2', 'R2');
     leaveRallyMarch(r.A, r.D, 'r2');
-    expect(r.A.troops).toEqual(starterTroops());
+    expect(r.A.troops).toEqual(protoStarter6());
     expect(code(() => join(r, T0, ta, 'r3', 'R3'))).toBe('rally_closed');
     // the rally row vanished after it set off: the march turns back
     r.ctx.now = T0;

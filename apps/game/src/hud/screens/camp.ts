@@ -17,7 +17,16 @@ import {
 } from '@thawline/shared';
 import { freeMs, gemCostFor } from '../../sim/actions';
 import { campLv, infirmaryLv, recruitMarch, type QueueSlot, type QueueSpeedKind } from '../../sim/army';
-import { campCaps, healView, tierName, trainView, troopName, typeTotals } from '../army-model';
+import {
+  campCaps,
+  healView,
+  promoteView,
+  tierName,
+  trainView,
+  troopName,
+  typeTotals,
+  type PromoteView,
+} from '../army-model';
 import { CampYard } from '../camp-yard';
 import { costHtml, esc, fmtN, fmtT, ic, icI } from '../format';
 import { guideCard, wireGuide } from './guide';
@@ -27,6 +36,9 @@ const ui = {
   k: 'shield' as TroopType,
   tier: null as number | null,
   n: null as number | null,
+  /** Promotion: the tier to promote from and how many (null: the default). */
+  pf: null as number | null,
+  pn: null as number | null,
   /** The batch that just finished (the yard cheers for a moment). */
   done: null as { k: TroopType; tier: number; at: number } | null,
 };
@@ -66,6 +78,40 @@ function speedBtns(h: ScreenHost, q: TrainQueue | HealQueue, slot: QueueSlot): s
 
 const have = (h: ScreenHost) => ({ wood: h.city.wood, coal: h.city.coal, meat: h.city.meat });
 
+/**
+ * Promotion: a step picker (T1→T2 …, how many are ready or the camp level it needs), then the
+ * chosen step's troops before and after, what each gains, an amount slider, cost, time, PROMOTE.
+ */
+function promoteHtml(h: ScreenHost, k: TroopType, v: PromoteView, busy: boolean): string {
+  const name = troopName(k);
+  const head = `<div class="sec" id="cProm">${esc(t('army.camp.promoteTitle'))}</div><p class="wc-sm promo-sub">${esc(t('army.camp.promoteText'))}</p>`;
+  if (busy) return head + `<p class="wc-sm promo-why">${esc(t('army.camp.promoteBusy'))}</p>`;
+  const steps = v.steps
+    .map((s) => {
+      const lock = s.needCamp !== null;
+      const cls = `pstep${s.from === v.from ? ' sel' : ''}${lock ? ' lock' : ''}${!s.own ? ' none' : ''}`;
+      const note = lock
+        ? t('army.camp.promoteLocked', { lvl: s.needCamp ?? 0 })
+        : t('army.camp.promoteOwn', { n: fmtN(s.own) });
+      return `<button class="${cls}" data-pf="${s.from}"${lock || !s.own ? ' aria-disabled="true"' : ''}>${tPort(k, s.from, 30)}<i>›</i>${tPort(k, s.from + 1, 30)}<b>${esc(t('army.camp.tier', { n: s.from + 1 }))}→${esc(t('army.camp.tier', { n: s.from + 2 }))}</b><small>${esc(note)}</small></button>`;
+    })
+    .join('');
+  if (v.from === null) {
+    const why =
+      v.why === 'top'
+        ? t('army.camp.promoteTop', { name, lvl: v.nextCamp })
+        : v.why === 'max'
+          ? t('army.camp.promoteMax', { name })
+          : t('army.camp.promoteNone', { name });
+    return head + `<div class="psteps">${steps}</div><p class="wc-sm promo-why">${esc(why)}</p>`;
+  }
+  const f = v.from;
+  const box = `<div class="trainbox promobox"><div class="tb-l"><div class="promo-pair">${tPort(k, f, 56)}<span class="promo-arrow">➜</span>${tPort(k, f + 1, 56)}</div><div class="m-kicker promo-names">${esc(tierName(f))} → ${esc(tierName(f + 1))}</div><div class="tb-each">${esc(t('army.camp.promoteGain'))}</div><div class="promo-gain"><span class="st-a">⚔ +${fmtN(v.gain.atk)}</span><span class="st-h">❤ +${fmtN(v.gain.hp)}</span></div></div>
+      <div class="tb-r"><label class="rng"><span>${esc(t('army.camp.amount'))}</span><b><span id="pN">${v.n}</span><em> / ${fmtN(v.max)}</em></b></label><input type="range" id="pR" min="1" max="${v.max}" value="${v.n}" aria-label="${esc(t('army.camp.amount'))}"><div class="costs" id="pCost">${costHtml(v.cost, have(h))}</div>
+      <div class="row"><button class="btn ember" id="pGo">${esc(t('army.camp.promote'))} · <span id="pT">${fmtT(v.seconds)}</span></button></div></div></div>`;
+  return head + `<div class="psteps">${steps}</div>` + box;
+}
+
 export function openCamp(h: ScreenHost, focus?: 'heal'): void {
   const c = h.city;
   const A = c.army;
@@ -86,11 +132,13 @@ export function openCamp(h: ScreenHost, focus?: 'heal'): void {
   const trainBox = !L
     ? `<div class="feat"><h3>${esc(t('army.camp.buildTitle'))}</h3><div style="color:#ffe6d2;font:500 12.5px Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">${esc(t('army.camp.buildText'))}</div><div class="row" style="margin-top:10px"><button class="btn ghost sm" id="cLoc">${esc(t('army.camp.showMe'))}</button></div></div>`
     : tq
-      ? `<div class="li" style="margin-top:12px">${tPort(tq.k, tq.t, 48)}<div class="grow"><h4>${esc(t('army.camp.training', { n: fmtN(tq.n), tier: tierName(tq.t), name: troopName(tq.k) }))}</h4><div class="tbar"><i id="cBar" style="width:${(1 - queueRemainMs(tq, now) / tq.totalMs) * 100}%"></i></div><p id="cTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(tq, now) / 1000) }))}</p></div></div>${speedBtns(h, tq, 'train')}`
+      ? `<div class="li" style="margin-top:12px">${tPort(tq.k, tq.t, 48)}<div class="grow"><h4>${esc(t(tq.from === undefined ? 'army.camp.training' : 'army.camp.promoting', { n: fmtN(tq.n), tier: tierName(tq.t), name: troopName(tq.k) }))}</h4><div class="tbar"><i id="cBar" style="width:${(1 - queueRemainMs(tq, now) / tq.totalMs) * 100}%"></i></div><p id="cTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(tq, now) / 1000) }))}</p></div></div>${speedBtns(h, tq, 'train')}`
       : `<div class="trainbox"><div class="tb-l"><div class="m-kicker" style="color:${T.col}">${esc(dataText.troopRole(k))} · ${esc(dataText.troopTier(tv.tier))}</div><p class="sub" style="margin:4px 0 8px">${esc(dataText.troopDesc(k))}</p>
       <div class="tb-each">${esc(t('army.camp.perTroop'))}</div><div class="kv" style="margin:4px 0 6px">${kv(t('army.camp.attack'), sel.atk)}${kv(t('army.camp.health'), sel.hp)}${kv(t('army.camp.power'), sel.power)}${kv(t('army.camp.load'), sel.load)}</div></div>
       <div class="tb-r"><label class="rng"><span>${esc(t('army.camp.amount'))}</span><b><span id="cN">${tv.n}</span><em> / ${fmtN(tv.max)}</em></b></label><input type="range" id="cR" min="1" max="${tv.max}" value="${tv.n}" aria-label="${esc(t('army.camp.amount'))}"><div class="tb-add"><span>${esc(t('army.camp.batchAdds'))}</span><b id="cAdd">${atkHp(sel.atk * tv.n, sel.hp * tv.n)}</b></div><div class="costs" id="cCost">${costHtml(tv.cost, have(h))}</div>
       <div class="row"><button class="btn ember" id="cGo">${esc(t('army.camp.train'))} · <span id="cT">${fmtT(tv.seconds)}</span></button></div></div></div>`;
+  const pv = promoteView(A.troops, k, L, c.law('drills'), c.pacing, ui.pf, ui.pn, c.kindLvl('yard'));
+  const promoBox = L ? promoteHtml(h, k, pv, !!tq) : '';
   const hc = healView(A, c.kindLvl('medtent'));
   const healBox = hq
     ? `<div class="li">${ic('person')}<div class="grow"><h4>${esc(t('army.camp.healing', { n: fmtN(hq.n) }))}</h4><div class="tbar"><i id="hBar" style="width:${(1 - queueRemainMs(hq, now) / hq.totalMs) * 100}%"></i></div><p id="hTime">${esc(t('army.camp.left', { t: fmtT(queueRemainMs(hq, now) / 1000) }))}</p></div></div>${speedBtns(h, hq, 'heal')}`
@@ -113,7 +161,7 @@ export function openCamp(h: ScreenHost, focus?: 'heal'): void {
   )}
     <div class="ovgrid">${ov}</div><div class="kv capkv" style="margin-top:8px">${kv(t('army.camp.troopPower'), fmtN(troopPow(A.troops)))}${kv(t('army.camp.inCamp'), t('army.camp.troops', { n: fmtN(cap.inCamp) }))}<div id="cArmyCap"><span>${esc(t('army.camp.armyCap'))}</span><b>${esc(t('army.camp.troops', { n: fmtN(cap.army) }))}</b></div>${L ? `<div id="cBatchCap"><span>${esc(t('army.camp.batchCap'))}</span><b>${esc(t('army.camp.troops', { n: fmtN(cap.batch) }))}</b></div>` : ''}</div>
     <p class="wc-sm capnote">${esc(t('army.camp.capGrow', { a: cap.armyPerCamp, b: cap.batchPerCamp, c: cap.armyPerChief }))}</p>
-    ${L ? '<canvas class="yard" id="cYard" aria-hidden="true"></canvas>' : ''}${L && !tq ? tabs + `<div class="tiers">${tiers}</div>` : ''}${trainBox}<div class="sec" id="cHeal">${esc(t('army.camp.infirmary'))}</div>${healBox}`;
+    ${L ? '<canvas class="yard" id="cYard" aria-hidden="true"></canvas>' : ''}${L && !tq ? tabs + `<div class="tiers">${tiers}</div>` : ''}${trainBox}${promoBox}<div class="sec" id="cHeal">${esc(t('army.camp.infirmary'))}</div>${healBox}`;
   const reopen = () => h.modal.reopen(() => openCamp(h));
   const guideGo = () =>
     wireGuide(
@@ -178,6 +226,8 @@ export function openCamp(h: ScreenHost, focus?: 'heal'): void {
   for (const b of h.modal.all('[data-ct]'))
     b.onclick = () => {
       ui.k = b.dataset.ct as TroopType;
+      ui.pf = null;
+      ui.pn = null;
       reopen();
     };
   for (const b of h.modal.all('[data-tt]'))
@@ -210,6 +260,48 @@ export function openCamp(h: ScreenHost, focus?: 'heal'): void {
       if (h.army.act({ t: 'troops.train', k, tier: v.tier, n: v.n })) {
         h.sfx('build');
         recruitMarch(c, k, v.tier, v.n, 'in');
+        reopen();
+      }
+    };
+  for (const b of h.modal.all('[data-pf]'))
+    b.onclick = () => {
+      const f = Number(b.dataset.pf);
+      const s = pv.steps[f];
+      if (!s) return;
+      if (s.needCamp !== null) {
+        h.toast(t('army.camp.needsCampToast', { lvl: s.needCamp }), 'bad');
+        return;
+      }
+      if (!s.own) {
+        h.toast(t('army.camp.promoteNone', { name: troopName(k) }), 'bad');
+        return;
+      }
+      ui.pf = f;
+      ui.pn = null;
+      reopen();
+    };
+  const pvNow = () =>
+    promoteView(c.army.troops, k, L, c.law('drills'), c.pacing, ui.pf, ui.pn, c.kindLvl('yard'));
+  const PR = h.modal.$('pR') as HTMLInputElement | null;
+  if (PR)
+    PR.oninput = () => {
+      ui.pn = Number(PR.value);
+      const v = pvNow();
+      h.modal.$('pN')!.textContent = String(v.n);
+      const cc = h.modal.$('pCost')!;
+      cc.innerHTML = costHtml(v.cost, have(h));
+      h.fillIcons(cc);
+      h.modal.$('pT')!.textContent = fmtT(v.seconds);
+    };
+  const pg = h.modal.$('pGo');
+  if (pg)
+    pg.onclick = () => {
+      const v = pvNow();
+      if (v.from === null) return;
+      if (h.army.act({ t: 'troops.promote', k, tier: v.from, n: v.n })) {
+        h.sfx('build');
+        recruitMarch(c, k, v.from + 1, v.n, 'in');
+        ui.pn = null;
         reopen();
       }
     };

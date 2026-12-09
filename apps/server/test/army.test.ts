@@ -1,6 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CITY, GAME_DATA, pacingFor } from '@thawline/content';
-import { formula, fuelMax, heroPow, newArmy, stagePow, trainSeconds, xpNeed } from '@thawline/shared';
+import {
+  formula,
+  fuelMax,
+  heroPow,
+  newArmy,
+  promoteCost,
+  promoteSeconds,
+  stagePow,
+  trainSeconds,
+  xpNeed,
+} from '@thawline/shared';
 import type { TimerJob } from '../src/jobs/timers';
 import { makeApp, type Harness } from './support/harness';
 import { layout } from './support/world';
@@ -55,7 +65,11 @@ describe('army state', () => {
     const s = (await g.get('/me/sync')).body;
     const st = GAME_DATA.troops.rules.starterTroops;
     expect(s.army).toMatchObject({
-      troops: { shield: [st.shield, 0, 0, 0], lance: [st.lance, 0, 0, 0], bow: [st.bow, 0, 0, 0] },
+      troops: {
+        shield: [st.shield, 0, 0, 0, 0, 0],
+        lance: [st.lance, 0, 0, 0, 0, 0],
+        bow: [st.bow, 0, 0, 0, 0, 0],
+      },
       stage: 1,
       energy: 10,
       energyCap: 10,
@@ -200,6 +214,35 @@ describe('troops', () => {
     expect(s.events).toContainEqual({ type: 'army.trained', k: 'shield', t: 0, n: 10 });
     expect(s.events).toContainEqual({ type: 'timer.done', kind: 'train', ref: 'shield:0', lvl: 10 });
     expect(await audits(g, 'troops.train')).toHaveLength(1);
+  });
+
+  it('promotes troops a tier up on server time; saves with four tiers are padded', async () => {
+    const g = await h.guest();
+    await rich(g);
+    await buildCamp(g, 3);
+    // an old save: four counts per type
+    await h.db.army.update({
+      where: { playerId: g.playerId },
+      data: { troops: { shield: [50, 0, 0, 0], lance: [20, 0, 0, 0], bow: [20, 0, 0, 0] } },
+    });
+    const s0 = (await g.get('/me/sync')).body;
+    expect(s0.army.troops.shield).toEqual([50, 0, 0, 0, 0, 0]);
+    expect((await g.post('/troops/promote', { k: 'shield', tier: 1, n: 5 })).body.error).toBe('tier_locked');
+    expect((await g.post('/troops/promote', { k: 'shield', tier: 5, n: 5 })).status).toBe(400);
+    const r = await g.post('/troops/promote', { k: 'shield', tier: 0, n: 80 });
+    expect(r.status).toBe(200);
+    const ms = Math.round(promoteSeconds(0, 50, 3, false, P.troopTrainSecondsEach) * 1000);
+    expect(r.body.result).toMatchObject({ k: 'shield', t: 1, from: 0, n: 50, endAt: h.clock.t + ms });
+    const c = promoteCost(0, 50);
+    expect(s0.city.wood - r.body.state.city.wood).toBe(c.w);
+    expect(r.body.state.army.troops.shield[0]).toBe(0);
+    expect((await g.post('/troops/train', { k: 'bow', tier: 0, n: 1 })).body.error).toBe('train_busy');
+    await h.advance(ms);
+    const s = (await g.get('/me/sync')).body;
+    expect(s.army.trainQ).toBeNull();
+    expect(s.army.troops.shield).toEqual([0, 50, 0, 0, 0, 0]);
+    expect(s.events).toContainEqual({ type: 'army.trained', k: 'shield', t: 1, n: 50, from: 0 });
+    expect(await audits(g, 'troops.promote')).toHaveLength(1);
   });
 
   it('speeds up training with gems, once per Idempotency-Key', async () => {

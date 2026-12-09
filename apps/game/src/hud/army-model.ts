@@ -29,6 +29,10 @@ import {
   mulberry32,
   outpostLootMul,
   ownsHero,
+  promoteCost,
+  promoteSeconds,
+  TIER_COUNT,
+  TIERS,
   ownedHeroes,
   recruitCost,
   stagePow,
@@ -728,6 +732,77 @@ export function trainView(
     n: amount,
     cost: trainCost(t0, amount),
     seconds: trainSeconds(t0, amount, campLv, drills, pacing.troopTrainSecondsEach, yardLv),
+  };
+}
+
+/** One step of the promotion picker: troops of a type moving from tier `from` to `from + 1`. */
+export interface PromoteStep {
+  from: number;
+  /** Troops of the type in tier `from`. */
+  own: number;
+  /** The camp level that unlocks tier `from + 1` (null: unlocked). */
+  needCamp: number | null;
+}
+
+export interface PromoteView {
+  /** Every step up the tiers, for the picker. */
+  steps: PromoteStep[];
+  /** The chosen step (null: nothing can be promoted now; `why` says why). */
+  from: number | null;
+  why: 'none' | 'top' | 'max' | null;
+  /** War Camp level that unlocks the next tier, for `why: 'top'`. */
+  nextCamp: number;
+  max: number;
+  n: number;
+  cost: { w: number; c: number; m: number };
+  seconds: number;
+  /** What each promoted troop gains. */
+  gain: { atk: number; hp: number };
+}
+
+/**
+ * The promotion box for troops of type `k`: from the chosen tier (or the lowest that has troops
+ * and an unlocked tier above it), up to a batch or the troops there are.
+ */
+export function promoteView(
+  troops: Troops,
+  k: TroopType,
+  campLv: number,
+  drills: boolean,
+  pacing: Pacing,
+  from: number | null,
+  n: number | null,
+  yardLv = 0,
+): PromoteView {
+  const unlocked = tiersUnlocked(campLv);
+  const steps: PromoteStep[] = [];
+  for (let t = 0; t + 1 < TIER_COUNT; t++)
+    steps.push({
+      from: t,
+      own: troops[k][t] ?? 0,
+      needCamp: t + 1 < unlocked ? null : TIERS[t + 1]!.unlockCampLvl,
+    });
+  const ok = (s: PromoteStep): boolean => s.own > 0 && s.needCamp === null;
+  const pick = steps.find((s) => s.from === from && ok(s)) ?? steps.find(ok) ?? null;
+  const has = steps.some((s) => s.own > 0);
+  const nextCamp = TIERS[unlocked]?.unlockCampLvl ?? 0;
+  const atTop = (troops[k][TIER_COUNT - 1] ?? 0) > 0;
+  const why = pick ? null : has ? 'top' : atTop ? 'max' : 'none';
+  const f = pick?.from ?? 0;
+  const max = pick ? Math.min(batchMax(campLv), pick.own) : 0;
+  const amount = pick ? Math.max(1, Math.min(n ?? max, max)) : 0;
+  return {
+    steps,
+    from: pick ? f : null,
+    why,
+    nextCamp,
+    max,
+    n: amount,
+    cost: pick ? promoteCost(f, amount) : { w: 0, c: 0, m: 0 },
+    seconds: pick ? promoteSeconds(f, amount, campLv, drills, pacing.troopTrainSecondsEach, yardLv) : 0,
+    gain: pick
+      ? { atk: TIERS[f + 1]!.atk - TIERS[f]!.atk, hp: TIERS[f + 1]!.hp - TIERS[f]!.hp }
+      : { atk: 0, hp: 0 },
   };
 }
 

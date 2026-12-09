@@ -61,6 +61,7 @@ import {
 // ------------------------------------------------------------------ prototype VM
 
 import { loadProto, type ProtoObj } from './support/proto-world';
+import { four, protoStarter, protoStarter6 } from './support/troops';
 
 const T0 = 1_790_000_000_000;
 
@@ -245,11 +246,11 @@ describe('world formulas match the prototype', () => {
   it('beast armies, rewards, loads and the titan', () => {
     for (let lv = 1; lv <= 10; lv++) {
       for (const t of ['wolf', 'bear', 'raider'] as const)
-        expect(beastArmy(t, lv)).toEqual(P.WM.beastArmy({ id: 'x', k: 'beast', t, lv, x: 0, y: 0 }));
+        expect(four(beastArmy(t, lv))).toEqual(P.WM.beastArmy({ id: 'x', k: 'beast', t, lv, x: 0, y: 0 }));
       const proto = Object.fromEntries(Object.entries(P.beastRew({ lv })).filter(([, v]) => v));
       expect(beastReward(lv)).toEqual(proto);
     }
-    const tr = starterTroops();
+    const tr = protoStarter();
     expect(loadOf(tr)).toBe(P.loadOf(tr));
     expect(gatherLoad('alloy', tr)).toBe(Math.floor(P.loadOf(tr) / 20));
     expect(titanMaxHp(1)).toBe(400000);
@@ -317,7 +318,7 @@ describe('world formulas match the prototype', () => {
     expect(threat(170, 100)).toBe('easy');
     expect(threat(110, 100)).toBe('even');
     expect(threat(90, 100)).toBe('risky');
-    const home = starterTroops(); // 60 shield, 40 lance, 40 bow
+    const home = protoStarter6(); // 60 shield, 40 lance, 40 bow
     const q = quickSelect(home, 120, { k: 'beast', t: 'wolf' });
     // weights 120 : 40 : 40 → 72 / 24 / 24, capped by what is home
     expect(q).toEqual({ shield: 60, lance: 24, bow: 24 });
@@ -344,15 +345,16 @@ describe('marches match the prototype timeline', () => {
     P.WM.gen();
     P.setNow(T0);
     const r = rig(seed);
+    r.A.troops = protoStarter6();
     const node = firstOf(r, 'node', (o) => o.t === 'wood');
-    const tr = emptyTroops();
+    const tr = four(emptyTroops());
     tr.shield[0] = 30;
-    P.S.troops = starterTroops();
+    P.S.troops = protoStarter();
     expect(P.sendMarch('gather', P.WM.get(node.id), tr, null)).toBe(true);
     const pm = P.S.marches[0]!;
     const m = send(r, { k: 'gather', tid: node.id, n: { shield: 30, lance: 0, bow: 0 } });
     expect(Math.abs(m.ta - pm.ta)).toBeLessThanOrEqual(1);
-    expect(r.A.troops).toEqual(P.S.troops);
+    expect(four(r.A.troops)).toEqual(P.S.troops);
 
     P.setNow(pm.ta);
     P.updMarches();
@@ -376,7 +378,7 @@ describe('marches match the prototype timeline', () => {
     expect(r.D.marches).toHaveLength(0);
     expect(out.returned[0]!.res).toEqual(P.S.got);
     expect(r.W.wood).toBe(P.S.got.w);
-    expect(r.A.troops).toEqual(starterTroops());
+    expect(r.A.troops).toEqual(protoStarter6());
     expect(out.stats.gathered).toBe(m.want);
   });
 
@@ -387,9 +389,10 @@ describe('marches match the prototype timeline', () => {
     P.WM.gen();
     P.setNow(T0);
     const r = rig(seed);
+    r.A.troops = protoStarter6();
     const camp = firstOf(r, 'beast', (o) => o.lv <= 2);
-    const tr = starterTroops();
-    P.S.troops = starterTroops();
+    const tr = protoStarter();
+    P.S.troops = protoStarter();
     P.sendMarch('beast', P.WM.get(camp.id), tr, null);
     const pm = P.S.marches[0]!;
     const m = send(r, { k: 'beast', tid: camp.id, n: { shield: 60, lance: 40, bow: 40 } }, 'b1', 5);
@@ -399,8 +402,8 @@ describe('marches match the prototype timeline', () => {
     const out = settleAt(r, m.ta);
     expect(out.reports).toHaveLength(1);
     const rep = out.reports[0]!;
-    expect(m.tr).toEqual(pm.tr);
-    expect(r.A.wounded).toEqual(P.S.wounded);
+    expect(four(m.tr)).toEqual(pm.tr);
+    expect(four(r.A.wounded)).toEqual(P.S.wounded);
     const nz = (x: Record<string, number> | null | undefined) =>
       x ? Object.fromEntries(Object.entries(x).filter(([, v]) => v)) : null;
     expect(nz(m.res)).toEqual(nz(pm.res));
@@ -417,13 +420,14 @@ describe('marches match the prototype timeline', () => {
     P.WM.gen();
     P.setNow(T0);
     const r = rig(seed);
+    r.A.troops = protoStarter6();
     const mound = firstOf(r, 'dig');
-    P.S.troops = starterTroops();
+    P.S.troops = protoStarter();
     const ptr = P.scouts(10)!;
     P.sendMarch('dig', P.WM.get(mound.id), ptr, null);
     const pm = P.S.marches[0]!;
     const m = send(r, { k: 'dig', tid: mound.id }, 'd1', 31);
-    expect(m.tr).toEqual(ptr);
+    expect(four(m.tr)).toEqual(ptr);
     P.setNow(pm.ta);
     P.updMarches();
     settleAt(r, m.ta);
@@ -454,9 +458,9 @@ describe('marches', () => {
     expect(
       code(() => send(r, { k: 'gather', tid: nodes[1]!.id, n: { shield: 999, lance: 0, bow: 0 } }, 'b')),
     ).toBe('not_enough_troops');
-    r.A.troops.shield[0] = 500;
+    r.A.troops.shield[0] = 2000;
     expect(
-      code(() => send(r, { k: 'gather', tid: nodes[1]!.id, n: { shield: 400, lance: 0, bow: 0 } }, 'b')),
+      code(() => send(r, { k: 'gather', tid: nodes[1]!.id, n: { shield: 1500, lance: 0, bow: 0 } }, 'b')),
     ).toBe('march_cap');
     r.A.heroes.sera = { lvl: 1, stars: 1, shards: 0 };
     send(
@@ -669,7 +673,7 @@ describe('marching troops stay out of the home count', () => {
     const r = rig();
     r.A.troops.lance[2] = 5;
     const m = send(r, { k: 'beast', tid: firstOf(r, 'beast').id, n: { shield: 0, lance: 8, bow: 0 } });
-    expect(m.tr.lance).toEqual([3, 0, 5, 0]);
-    expect(typeCount(r.A.troops, 'lance')).toBe(40 + 5 - 8);
+    expect(m.tr.lance).toEqual([3, 0, 5, 0, 0, 0]);
+    expect(typeCount(r.A.troops, 'lance')).toBe(80 + 5 - 8);
   });
 });

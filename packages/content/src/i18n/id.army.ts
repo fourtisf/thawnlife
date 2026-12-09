@@ -122,6 +122,18 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.camp.train': 'LATIH',
   'army.camp.training': 'Melatih {n} {name} {tier}',
   'army.camp.left': 'sisa {t}',
+  'army.camp.promoteTitle': 'NAIKKAN LEVEL PASUKAN',
+  'army.camp.promoteText': 'Naikkan pasukan yang sudah ada ke tier berikutnya. Cukup bayar selisihnya.',
+  'army.camp.promote': 'NAIKKAN',
+  'army.camp.promoting': 'Menaikkan {n} {name} ke {tier}',
+  'army.camp.promoteGain': 'Tiap pasukan bertambah',
+  'army.camp.promoteNone': 'Belum ada {name} untuk dinaikkan. Latih dulu.',
+  'army.camp.promoteTop':
+    'Semua {name} sudah di tier terbaik yang terbuka. Kamp Perang Lv.{lvl} membuka tier berikutnya.',
+  'army.camp.promoteMax': 'Semua {name} sudah di tier tertinggi.',
+  'army.camp.promoteBusy': 'Kamp sedang sibuk. Naikkan setelah latihan ini selesai.',
+  'army.camp.promoteLocked': 'Butuh Kamp Perang Lv.{lvl}',
+  'army.camp.promoteOwn': '{n} siap',
   'army.camp.buildTitle': 'Bangun Kamp Perang',
   'army.camp.buildText': 'Terletak di tenggara Tungku. Bangun untuk melatih semua jenis pasukan.',
   'army.camp.showMe': 'TUNJUKKAN',
@@ -311,6 +323,7 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
 
   // toasts and banners
   'army.toast.trained': '{n} {name} {tier} selesai dilatih',
+  'army.toast.promoted': '{n} {name} naik ke {tier}',
   'army.toast.healed': '{n} pasukan pulih',
   'army.toast.levelUp': '{name} → Lv.{lvl}',
   'army.toast.noGemsRecruit': 'Permata tidak cukup — buka peti atau selesaikan misi',

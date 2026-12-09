@@ -34,12 +34,15 @@ import {
   petBonus,
   petCooldownMs,
   petFeedCost,
+  promoteCost,
+  promoteSeconds,
   recruitCost,
   rollHero,
   skinBonus,
   skinPrice,
   stagePow,
   starterTroops,
+  TIER_COUNT,
   starUpShards,
   tiersUnlocked,
   trainCost,
@@ -84,8 +87,11 @@ export interface HeroState {
 
 export interface TrainQueue {
   k: TroopType;
+  /** The tier the batch joins when it is done. */
   t: number;
   n: number;
+  /** A promotion: the tier the troops left (they were taken out when it started). */
+  from?: number;
   startAt: number;
   endAt: number;
   totalMs: number;
@@ -391,6 +397,35 @@ export function startTrain(
     trainSeconds(tier, n, ctx.campLv, ctx.drills, ctx.pacing.troopTrainSecondsEach, ctx.yardLv) * 1000,
   );
   A.trainQ = { k, t: tier, n, startAt: ctx.now, endAt: ctx.now + ms, totalMs: ms };
+  return A.trainQ;
+}
+
+/**
+ * Promote up to `n` troops of type `k` from tier `from` to the next tier, in the training queue:
+ * they leave their tier now and join the next one when the queue is done. The next tier must be
+ * unlocked at this camp level; a batch is capped like training.
+ */
+export function startPromote(
+  ctx: ArmyCtx,
+  A: ArmyData,
+  W: Wallet,
+  k: TroopType,
+  from: number,
+  n: number,
+): TrainQueue {
+  if (A.trainQ) fail('train_busy');
+  if (!ctx.campLv) fail('camp_required');
+  if (!Number.isInteger(from) || from < 0 || from + 1 >= TIER_COUNT) fail('bad_tier');
+  if (from + 1 >= tiersUnlocked(ctx.campLv)) fail('tier_locked');
+  const own = A.troops[k][from] ?? 0;
+  n = Math.min(Math.floor(n), batchMax(ctx.campLv), own);
+  if (!(n >= 1)) fail('nothing_to_promote');
+  pay(W, promoteCost(from, n));
+  const ms = Math.round(
+    promoteSeconds(from, n, ctx.campLv, ctx.drills, ctx.pacing.troopTrainSecondsEach, ctx.yardLv) * 1000,
+  );
+  A.troops[k][from] = own - n;
+  A.trainQ = { k, t: from + 1, n, from, startAt: ctx.now, endAt: ctx.now + ms, totalMs: ms };
   return A.trainQ;
 }
 

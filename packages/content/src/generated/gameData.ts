@@ -4212,18 +4212,49 @@ export const GAME_DATA: GameData = {
           "m": 21
         },
         "unlockCampLvl": 9
+      },
+      {
+        "tier": 5,
+        "name": "Warlord",
+        "atk": 68,
+        "hp": 199,
+        "power": 48,
+        "load": 22,
+        "trainSecondsEach": 6,
+        "cost": {
+          "w": 42,
+          "c": 21,
+          "m": 34
+        },
+        "unlockCampLvl": 12
+      },
+      {
+        "tier": 6,
+        "name": "Legend",
+        "atk": 110,
+        "hp": 322,
+        "power": 96,
+        "load": 26,
+        "trainSecondsEach": 9,
+        "cost": {
+          "w": 68,
+          "c": 34,
+          "m": 55
+        },
+        "unlockCampLvl": 15
       }
     ],
     "rules": {
-      "batch": "40+20*campLvl",
-      "marchCap": "120+60*campLvl+10*chiefLvl",
-      "woundCap": "300+150*infirmaryLvl",
+      "batch": "100+40*campLvl",
+      "marchCap": "300+100*campLvl+20*chiefLvl",
+      "woundCap": "500+250*infirmaryLvl",
       "trainTime": "n*T_TIME/(1+0.08*(campLvl-1)), /1.15 with Militia Drills law, min 3s",
       "heal": "40% of wood+meat training cost, 0.25s per troop",
+      "promote": "pay the training cost difference between the tiers, time = difference of train time",
       "starterTroops": {
-        "shield": 60,
-        "lance": 40,
-        "bow": 40
+        "shield": 100,
+        "lance": 80,
+        "bow": 80
       }
     }
   },

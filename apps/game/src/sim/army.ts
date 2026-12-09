@@ -123,16 +123,18 @@ export function updArmy(c: City, dt: number): void {
   regenEnergy(armyCtx(c), A);
   const s = settleQueues(A, W, c.now());
   if (c.serverAuth) return;
-  if (s.trained) announceTrained(c, s.trained.k, s.trained.t, s.trained.n);
+  if (s.trained) announceTrained(c, s.trained.k, s.trained.t, s.trained.n, s.trained.from);
   if (s.healed) announceHealed(c, s.healed.n);
   const stats = c.st as unknown as Record<string, number>;
   const xp = cityXp(A, { stats, quest: c.quest, buildingLevels: buildingLevels(c) });
   announceLevelUps(c, [...s.levelUps, ...addChiefXp(A, W, xp)]);
 }
 
-export function announceTrained(c: City, k: string, tier: number, n: number): void {
+/** A batch is done: trained (or, `from` given, promoted from that tier). */
+export function announceTrained(c: City, k: string, tier: number, n: number, from?: number): void {
   const name = dataText.troopName(k) || k;
-  c.fx.toast(tr('army.toast.trained', { n, tier: dataText.troopTier(tier), name }), 'ember');
+  const key = from === undefined ? 'army.toast.trained' : 'army.toast.promoted';
+  c.fx.toast(tr(key, { n, tier: dataText.troopTier(tier), name }), 'ember');
   c.fx.sfx('done');
   recruitMarch(c, k, tier, n, 'out');
 }

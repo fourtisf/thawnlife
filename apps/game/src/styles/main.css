@@ -4646,8 +4646,117 @@ canvas.ici {
 }
 .tiers {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
+}
+/* promotion: the step picker (T1→T2 …) and the before → after box */
+.promo-sub {
+  margin: 2px 0 8px;
+}
+.promo-why {
+  margin: 8px 0 2px;
+  color: #ffe6d2;
+}
+.psteps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+.pstep {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-content: center;
+  column-gap: 3px;
+  row-gap: 2px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2f5ff;
+  cursor: pointer;
+}
+.pstep canvas.tport {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.pstep i {
+  font-style: normal;
+  font-weight: 900;
+  color: #ffb06a;
+}
+.pstep b,
+.pstep small {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+.pstep b {
+  font:
+    900 12.5px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+}
+.pstep small {
+  font:
+    600 9.5px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  color: var(--muted);
+}
+.pstep.sel {
+  border-color: rgba(255, 176, 106, 0.85);
+  background: rgba(255, 138, 61, 0.14);
+  box-shadow: 0 0 16px rgba(255, 140, 60, 0.25);
+}
+.pstep.none,
+.pstep.lock {
+  opacity: 0.45;
+}
+.promobox {
+  margin-top: 10px;
+}
+.promo-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.promo-pair canvas.tport {
+  width: 56px;
+  height: 56px;
+}
+.promo-pair canvas.tport:last-child {
+  border-color: rgba(255, 214, 107, 0.75);
+  box-shadow: 0 0 14px rgba(255, 196, 90, 0.35);
+}
+.promo-arrow {
+  color: #ffb06a;
+  font-size: 20px;
+  font-weight: 900;
+}
+.promo-names {
+  margin: 6px 0 4px;
+  color: #ffd36a;
+}
+.promo-gain {
+  display: flex;
+  gap: 10px;
+  font:
+    800 13px Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
 }
 .tcard {
   display: flex;

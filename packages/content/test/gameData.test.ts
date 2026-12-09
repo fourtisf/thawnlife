@@ -12,10 +12,10 @@ describe('GAME_DATA', () => {
   it('validates against the schema', () => {
     expect(GameDataSchema.safeParse(GAME_DATA).success).toBe(true);
   });
-  it('has 43 quests, 7 heroes, 4 troop tiers, 8 laws, 5 story chapters', () => {
+  it('has 43 quests, 7 heroes, 6 troop tiers, 8 laws, 5 story chapters', () => {
     expect(GAME_DATA.quests).toHaveLength(43);
     expect(Object.keys(GAME_DATA.heroes)).toHaveLength(7);
-    expect(GAME_DATA.troops.tiers).toHaveLength(4);
+    expect(GAME_DATA.troops.tiers).toHaveLength(6);
     expect(GAME_DATA.laws).toHaveLength(8);
     expect(GAME_DATA.story).toHaveLength(5);
   });

@@ -63,7 +63,7 @@ EXPLORE THE FROZEN VALLEY
 March across the world map. Gather resources, hunt beasts and send scouts to uncover the story of what happened to the world.
 
 STRONGER TOGETHER
-Join an alliance: chat, help each other build faster, share gifts and research alliance tech. Rally against the Frost Colossus and raid rival cities, or shield your own.
+Join an alliance: chat, help each other build faster, share gifts and research alliance tech. Take down the weekly Ice Wyrm together and raid rival cities, or shield your own.
 
 CLIMB THE RANKINGS
 Fight in the Arena, top the weekly power and Arena boards and win gems. Every day the Hall of Chiefs crowns a new theme; every week the Frost Festival opens its shop. Spin the Lucky Wheel, fish the frozen lake and complete the Frost Pass.
@@ -125,7 +125,7 @@ JELAJAHI LEMBAH BEKU
 Kirim pasukan melintasi peta dunia. Kumpulkan sumber daya, buru monster, dan kirim pengintai untuk mengungkap apa yang terjadi pada dunia.
 
 LEBIH KUAT BERSAMA
-Bergabunglah dengan aliansi: mengobrol, saling bantu membangun lebih cepat, berbagi hadiah, dan meriset teknologi aliansi. Lancarkan serangan gabungan ke Frost Colossus dan serbu kota saingan, atau lindungi kotamu sendiri.
+Bergabunglah dengan aliansi: mengobrol, saling bantu membangun lebih cepat, berbagi hadiah, dan meriset teknologi aliansi. Kalahkan Naga Es mingguan bersama-sama dan serbu kota saingan, atau lindungi kotamu sendiri.
 
 PUNCAKI PERINGKAT
 Bertarung di Arena, rebut puncak papan kekuatan dan Arena mingguan, dan menangkan permata. Setiap hari Hall of Chiefs punya tema baru; setiap minggu Festival Es membuka tokonya. Putar Roda Keberuntungan, memancing di danau beku, dan selesaikan Frost Pass.
@@ -142,9 +142,9 @@ Ketentuan: https://play.thawline.example/terms#id
 Selamat datang di lembah. Jaga api tetap menyala, Chief.
 ```
 
-Proper names stay in English in both languages (THAWLINE, hero and pet names, Frost Pass, Frost
-Colossus, Hall of Chiefs), as they do in the Indonesian build. "Frost Festival" and "Lucky Wheel"
-are translated (Festival Es, Roda Keberuntungan), the same words as the game's dictionary
+Proper names stay in English in both languages (THAWLINE, hero and pet names, Frost Pass, Hall of
+Chiefs), as they do in the Indonesian build. "Frost Festival", "Lucky Wheel" and the alliance boss
+"Ice Wyrm" are translated (Festival Es, Roda Keberuntungan, Naga Es), the same words as the game's dictionary
 (`packages/content/src/i18n/GLOSSARY.id.md`); keep the two in step. Replace `thawline.example`
 with the real domain.
 
@@ -169,7 +169,7 @@ light backgrounds. Eight frames, the same order in both stores and both language
 | 4   | The hero roster with the SSR hero Kaia selected              | Recruit legendary heroes  | Rekrut pahlawan legendaris |
 | 5   | An expedition battle in progress against Frost Wolves        | Battle beasts and raiders | Lawan monster dan perampok |
 | 6   | The world map with a gather march on its way                 | Explore the frozen valley | Jelajahi lembah beku       |
-| 7   | The Frost Colossus live over the town, the fight chip        | Rally your alliance       | Satukan aliansimu          |
+| 7   | The Ice Wyrm alliance boss fight, its shared HP bar above    | Rally your alliance       | Satukan aliansimu          |
 | 8   | The Frost Pass with eight tiers reached and rewards to claim | Climb the rankings        | Puncaki peringkat          |
 
 Subtitles under each caption (Inter, ice blue):
@@ -182,7 +182,7 @@ Subtitles under each caption (Inter, ice blue):
 | 4   | Odds always shown. Build your strongest team   | Peluang selalu ditampilkan. Bentuk tim terkuat          |
 | 5   | Lead troops and heroes into real-time fights   | Pimpin pasukan dan pahlawan dalam pertempuran           |
 | 6   | Gather, hunt beasts and uncover old ruins      | Kumpulkan sumber daya, buru monster, temukan reruntuhan |
-| 7   | Strike the Frost Colossus together for rewards | Serang Frost Colossus bersama demi hadiah               |
+| 7   | Strike the Ice Wyrm together for rewards       | Serang Naga Es bersama demi hadiah                      |
 | 8   | Season tiers, events and the Frost Pass        | Tingkat musim, event, dan Frost Pass                    |
 
 Frames 7 and 8 come from local play, where the alliance chat and the Arena board need the game
@@ -202,7 +202,7 @@ How: `pnpm --filter @thawline/game screenshots` (after `pnpm --filter @thawline/
 the **Store screenshots** workflow (Actions → Run workflow), which returns them as an artifact. The
 script (`apps/game/scripts/screenshots.mjs`) plays the web build in local mode with a seeded city,
 sets each scene up through the game's debug handle (the one the e2e tests use: the town grown,
-survivors, heroes, a storm, a march, the Colossus), captures the real game at the device size and
+survivors, heroes, a storm, a march, the Ice Wyrm), captures the real game at the device size and
 `deviceScaleFactor` that give the pixel sizes above (440 × 956 and 360 × 640 at 3×, high graphics),
 and frames it under the caption band composed in HTML with the fonts embedded. Toasts and banners
 that pop up at random are muted while a scene is set up; the storm's own banner is kept. One pass

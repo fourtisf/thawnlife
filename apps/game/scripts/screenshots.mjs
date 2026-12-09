@@ -50,7 +50,7 @@ const CAPTIONS = {
     ['Recruit legendary heroes', 'Odds always shown. Build your strongest team'],
     ['Battle beasts and raiders', 'Lead troops and heroes into real-time fights'],
     ['Explore the frozen valley', 'Gather, hunt beasts and uncover old ruins'],
-    ['Rally your alliance', 'Strike the Frost Colossus together for rewards'],
+    ['Rally your alliance', 'Strike the Ice Wyrm together for rewards'],
     ['Climb the rankings', 'Season tiers, events and the Frost Pass'],
   ],
   id: [
@@ -60,7 +60,7 @@ const CAPTIONS = {
     ['Rekrut pahlawan legendaris', 'Peluang selalu ditampilkan. Bentuk tim terkuat'],
     ['Lawan monster dan perampok', 'Pimpin pasukan dan pahlawan dalam pertempuran'],
     ['Jelajahi lembah beku', 'Kumpulkan sumber daya, buru monster, temukan reruntuhan'],
-    ['Satukan aliansimu', 'Serang Frost Colossus bersama demi hadiah'],
+    ['Satukan aliansimu', 'Serang Naga Es bersama demi hadiah'],
     ['Puncaki peringkat', 'Tingkat musim, event, dan Frost Pass'],
   ],
 };
@@ -204,6 +204,8 @@ const SCENES = [
       T.hud.openBattle();
     });
     await page.locator('#sheet #goExp').click({ timeout: 30_000 });
+    // the lineup sheet comes first: FIGHT starts the battle stage
+    await page.locator('#sheet #lpFight').click({ timeout: 30_000 });
     await sheetUp(page, '.battle');
     await page.waitForTimeout(2600);
   },
@@ -248,25 +250,21 @@ const SCENES = [
     await page.waitForTimeout(1200);
     await clearTransient(page);
   },
-  // 7 · the Frost Colossus live over the town (the alliance boss), the fight chip and damage
+  // 7 · the alliance boss: the Ice Wyrm fight from the ALLIANCE screen's BOSS tab, shared HP above
   async (page) => {
     await town(page, { day: 0.22 });
-    await page.evaluate(() => window.THAW.colossus.start());
-    await page.waitForFunction(() => window.THAW.colossus.state().live, null, { timeout: 15_000 });
-    // the chief walks up to it (the camera follows the chief)
-    await page.evaluate(() => {
-      const c = window.THAW.city;
-      const a = c.col.actor;
-      c.P.x = a.x - 50;
-      c.P.y = a.y + 110;
-    });
-    await page.waitForTimeout(1800);
     await page.evaluate(() => {
       const T = window.THAW;
-      for (let i = 0; i < 5; i++) T.colossus.hit(14);
+      for (const id of ['sera', 'bram', 'lyra']) T.systems.grantHero(T.city, id, false);
     });
-    await page.waitForTimeout(1400);
-    await clearTransient(page);
+    await page.locator('#btnAlly').click();
+    await sheetUp(page, '#allyScreen');
+    await page.locator('#sheet [data-jt="boss"]').click();
+    await page.locator('#sheet #bossAttack').click({ timeout: 30_000 });
+    await page.locator('#sheet #lpFight').click({ timeout: 30_000 });
+    await sheetUp(page, '#bossLive');
+    // long enough for the first blows to land and the damage counter to climb
+    await page.waitForTimeout(11000);
   },
   // 8 · the Frost Pass (season tiers) with rewards to claim
   async (page) => {

@@ -183,7 +183,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Bangun',
   'city.build.pylonTitle': 'Pilar Panas',
-  'city.build.placeHere': 'PASANG DI SINI',
+  'city.build.placeHere': 'PASANG PILAR',
   'city.build.toFurnace': 'TINGKATKAN TUNGKU',
   'city.build.show': 'TUNJUKKAN',
 
@@ -214,7 +214,8 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.shop.speed': 'PERCEPAT',
   'city.shop.next': 'Berikutnya: {eff}',
   'city.shop.empty': 'Belum ada bangunan di grup ini.',
-  'city.shop.pylonDesc': 'Menyebarkan panas Tungku untuk mencairkan es. Dipasang di posisi Chief Anda.',
+  'city.shop.pylonDesc':
+    'Menyebarkan panas Tungku untuk mencairkan es. Dipasang otomatis di tempat kosong terbaik di tepi area hangat.',
   'city.shop.pylonCount': '{n} / {lim} terpasang',
   'city.shop.locate': 'Tunjukkan di peta',
   'city.shop.addBuilder': '+ Pekerja',
@@ -274,6 +275,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.welcome.eff': ' dengan efisiensi {n}% (100% di VIP 5)',
   'city.welcome.finished': 'Selesai: {list}',
   'city.welcome.collect': 'KUMPULKAN',
+  'city.toast.pylonPlaced': 'Pilar Panas sedang dibangun — panasnya mencairkan es di sekitarnya',
   'city.toast.recovered': 'Terjadi kesalahan — permainan telah dipulihkan',
   'city.banner.welcomeBack': 'SELAMAT DATANG KEMBALI',
   'city.banner.welcomeBackSub': 'Tungku Anda masih menyala.',
@@ -347,6 +349,8 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'sim.toast.noGems': 'Permata tidak cukup',
   'sim.toast.pylonLimit': 'Batas Pilar Panas tercapai — Tungku Lv.{lvl} menambah satu lagi',
   'sim.toast.pylonThawed': 'Pilar Panas harus dipasang di tanah yang sudah cair',
+  'sim.toast.pylonNoRoom':
+    'Tidak ada tanah cair yang kosong untuk Pilar Panas — cairkan lebih banyak es dulu',
   'sim.toast.pylonFurnace': 'Terlalu dekat dengan Tungku — pindah lebih jauh',
   'sim.toast.tooClose': 'Terlalu dekat dengan {name}',
   'sim.toast.inTheWay': 'Terhalang — pilih lokasi lain',

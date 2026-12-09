@@ -518,7 +518,11 @@ export function openBuildMenu(h: ScreenHost): void {
     const pl = h.modal.$('placeP');
     if (pl)
       pl.onclick = () => {
-        if (placePylon(c)) h.modal.close();
+        const b = placePylon(c);
+        if (!b) return;
+        h.modal.close();
+        h.locateAt(b.x, b.y - 20, 8);
+        h.toast(t('city.toast.pylonPlaced'), 'good');
       };
     for (const el of h.modal.all('#bsGrid [data-act]'))
       el.onclick = (e) => {

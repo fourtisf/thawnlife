@@ -6,6 +6,8 @@
 import { BUILDER_GEMS, CITY, GAME_DATA, dataText, t as tr, type ResearchId } from '@thawline/content';
 import {
   C,
+  GH,
+  GW,
   HX,
   HY,
   buildersMax,
@@ -235,49 +237,91 @@ export function nextPylonCost(c: City): Cost {
   return pylonCost(freePylCount(c));
 }
 
-export function placePylon(c: City): boolean {
-  const P = c.P;
-  const n = freePylCount(c);
+/** Why a Heat Pylon cannot stand at (x, y), as the toast to show, or null when it can. */
+export function pylonSpotIssue(c: City, x: number, y: number): string | null {
   const PY = CITY.pylon;
-  if (n >= freePylLimit(c)) {
-    c.fx.toast(tr('sim.toast.pylonLimit', { lvl: (n + 1) * 2 }), 'bad');
-    return false;
-  }
-  if (!c.isWarm(P.x, P.y)) {
-    c.fx.toast(tr('sim.toast.pylonThawed'), 'bad');
-    return false;
-  }
-  if (D2(P.x, P.y, HX, HY) < PY.minDistFurnace ** 2) {
-    c.fx.toast(tr('sim.toast.pylonFurnace'), 'bad');
-    return false;
-  }
+  if (!c.isWarm(x, y)) return tr('sim.toast.pylonThawed');
+  if (D2(x, y, HX, HY) < PY.minDistFurnace ** 2) return tr('sim.toast.pylonFurnace');
   for (const b of Object.values(c.B))
     if (
       (b.built || b.build) &&
       b.id !== 'furnace' &&
-      D2(P.x, P.y, b.x, b.y) < (b.kind === 'pylon' ? PY.minDistPylon : PY.minDistBuilding) ** 2
-    ) {
-      c.fx.toast(tr('sim.toast.tooClose', { name: b.name }), 'bad');
-      return false;
-    }
+      D2(x, y, b.x, b.y) < (b.kind === 'pylon' ? PY.minDistPylon : PY.minDistBuilding) ** 2
+    )
+      return tr('sim.toast.tooClose', { name: b.name });
   for (const s of c.solids)
-    if (s.t === 'c' && D2(P.x, P.y, s.x, s.y) < (s.r! + 30) ** 2) {
-      c.fx.toast(tr('sim.toast.inTheWay'), 'bad');
-      return false;
+    if (s.t === 'c' && D2(x, y, s.x, s.y) < (s.r! + 30) ** 2) return tr('sim.toast.inTheWay');
+  // the server's own rock rule (a small rock's solid is smaller than this)
+  for (const r of c.rocks) if (D2(x, y, r.x, r.y) < 40 ** 2) return tr('sim.toast.inTheWay');
+  return null;
+}
+
+/**
+ * The best open spot for a Heat Pylon: on thawed ground, clear of the Furnace and the buildings,
+ * where its heat reaches the most frozen ground (the edge of the warm zone), the nearer to
+ * (`fromX`, `fromY`) the better. Null when the town has no room left.
+ */
+export function findPylonSpot(c: City, fromX: number, fromY: number): { x: number; y: number } | null {
+  const R = CITY.pylon.radiusBase;
+  const R2 = R * R;
+  const r = Math.ceil(R);
+  let best: { x: number; y: number } | null = null;
+  let bestScore = -Infinity;
+  // every other warm cell is plenty (a cell is far smaller than the spacing the rules ask for)
+  for (let cy = 2; cy < GH - 2; cy += 2)
+    for (let cx = 2; cx < GW - 2; cx += 2) {
+      if (!c.isWarmCell(cy * GW + cx)) continue;
+      const x = cx * C + C / 2;
+      const y = cy * C + C / 2;
+      if (pylonSpotIssue(c, x, y)) continue;
+      let cold = 0;
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy > R2) continue;
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx >= 0 && ny >= 0 && nx < GW && ny < GH && !c.isWarmCell(ny * GW + nx)) cold++;
+        }
+      const score = cold - (0.12 * Math.sqrt(D2(x, y, fromX, fromY))) / C;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, y };
+      }
     }
+  return best;
+}
+
+/**
+ * Put up a Heat Pylon: where the Chief stands when that spot is fine, else at the best open spot
+ * nearby (`findPylonSpot`). Returns the new pylon, or null (the reason is toasted).
+ */
+export function placePylon(c: City): Building | null {
+  const P = c.P;
+  const n = freePylCount(c);
+  if (n >= freePylLimit(c)) {
+    c.fx.toast(tr('sim.toast.pylonLimit', { lvl: (n + 1) * 2 }), 'bad');
+    return null;
+  }
   const k = pylonCost(n);
   if (!canAfford(have(c), k)) {
     c.fx.toast(tr('sim.toast.noRes'), 'bad');
-    return false;
+    return null;
+  }
+  const here = !pylonSpotIssue(c, P.x, P.y);
+  const at = here ? { x: P.x, y: P.y } : findPylonSpot(c, P.x, P.y);
+  if (!at) {
+    c.fx.toast(tr('sim.toast.pylonNoRoom'), 'bad');
+    return null;
   }
   pay(c, k);
   let i = 1;
   while (c.B['pyl' + i]) i++;
-  const b = createPylon(c, 'pyl' + i, Math.round(P.x), Math.round(P.y));
-  P.y += 40;
+  const b = createPylon(c, 'pyl' + i, Math.round(at.x), Math.round(at.y));
+  // the Chief steps aside from a pylon put up where they stood
+  if (here) P.y += 40;
   startFirst(c, b);
   c.onAction?.({ t: 'pylon', slot: b.id, x: b.x, y: b.y });
-  return true;
+  return b;
 }
 
 export function createPylon(c: City, id: string, x: number, y: number): Building {

@@ -182,7 +182,7 @@ export const enCity = {
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Build',
   'city.build.pylonTitle': 'Heat Pylon',
-  'city.build.placeHere': 'PLACE HERE',
+  'city.build.placeHere': 'PLACE PYLON',
   'city.build.toFurnace': 'UPGRADE THE FURNACE',
   'city.build.show': 'SHOW',
 
@@ -213,7 +213,8 @@ export const enCity = {
   'city.shop.speed': 'SPEED UP',
   'city.shop.next': 'Next: {eff}',
   'city.shop.empty': 'Nothing in this group yet.',
-  'city.shop.pylonDesc': 'Spreads Furnace heat to melt more ice. Placed where your Chief stands.',
+  'city.shop.pylonDesc':
+    'Spreads Furnace heat to melt more ice. Goes up at the best open spot at the edge of the heat.',
   'city.shop.pylonCount': '{n} / {lim} placed',
   'city.shop.locate': 'Show on the map',
   'city.shop.addBuilder': '+ Builder',
@@ -271,6 +272,7 @@ export const enCity = {
   'city.welcome.eff': ' at {n}% efficiency (100% at VIP 5)',
   'city.welcome.finished': 'Completed: {list}',
   'city.welcome.collect': 'COLLECT',
+  'city.toast.pylonPlaced': 'Heat Pylon going up — its heat melts the ice around it',
   'city.toast.recovered': 'An error occurred — the game has recovered',
   'city.banner.welcomeBack': 'WELCOME BACK',
   'city.banner.welcomeBackSub': 'Your Furnace is still burning.',
@@ -344,6 +346,7 @@ export const enCity = {
   'sim.toast.noGems': 'Insufficient Gems',
   'sim.toast.pylonLimit': 'Heat Pylon limit reached — Furnace Lv.{lvl} adds one more',
   'sim.toast.pylonThawed': 'Heat Pylons must be placed on thawed ground',
+  'sim.toast.pylonNoRoom': 'No open thawed ground left for a Heat Pylon — melt more ice first',
   'sim.toast.pylonFurnace': 'Too close to the Furnace — move farther away',
   'sim.toast.tooClose': 'Too close to {name}',
   'sim.toast.inTheWay': 'Blocked — choose another spot',

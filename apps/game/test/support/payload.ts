@@ -35,6 +35,7 @@ function allianceOf(c: City): AllianceSync {
     rallies: { today: 0, limit: 3 },
     joinedOnce: false,
     colossus: { n: 0, at: null, best: 0, cap: 0 },
+    boss: null,
   };
   return {
     ...base,

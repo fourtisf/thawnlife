@@ -26,6 +26,7 @@ import {
   neverFreezes,
 } from '@thawline/shared';
 import { City, type LocalProgress } from './city';
+import type { LocalBoss } from './boss';
 import { createPylon } from './actions';
 import { applyResearch, equipHero, spawnWorker } from './systems';
 import { ensureLocalPvp, noPvp, type LocalPvp } from './pvp';
@@ -78,6 +79,8 @@ export interface CitySave {
   st2?: Record<string, number>;
   /** Frost Colossus schedule and best damage (M5, local play). */
   colossus?: ColossusState;
+  /** Ice Wyrm, the weekly alliance boss (local play): the pool, my attacks, the simulated members. */
+  lboss?: LocalBoss;
   /** Peace Shield, NPC raid on its way and scouts (M6); rival memory, raids and the raid timer. */
   pvp?: PvpSync;
   lpvp?: LocalPvp;
@@ -188,6 +191,7 @@ export function snapshot(c: City): CitySave {
     bait: c.bait,
     st2: { ...c.st2 },
     colossus: { ...c.colossus },
+    lboss: c.lboss ? (JSON.parse(JSON.stringify(c.lboss)) as LocalBoss) : undefined,
     pvp: JSON.parse(JSON.stringify(c.pvp)) as PvpSync,
     lpvp: c.lpvp ? (JSON.parse(JSON.stringify(c.lpvp)) as LocalPvp) : undefined,
     llive: c.llive ? (JSON.parse(JSON.stringify(c.llive)) as LiveData) : undefined,
@@ -390,6 +394,7 @@ function restoreWorld(c: City, o: CitySave): void {
   c.bait = o.bait ?? c.bait;
   c.st2 = { ...(o.st2 ?? {}) };
   if (o.colossus) c.colossus = { ...o.colossus };
+  c.lboss = o.lboss ? (JSON.parse(JSON.stringify(o.lboss)) as LocalBoss) : null;
   // saves from before M6: no shield, nothing incoming; rivals start fresh
   c.pvp = { ...noPvp(), ...(o.pvp ? (JSON.parse(JSON.stringify(o.pvp)) as PvpSync) : {}) };
   c.lpvp = o.lpvp ? { ...ensureLocalPvp(c), ...(JSON.parse(JSON.stringify(o.lpvp)) as LocalPvp) } : null;

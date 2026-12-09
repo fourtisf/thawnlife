@@ -5,7 +5,9 @@
  * a note in local play, which has no game server). In an alliance: CHAT (history, live lines,
  * system lines with JOIN on gathering rallies), MEMBERS (by power, rank badges, kick / rank / leave
  * where the rank allows), HELP & GIFTS (gifts, HELP MEMBERS, my requests, rallies gathering), TECH
- * (donations) and SHOP (alliance coins).
+ * (donations), SHOP (alliance coins) and BOSS (the Ice Wyrm, the weekly alliance boss, `boss.ts`).
+ * Outside an alliance a BOSS tab sits next to the join page too: the boss with local play's
+ * simulated alliance, or (online) a prompt to join an alliance first.
  */
 import { ALLIANCE, dataText, t } from '@thawline/content';
 import { cleanName, cleanTag, type AllianceSummary, type HelpWire } from '@thawline/shared';
@@ -26,12 +28,16 @@ import { flyPart, lootHtml, tk } from '../world-model';
 import type { ScreenHost } from './host';
 import { openRallyJoin } from './march';
 import { openReport, reportBtn } from './report';
+import { bossTabHtml, bossTabKey, bossTabTick, wireBossTab } from './boss';
 
-type Tab = 'chat' | 'mem' | 'help' | 'tech' | 'shop';
-const TABS: readonly Tab[] = ['chat', 'mem', 'help', 'tech', 'shop'];
+type Tab = 'chat' | 'mem' | 'help' | 'tech' | 'shop' | 'boss';
+const TABS: readonly Tab[] = ['chat', 'mem', 'help', 'tech', 'shop', 'boss'];
+/** Outside an alliance: the join page, or the boss. */
+type JoinTab = 'join' | 'boss';
 
 const ui = {
   tab: 'chat' as Tab,
+  jtab: 'join' as JoinTab,
   q: '',
   list: null as AllianceSummary[] | null,
   loading: false,
@@ -48,8 +54,13 @@ const cdSpan = (end: number, now: number): string =>
 const withCd = (text: string, end: number, now: number): string =>
   esc(text).replace('\u0001', cdSpan(end, now));
 
-export function openAlliance(h: ScreenHost): void {
+/** Open the ALLIANCE screen; `tab: 'boss'` goes straight to the Ice Wyrm (Events, the HUD nudge). */
+export function openAlliance(h: ScreenHost, tab?: 'boss'): void {
   ui.sure = '';
+  if (tab === 'boss') {
+    ui.tab = 'boss';
+    ui.jtab = 'boss';
+  }
   render(h);
   if (h.alliance.online && h.city.ally?.id) {
     void h.alliance.refresh().then(() => redraw(h));
@@ -75,6 +86,7 @@ function stateKey(h: ScreenHost): string {
     h.city.allianceCoins,
     h.city.world.marches.length,
     ui.sure,
+    (a?.id && h.alliance.online ? ui.tab : ui.jtab) === 'boss' ? bossTabKey(h) : '',
   ].join('|');
 }
 
@@ -96,6 +108,7 @@ function tick(h: ScreenHost): void {
     const s = fmtT((Number(el.dataset.cd) - now) / 1000);
     if (el.textContent !== s) el.textContent = s;
   }
+  bossTabTick(h);
   const key = stateKey(h);
   if (key === ui.drawn) return;
   const joined = !!h.city.ally?.id !== !!h.modal.$('allyTabs');
@@ -137,9 +150,38 @@ function joinView(h: ScreenHost): void {
       <div class="row" style="margin-top:10px"><button class="btn ember" id="aCreate" ${online ? '' : 'disabled'}>${esc(t('ally.create.go'))}</button></div>
     </div>
     <div class="note">${esc(notes.join(' · '))}</div>`;
-  const html = `<div id="allyScreen"><div class="m-kicker">${esc(t('ally.kicker'))}</div><h2>${esc(t('ally.join.title'))}</h2><p class="sub">${esc(t('ally.join.sub'))}</p>
-    ${online ? body : `<div class="ally-off" aria-disabled="true">${body}</div><div class="ally-note" id="allyOffline">${esc(t('ally.offline'))}</div>`}</div>`;
+  const jtabs = (['join', 'boss'] as const)
+    .map(
+      (k) =>
+        `<button class="tab ${ui.jtab === k ? 'on' : ''}" data-jt="${k}">${esc(t(k === 'join' ? 'ally.tab.join' : 'ally.tab.boss'))}</button>`,
+    )
+    .join('');
+  const page =
+    ui.jtab === 'boss'
+      ? bossTabHtml(h)
+      : `<h2>${esc(t('ally.join.title'))}</h2><p class="sub">${esc(t('ally.join.sub'))}</p>
+    ${online ? body : `<div class="ally-off" aria-disabled="true">${body}</div><div class="ally-note" id="allyOffline">${esc(t('ally.offline'))}</div>`}`;
+  const html = `<div id="allyScreen"><div class="m-kicker">${esc(t('ally.kicker'))}</div><div class="tabs" id="allyJoinTabs">${jtabs}</div>${page}</div>`;
   h.modal.open(html, null, () => tick(h));
+  for (const b of h.modal.all('[data-jt]'))
+    b.onclick = () => {
+      ui.jtab = b.dataset.jt as JoinTab;
+      h.sfx('ui');
+      h.modal.reopen(() => render(h));
+      if (ui.jtab === 'join' && online && !ui.list) search(h, ui.q);
+    };
+  if (ui.jtab === 'boss') {
+    wireBossTab(
+      h,
+      () => openAlliance(h),
+      () => {
+        ui.jtab = 'join';
+        h.modal.reopen(() => render(h));
+        if (online) search(h, ui.q);
+      },
+    );
+    return;
+  }
   if (!online) return;
   const q = h.modal.$('aQ') as HTMLInputElement | null;
   const go = () => search(h, q?.value ?? '');
@@ -243,7 +285,9 @@ function memberView(h: ScreenHost): void {
           ? helpHtml(h)
           : ui.tab === 'tech'
             ? techHtml(h)
-            : shopHtml(h);
+            : ui.tab === 'boss'
+              ? bossTabHtml(h)
+              : shopHtml(h);
   const html = `<div id="allyScreen"><div class="m-kicker">${esc(head.kicker)}</div><h2>${esc(head.title)}</h2><div class="tabs" id="allyTabs">${tabs}</div>${body}</div>`;
   h.modal.open(html, null, () => tick(h));
   for (const b of h.modal.all('[data-at]'))
@@ -257,6 +301,12 @@ function memberView(h: ScreenHost): void {
   else if (ui.tab === 'mem') wireMembers(h);
   else if (ui.tab === 'help') wireHelp(h);
   else if (ui.tab === 'tech') wireTech(h);
+  else if (ui.tab === 'boss')
+    wireBossTab(
+      h,
+      () => openAlliance(h),
+      () => undefined,
+    );
   else wireShop(h);
 }
 

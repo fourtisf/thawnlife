@@ -123,6 +123,8 @@ export const idNet: { [K in keyof typeof enNet]: string } = {
   'net.error.colossus_locked': 'Frost Colossus belum bangkit',
   'net.error.colossus_live': 'Pertempuran masih berlangsung',
   'net.error.colossus_gone': 'Pertempuran ini sudah berakhir',
+  'net.error.boss_no_attacks': 'Serangan hari ini habis. Reset pukul 00.00 UTC',
+  'net.error.boss_defeated': 'Naga Es telah dikalahkan. Kembali minggu depan',
   'net.error.bad_damage': 'Kerusakan tidak dapat dicatat',
   'net.error.banned': 'Akun ini ditangguhkan',
   'net.error.account_gone': 'Akun ini sudah tidak ada',

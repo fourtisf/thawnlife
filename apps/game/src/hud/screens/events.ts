@@ -1,7 +1,7 @@
 /**
  * The Events calendar (prototype `openEvents`): the live events first (Hall of Chiefs, Frost
- * Festival, Lucky Wheel, prototype `V7EV`), then the Frost Colossus, the Blizzard and the Frost
- * Pass, with the admins' message of the day on top; and the Frost Colossus result card (prototype
+ * Festival, Lucky Wheel, prototype `V7EV`), then the Frost Colossus, the Blizzard, the Ice Wyrm
+ * (the weekly alliance boss) and the Frost Pass, with the admins' message of the day on top; and the Frost Colossus result card (prototype
  * `showColResult`).
  */
 import { t } from '@thawline/content';
@@ -15,6 +15,7 @@ import {
 } from '@thawline/shared';
 import type { ColossusEnd } from '../../sim/colossus';
 import { colossusResult, eventRows } from '../alliance-model';
+import { bossEventRow } from '../boss-model';
 import { esc } from '../format';
 import { liveEventRows, type LiveEventRow } from '../shop-model';
 import { flyPart, lootHtml } from '../world-model';
@@ -61,7 +62,9 @@ function signinRow(h: ScreenHost): Row[] {
 
 function allRows(h: ScreenHost): Row[] {
   const live = liveRows(h);
-  return [...live.top, ...eventRows(h.city), ...live.pass, ...signinRow(h)];
+  // the Ice Wyrm (weekly alliance boss): its row even outside an alliance, with a way to join one
+  const boss = bossEventRow(h.alliance.boss(), h.city.now());
+  return [...live.top, ...eventRows(h.city), boss, ...live.pass, ...signinRow(h)];
 }
 
 export function openEvents(h: ScreenHost): void {
@@ -106,6 +109,7 @@ export function openEvents(h: ScreenHost): void {
         else if (id === 'wheel') h.openWheel();
         else if (id === 'pass') h.openPass();
         else if (id === 'signin') h.openDaily('sign');
+        else if (id === 'boss') h.openAlliance('boss');
         const a = h.city.col.actor;
         if (id !== 'col' || !a) return;
         h.modal.close();

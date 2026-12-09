@@ -7,6 +7,9 @@
  * kinder to your side and a lost one closer, while the result stays the one the rules decided:
  * the losers always fall in the end and the winners always stand.
  *
+ * A fixed-length fight (the alliance boss, `endure`) has no fall: the script plays out in full and
+ * the losing side stops at the `endure` HP, so skills only land its damage sooner.
+ *
  * Pure and headless (unit-tested): the battle sheet animates what it returns.
  */
 import type { HeroId, TroopType } from '@thawline/shared';
@@ -79,6 +82,8 @@ export class BattleReplay {
     readonly win: boolean,
     allies: number,
     enemies: number,
+    /** Fixed-length fight: the losers end at this HP instead of falling (the alliance boss). */
+    readonly endure: number | null = null,
   ) {
     this.hp = { ally: Array<number>(allies).fill(100), enemy: Array<number>(enemies).fill(100) };
     this.track = { ally: Array<number>(allies).fill(100), enemy: Array<number>(enemies).fill(100) };
@@ -99,7 +104,7 @@ export class BattleReplay {
 
   /** Over: the script is played out, or the losing side is down already. */
   get done(): boolean {
-    return !this.queue.length || !this.alive(this.loser).length;
+    return !this.queue.length || (this.endure === null && !this.alive(this.loser).length);
   }
 
   /** Guarded blows left for `side`. */
@@ -157,10 +162,10 @@ export class BattleReplay {
     return { blows: merge(blows), heals };
   }
 
-  /** The end: the losers fall, everyone else keeps their HP. */
+  /** The end: the losers fall (or stop at the `endure` HP), everyone else keeps their HP. */
   final(): { ally: number[]; enemy: number[] } {
     const o = { ally: this.hp.ally.slice(), enemy: this.hp.enemy.slice() };
-    o[this.loser].fill(0);
+    o[this.loser].fill(this.endure ?? 0);
     return o;
   }
 
@@ -184,7 +189,12 @@ export class BattleReplay {
 
   private hurt(side: Side, idx: number, d: number): Blow {
     const before = this.hp[side][idx]!;
-    const floor = side === this.winner ? Math.min(before, WIN_FLOOR) : 0;
+    const floor =
+      side === this.winner
+        ? Math.min(before, WIN_FLOOR)
+        : this.endure !== null
+          ? Math.min(before, this.endure)
+          : 0;
     const after = Math.max(floor, Math.round((before - d) * 10) / 10);
     this.hp[side][idx] = after;
     return { side, idx, hp: after, dmg: before - after };

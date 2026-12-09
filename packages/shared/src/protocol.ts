@@ -25,6 +25,7 @@ import type {
 } from '@thawline/content';
 import type { ActiveOffer } from './live/rules';
 import type { ColossusFinish, TechLevels } from './alliance/rules';
+import type { BossAttackResult, BossRankRow, BossSummary } from './alliance/boss';
 import type { Rates } from './city/economy';
 import type { HeroId, Replay, TroopType, Troops } from './army/rules';
 import type { ArenaOpp, Res3 } from './pvp/rules';
@@ -534,6 +535,8 @@ export interface AllianceSync {
   joinedOnce: boolean;
   /** Frost Colossus: the fight number, start of the next or current fight, best damage, and the damage cap. */
   colossus: { n: number; at: number | null; best: number; cap: number };
+  /** The weekly alliance boss (Ice Wyrm); null outside an alliance. */
+  boss: BossSummary | null;
 }
 
 /** `GET /alliance/list?q=`. */
@@ -547,6 +550,8 @@ export interface AllianceMeBody {
   members: AllianceMemberWire[];
   helps: HelpWire[];
   rallies: RallyWire[];
+  /** The weekly alliance boss and this week's damage ranking; null outside an alliance. */
+  boss: { summary: BossSummary; ranking: BossRankRow[] } | null;
 }
 
 export interface AllianceCreateBody {
@@ -637,11 +642,14 @@ export interface ColossusFinishBody {
 }
 export type ColossusFinishResultBody = ColossusFinish;
 
+/** `POST /alliance/boss/attack` (no body: the server uses the saved lineup). */
+export type BossAttackResultBody = BossAttackResult & { boss: BossSummary };
+
 /**
  * WebSocket events (server → client) added in M5:
  * - `alliance.chat` `{ message: ChatWire }`
  * - `alliance.help` `{ from: string; n: number }`: members helped my timers (resync to see the cut)
- * - `alliance.updated` `{ reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' }`
+ * - `alliance.updated` `{ reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' | 'boss' }`
  * - `alliance.gift` `{ n: number }`
  * - `rally.updated` `{ rally: RallyWire }`
  * - `alliance.chat.deleted` `{ id: string }`: a moderator removed that line (M8)
@@ -651,7 +659,10 @@ export type ColossusFinishResultBody = ColossusFinish;
 export type AllianceEvent =
   | { type: 'alliance.chat'; message: ChatWire }
   | { type: 'alliance.help'; from: string; n: number }
-  | { type: 'alliance.updated'; reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' }
+  | {
+      type: 'alliance.updated';
+      reason: 'join' | 'leave' | 'kick' | 'rank' | 'tech' | 'disband' | 'helps' | 'boss';
+    }
   | { type: 'alliance.gift'; n: number }
   | { type: 'rally.updated'; rally: RallyWire }
   | { type: 'alliance.chat.deleted'; id: string };

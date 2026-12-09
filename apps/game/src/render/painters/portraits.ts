@@ -5,7 +5,7 @@
 import { GAME_DATA, type HeroId } from '@thawline/content';
 import { TAU, rr, type SpriteDef } from '../ctx';
 import { petPortrait, skinPortrait } from './army';
-import { troopPortrait } from './fighters';
+import { drawWyrm, troopPortrait } from './fighters';
 import { paintHeroBust, paintSurvivorBust } from './hero-art';
 import { animatePortrait, stillPortrait } from './portrait-anim';
 import { skinPalette } from './skins';
@@ -107,18 +107,23 @@ export function survivorPortrait(cv: HTMLCanvasElement, key: string): void {
   else animatePortrait(cv, paint);
 }
 
-export type BeastPortraitKind = 'wolf' | 'wraith' | 'titan' | string;
+export type BeastPortraitKind = 'wolf' | 'wraith' | 'titan' | 'wyrm' | string;
 
-/** Enemy portrait used in reports and battle panels (`wraith`, `titan`, anything else = wolf). */
+/** Enemy portrait used in reports and battle panels (`wraith`, `titan`, `wyrm`, anything else = wolf). */
 export function beastPortrait(cv: HTMLCanvasElement, kind: BeastPortraitKind): void {
   const g = begin(cv);
   if (!g) return;
   const bg = g.createRadialGradient(50, 40, 5, 50, 55, 75);
-  bg.addColorStop(0, kind === 'wraith' ? '#6fa8d6' : '#4a5868');
+  bg.addColorStop(0, kind === 'wraith' ? '#6fa8d6' : kind === 'wyrm' ? '#3f7fae' : '#4a5868');
   bg.addColorStop(1, '#0e1a28');
   g.fillStyle = bg;
   g.fillRect(0, 0, 100, 100);
-  if (kind === 'wraith') {
+  if (kind === 'wyrm') {
+    // the Ice Wyrm, the alliance boss: the battle figure, rearing in its aura
+    g.translate(58, 97);
+    g.scale(0.78, 0.78);
+    drawWyrm(g, { t: 0.6, p: -1, walk: false, cheer: false, ph: 0 });
+  } else if (kind === 'wraith') {
     g.fillStyle = 'rgba(235,248,255,.95)';
     g.beginPath();
     g.moveTo(26, 90);

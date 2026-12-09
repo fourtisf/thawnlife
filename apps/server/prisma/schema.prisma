@@ -389,6 +389,8 @@ model Alliance {
   leaderId  String   @db.Uuid
   members   Int      @default(0)
   createdAt DateTime @default(now())
+  /// The weekly alliance boss (Ice Wyrm): week, level, shared damage, phases paid (shared `BossAlly`).
+  boss      Json?
 
   memberRows AllianceMember[]
   techs      AllianceTech[]

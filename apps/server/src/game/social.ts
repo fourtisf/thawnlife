@@ -6,6 +6,7 @@
  */
 import { ALLIANCE, ALLIANCE_TECH_IDS, type AllianceRank, type AllianceTechId } from '@thawline/content';
 import {
+  bossMeOf,
   chiefDamageMul,
   colossusDamageCap,
   dayKey,
@@ -15,10 +16,12 @@ import {
   ralliesLeft,
   regenDonations,
   type AllianceSync,
+  type BossMe,
   type ColossusState,
   type TechLevels,
 } from '@thawline/shared';
 import type { Tx } from '../db';
+import { bossSync } from './boss';
 import { pacing } from './model';
 import type { CityAgg } from './types';
 
@@ -36,6 +39,8 @@ export interface SocialData {
   rallyN: number;
   joinedOnce: boolean;
   col: ColossusState;
+  /** Ice Wyrm: attacks used today and damage dealt this week (shared `BossMe`). */
+  boss: BossMe;
 }
 
 export const newSocial = (now: number): SocialData => ({
@@ -49,6 +54,7 @@ export const newSocial = (now: number): SocialData => ({
   rallyN: 0,
   joinedOnce: false,
   col: newColossus(),
+  boss: bossMeOf(null),
 });
 
 /** Social data from its JSON column, filling fields added later. */
@@ -56,7 +62,7 @@ export function socialData(raw: unknown, now: number): SocialData {
   const d = newSocial(now);
   if (!raw || typeof raw !== 'object') return d;
   const r = raw as Partial<SocialData>;
-  return { ...d, ...r, col: { ...d.col, ...(r.col ?? {}) } };
+  return { ...d, ...r, col: { ...d.col, ...(r.col ?? {}) }, boss: bossMeOf(r.boss) };
 }
 
 /** Today's help counters (reset at UTC midnight). */
@@ -87,6 +93,8 @@ export interface AllyAgg {
   stateId: number;
   rank: AllianceRank;
   tech: TechLevels;
+  /** The Alliance row's boss JSON as loaded (read with `bossAllyOf`). */
+  boss: unknown;
 }
 
 export async function loadAlly(tx: Tx, playerId: string): Promise<AllyAgg | null> {
@@ -105,6 +113,7 @@ export async function loadAlly(tx: Tx, playerId: string): Promise<AllyAgg | null
     stateId: m.alliance.stateId,
     rank: m.rank as AllianceRank,
     tech,
+    boss: m.alliance.boss,
   };
 }
 
@@ -176,5 +185,6 @@ export function allianceSync(a: CityAgg, now: number): AllianceSync {
     rallies: { today: day.n, limit: left === null ? null : pacing(a).titanRalliesPerDay },
     joinedOnce: s.joinedOnce,
     colossus: { n: s.col.n, at: s.col.at, best: s.col.best, cap: colossusCap(a, now) },
+    boss: bossSync(a, now),
   };
 }

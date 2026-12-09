@@ -12,6 +12,7 @@ import { CITY, dataText, t, type AnalyticsEventName } from '@thawline/content';
 import {
   clamp,
   lerp,
+  teamOf,
   type ColossusFinish,
   type GameEvent,
   type PvpEvent,
@@ -48,6 +49,7 @@ import type { WorldPort } from '../net/world-port';
 import type { SpriteDef } from '../render/ctx';
 import type { MapView } from '../render/map/view';
 import { allyDotOn } from './alliance-model';
+import { bossDotOn } from './boss-model';
 import { batDotOn, heroDotOn } from './army-model';
 import { FlyLayer } from './fly';
 import { esc, fmtDec, fmtInt, fmtN, fmtT, icI, rewardHtml } from './format';
@@ -520,10 +522,10 @@ export class Hud implements ScreenHost {
   openFishing(): void {
     if (this.started) openFishing(this);
   }
-  openAlliance(): void {
+  openAlliance(tab?: 'boss'): void {
     if (!this.started) return;
     if (this.worldMap.open) this.worldMap.select(null);
-    openAlliance(this);
+    openAlliance(this, tab);
   }
   openEvents(): void {
     if (this.started) openEvents(this);
@@ -1106,7 +1108,9 @@ export class Hud implements ScreenHost {
     this.$('profDot')?.classList.toggle('hide', prog.ach <= 0);
     this.$('passDot')?.classList.toggle('hide', !dots.pass);
     this.$('shopDot')?.classList.toggle('hide', !dots.shop);
-    this.$('evDot')?.classList.toggle('hide', !c.col.actor && !dots.events);
+    // the Ice Wyrm (weekly alliance boss): attacks left today light ALLIANCE and EVENTS
+    const bossDot = bossDotOn(this.alliance.boss(), teamOf(c.army).length > 0, c.now());
+    this.$('evDot')?.classList.toggle('hide', !c.col.actor && !dots.events && !bossDot);
     this.toggle('btnFirst', 'hide', dots.first === 'hide');
     this.toggle('btnFirst', 'ready', dots.first === 'ready');
     const tier = passTierOf(c.live.passXp);
@@ -1115,7 +1119,7 @@ export class Hud implements ScreenHost {
       this.sfx('upgrade');
     }
     this.passTier = tier;
-    this.$('allyDot')?.classList.toggle('hide', !allyDotOn(c.ally));
+    this.$('allyDot')?.classList.toggle('hide', !allyDotOn(c.ally) && !bossDot);
     this.alliance.tick();
     this.$('mailDot')?.classList.toggle('hide', c.mailUnread <= 0);
     const marching = c.world.marches.length;

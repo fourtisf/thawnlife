@@ -5,16 +5,24 @@
  * prep sheet first (which heroes go and which troops each leads, against the stage's beasts),
  * then the fight, where heroes and their troops use skills by a tap or on AUTO. The Cross-State
  * Arena tab (M6) fights other states' teams on the server; local play shows it greyed out under a
- * "needs a connection" note.
+ * "needs a connection" note. The same prep sheet and battle stage fight the Ice Wyrm, the weekly
+ * alliance boss (`openLineup` with a boss target, `runBossFight`): a fixed-length fight nobody falls
+ * in, whose damage the rules decided before it starts.
  */
 import { ARMY, GAME_DATA, t, type I18nKey } from '@thawline/content';
 import {
+  BOSS_PHASES,
   TROOP_TYPES,
+  bossPhaseLeft,
+  bossWeak,
+  bossWeakBonus,
   energyCap,
   heroTroop,
   mulberry32,
   type ArenaBattleResultBody,
   type ArmyData,
+  type BossAttackResultBody,
+  type BossSummary,
   type ExpeditionResult,
   type HeroId,
   type TroopType,
@@ -35,6 +43,7 @@ import {
   lineupView,
   pickCards,
   rivalSquad,
+  squadKey,
   stageBeasts,
   stageRewards,
   staminaNextSec,
@@ -44,13 +53,25 @@ import {
   troopName,
   troopTier,
   withLineup,
+  type BattleHit,
   type BeastKind,
   type SquadNums,
   type SquadSpec,
 } from '../army-model';
+import {
+  bossBestTroops,
+  bossCounters,
+  bossEstimate,
+  bossFightPlan,
+  bossScript,
+  bossWire,
+  wyrmSquad,
+} from '../boss-model';
+import { bossBonus } from '../../sim/boss';
 import { ARMY_SKILLS, BattleReplay, HERO_SKILLS, other, type SkillDef } from '../battle-replay';
 import { BattleStage, type Side } from '../battle-stage';
 import { esc, fmtN, fmtT, ic, itemsHtml } from '../format';
+import { lootHtml } from '../world-model';
 import { arenaView } from '../pvp-model';
 import { guideCard, wireGuide } from './guide';
 import type { ScreenHost } from './host';
@@ -378,7 +399,12 @@ const weakTip = (tomes: number): string =>
  * best pick, then Save or FIGHT, and every owned hero below to tap in or out. The lineup is saved
  * for trips and the arena either way.
  */
-export function openLineup(h: ScreenHost, mode: PrepMode, back: (() => void) | null = null): void {
+export function openLineup(
+  h: ScreenHost,
+  mode: PrepMode,
+  back: (() => void) | null = null,
+  boss: BossPrep | null = null,
+): void {
   const A: ArmyData = h.city.army;
   // Back and Save return where the sheet was opened from: the Battle screen, or the Heroes screen
   const leave = back ?? (() => openBattle(h, false));
@@ -388,18 +414,25 @@ export function openLineup(h: ScreenHost, mode: PrepMode, back: (() => void) | n
   const T = withLineup(A, troops);
   const v = lineupView(A, draft, troops);
   const cards = pickCards(T, draft);
-  const beats = new Set(v.beasts.map((b) => b.weak));
+  const phase = boss?.summary.phase ?? 1;
+  const bossCtr = boss ? new Set(bossCounters(T, draft, phase)) : null;
+  const beats = boss ? new Set([bossWeakOf(phase)]) : new Set(v.beasts.map((b) => b.weak));
+  // a hero joins (or AUTO picks) leading the troops that suit this fight best
+  const suggest = (team: readonly HeroId[]) =>
+    boss ? bossBestTroops(A, team, phase) : bestTroops(A, team, A.stage);
   // a squad's numbers: damage per hit, HP, and the soldiers (or the pack) with it
   const stat = (cls: string, label: string, val: string) =>
     `<span class="lps ${cls}"><small>${esc(label)}</small><b>${esc(val)}</b></span>`;
   const nums = (n: SquadNums, last: string) =>
     `<div class="lp-stats">${stat('is-dmg', t('army.prep.dmg'), fmtN(n.atk))}${stat('is-hp', t('army.prep.hp'), fmtN(n.hp))}${last}</div>`;
-  const foes = v.beasts
-    .map(
-      (b) =>
-        `<div class="lp-foe${b.covered ? ' ok' : ''}"><canvas class="lp-scene" data-squad="${esc(b.scene)}" width="400" height="240" aria-hidden="true"></canvas><div class="lp-fi"><b>${esc(t(BEAST_KEY[b.kind]))}</b><span class="lp-weak">${b.covered ? '✓ ' : ''}${esc(t('army.prep.weak', { troop: troopName(b.weak) }))}</span>${nums(b.nums, stat('is-pack', t('army.prep.pack'), `×${b.nums.troops}`))}</div></div>`,
-    )
-    .join('');
+  const foes = boss
+    ? bossFoe(boss.summary)
+    : v.beasts
+        .map(
+          (b) =>
+            `<div class="lp-foe${b.covered ? ' ok' : ''}"><canvas class="lp-scene" data-squad="${esc(b.scene)}" width="400" height="240" aria-hidden="true"></canvas><div class="lp-fi"><b>${esc(t(BEAST_KEY[b.kind]))}</b><span class="lp-weak">${b.covered ? '✓ ' : ''}${esc(t('army.prep.weak', { troop: troopName(b.weak) }))}</span>${nums(b.nums, stat('is-pack', t('army.prep.pack'), `×${b.nums.troops}`))}</div></div>`,
+        )
+        .join('');
   const slots = Array.from({ length: size }, (_, i) => {
     const sl = v.slots[i];
     if (!sl)
@@ -411,7 +444,8 @@ export function openLineup(h: ScreenHost, mode: PrepMode, back: (() => void) | n
         `<button class="lp-tr${k === sl.troop ? ' on' : ''}${v.counts[k] > 0 ? '' : ' none'}${beats.has(k) ? ' beats' : ''}" data-tr="${sl.id}:${k}" aria-pressed="${k === sl.troop}"><canvas data-troop="${k}:${troopTier(A, k)}" width="52" height="52"></canvas><span>${esc(troopName(k))}</span><em>${esc(fmtN(v.counts[k]))}</em></button>`,
     ).join('');
     const army = stat(`is-army${sl.nums.troops ? '' : ' zero'}`, t('army.prep.army'), fmtN(sl.nums.troops));
-    return `<div class="lp-slot${sl.counter ? ' ctr' : ''}"><button class="lp-hero lp-sc" data-unpick="${sl.id}" aria-label="${esc(sl.name)}"><canvas class="lp-scene" data-squad="${esc(sl.scene)}" width="400" height="240" aria-hidden="true"></canvas><span class="tp-n">${i + 1}</span></button><div class="lp-info"><div class="lp-name"><b>${esc(sl.name.split(' ')[0] ?? sl.name)}</b>${sl.counter ? `<span class="lp-ctr">${esc(t('army.prep.counter'))}</span>` : ''}</div>${nums(sl.nums, army)}<div class="lp-troops">${pills}</div>${sl.has ? '' : `<small class="lp-none">${esc(t('army.prep.none', { troop: troopName(sl.troop) }))}</small>`}<div class="lp-sk"><span>⚡ ${esc(skillName(HERO_SKILLS[sl.id]))}</span>${sl.has ? `<span>🛡 ${esc(skillName(ARMY_SKILLS[sl.troop]))}</span>` : ''}</div></div></div>`;
+    const counter = bossCtr ? bossCtr.has(sl.id) : sl.counter;
+    return `<div class="lp-slot${counter ? ' ctr' : ''}"><button class="lp-hero lp-sc" data-unpick="${sl.id}" aria-label="${esc(sl.name)}"><canvas class="lp-scene" data-squad="${esc(sl.scene)}" width="400" height="240" aria-hidden="true"></canvas><span class="tp-n">${i + 1}</span></button><div class="lp-info"><div class="lp-name"><b>${esc(sl.name.split(' ')[0] ?? sl.name)}</b>${counter ? `<span class="lp-ctr">${esc(t('army.prep.counter'))}</span>` : ''}</div>${nums(sl.nums, army)}<div class="lp-troops">${pills}</div>${sl.has ? '' : `<small class="lp-none">${esc(t('army.prep.none', { troop: troopName(sl.troop) }))}</small>`}<div class="lp-sk"><span>⚡ ${esc(skillName(HERO_SKILLS[sl.id]))}</span>${sl.has ? `<span>🛡 ${esc(skillName(ARMY_SKILLS[sl.troop]))}</span>` : ''}</div></div></div>`;
   }).join('');
   const grid = cards
     .map(
@@ -428,25 +462,41 @@ export function openLineup(h: ScreenHost, mode: PrepMode, back: (() => void) | n
   const maxBonus = Math.round(ARMY.lineup.counterBonus * 100);
   const kv = (k: string, val: string, col = '', id = '') =>
     `<div><span>${esc(k)}</span><b${id ? ` id="${id}"` : ''}${col ? ` style="color:${col}"` : ''}>${esc(val)}</b></div>`;
-  const canFight = draft.length > 0 && A.energy >= 1 && !ui.busy;
+  const canFight =
+    draft.length > 0 &&
+    !ui.busy &&
+    (boss ? boss.summary.left > 0 && boss.summary.broken < BOSS_PHASES : A.energy >= 1);
   const go =
     mode === 'fight'
-      ? `<button class="btn ember" id="lpFight" ${canFight ? '' : 'disabled'}>${esc(t('army.prep.fight'))}</button>`
+      ? `<button class="btn ember" id="lpFight" ${canFight ? '' : 'disabled'}>${esc(boss ? bossFightLabel(boss.summary) : t('army.prep.fight'))}</button>`
       : `<button class="btn ember" id="tpOk" ${draft.length ? '' : 'disabled'}>${esc(t('army.prep.save'))}</button>`;
   // the heroes to pick sit right under the slots; with none yet, a way to get some
   const recruit = cards.length
     ? ''
     : `<button class="btn ice sm" id="lpRecruit">${esc(t('army.prep.recruitGo'))}</button>`;
-  const html = `<div class="m-kicker">${esc(t(v.boss ? 'army.prep.kickerBoss' : 'army.prep.kicker', { n: v.stage }))}</div><h2>${esc(t('army.prep.title'))}</h2>
+  const kicker = boss
+    ? t('boss.prepKicker', { n: phase })
+    : t(v.boss ? 'army.prep.kickerBoss' : 'army.prep.kicker', { n: v.stage });
+  const est = boss ? bossEstimate(A, draft, troops, bossBonus(h.city, draft, h.city.now()), phase) : 0;
+  const kvRow = boss
+    ? `${kv(t('army.battle.teamPower'), fmtN(v.pow), '', 'tpPow')}${kv(t('boss.estDmg'), fmtN(est), '#ffd98a', 'lpEst')}${kv(t('boss.attacks'), t('boss.attacksVal', { n: boss.summary.left, max: boss.summary.max }), boss.summary.left > 0 ? '#b8ffe0' : '#ff9cad')}${kv(t('army.prep.bonus'), bossCtr?.size ? `+${Math.round(bossWeakBonusPct())}%` : '+0%', bossCtr?.size ? '#b8ffe0' : '', 'lpBonus')}`
+    : `${kv(t('army.battle.teamPower'), fmtN(v.pow), '', 'tpPow')}${kv(t('army.battle.beasts'), fmtN(v.foe), v.pow >= v.foe ? '#b8ffe0' : '#ff9cad')}${kv(t('army.battle.chance'), pctOf(v.chance), chanceCol(v.chance), 'tpChance')}${kv(t('army.prep.bonus'), `+${v.bonus}%`, v.bonus > 0 ? '#b8ffe0' : '', 'lpBonus')}`;
+  const tip = boss
+    ? `<p class="wc-sm lp-tip">💡 ${esc(t('boss.note'))}</p>`
+    : v.bonus < maxBonus
+      ? `<p class="wc-sm lp-tip">💡 ${esc(t('army.prep.tip', { n: maxBonus }))}</p>`
+      : '';
+  const html = `<div class="m-kicker">${esc(kicker)}</div><h2>${esc(t('army.prep.title'))}</h2>
     <div class="sec">${esc(t('army.prep.enemies'))}</div><div class="lp-foes">${foes}</div><p class="wc-sm lp-hint">${esc(t('army.prep.statsHint'))}</p>
     <div class="sec">${esc(t('army.prep.team'))}</div><div class="lp-slots">${slots}</div>
     <div class="sec" id="lpPick">${esc(t('army.prep.heroes'))}</div><p class="wc-sm tp-note">${esc(note)}</p>${recruit}
     <div class="heroes tp-grid" id="lpGrid">${grid}</div>
-    <div class="kv lp-kv">${kv(t('army.battle.teamPower'), fmtN(v.pow), '', 'tpPow')}${kv(t('army.battle.beasts'), fmtN(v.foe), v.pow >= v.foe ? '#b8ffe0' : '#ff9cad')}${kv(t('army.battle.chance'), pctOf(v.chance), chanceCol(v.chance), 'tpChance')}${kv(t('army.prep.bonus'), `+${v.bonus}%`, v.bonus > 0 ? '#b8ffe0' : '', 'lpBonus')}</div>
-    ${v.bonus < maxBonus ? `<p class="wc-sm lp-tip">💡 ${esc(t('army.prep.tip', { n: maxBonus }))}</p>` : ''}
+    <div class="kv lp-kv">${kvRow}</div>
+    ${tip}
     <div class="row lp-act"><button class="btn ghost" id="tpBack">${esc(t('army.team.back'))}</button><button class="btn ghost" id="tpAuto">${esc(t('army.prep.best'))}</button>${go}</div>`;
   h.modal.open(html);
-  const redraw = () => h.modal.reopen(() => openLineup(h, mode, back));
+  if (boss) h.modal.root.querySelector('.lp-foes')?.setAttribute('id', 'bossFoe');
+  const redraw = () => h.modal.reopen(() => openLineup(h, mode, back, boss));
   for (const el of h.modal.all('[data-pick]'))
     el.onclick = () => {
       const id = el.dataset.pick as HeroId;
@@ -458,7 +508,7 @@ export function openLineup(h: ScreenHost, mode: PrepMode, back: (() => void) | n
       ui.draft = next;
       // a hero joins leading the troops that suit this stage best (the player can change them)
       if (next.includes(id) && !troops[id]) {
-        const k = bestTroops(A, next, A.stage)[id];
+        const k = suggest(next)[id];
         if (k) ui.troops = { ...troops, [id]: k };
       }
       h.sfx('ui');
@@ -498,7 +548,7 @@ export function openLineup(h: ScreenHost, mode: PrepMode, back: (() => void) | n
     auto.onclick = () => {
       h.sfx('ui');
       ui.draft = strongestTeam(A);
-      ui.troops = bestTroops(A, ui.draft, A.stage);
+      ui.troops = suggest(ui.draft);
       redraw();
     };
   const backBtn = h.modal.$('tpBack');
@@ -529,8 +579,131 @@ export function openLineup(h: ScreenHost, mode: PrepMode, back: (() => void) | n
   if (fightBtn)
     fightBtn.onclick = () => {
       if (ui.busy || !save()) return;
-      goExpedition(h);
+      if (boss) goBoss(h, boss);
+      else goExpedition(h);
     };
+}
+
+// ------------------------------------------------------------------ the Ice Wyrm (alliance boss)
+
+/** The prep sheet against the weekly alliance boss: its state, and where FIGHT and Back go. */
+export interface BossPrep {
+  summary: BossSummary;
+  /** Back (and the end of the fight) return here: the ALLIANCE screen's Boss tab. */
+  back: () => void;
+}
+
+const bossWeakOf = (phase: number): TroopType => bossWeak(phase);
+const bossWeakBonusPct = (): number => bossWeakBonus() * 100;
+/** FIGHT against the boss: free attacks, no Stamina. */
+const bossFightLabel = (s: BossSummary): string =>
+  s.left > 0 ? t('boss.attackN', { n: s.left }) : t('boss.noAttacks');
+
+/** The boss's card on the prep sheet: the wyrm, its phase, its weakness and the HP left. */
+function bossFoe(s: BossSummary): string {
+  const weak = bossWeakOf(s.phase);
+  const stat = (cls: string, label: string, val: string) =>
+    `<span class="lps ${cls}"><small>${esc(label)}</small><b>${esc(val)}</b></span>`;
+  return `<div class="lp-foe boss-foe"><canvas class="lp-scene" data-squad="${esc(squadKey('enemy', wyrmSquad()))}" width="400" height="240" aria-hidden="true"></canvas><div class="lp-fi"><b>${esc(t('boss.title', { lv: s.lv }))}</b><span class="lp-weak">${esc(t('boss.weak', { troop: troopName(weak), p: Math.round(bossWeakBonusPct()) }))}</span><div class="lp-stats">${stat('is-hp', t('boss.hp'), fmtN(Math.max(0, s.total - s.dmg)))}${stat('is-pack', t('boss.phase', { n: s.phase, max: BOSS_PHASES }), fmtN(bossPhaseLeft(s.dmg, s.lv)))}</div></div></div>`;
+}
+
+/** FIGHT on the boss prep sheet: one attack (the server or the local rules), then the fight. */
+function goBoss(h: ScreenHost, boss: BossPrep): void {
+  if (ui.busy) return;
+  ui.busy = true;
+  h.modal.$('lpFight')?.setAttribute('disabled', '');
+  const team = teamSlots(h.city.army).filter((x): x is HeroId => !!x);
+  h.alliance.attackBoss().then(
+    (r) => {
+      ui.busy = false;
+      if (!r) {
+        if (h.modal.isOpen && h.modal.$('lpFight')) h.modal.reopen(boss.back);
+        return;
+      }
+      h.save();
+      runBossFight(h, r, team.length ? team : r.team, boss.back);
+    },
+    () => {
+      ui.busy = false;
+      if (h.modal.isOpen && h.modal.$('lpFight')) h.modal.reopen(boss.back);
+    },
+  );
+}
+
+/**
+ * The boss fight on the battle stage: the lineup against the wyrm for the script's full length.
+ * Nobody falls; the wyrm's bar drops by its share of the phase and the damage numbers add up to the
+ * damage the rules gave, counted up live over the alliance's HP bar.
+ */
+export function runBossFight(h: ScreenHost, r: BossAttackResultBody, ids: HeroId[], after: () => void): void {
+  const A = h.city.army;
+  const plan = bossFightPlan(r);
+  const left = ids.map((id, i) =>
+    unitHtml(
+      `<canvas data-hero="${id}" width="92" height="92"></canvas>`,
+      heroName(id),
+      t('city.lv', { lvl: A.heroes[id]?.lvl ?? 1 }),
+      i,
+      'ally',
+    ),
+  );
+  const right = [
+    unitHtml(
+      `<canvas data-beast="wyrm" width="92" height="92"></canvas>`,
+      t('boss.name'),
+      t('boss.phase', { n: r.phase, max: BOSS_PHASES }),
+      0,
+      'enemy',
+    ),
+  ];
+  const pct = (v: number) => Math.max(0, Math.min(100, ((r.total - v) / r.total) * 100));
+  const top = `<div class="boss-live" id="bossLive"><div class="boss-bar"><i id="bossBarFill" style="width:${pct(r.before).toFixed(2)}%"></i></div><div class="boss-live-row"><span>${esc(t('boss.hp'))}</span><span>${esc(t('boss.resDmg'))} <b id="bossDmg">0</b></span></div></div>`;
+  let landed = 0;
+  const show = (n: number) => {
+    landed = Math.min(r.dmg, n);
+    const el = h.modal.$('bossDmg');
+    if (el) el.textContent = fmtN(landed);
+    const bar = h.modal.$('bossBarFill');
+    if (bar) bar.style.width = `${pct(r.before + landed).toFixed(2)}%`;
+  };
+  fight(h, {
+    kicker: t('boss.fightKicker', { lv: r.lv, n: r.phase }),
+    vs: t('boss.vs', { a: fmtN(r.heroPow), troop: troopName(r.weak) }),
+    left,
+    right,
+    allies: ids.map((id) => heroSquad(A, id)),
+    enemies: [wyrmSquad()],
+    skills: { ally: ids.map((id) => heroSkills(A, id)), enemy: [] },
+    pow: { ally: Math.max(1, r.heroPow), enemy: plan.enemyPow },
+    share: { ally: heroShares(A, ids), enemy: [1] },
+    anim: r.anim,
+    win: true,
+    endure: plan.end,
+    script: bossScript(r.anim, ids.length, plan.end),
+    top,
+    onHit: (side, n) => {
+      if (side === 'enemy') show(landed + n);
+    },
+    done: () => {
+      show(r.dmg);
+      showBossResult(h, r, after);
+    },
+  });
+}
+
+function showBossResult(h: ScreenHost, r: BossAttackResultBody, after: () => void): void {
+  const box = h.modal.$('bRes');
+  if (!box) return;
+  const broke = r.defeated
+    ? `<p class="boss-broke">${esc(t('boss.down'))}</p><p class="sub">${esc(t('boss.downSub'))}</p>`
+    : r.broke.length
+      ? `<p class="boss-broke">${esc(t('boss.broke', { n: r.broke[r.broke.length - 1]! }))}</p><p class="sub">${esc(t('boss.brokeSub'))}</p>`
+      : '';
+  box.innerHTML = `<div id="bossResult"><h2 style="color:#bfe2ff">${esc(t('boss.timeUp'))}</h2><div class="boss-res-dmg"><small>${esc(t('boss.resDmg'))}</small><b id="bossResDmg">${esc(fmtN(r.dmg))}</b></div>${r.newBest ? `<p class="boss-best">${esc(t('boss.newBest'))}</p>` : ''}${broke}<div class="rewards">${lootHtml(bossWire(r.reward))}</div><p class="sub" id="bossResLeft">${esc(t('boss.resLeft', { n: r.left, max: r.boss.max }))}</p><button class="btn ember" id="bBack">${esc(t('army.common.continue'))}</button></div>`;
+  h.fillIcons(box);
+  const back = h.modal.$('bBack');
+  if (back) back.onclick = () => h.modal.reopen(after);
+  h.sfx(r.broke.length ? 'win' : 'upgrade');
 }
 
 // ------------------------------------------------------------------ arena (M6)
@@ -719,6 +892,14 @@ interface FightView {
   share?: { ally: number[]; enemy: number[] };
   anim: number;
   win: boolean;
+  /** A fixed-length fight (the alliance boss): the losers stop at this HP instead of falling. */
+  endure?: number;
+  /** The blows to play (default: the seeded `battleScript`). */
+  script?: BattleHit[];
+  /** HTML above the battle stage (the boss's live HP bar and damage counter). */
+  top?: string;
+  /** Every blow that lands, with the damage number shown for it. */
+  onHit?: (side: Side, shown: number) => void;
   done: () => void;
 }
 
@@ -767,10 +948,11 @@ function fight(h: ScreenHost, f: FightView): void {
   const dockHtml = dock
     ? `<div class="sk-dock" id="skDock">${dock}<button class="sk-auto${ui.auto ? ' on' : ''}" id="skAuto" aria-pressed="${ui.auto}">${esc(t('army.skill.auto'))}</button>${spdBtn}</div><p class="sk-hint">${esc(t('army.skill.hint'))}</p>`
     : `<div class="sk-dock" id="skDock">${spdBtn}</div>`;
-  const html = `<div class="center"><div class="m-kicker">${esc(f.kicker)}</div><h2>${esc(t('army.battle.title'))}</h2><p class="sub">${esc(f.vs)}</p></div><canvas class="bstage" id="bStage" aria-hidden="true"></canvas>${dockHtml}<div class="battle staged"><div class="team">${f.left.join('')}</div><div class="vs">${esc(t('army.battle.vsLabel'))}</div><div class="team">${f.right.join('')}</div></div><div class="center" id="bRes"><p class="sub">${esc(t('army.battle.fighting'))}</p><button class="btn ghost sm" id="bSkip">${esc(t('army.battle.skip'))}</button></div>`;
+  const html = `<div class="center"><div class="m-kicker">${esc(f.kicker)}</div><h2>${esc(t('army.battle.title'))}</h2><p class="sub">${esc(f.vs)}</p></div>${f.top ?? ''}<canvas class="bstage" id="bStage" aria-hidden="true"></canvas>${dockHtml}<div class="battle staged"><div class="team">${f.left.join('')}</div><div class="vs">${esc(t('army.battle.vsLabel'))}</div><div class="team">${f.right.join('')}</div></div><div class="center" id="bRes"><p class="sub">${esc(t('army.battle.fighting'))}</p><button class="btn ghost sm" id="bSkip">${esc(t('army.battle.skip'))}</button></div>`;
   h.modal.open(html);
-  const script = battleScript(f.anim, f.win, f.left.length, f.right.length);
-  const replay = new BattleReplay(script.hits, f.win, f.left.length, f.right.length);
+  const hits = f.script ?? battleScript(f.anim, f.win, f.left.length, f.right.length).hits;
+  const endure = f.endure ?? null;
+  const replay = new BattleReplay(hits, f.win, f.left.length, f.right.length, endure);
   const rnd = mulberry32((f.anim ^ 0x2545f491) >>> 0);
   const cv = h.modal.$('bStage') as HTMLCanvasElement | null;
   const stage = cv
@@ -778,6 +960,7 @@ function fight(h: ScreenHost, f: FightView): void {
         victory: t('army.battle.victory'),
         defeat: t('army.battle.defeat'),
         fight: t('army.battle.fightCall'),
+        ...(endure !== null ? { end: t('boss.timeUp') } : {}),
       })
     : null;
   const step = stage ? STAGE_TICK_MS : BATTLE_TICK_MS;
@@ -891,8 +1074,8 @@ function fight(h: ScreenHost, f: FightView): void {
     clearTimeout(start);
     clearInterval(timer);
     clearTimeout(fallback);
-    replay.hp[replay.loser].forEach((_, i) => card(replay.loser, i, 0, false));
-    stage?.finish(f.win);
+    replay.hp[replay.loser].forEach((_, i) => card(replay.loser, i, endure ?? 0, false));
+    stage?.finish(f.win, endure === null);
     paint();
     setTimeout(
       () => {
@@ -919,6 +1102,7 @@ function fight(h: ScreenHost, f: FightView): void {
       inflight = Math.max(0, inflight - 1);
       if (over) return;
       card(b.side, b.idx, b.hp, true);
+      f.onHit?.(b.side, shown(b.side, b.idx, b.dmg));
       h.sfx('hit');
       stage?.setGuard(b.side, replay.guarded(b.side));
       for (const sl of slots)
@@ -947,6 +1131,7 @@ function fight(h: ScreenHost, f: FightView): void {
       for (const b of res.blows) {
         stage?.blowAt(b.side, b.idx, b.hp, shown(b.side, b.idx, b.dmg));
         card(b.side, b.idx, b.hp, true);
+        f.onHit?.(b.side, shown(b.side, b.idx, b.dmg));
       }
       for (const b of heals) {
         stage?.healAt(b.side, b.idx, b.hp, shown(b.side, b.idx, b.dmg));

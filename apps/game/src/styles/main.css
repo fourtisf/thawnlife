@@ -12848,3 +12848,279 @@ html.fx-lite .rl-track.fast {
     animation: none;
   }
 }
+
+/* Ice Wyrm, the weekly alliance boss: its ALLIANCE tab, the boss card on the prep sheet, the live
+   HP bar over the battle stage and the result. */
+.boss-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+.boss-pic {
+  width: 84px;
+  height: 84px;
+  flex: none;
+  border-radius: 18px;
+  border: 1px solid rgba(143, 227, 255, 0.45);
+  box-shadow: 0 0 18px rgba(120, 210, 255, 0.25);
+}
+.boss-head h3,
+.boss-join h3 {
+  margin: 2px 0 6px;
+  color: #dff4ff;
+  font:
+    900 19px Cinzel,
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.boss-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.boss-phase,
+.boss-ends {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font:
+    800 11px Inter,
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+.boss-phase {
+  background: linear-gradient(180deg, #8fe3ff, #3f9fd6);
+  color: #062033;
+}
+.boss-phase.down {
+  background: linear-gradient(180deg, #ffd27a, #ff8a3d);
+  color: #3a1204;
+}
+.boss-ends {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: #cfe6f7;
+}
+.boss-hp {
+  margin: 12px 0 8px;
+}
+.boss-hp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+  font:
+    700 11.5px Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.boss-hp-top b {
+  color: #fff;
+  font:
+    800 13px Inter,
+    system-ui,
+    sans-serif;
+}
+.boss-segs {
+  display: flex;
+  gap: 3px;
+  height: 18px;
+}
+.boss-seg {
+  position: relative;
+  min-width: 22px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(8, 14, 24, 0.7);
+  border: 1px solid rgba(143, 211, 255, 0.25);
+}
+.boss-seg i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #3f9fd6, #8fe3ff);
+}
+.boss-seg.now {
+  border-color: rgba(143, 227, 255, 0.8);
+  box-shadow: 0 0 8px rgba(143, 227, 255, 0.45);
+}
+.boss-seg.next i {
+  background: linear-gradient(90deg, #2c5f86, #4f8bb4);
+}
+.boss-seg span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font:
+    800 10px/16px Inter,
+    system-ui,
+    sans-serif;
+  color: #eaf7ff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.boss-seg.done span::after {
+  content: ' ✓';
+}
+.boss-weak {
+  margin: 8px 0 2px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(79, 224, 166, 0.08);
+  border: 1px solid rgba(79, 224, 166, 0.3);
+  color: #b8ffe0;
+  font:
+    700 12px Inter,
+    system-ui,
+    sans-serif;
+}
+.boss-kv {
+  grid-template-columns: repeat(4, 1fr);
+}
+.boss-ph-n,
+.boss-rk-n {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #dff4ff;
+  font:
+    900 13px Inter,
+    system-ui,
+    sans-serif;
+}
+.boss-ph .rewards {
+  justify-content: flex-start;
+  margin: 4px 0 0;
+}
+.boss-ph-st {
+  flex: none;
+  max-width: 34%;
+  text-align: right;
+  color: var(--muted);
+  font:
+    700 11px Inter,
+    system-ui,
+    sans-serif;
+}
+.boss-ph.done .boss-ph-n {
+  background: linear-gradient(180deg, #8fe3ff, #3f9fd6);
+  color: #062033;
+}
+.boss-ph.done .boss-ph-st {
+  color: #b8ffe0;
+}
+.boss-ph.now {
+  border-color: rgba(143, 227, 255, 0.6);
+}
+.boss-ph.next {
+  opacity: 0.7;
+}
+.boss-rk b {
+  color: #ffd98a;
+  font:
+    900 14px Inter,
+    system-ui,
+    sans-serif;
+}
+.boss-rk.you {
+  border-color: rgba(255, 161, 85, 0.6);
+  background: rgba(255, 161, 85, 0.08);
+}
+.boss-join {
+  text-align: center;
+  padding-top: 8px;
+}
+.boss-join .boss-pic {
+  width: 120px;
+  height: 120px;
+}
+.boss-join .row {
+  justify-content: center;
+}
+.boss-live {
+  margin: 4px 0 8px;
+}
+.boss-bar {
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(8, 14, 24, 0.75);
+  border: 1px solid rgba(143, 211, 255, 0.35);
+}
+.boss-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #3f9fd6, #8fe3ff);
+  transition: width 0.25s ease-out;
+}
+.boss-live-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font:
+    700 11px Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.boss-live-row b {
+  color: #ffd98a;
+  font:
+    900 15px Inter,
+    system-ui,
+    sans-serif;
+}
+.boss-res-dmg small {
+  display: block;
+  color: var(--muted);
+  font:
+    700 11px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.boss-res-dmg b {
+  display: block;
+  margin: 2px 0 6px;
+  color: #ffd98a;
+  font:
+    900 30px Cinzel,
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.boss-best,
+.boss-broke {
+  margin: 4px 0;
+  font:
+    900 13px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+}
+.boss-best {
+  color: #ffd27a;
+}
+.boss-broke {
+  color: #8fe3ff;
+}
+@media (max-width: 420px) {
+  .boss-kv {
+    grid-template-columns: 1fr 1fr;
+  }
+  .boss-pic {
+    width: 68px;
+    height: 68px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-bar i {
+    transition: none;
+  }
+}

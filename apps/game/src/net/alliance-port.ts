@@ -7,7 +7,8 @@
  *   Pushed `alliance.*` / `rally.updated` events update a small store (chat lines, rallies) and are
  *   de-duplicated here; the session resyncs the city for everything but chat.
  * - Local play has no alliances: every call is a no-op, except the Frost Colossus finish, which
- *   runs the shared `finishColossus` on the save and grants the tier reward to the city.
+ *   runs the shared `finishColossus` on the save and grants the tier reward to the city, and the
+ *   Ice Wyrm (the weekly alliance boss), fought next to a simulated alliance (`sim/boss`).
  */
 import { t as tr, type AllianceRank, type AllianceShopId, type AllianceTechId } from '@thawline/content';
 import {
@@ -22,6 +23,9 @@ import {
   type AllianceResultBody,
   type AllianceShopResultBody,
   type AllianceSummary,
+  type BossAttackResultBody,
+  type BossRankRow,
+  type BossSummary,
   type ChatPageBody,
   type ChatSendResultBody,
   type ChatWire,
@@ -35,6 +39,7 @@ import {
   type TypeCounts,
 } from '@thawline/shared';
 import { chiefMul, leaderMul } from '../sim/army';
+import { localBossAttack, localBossRanking, localBossSummary, settleLocalBoss } from '../sim/boss';
 import type { City } from '../sim/city';
 import { localColossusCap, type ColossusEnd } from '../sim/colossus';
 import { ApiError, newIdempotencyKey } from './api';
@@ -130,17 +135,29 @@ export interface AlliancePort {
   joinRally(id: string, n: TypeCounts, hero: HeroId | null): Promise<RallyResultBody | null>;
   /** Score a finished Colossus fight (server or local) and grant its reward. */
   finishColossus(e: ColossusEnd): Promise<ColossusFinish | null>;
+  /** Ice Wyrm, the weekly alliance boss, as I see it (null online outside an alliance). */
+  boss(): BossSummary | null;
+  /** This week's boss damage ranking (online from `/alliance/me`; local play's simulated members). */
+  bossRanking(): BossRankRow[];
+  /** One attack on the boss with the saved lineup (the server computes the damage online). */
+  attackBoss(): Promise<BossAttackResultBody | null>;
   /** A pushed event: updates the store; false when it is a duplicate. */
   onEvent(e: AllianceEvent): boolean;
   /** Hide a blocked chief's lines now (M8; the server leaves them out of later pages). */
   hideFrom(playerId: string): void;
 }
 
-/** Local play: no alliances; the Colossus finishes on the save. */
+/** The id local play's ranking gives the player. */
+export const LOCAL_ME = 'me';
+/** Local play plays the simulated members' boss attacks this often (ms). */
+const BOSS_SETTLE_MS = 5000;
+
+/** Local play: no alliances; the Colossus finishes on the save; the Ice Wyrm runs on the save. */
 export class LocalAlliancePort implements AlliancePort {
   readonly online = false;
   readonly myId = null;
   readonly version = 0;
+  private settledAt = 0;
 
   constructor(
     private readonly c: City,
@@ -159,7 +176,12 @@ export class LocalAlliancePort implements AlliancePort {
   rallies(): readonly RallyWire[] {
     return [];
   }
-  tick(): void {}
+  tick(): void {
+    const t0 = Date.now();
+    if (t0 - this.settledAt < BOSS_SETTLE_MS) return;
+    this.settledAt = t0;
+    if (settleLocalBoss(this.c, this.c.now())) this.persist();
+  }
   hideFrom(): void {}
   list(): Promise<AllianceSummary[] | null> {
     return Promise.resolve(null);
@@ -212,6 +234,26 @@ export class LocalAlliancePort implements AlliancePort {
   }
   onEvent(): boolean {
     return false;
+  }
+
+  boss(): BossSummary | null {
+    return localBossSummary(this.c, this.c.now());
+  }
+  bossRanking(): BossRankRow[] {
+    return localBossRanking(this.c, this.c.now(), LOCAL_ME);
+  }
+  attackBoss(): Promise<BossAttackResultBody | null> {
+    try {
+      const r = localBossAttack(this.c);
+      this.persist();
+      return Promise.resolve(r);
+    } catch (err) {
+      if (err instanceof AllianceError) {
+        this.c.fx.toast(armyErrorText(err.code), 'bad');
+        return Promise.resolve(null);
+      }
+      throw err;
+    }
   }
 
   finishColossus(e: ColossusEnd): Promise<ColossusFinish | null> {
@@ -487,6 +529,18 @@ export class ServerAlliancePort implements AlliancePort {
   hideFrom(playerId: string): void {
     this.lines = this.lines.filter((l) => l.from?.id !== playerId);
     this.bump();
+  }
+
+  boss(): BossSummary | null {
+    return this.c.ally?.id ? (this.c.ally.boss ?? null) : null;
+  }
+  bossRanking(): BossRankRow[] {
+    return this.meBody?.boss?.ranking ?? [];
+  }
+  async attackBoss(): Promise<BossAttackResultBody | null> {
+    const r = await this.req<BossAttackResultBody>('/alliance/boss/attack', {}, newIdempotencyKey('boss'));
+    if (r) void this.refresh();
+    return r;
   }
 
   onEvent(e: AllianceEvent): boolean {

@@ -404,7 +404,7 @@ export async function createAlliance(
   await tx.allianceMember.create({
     data: { playerId: a.playerId, allianceId: id, rank: 5, joinedAt: new Date(now) },
   });
-  a.ally = { id, tag, name, stateId, rank: 5, tech: noTech() };
+  a.ally = { id, tag, name, stateId, rank: 5, tech: noTech(), boss: null };
   a.audits.push({ reason: 'alliance.create', ref: id, delta: { tag, name } });
   const gems = firstJoin(a, id);
   await systemLine(tx, a, id, 'ally.sys.created', { name: a.player.name }, now, []);

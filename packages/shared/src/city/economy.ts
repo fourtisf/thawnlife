@@ -15,25 +15,41 @@ export interface Cost {
   m: number;
 }
 
-/** Prototype curves (BDEF / scaleCost / upT / resCost / resTime …). */
+/** Prototype `scaleCost`: a non-furnace building's cost to go from level L to L+1. */
+const protoScaleCost = (base: { w: number; c: number }, L: number): Cost => ({
+  w: Math.round(base.w * Math.pow(1.65, L)),
+  c: Math.round(Math.max(10, base.c) * Math.pow(1.65, L)),
+  m: L >= 2 ? Math.round(15 * Math.pow(1.6, L - 2)) : 0,
+});
+/** Prototype `BDEF.furnace.cost`: the Furnace's cost to go from level L to L+1. */
+const protoFurnaceCost = (L: number): Cost => ({
+  w: Math.round(40 * Math.pow(1.72, L - 1)),
+  c: Math.round(15 * Math.pow(1.78, L - 1)),
+  m: L >= 3 ? Math.round(20 * Math.pow(1.6, L - 3)) : 0,
+});
+/** The first upgrade (L → L+1) on the endgame curve. */
+const END_L = CITY.endgame.fromLvl;
+/** An endgame upgrade's cost: the last prototype step's cost grown by `growth` a level. */
+const endgameCost = (last: Cost, L: number, growth: number): Cost => {
+  const k = Math.pow(growth, L - END_L + 1);
+  return { w: Math.round(last.w * k), c: Math.round(last.c * k), m: Math.round(last.m * k) };
+};
+
+/** Prototype curves (BDEF / scaleCost / upT / resCost / resTime …); past Lv.15 the endgame curve. */
 export const formula = {
   /** Non-furnace building cost to go from level L to L+1 (L = current level, 0 = unbuilt). */
   scaleCost(base: { w: number; c: number }, L: number): Cost {
-    return {
-      w: Math.round(base.w * Math.pow(1.65, L)),
-      c: Math.round(Math.max(10, base.c) * Math.pow(1.65, L)),
-      m: L >= 2 ? Math.round(15 * Math.pow(1.6, L - 2)) : 0,
-    };
+    return L >= END_L
+      ? endgameCost(protoScaleCost(base, END_L - 1), L, CITY.endgame.costGrowth)
+      : protoScaleCost(base, L);
   },
   /** Non-furnace upgrade seconds from level L. */
   upT: (L: number): number => Math.round(10 * Math.pow(L + 1, 1.6)),
   /** Furnace upgrade cost from level L. */
   furnaceCost(L: number): Cost {
-    return {
-      w: Math.round(40 * Math.pow(1.72, L - 1)),
-      c: Math.round(15 * Math.pow(1.78, L - 1)),
-      m: L >= 3 ? Math.round(20 * Math.pow(1.6, L - 3)) : 0,
-    };
+    return L >= END_L
+      ? endgameCost(protoFurnaceCost(END_L - 1), L, CITY.endgame.furnaceCostGrowth)
+      : protoFurnaceCost(L);
   },
   /** Furnace upgrade seconds to reach level `toLvl`. */
   furnaceTime: (toLvl: number): number => Math.round(15 * Math.pow(toLvl, 1.7)),
@@ -69,7 +85,7 @@ export const coalShedMul = (lvl: number): number =>
 
 /** The Furnace's coal tank, with the Coal Shed's extra room. */
 export const fuelMax = (furnaceLvl: number, shedLvl = 0): number =>
-  Math.floor(GAME_DATA.meta.fuelTank[clamp(furnaceLvl, 1, 15) - 1]! * coalShedMul(shedLvl));
+  Math.floor(GAME_DATA.meta.fuelTank[clamp(furnaceLvl, 1, FURNACE_MAX_LEVEL) - 1]! * coalShedMul(shedLvl));
 
 /** Highest level a building may reach given the furnace level. */
 export const buildingMaxLevel = (kind: BuildingKind, furnaceLvl: number): number =>

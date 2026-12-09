@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import vm from 'node:vm';
 import {
+  CITY,
   DEMO_PACING,
   GAME_DATA,
   PRODUCTION_PACING,
@@ -8,6 +9,7 @@ import {
   type ResearchId,
 } from '@thawline/content';
 import {
+  FURNACE_MAX_LEVEL,
   buildersMax,
   furnaceBuilders,
   carryCap,
@@ -36,6 +38,7 @@ import {
   vipLevel,
   workshopTimeMul,
 } from '../src/city/economy';
+import { furnaceRadiusTiles } from '../src/city/heat';
 import {
   afkLoot,
   afkRate,
@@ -112,7 +115,8 @@ describe('building formulas', () => {
     for (const row of GAME_DATA.buildings.furnace.levels) {
       const L = row.toLvl - 1;
       expect(formula.furnaceCost(L)).toEqual(row.cost);
-      expect(proto.BDEF.furnace!.cost!(L)).toEqual(row.cost);
+      // the endgame levels (past the prototype's 15) follow their own, gentler cost curve
+      if (L < CITY.endgame.fromLvl) expect(proto.BDEF.furnace!.cost!(L)).toEqual(row.cost);
       expect(formula.furnaceTime(row.toLvl)).toBe(row.seconds);
       expect(proto.BDEF.furnace!.time!(row.toLvl)).toBe(row.seconds);
     }
@@ -126,12 +130,38 @@ describe('building formulas', () => {
     for (const row of def.upgrades) {
       const L = row.toLvl - 1;
       expect(formula.scaleCost(def.base, L)).toEqual(row.cost);
-      expect(proto.scaleCost(def.base, L)).toEqual(row.cost);
+      if (L < CITY.endgame.fromLvl) expect(proto.scaleCost(def.base, L)).toEqual(row.cost);
       expect(formula.upT(L)).toBe(row.seconds);
       expect(proto.upT(L)).toBe(row.seconds);
       expect(upgradeStep(kind, L)).toEqual({ toLvl: row.toLvl, cost: row.cost, baseSeconds: row.seconds });
     }
-    expect(upgradeStep(kind, 15)).toBeNull();
+    expect(def.upgrades.at(-1)!.toLvl).toBe(FURNACE_MAX_LEVEL);
+    expect(upgradeStep(kind, FURNACE_MAX_LEVEL)).toBeNull();
+  });
+
+  it('the endgame levels (16–20) cost the last prototype step grown by a gentler factor', () => {
+    expect(FURNACE_MAX_LEVEL).toBe(20);
+    expect(GAME_DATA.buildings.furnace.levels.at(-1)!.toLvl).toBe(20);
+    const last = formula.scaleCost({ w: 50, c: 10 }, 14);
+    const g = CITY.endgame.costGrowth;
+    expect(formula.scaleCost({ w: 50, c: 10 }, 15)).toEqual({
+      w: Math.round(last.w * g),
+      c: Math.round(last.c * g),
+      m: Math.round(last.m * g),
+    });
+    // every step still costs more than the one before, but far less than the prototype curve
+    for (let L = 15; L < 20; L++) {
+      const a = formula.scaleCost({ w: 50, c: 10 }, L - 1).w;
+      const b = formula.scaleCost({ w: 50, c: 10 }, L).w;
+      expect(b).toBeGreaterThan(a);
+      expect(b).toBeLessThan(proto.scaleCost({ w: 50, c: 10 }, L).w);
+      expect(formula.furnaceCost(L).w).toBeGreaterThan(formula.furnaceCost(L - 1).w);
+      expect(formula.furnaceCost(L).w).toBeLessThan((proto.BDEF.furnace!.cost!(L) as { w: number }).w);
+    }
+    // the heat, the coal tank and production pacing reach the new levels too
+    expect(furnaceRadiusTiles(20)).toBeGreaterThan(furnaceRadiusTiles(15));
+    expect(fuelMax(20)).toBe(formula.fuelMax(20));
+    expect(upgradeSeconds('sawmill', 19, PRODUCTION_PACING)).toBe(Math.round(formula.upT(19) * 15));
   });
 
   it('demo pacing keeps prototype times; production ramps late levels', () => {
@@ -142,14 +172,14 @@ describe('building formulas', () => {
     expect(upgradeSeconds('furnace', 1, DEMO_PACING, { dax: true })).toBe(
       Math.round(formula.furnaceTime(2) * 0.85),
     );
-    expect(upgradeSeconds('furnace', 15, DEMO_PACING)).toBe(0);
+    expect(upgradeSeconds('furnace', FURNACE_MAX_LEVEL, DEMO_PACING)).toBe(0);
   });
 
   it('the later buildings: Workshop time, Storehouse share, Cookhouse meals, plot unlocks', () => {
     // Workshop: −2 % per level on building and Furnace upgrades, with Dax on top
     expect(workshopTimeMul(0)).toBe(1);
     expect(workshopTimeMul(10)).toBeCloseTo(0.8);
-    expect(workshopTimeMul(99)).toBeCloseTo(0.7);
+    expect(workshopTimeMul(99)).toBeCloseTo(0.6);
     expect(upgradeSeconds('sawmill', 4, DEMO_PACING, { workshopLvl: 5 })).toBe(
       Math.round(formula.upT(4) * 0.9),
     );
@@ -176,7 +206,7 @@ describe('building formulas', () => {
     // Training Ground: troops train 3 % faster per level, never under the minimum
     expect(yardTrainMul(0)).toBe(1);
     expect(yardTrainMul(10)).toBeCloseTo(0.7);
-    expect(yardTrainMul(99)).toBeCloseTo(0.55);
+    expect(yardTrainMul(99)).toBeCloseTo(0.4);
     const each = PRODUCTION_PACING.troopTrainSecondsEach;
     expect(trainSeconds(1, 40, 5, false, each, 10)).toBeCloseTo(trainSeconds(1, 40, 5, false, each) * 0.7);
     expect(trainSeconds(1, 40, 5, false, each)).toBe(trainSeconds(1, 40, 5, false, each, 0));
@@ -187,7 +217,7 @@ describe('building formulas', () => {
     expect(coalShedMul(10)).toBeCloseTo(1.5);
     expect(fuelMax(6, 0)).toBe(fuelMax(6));
     expect(fuelMax(6, 10)).toBe(Math.floor(fuelMax(6) * 1.5));
-    expect(fuelMax(15, 99)).toBe(Math.floor(fuelMax(15) * 1.75));
+    expect(fuelMax(15, 99)).toBe(Math.floor(fuelMax(15) * 2));
     // Wagon Yard: gathering on the world map is 4 % faster per level
     expect(wagonGatherMul(5)).toBeCloseTo(1.2);
     const m = { fox: 0, mineSet: false };
@@ -218,14 +248,14 @@ describe('building formulas', () => {
     expect(marchCap(1, 0)).toBe(400);
     expect(marchCap(1, 0, 0)).toBe(marchCap(1, 0));
     expect(marchCap(1, 0, 5)).toBe(550);
-    expect(marchCap(3, 4, 99)).toBe(marchCap(3, 4) + 450);
+    expect(marchCap(3, 4, 99)).toBe(marchCap(3, 4) + 600);
     // Hero Hall: 3 % fewer tomes per level (whole tomes, rounded up)
     expect(levelUpTomes(5)).toBe(40);
     expect(levelUpTomes(5, 0)).toBe(40);
     expect(levelUpTomes(5, 10)).toBe(28);
     expect(levelUpTomes(3, 5)).toBe(21);
     expect(levelUpTomes(1, 15)).toBe(5);
-    expect(levelUpTomes(10, 99)).toBe(44);
+    expect(levelUpTomes(10, 99)).toBe(32);
     // Palisade: raid defenders +4 % attack and health per level, on top of the towers
     expect(palisadeDef(0)).toBe(0);
     expect(palisadeDef(5)).toBeCloseTo(0.2);
@@ -233,7 +263,7 @@ describe('building formulas', () => {
     const withWall = defenceBonus(base, 2, 5);
     expect(withWall.atk).toBeCloseTo(defenceBonus(base, 2).atk + 0.2);
     expect(withWall.hp).toBeCloseTo(defenceBonus(base, 2).hp + 0.2);
-    expect(defenceBonus(base, 2, 99).atk).toBeCloseTo(defenceBonus(base, 2).atk + 0.6);
+    expect(defenceBonus(base, 2, 99).atk).toBeCloseTo(defenceBonus(base, 2).atk + 0.8);
     // Medic Tent: healing takes 3 % less time and goods per level, never under the minimum
     expect(medtentHealMul(10)).toBeCloseTo(0.7);
     const hurt = emptyTroops();
@@ -253,7 +283,7 @@ describe('building formulas', () => {
     expect(petCooldownMs('fox')).toBe(600_000);
     expect(petCooldownMs('fox', 10)).toBe(420_000);
     expect(petCooldownMs('owl', 15)).toBe(495_000);
-    expect(petCooldownMs('fox', 99)).toBe(petCooldownMs('fox', 15));
+    expect(petCooldownMs('fox', 99)).toBe(petCooldownMs('fox', FURNACE_MAX_LEVEL));
     // Scout Outpost: the trip camp brings back 5 % more per level
     expect(outpostLootMul(10)).toBeCloseTo(1.5);
     const H = 3_600_000;

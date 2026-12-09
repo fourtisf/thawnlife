@@ -45,7 +45,7 @@ export interface HeatInputs {
 
 const FRT = GAME_DATA.meta.furnaceHeatRadiusTiles;
 /** Furnace heat radius in tiles for a level (prototype `FRv`). */
-export const furnaceRadiusTiles = (lvl: number): number => FRT[clamp(lvl, 1, 15)]!;
+export const furnaceRadiusTiles = (lvl: number): number => FRT[clamp(lvl, 1, FRT.length - 1)]!;
 /** Pylon heat radius in tiles (prototype `pylR`). */
 export const pylonRadiusTiles = (lvl: number, pipesLvl: number): number =>
   CITY.pylon.radiusBase + CITY.pylon.radiusPerLvl * (lvl - 1) + CITY.pylon.radiusPerPipes * pipesLvl;

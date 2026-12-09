@@ -558,8 +558,20 @@ export const CITY = {
     hpBase: 300,
     hpPerLvl: 100,
     hpRegenPerSec: 6,
-    maxLevel: 15,
+    /** Lv.16–20 are the endgame ("Ascended" levels); see `endgame` for their gentler cost curve. */
+    maxLevel: 20,
     firstBuildSec: 6,
+  },
+  /**
+   * The endgame levels past the old cap of 15. From Lv.15 → 16 on, costs stop following the steep
+   * prototype curve (×1.65 / ×1.72 a level) and grow by these factors instead, so each of the
+   * last five levels takes days, not weeks. Times keep the prototype curve.
+   */
+  endgame: {
+    /** The first level whose upgrade (L → L+1) follows the endgame curve. */
+    fromLvl: 15,
+    costGrowth: 1.4,
+    furnaceCostGrowth: 1.45,
   },
   pylon: {
     bufferMax: 6,

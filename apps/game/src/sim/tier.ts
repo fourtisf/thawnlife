@@ -15,12 +15,38 @@
  * | 6   | a brazier                  | 14  | floating crystals           |
  * | 7   | Bronze: studded plinth     | 15  | Legendary: aura, light rays |
  * | 8   | a second banner            |     |                             |
+ *
+ * Past Legendary come the five endgame ("Ascended") levels, each adding an effect on top of the
+ * ones before (`ASCEND_LV`; `render/painters/ascend.ts` paints them) and a new colour, while the
+ * material, the decorations, the compound and the size stay as they were at Lv.15:
+ *
+ * | lvl | adds                                                        |
+ * | --- | ----------------------------------------------------------- |
+ * | 16  | Ember Runes: a ring of glowing runes turning on the ground   |
+ * | 17  | Aurora Veil: a curtain of northern lights behind it          |
+ * | 18  | Crystal Crown: crystals floating in a ring above the roof    |
+ * | 19  | Star Pillar: a column of light rising into the sky           |
+ * | 20  | Mythic Flame: wings of light and a halo of golden fire       |
  */
 export type Tier = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** First level of each material: Timber, Stone, Iron, Bronze, Silver, Gold, Crystal, Legendary. */
 export const TIER_LV: readonly number[] = [1, 3, 5, 7, 9, 11, 13, 15];
 /** The last level that changes the look. */
-export const MAX_LOOK_LV = 15;
+export const MAX_LOOK_LV = 20;
+/** The last level with a new material, decoration or structure, and the last that grows the building. */
+export const LEGEND_LV = 15;
+
+export type Ascend = 'runes' | 'aurora' | 'crown' | 'pillar' | 'mythic';
+/** The endgame effect each level past Legendary adds. */
+export const ASCEND_LV: Readonly<Record<number, Ascend>> = {
+  16: 'runes',
+  17: 'aurora',
+  18: 'crown',
+  19: 'pillar',
+  20: 'mythic',
+};
+/** How many endgame effects a building has at `lvl` (0 up to Lv.15, 5 at Lv.20). */
+export const ascendCount = (lvl: number): number => Math.max(0, lookLv(lvl) - LEGEND_LV);
 
 export type Deco = 'flag' | 'lantern' | 'brazier' | 'banner2' | 'sparkle' | 'brazier2' | 'orbit';
 /** The decoration each even level adds. */
@@ -43,10 +69,15 @@ export const buildingTier = (lvl: number): Tier => {
 /** The level that brings the next material, or null at the last one. */
 export const nextTierLv = (lvl: number): number | null => TIER_LV[buildingTier(lvl) + 1] ?? null;
 
-/** What reaching `lvl` adds to the look: a new material or a decoration (null: nothing new). */
-export type LookStep = { tier: Tier; deco?: undefined } | { deco: Deco; tier?: undefined };
+/** What reaching `lvl` adds to the look: a new material, a decoration or an endgame effect (null: nothing new). */
+export type LookStep =
+  | { tier: Tier; deco?: undefined; ascend?: undefined }
+  | { deco: Deco; tier?: undefined; ascend?: undefined }
+  | { ascend: Ascend; tier?: undefined; deco?: undefined };
 export const lookStep = (lvl: number): LookStep | null => {
   if (lvl < 2 || lvl > MAX_LOOK_LV) return null;
+  const ascend = ASCEND_LV[lvl];
+  if (ascend) return { ascend };
   const deco = DECO_LV[lvl];
   return deco ? { deco } : { tier: buildingTier(lvl) };
 };
@@ -170,12 +201,14 @@ export const pieceKeyAt = (lvl: number, spr: string): PieceKey | null => {
 
 /**
  * How big a building is drawn at `lvl`. Town buildings start a quarter larger than their painted
- * sprite and grow a little each level; the furnace, already the largest, grows more (it is the heart
- * of the town).
+ * sprite and grow a little each level up to Legendary (the town is laid out for that size); the
+ * furnace, already the largest, grows more (it is the heart of the town).
  */
 export const BUILDING_SIZE = 1.25;
-export const buildingScale = (kind: string, lvl: number): number =>
-  kind === 'furnace' ? 1 + 0.04 * Math.max(0, lvl - 1) : BUILDING_SIZE * (1 + 0.025 * Math.max(0, lvl - 1));
+export const buildingScale = (kind: string, lvl: number): number => {
+  const up = Math.max(0, Math.min(LEGEND_LV, lvl) - 1);
+  return kind === 'furnace' ? 1 + 0.04 * up : BUILDING_SIZE * (1 + 0.025 * up);
+};
 
 /** The level a look follows: 1 to `MAX_LOOK_LV` (higher levels keep the last look). */
 export const lookLv = (lvl: number): number => Math.max(1, Math.min(MAX_LOOK_LV, Math.floor(lvl) || 1));
@@ -184,7 +217,7 @@ export const lookLv = (lvl: number): number => Math.max(1, Math.min(MAX_LOOK_LV,
  * The main colour each level paints a building (its roof or walls; the furnace its bands and an
  * enamel glaze). Level 1 keeps the painted colours. Most buildings are painted in warm reds, wood
  * and gold, so the palette leans to jewel tones that stand out against them; neighbouring levels
- * sit far apart on the colour wheel, and the last level is legendary ice blue.
+ * sit far apart on the colour wheel; Legendary (15) is ice blue and the endgame ends in mythic gold.
  */
 export const LEVEL_PAINT: readonly string[] = [
   '',
@@ -203,6 +236,11 @@ export const LEVEL_PAINT: readonly string[] = [
   '#d6404f', // 13 crimson
   '#a35de8', // 14 violet
   '#5fc8ff', // 15 legendary ice
+  '#ff8a3d', // 16 ember (Ascended)
+  '#2fd6b4', // 17 aurora
+  '#ff5fa2', // 18 rose crystal
+  '#8f7bff', // 19 starlight
+  '#ffc93a', // 20 mythic gold
 ];
 
 /** Hue (0–360) of a `#rrggbb` colour. */
@@ -255,7 +293,8 @@ export function levelPaints(own: number | null): string[] {
     const next = nextC && ok(nextC) ? hueOf(nextC) : null;
     // the colours of the levels around it (and the building's own), to stay clear of
     const near: number[] = own === null ? [] : [own];
-    for (let k = Math.max(2, lv - 3); k < lv; k++) near.push(hueOf(out[k]!));
+    // (the endgame levels look further back, so Lv.20 never repeats the Legendary colour)
+    for (let k = Math.max(2, lv - (lv > LEGEND_LV ? 5 : 3)); k < lv; k++) near.push(hueOf(out[k]!));
     for (let k = lv + 1; k <= Math.min(MAX_LOOK_LV, lv + 3); k++)
       if (ok(LEVEL_PAINT[k]!)) near.push(hueOf(LEVEL_PAINT[k]!));
     let pick = pool[0] ?? mine;

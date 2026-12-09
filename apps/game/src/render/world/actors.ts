@@ -18,6 +18,8 @@ import {
 } from '../painters/tiers';
 import { drawTroop, troopKit, type Kit, type Pose } from '../painters/fighters';
 import { compoundPieces, drawCompound } from '../painters/compound';
+import { drawAscendBack, drawAscendFront } from '../painters/ascend';
+import { LEGEND_LV, MAX_LOOK_LV } from '../../sim/tier';
 import { MARCH_FADE, type Bird, type Footprint, type Marcher, type TimedSpot } from './fx';
 import { drawCampExtras } from './camp';
 import { drawYardExtras } from './yard';
@@ -1386,6 +1388,9 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   }
   const sc = (0.6 + 0.4 * a) * k0;
   drawTierBack(g, b, base, sc, tier, look, f);
+  // past Legendary: the endgame effects (runes, aurora, starlight, wings of fire)
+  const ascended = look > LEGEND_LV && !b.frozen;
+  if (ascended) drawAscendBack(g, base, b.x, b.y, sc, look, f.time);
   if (lvUp) drawLevelUpBack(g, b, base, sc, lvUp, f);
   drawCompound(g, cp.back, b.x, b.y, sc, b.fade);
   g.sprite(sp, b.x, b.y, sc, false, b.fade);
@@ -1524,6 +1529,12 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   g.restore();
   drawCompound(g, cp.front, b.x, b.y, sc, b.fade);
   drawTierFront(g, b, base, sc, tier, look, f);
+  if (ascended) {
+    drawAscendFront(g, base, b.x, b.y, sc, look, f.time);
+    // the mythic flame sheds embers
+    if (look >= MAX_LOOK_LV && f.fx && !f.lite && f.rand() < 0.06)
+      f.fx.embers(b.x + rnd(f, -0.3, 0.3) * base.w * sc, b.y - base.ay * 0.8 * sc, 1, 60);
+  }
   if (lvUp) drawLevelUpFront(g, b, base, sc, lvUp, f);
   if (b.build)
     drawScaffold(g, b, base, f, clamp(1 - remainMs(b.build, f.nowMs) / Math.max(1, b.build.total), 0, 1), sc);

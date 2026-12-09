@@ -40,7 +40,7 @@ import {
 import { builderFace } from '../builder-face';
 import type { City } from '../../sim/city';
 import type { BuildTimer, Building, Item, ResearchQueue } from '../../sim/types';
-import { MAX_LOOK_LV, buildingTier, lookStep, pieceKeyAt } from '../../sim/tier';
+import { MAX_LOOK_LV, ascendCount, buildingTier, lookStep, pieceKeyAt } from '../../sim/tier';
 import { canAffordHave, costHtml, esc, fmtDec, fmtN, fmtT, icI } from '../format';
 import { buildingActNow, buildingEffect, cityHopeMul, cityHopeTarget, type BuildingAct } from '../model';
 import type { ScreenHost } from './host';
@@ -195,14 +195,17 @@ export function openBuilding(h: ScreenHost, id: string): void {
     const step = lookStep(lvNow + 1);
     // …and the structure it builds round the building (a shed, a fence, a tower…)
     const piece = pieceKeyAt(lvNow + 1, b.spr);
+    const asc = ascendCount(lvNow);
     const look =
-      t(`city.tier.${tier}`) +
+      (asc ? t('city.tier.ascended', { n: asc }) : t(`city.tier.${tier}`)) +
       ' · ' +
-      (step?.deco
-        ? t('city.building.nextDeco', { lvl: lvNow + 1, name: t(`city.deco.${step.deco}`) })
-        : step
-          ? t('city.building.nextLook', { lvl: lvNow + 1, name: t(`city.tier.${step.tier}`) })
-          : t('city.building.lookMax')) +
+      (step?.ascend
+        ? t('city.building.nextAscend', { lvl: lvNow + 1, name: t(`city.ascend.${step.ascend}`) })
+        : step?.deco
+          ? t('city.building.nextDeco', { lvl: lvNow + 1, name: t(`city.deco.${step.deco}`) })
+          : step
+            ? t('city.building.nextLook', { lvl: lvNow + 1, name: t(`city.tier.${step.tier}`) })
+            : t('city.building.lookMax')) +
       (step && b.kind !== 'furnace' ? ' · ' + t('city.building.newColour') : '') +
       (piece ? ' · ' + t('city.building.newPiece', { name: t(piece) }) : '');
     body = `<div class="kv">${kv(t('city.building.now', { lvl: b.lvl }), buildingEffect(c, b.kind, b.lvl))}${kv(at ? t('city.building.maxLevel') : t('city.building.next', { lvl: b.lvl + 1 }), next)}${extra}${b.built ? kv(t('city.building.look'), look) : ''}</div>${b.built ? lookPreview(b, lvNow) : ''}`;

@@ -75,7 +75,7 @@ export const DEMO_PACING: Pacing = {
 
 /**
  * Production starting point (HANDOFF §7). Building times: keep the prototype curve for
- * L1–5, then ramp ×3 → ×10 by L15 so late levels reach hours/days.
+ * L1–5, then ramp ×3 → ×10 by L15 so late levels reach hours/days, and on to ×15 by L20.
  */
 export const PRODUCTION_PACING: Pacing = {
   bannerRotationSec: 7 * 24 * 3600,
@@ -87,7 +87,8 @@ export const PRODUCTION_PACING: Pacing = {
   blizzardIntervalSec: [20 * 60, 40 * 60],
   blizzardDurationSec: { base: 42, perLevel: 5 },
   blizzardWarnSec: 60,
-  buildTimeMultByLevel: [1, 1, 1, 1, 1, 1, 3, 3.5, 4, 5, 6, 7, 8, 9, 9.5, 10],
+  // Lv.16–20 (the endgame) keep ramping: ×11 → ×15
+  buildTimeMultByLevel: [1, 1, 1, 1, 1, 1, 3, 3.5, 4, 5, 6, 7, 8, 9, 9.5, 10, 11, 12, 13, 14, 15],
   troopTrainSecondsEach: [6, 12, 24, 40, 60, 90],
   titanRalliesPerDay: 3,
   rallyGatherSec: 60,

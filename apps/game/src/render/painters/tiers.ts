@@ -152,7 +152,7 @@ export const plinthOf = (sp: SpriteDef): { rx: number; ry: number; cy: number; h
   return { rx, ry, cy: -ry * 0.45, h: 5 + rx * 0.05 };
 };
 
-/** Painted looks per base sprite, by `tier * 16 + level` (a few per sprite, oldest dropped first). */
+/** Painted looks per base sprite, by `tier * 32 + level` (a few per sprite, oldest dropped first). */
 const cache = new WeakMap<SpriteDef, Map<number, SpriteDef>>();
 const KEEP_LOOKS = 8;
 let filterOk: boolean | null = null;
@@ -175,7 +175,7 @@ export function tierSprite(base: SpriteDef, tier: Tier, metal = false, lvl = 1):
   if (tier === 0 && look === 1) return base;
   let m = cache.get(base);
   if (!m) cache.set(base, (m = new Map()));
-  const key = tier * 16 + look;
+  const key = tier * 32 + look;
   let sp = m.get(key);
   if (!sp) {
     const painted = look > 1 ? levelSprite(base, look, metal) : base;

@@ -1484,7 +1484,20 @@ export function finishBuild(c: City, b: (typeof c.B)[string]): void {
     const step = lookStep(b.lvl);
     c.fx.fx.ring({ x: b.x, y: b.y - 10, r0: 16, r1: 120, dur: 0.6, c: '255,214,140', w: 6 });
     c.fx.fx.sparkle(b.x, b.y - 50, 14, '#ffe6a8');
-    if (step?.deco) {
+    if (step?.ascend) {
+      // past Legendary: a bigger moment still, in the endgame's gold
+      c.fx.fx.ring({ x: b.x, y: b.y - 10, r0: 30, r1: 240, dur: 1.2, c: '255,200,90', w: 14 });
+      c.fx.fx.ring({ x: b.x, y: b.y - 10, r0: 10, r1: 160, dur: 0.9, c: '200,170,255', w: 8 });
+      c.fx.fx.sparkle(b.x, b.y - 80, 34, '#fff1c4');
+      c.fx.fx.embers(b.x, b.y - 40, 30, 260);
+      c.fx.float(
+        b.x,
+        b.y - 120,
+        tr('sim.float.newAscend', { name: tr(`city.ascend.${step.ascend}`) }),
+        '#ffd98a',
+        true,
+      );
+    } else if (step?.deco) {
       c.fx.fx.ring({
         x: b.x,
         y: b.y - 10,

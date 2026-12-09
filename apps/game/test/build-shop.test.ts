@@ -126,7 +126,10 @@ describe('build shop: shelves', () => {
     expect(secs[0]!.cards.map((k) => k.b.id)).toEqual([c.furnace.id]);
     for (const s of secs) expect(s.cards.every((k) => sectionOf(k) === s.id)).toBe(true);
     // the Furnace locks keep their order by level inside their shelf
-    const locks = secs.at(-1)!.cards.filter((k) => k.state === 'furnace').map((k) => k.need);
+    const locks = secs
+      .at(-1)!
+      .cards.filter((k) => k.state === 'furnace')
+      .map((k) => k.need);
     expect(locks).toEqual([...locks].sort((a, z) => a - z));
     // a tab with nothing under construction has no jobs shelf
     expect(shopSections(cards, 'mil').some((s) => s.id === 'building')).toBe(false);

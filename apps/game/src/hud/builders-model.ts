@@ -1,8 +1,9 @@
 /**
  * Builders: who is working on what, who is free, and the builders still to get (the Second
- * Builder from the shop, one more at VIP 3). Pure reads of the city for the Builders screen,
- * the HUD builder pill and the nudges to get a second builder.
+ * Builder from the shop, one at each Furnace milestone, one more at VIP 3). Pure reads of the
+ * city for the Builders screen, the HUD builder pill and the nudges to get a second builder.
  */
+import { FURNACE_BUILDER_LVLS } from '@thawline/shared';
 import { busyBuilders, maxBuilders, remainMs } from '../sim/actions';
 import type { City } from '../sim/city';
 import type { Building } from '../sim/types';
@@ -42,8 +43,14 @@ export type BuilderSlot =
   | { k: 'free'; n: number }
   /** The Second Builder, for sale. */
   | { k: 'buy'; n: number }
+  /** A builder the Furnace adds at `lvl`, not reached yet. */
+  | { k: 'furn'; n: number; lvl: number }
   /** The VIP 3 builder, not reached yet. */
   | { k: 'vip'; n: number };
+
+/** The Furnace levels still to reach for a builder, nearest first. */
+export const furnaceBuildersAhead = (c: City): number[] =>
+  FURNACE_BUILDER_LVLS.filter((l) => c.furnace.lvl < l);
 
 /** Every builder the player has (busy ones first), then the ones still to get. */
 export function builderSlots(c: City): BuilderSlot[] {
@@ -69,6 +76,7 @@ export function builderSlots(c: City): BuilderSlot[] {
     } else out.push({ k: 'free', n: i + 1 });
   }
   if (canBuyBuilder(c)) out.push({ k: 'buy', n: out.length + 1 });
+  for (const lvl of furnaceBuildersAhead(c)) out.push({ k: 'furn', n: out.length + 1, lvl });
   if (c.vipLv() < VIP_BUILDER_LV) out.push({ k: 'vip', n: out.length + 1 });
   return out;
 }
@@ -76,5 +84,5 @@ export function builderSlots(c: City): BuilderSlot[] {
 /** Changes when the screen has to be drawn again (a job starts or ends, a builder joins). */
 export const builderSig = (c: City): string =>
   builderSlots(c)
-    .map((s) => (s.k === 'busy' ? `${s.id}>${s.lvl}` : s.k))
+    .map((s) => (s.k === 'busy' ? `${s.id}>${s.lvl}` : s.k === 'furn' ? `furn${s.lvl}` : s.k))
     .join(',');

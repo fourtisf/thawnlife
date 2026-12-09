@@ -53,7 +53,7 @@ const st2 = (a: CityAgg, k: string, n = 1) => {
 
 export const busyBuilders = (a: CityAgg): number =>
   [...a.buildings.values()].filter((b) => b.buildEndsAt !== null && !b.buildFirst).length;
-export const maxBuilders = (a: CityAgg): number => buildersMax(vipLv(a), a.meta.builder2);
+export const maxBuilders = (a: CityAgg): number => buildersMax(vipLv(a), a.meta.builder2, a.city.furnaceLvl);
 
 function plotLand(a: CityAgg, b: BuildingRow): boolean {
   if (!needsWarmLand(b.kind)) return true;

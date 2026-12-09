@@ -323,9 +323,13 @@ const SHOP_TAB_KEY: Record<ShopTabId, I18nKey> = {
 function crewHtml(h: ScreenHost): string {
   const c = h.city;
   const slots = builderSlots(c).filter((s) => s.k === 'busy' || s.k === 'free');
-  const faces = slots
-    .map((s) => `<span class="bsc-f ${s.k}">${builderFace(s.n)}<i aria-hidden="true"></i></span>`)
-    .join('');
+  // four faces at most (a long crew would push the buttons off a phone), then "+N"
+  const extra = slots.length > 4 ? slots.length - 3 : 0;
+  const faces =
+    slots
+      .slice(0, extra ? 3 : 4)
+      .map((s) => `<span class="bsc-f ${s.k}">${builderFace(s.n)}<i aria-hidden="true"></i></span>`)
+      .join('') + (extra ? `<span class="bsc-f bsc-more">+${extra}</span>` : '');
   const jobs = slots.flatMap((s) => (s.k === 'busy' ? [t('city.shop.crewJob', { name: s.name })] : []));
   const line = jobs.length ? jobs.join(' · ') : t('city.shop.crewRest');
   const free = Math.max(0, maxBuilders(c) - busyBuilders(c));
@@ -339,7 +343,13 @@ function crewHtml(h: ScreenHost): string {
 const PIN =
   '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>';
 
-const actBtn = (id: string, kind: 'gold' | 'ice' | 'ghost', act: string, label: string, off = false): string =>
+const actBtn = (
+  id: string,
+  kind: 'gold' | 'ice' | 'ghost',
+  act: string,
+  label: string,
+  off = false,
+): string =>
   `<button class="bs-act ${kind}" data-act="${act}" data-id="${id}" ${off ? 'disabled' : ''}>${esc(label)}</button>`;
 
 /** The Heat Pylon: placed where the Chief stands, so it gets a card of its own. */
@@ -381,7 +391,9 @@ function jobRowHtml(h: ScreenHost, k: ShopCard): string {
   const lv = Math.max(1, k.lvl);
   const r = remainMs(c, bd);
   const p = Math.min(1, Math.max(0, 1 - r / Math.max(1, bd.total)));
-  const what = bd.first ? t('city.building.underConstruction') : t('city.building.upgradingTo', { lvl: bd.toLvl });
+  const what = bd.first
+    ? t('city.building.underConstruction')
+    : t('city.building.upgradingTo', { lvl: bd.toLvl });
   return `<div class="bs-card bs-job st-building cat-${k.cat}" data-card="${id}"><span class="bs-thumb" data-act="open" data-id="${id}"><canvas data-spr="${esc(b.spr)}@${buildingTier(lv)}@${lv}" width="120" height="120"></canvas></span><span class="bs-mi"><span class="bs-cat">${esc(t(SHOP_TAB_KEY[k.cat]))}</span><b>${esc(b.name)}</b><span class="bs-tip">${esc(what)}</span></span><div class="bs-prog"><div class="bs-bar"><i id="bsB-${id}" style="width:${(p * 100).toFixed(1)}%"></i></div><b id="bsT-${id}">${esc(fmtT(r / 1000))}</b></div>${actBtn(id, 'ice', 'open', t('city.shop.speed'))}</div>`;
 }
 
@@ -443,14 +455,16 @@ function shopGridHtml(h: ScreenHost, cards: readonly ShopCard[]): string {
   // the Heat Pylon card sits with the new buildings once the Furnace allows one, else with the locked
   const pylonIn: ShopSection | null = !pylonTab ? null : freePylLimit(h.city) > 0 ? 'new' : 'locked';
   const secs = shopSections(cards, shopTab);
-  if (pylonIn === 'new' && !secs.some((s) => s.id === 'new')) secs.splice(secs[0]?.id === 'building' ? 1 : 0, 0, { id: 'new', cards: [] });
+  if (pylonIn === 'new' && !secs.some((s) => s.id === 'new'))
+    secs.splice(secs[0]?.id === 'building' ? 1 : 0, 0, { id: 'new', cards: [] });
   if (pylonIn === 'locked' && !secs.some((s) => s.id === 'locked')) secs.push({ id: 'locked', cards: [] });
   if (!secs.length) return `<p class="sub bs-empty">${esc(t('city.shop.empty'))}</p>`;
   return secs
     .map((s) => {
       const withPylon = s.id === pylonIn;
       const n = s.cards.length + (withPylon ? 1 : 0);
-      const hint = s.id === 'locked' ? `<span class="bs-hint">${esc(t('city.shop.sec.lockedHint'))}</span>` : '';
+      const hint =
+        s.id === 'locked' ? `<span class="bs-hint">${esc(t('city.shop.sec.lockedHint'))}</span>` : '';
       const pyl = !withPylon ? '' : s.id === 'new' ? pylonCardHtml(h) : pylonLockedHtml();
       const body = pyl + s.cards.map((k) => shopCardHtml(h, k)).join('');
       return `<section class="bs-shelf sec-${s.id}"><header class="bs-sec"><h3>${esc(t(SECTION_KEY[s.id]))}</h3><span class="bs-n">${n}</span><i></i>${hint}</header><div class="bs-grid${s.id === 'locked' ? ' bs-rows' : s.id === 'building' ? ' bs-jobs' : ''}">${body}</div></section>`;
@@ -486,7 +500,9 @@ export function openBuildMenu(h: ScreenHost): void {
       const tm = h.modal.$(`bsT-${k.b.id}`);
       if (tm) tm.textContent = fmtT(r / 1000);
       const bar = h.modal.$(`bsB-${k.b.id}`);
-      if (bar) bar.style.width = (Math.min(1, Math.max(0, 1 - r / Math.max(1, k.build.total))) * 100).toFixed(1) + '%';
+      if (bar)
+        bar.style.width =
+          (Math.min(1, Math.max(0, 1 - r / Math.max(1, k.build.total))) * 100).toFixed(1) + '%';
     }
   });
   wireCityTabs(h);

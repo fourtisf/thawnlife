@@ -110,7 +110,14 @@ test('a building waits for a busy builder: the job, its time, SPEED UP, then UPG
           lvl: number;
           build: { toLvl: number; startAt: number; endAt: number; total: number } | null;
         };
-        B: Record<string, { built: boolean; lvl: number }>;
+        B: Record<
+          string,
+          {
+            built: boolean;
+            lvl: number;
+            build?: { toLvl: number; startAt: number; endAt: number; total: number } | null;
+          }
+        >;
       };
       hud: { openBuilding(id: string): void; toast(html: string, kind: string): void };
     };
@@ -119,7 +126,8 @@ test('a building waits for a busy builder: the job, its time, SPEED UP, then UPG
   await page.locator('#btnBegin').click();
   await page.waitForFunction(() => (window as unknown as BuildThaw).THAW.game.started);
   await expect(page.locator('#start')).toBeHidden({ timeout: 15_000 });
-  // the only builder works on the Furnace; the Sawmill could go up a level
+  // both builders (the first one and the Furnace Lv.4 one) are busy, the Furnace's job ends first;
+  // the Sawmill could go up a level
   await page.evaluate(() => {
     const t = (window as unknown as BuildThaw).THAW;
     const c = t.city;
@@ -128,13 +136,18 @@ test('a building waits for a busy builder: the job, its time, SPEED UP, then UPG
     c.furnace.lvl = 6;
     const now = c.now();
     c.furnace.build = { toLvl: 7, startAt: now, endAt: now + 60_000, total: 60_000 };
+    Object.assign(c.B.hunter!, {
+      built: true,
+      lvl: 2,
+      build: { toLvl: 3, startAt: now, endAt: now + 600_000, total: 600_000 },
+    });
     t.hud.openBuilding('sawmill');
   });
   const up = page.locator('#bUp');
   await expect(up).toBeDisabled();
   await expect(up).toContainText('BUILDERS BUSY');
   await expect(page.locator('.busy-box')).toContainText('Furnace → Lv.7');
-  await expect(page.locator('.busy-box [data-job]')).toBeVisible();
+  await expect(page.locator('.busy-box [data-job]')).toHaveCount(2);
   // a toast while a screen is open shows above it
   await page.evaluate(() => (window as unknown as BuildThaw).THAW.hud.toast('All builders are busy', 'bad'));
   await expect(page.locator('#mtoasts .toast')).toBeVisible();

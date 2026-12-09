@@ -33,6 +33,8 @@ import {
   thawStep,
   type HeroId,
   neverFreezes,
+  FURNACE_BUILDER_LVLS,
+  buildersMax,
 } from '@thawline/shared';
 import { chiefMul, leaderMul, updArmy } from './army';
 import { isColossus, scoreColossus, targets, updColossus } from './colossus';
@@ -1522,6 +1524,8 @@ export function finishBuild(c: City, b: (typeof c.B)[string]): void {
     for (const p of c.plots)
       if (p.unlockF === b.lvl && c.plotUnlocked(p))
         c.fx.toast(tr('sim.toast.newPlotF', { name: p.name, desc: p.desc }), 'good');
+    if ((FURNACE_BUILDER_LVLS as readonly number[]).includes(b.lvl))
+      c.fx.toast(tr('sim.toast.newBuilder', { n: buildersMax(c.vipLv(), c.builder2, b.lvl) }), 'good');
     c.fx.fx.ring({
       x: HX,
       y: HY - 40,

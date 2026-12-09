@@ -137,6 +137,9 @@ export const enCity = {
   'city.builders.vipTitle': 'VIP Builder',
   'city.builders.vipText': 'Unlocks at VIP 3 (current: VIP {lv}). Every purchase grants VIP Points.',
   'city.builders.vipBtn': 'VIP',
+  'city.builders.furnTitle': 'Furnace Builder',
+  'city.builders.furnText': 'Joins for free at Furnace Lv.{lvl} (current: Lv.{now}).',
+  'city.builders.furnBtn': 'FURNACE',
   'city.builders.owned': 'All builders unlocked.',
   'city.builders.got': 'Builder unlocked!',
   'city.builders.gotSub': 'You can now build or upgrade two buildings at once.',
@@ -148,6 +151,7 @@ export const enCity = {
   'city.guide.builders.2': 'Other upgrades wait for an idle builder. SPEED UP finishes the job sooner.',
   'city.guide.builders.3': 'A 2nd builder (Gems or the app) lets you build two at once — permanently.',
   'city.guide.builders.4': 'VIP 3 adds one more builder.',
+  'city.guide.builders.5': 'Furnace Lv.4, 8, 12 and 15 each add a builder for free.',
 
   // building effects (prototype BDEF.eff)
   'city.eff.furnace': 'Heat Radius {r} · Heat Power {p} · Fuel Tank {f}',
@@ -319,6 +323,7 @@ export const enCity = {
   'sim.toast.needBed': 'A survivor needs a bed — build or upgrade a <b>Shelter</b>',
   'sim.toast.hopeLow': 'Low Hope slows production. Enact a law or feed your survivors',
   'sim.toast.newPlot': 'New: <b>{name}</b> — {desc}',
+  'sim.toast.newBuilder': '🔨 <b>A new builder joined!</b> You now have {n} builders.',
   'sim.toast.newPlotF': 'New building: <b>{name}</b> — {desc}. Available in Build.',
   'sim.toast.tipUpgrade': 'Walk to the Furnace and tap <b>UPGRADE</b>',
   'sim.toast.skyWhite': 'The sky turns white… a Blizzard approaches',

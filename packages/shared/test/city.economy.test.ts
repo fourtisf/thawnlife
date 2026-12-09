@@ -9,6 +9,7 @@ import {
 } from '@thawline/content';
 import {
   buildersMax,
+  furnaceBuilders,
   carryCap,
   coalShedMul,
   cookhouseEatMul,
@@ -299,8 +300,12 @@ describe('town rules', () => {
     expect(vipLevel(99)).toBe(0);
     expect(vipLevel(100)).toBe(1);
     expect(vipLevel(6000)).toBe(6);
-    expect(buildersMax(0, false)).toBe(1);
-    expect(buildersMax(3, true)).toBe(3);
+    expect(buildersMax(0, false, 1)).toBe(1);
+    expect(buildersMax(3, true, 1)).toBe(3);
+    // the Furnace adds one at Lv.4, 8, 12 and 15
+    expect([1, 3, 4, 7, 8, 11, 12, 14, 15].map(furnaceBuilders)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4]);
+    expect(buildersMax(0, true, 11)).toBe(4);
+    expect(buildersMax(3, true, 15)).toBe(7);
   });
 
   it('hope target follows GAME_DATA.survivors.hope', () => {

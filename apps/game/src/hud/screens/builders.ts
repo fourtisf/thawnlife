@@ -1,13 +1,19 @@
 /**
  * The Builders screen (the 🔨 pill on the HUD, +1 BUILDER on a busy building, the Build menu):
  * each builder and what it is building, the Second Builder for sale (the store price, or gems
- * after a second tap), and the builder VIP 3 adds. The store purchase goes through the shop
+ * after a second tap), the builders the Furnace adds at Lv.4, 8, 12 and 15, and the one VIP 3 adds. The store purchase goes through the shop
  * (`buyProduct`); the screen redraws once the new builder lands, whenever the server's answer
  * arrives.
  */
 import { BUILDER_GEMS, t } from '@thawline/content';
 import { fmtN, fmtT, esc, icI } from '../format';
-import { builderSig, builderSlots, freeBuilders, type BuilderSlot } from '../builders-model';
+import {
+  builderSig,
+  builderSlots,
+  freeBuilders,
+  furnaceBuildersAhead,
+  type BuilderSlot,
+} from '../builders-model';
 import { nextBuild } from '../guide-model';
 import { priceOf } from '../shop-model';
 import { buyBuilderGems, maxBuilders } from '../../sim/actions';
@@ -28,6 +34,8 @@ function slotHtml(h: ScreenHost, s: BuilderSlot): string {
     const short = h.city.gems < BUILDER_GEMS;
     return `<div class="bs-slot buy" id="bsBuyRow"><span class="bs-tag">${esc(t('city.builders.buyTag'))}</span>${lock}<div class="grow"><small>${name} · <em>${esc(t('city.builders.locked'))}</em></small><b>🔨 ${esc(t('city.builders.buyTitle'))}</b><p>${esc(t('city.builders.buyText'))}</p></div><div class="bs-buys"><button class="btn ember" id="bsBuy" ${off ? 'disabled' : ''}>${esc(priceOf('builder', (id) => h.shop.price(id)))}</button><button class="btn ice bs-gem${short ? ' short' : ''}" id="bsGem">${icI('gem')}<span id="bsGemT">${esc(fmtN(BUILDER_GEMS))}</span></button></div></div>`;
   }
+  if (s.k === 'furn')
+    return `<div class="bs-slot furn">${lock}<div class="grow"><small>${name} · <em>${esc(t('city.builders.locked'))}</em></small><b>🔥 ${esc(t('city.builders.furnTitle'))}</b><p>${esc(t('city.builders.furnText', { lvl: s.lvl, now: h.city.furnace.lvl }))}</p></div><button class="btn ghost sm" data-bfurn="1">${esc(t('city.builders.furnBtn'))}</button></div>`;
   return `<div class="bs-slot vip">${lock}<div class="grow"><small>${name} · <em>${esc(t('city.builders.locked'))}</em></small><b>👑 ${esc(t('city.builders.vipTitle'))}</b><p>${esc(t('city.builders.vipText', { lv: h.city.vipLv() }))}</p></div><button class="btn ghost sm" id="bsVip">${esc(t('city.builders.vipBtn'))}</button></div>`;
 }
 
@@ -53,12 +61,13 @@ export function openBuilders(h: ScreenHost): void {
       .filter((x): x is string => !!x)
       .map((n) => `<div class="note">${esc(n)}</div>`)
       .join('');
-    const all = !slots.some((s) => s.k === 'buy' || s.k === 'vip');
+    const all = !slots.some((s) => s.k === 'buy' || s.k === 'vip' || s.k === 'furn');
     const guide = guideCard('builders', t('city.guide.builders.title'), [
       { ic: '🔨', text: t('city.guide.builders.1') },
       { ic: '⏱', text: t('city.guide.builders.2') },
       { ic: '➕', text: t('city.guide.builders.3'), go: buy ? 'buy' : undefined, done: !buy },
       { ic: '👑', text: t('city.guide.builders.4'), done: c.vipLv() >= 3 },
+      { ic: '🔥', text: t('city.guide.builders.5'), done: !furnaceBuildersAhead(c).length },
     ]);
     return `<div id="bldScreen"><div class="m-kicker">${esc(t('city.kicker'))}</div><h2>${esc(t('city.builders.title'))} <span class="bs-count" id="bsCount">${esc(t('city.builders.count', { free: freeBuilders(c), max: maxBuilders(c) }))}</span></h2><p class="sub">${esc(t('city.builders.sub'))}</p>${guide}<div class="bs-list">${slots.map((s) => slotHtml(h, s)).join('')}</div>${notes}${all ? `<div class="note">${esc(t('city.builders.owned'))}</div>` : ''}</div>`;
   };
@@ -136,6 +145,7 @@ export function openBuilders(h: ScreenHost): void {
     if (gb) gb.onclick = gem;
     const vip = h.modal.$('bsVip');
     if (vip) vip.onclick = () => h.openVip();
+    for (const el of h.modal.all('[data-bfurn]')) el.onclick = () => h.openBuilding('furnace');
     wireGuide(
       h.modal,
       {

@@ -37,7 +37,7 @@ export function busyBuilders(c: City): number {
   return Object.values(c.B).filter((b) => b.build && !b.build.first).length;
 }
 export function maxBuilders(c: City): number {
-  return buildersMax(c.vipLv(), c.builder2);
+  return buildersMax(c.vipLv(), c.builder2, c.furnace.lvl);
 }
 export const bLvlMax = (c: City, b: Building): number =>
   buildingMaxLevel(b.kind as BuildingKind, c.furnace.lvl);

@@ -5,10 +5,12 @@ import {
   builderSlots,
   canBuyBuilder,
   freeBuilders,
+  furnaceBuildersAhead,
   wantBuilder,
 } from '../src/hud/builders-model';
 import { nextBuild } from '../src/hud/guide-model';
 import { maxBuilders, startUpgrade } from '../src/sim/actions';
+import { finishBuild } from '../src/sim/systems';
 import { City } from '../src/sim/city';
 import { nullPresenter } from '../src/sim/presenter';
 
@@ -26,8 +28,8 @@ describe('builders', () => {
     const c = city();
     expect(maxBuilders(c)).toBe(1);
     expect(freeBuilders(c)).toBe(1);
-    expect(kinds(c)).toEqual(['free', 'buy', 'vip']);
-    expect(builderSlots(c).map((s) => s.n)).toEqual([1, 2, 3]);
+    expect(kinds(c)).toEqual(['free', 'buy', 'furn', 'furn', 'furn', 'furn', 'vip']);
+    expect(builderSlots(c).map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(canBuyBuilder(c)).toBe(true);
     expect(wantBuilder(c)).toBe(false);
   });
@@ -58,11 +60,11 @@ describe('builders', () => {
 
   it('the Second Builder: two builders, one free while the other works, nothing left to buy', () => {
     const c = city();
-    c.furnace.lvl = 5; // so the Sawmill may go up too
+    c.furnace.lvl = 3; // so the Sawmill may go up too (and still short of the Furnace's first builder)
     expect(startUpgrade(c, c.furnace)).toBe(true);
     c.builder2 = true;
     expect(maxBuilders(c)).toBe(2);
-    expect(kinds(c)).toEqual(['busy', 'free', 'vip']);
+    expect(kinds(c)).toEqual(['busy', 'free', 'furn', 'furn', 'furn', 'furn', 'vip']);
     expect(canBuyBuilder(c)).toBe(false);
     expect(wantBuilder(c)).toBe(false);
     // a builder is free: NEXT BUILD suggests the next job
@@ -79,8 +81,38 @@ describe('builders', () => {
     const c = city();
     c.vipPts = 1e9;
     expect(c.vipLv()).toBeGreaterThanOrEqual(3);
-    expect(kinds(c)).toEqual(['free', 'free', 'buy']);
+    expect(kinds(c)).toEqual(['free', 'free', 'buy', 'furn', 'furn', 'furn', 'furn']);
     c.builder2 = true;
-    expect(kinds(c)).toEqual(['free', 'free', 'free']);
+    expect(kinds(c)).toEqual(['free', 'free', 'free', 'furn', 'furn', 'furn', 'furn']);
+    c.furnace.lvl = 15;
+    expect(maxBuilders(c)).toBe(7);
+    expect(kinds(c)).toEqual(Array(7).fill('free'));
+  });
+
+  it('the Furnace adds a builder at Lv.4, 8, 12 and 15, and says so when one joins', () => {
+    const toasts: string[] = [];
+    const c = new City(1234, { ...nullPresenter(), toast: (h: string) => void toasts.push(h) });
+    c.builder2 = true;
+    c.furnace.lvl = 11;
+    expect(maxBuilders(c)).toBe(4);
+    expect(furnaceBuildersAhead(c)).toEqual([12, 15]);
+    const ahead = builderSlots(c).filter((s) => s.k === 'furn');
+    expect(ahead).toEqual([
+      { k: 'furn', n: 5, lvl: 12 },
+      { k: 'furn', n: 6, lvl: 15 },
+    ]);
+    const before = builderSig(c);
+    const now = c.now();
+    c.furnace.build = { toLvl: 12, startAt: now - 1000, endAt: now, total: 1000 };
+    finishBuild(c, c.furnace);
+    expect(maxBuilders(c)).toBe(5);
+    expect(builderSig(c)).not.toBe(before);
+    expect(toasts.some((h) => h.includes('A new builder joined') && h.includes('5 builders'))).toBe(true);
+    // a level that adds none stays quiet about builders
+    toasts.length = 0;
+    c.furnace.build = { toLvl: 13, startAt: now - 1000, endAt: now, total: 1000 };
+    finishBuild(c, c.furnace);
+    expect(maxBuilders(c)).toBe(5);
+    expect(toasts.some((h) => h.includes('builder'))).toBe(false);
   });
 });

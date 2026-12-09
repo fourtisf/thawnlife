@@ -12,7 +12,15 @@ import { clamp } from '@thawline/shared';
 import { TAU, rr, type Surface } from '../ctx';
 
 /** Builder colours (hard hat and face portrait), builder 1, 2, 3. */
-export const CREW_COLS = ['#f0a040', '#5cc4a0', '#9a8cf0'] as const;
+export const CREW_COLS = [
+  '#f0a040',
+  '#5cc4a0',
+  '#9a8cf0',
+  '#ef6f7f',
+  '#58aef0',
+  '#c4d256',
+  '#e98ad8',
+] as const;
 
 /** The workbench, relative to the Furnace: the clear patch south of the drop zone, between the
  *  first Watchtower and the War Camp. */
@@ -23,6 +31,10 @@ const POSTS: readonly (readonly [number, number])[] = [
   [-30, 8],
   [30, 12],
   [2, 30],
+  [-62, 28],
+  [62, 32],
+  [-28, 50],
+  [34, 54],
 ];
 
 /** Walking pace (world units/s); a short job makes them run instead. */
@@ -129,7 +141,8 @@ function clearLine(bs: readonly Box[], ax: number, ay: number, bx: number, by: n
 
 function legOf(pts: { x: number; y: number }[]): Leg {
   let len = 0;
-  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y);
+  for (let i = 1; i < pts.length; i++)
+    len += Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y);
   return { pts, len };
 }
 
@@ -328,7 +341,11 @@ export class Crew {
         // a job that ends before its builder got there: they just turn round
         const arrived = (nowMs - j.startAt) / 1000 >= j.dur;
         const from = arrived ? end : along(j.leg, ((nowMs - j.startAt) / 1000 / j.dur) * j.leg.len);
-        this.back.push({ n: j.n, leg: crewPath(from.x, from.y, h.x, h.y, walls()), t0: arrived ? time : time - CHEER });
+        this.back.push({
+          n: j.n,
+          leg: crewPath(from.x, from.y, h.x, h.y, walls()),
+          t0: arrived ? time : time - CHEER,
+        });
       }
     // new jobs: the lowest-numbered builder not already out
     for (const s of sites) {
@@ -402,7 +419,16 @@ export class Crew {
       if (out.has(n)) continue;
       const h = this.home(n, fx, fy);
       const k = this.take(used++);
-      Object.assign(k, { n, x: h.x, y: h.y, mode: 'idle', dir: n % 2 ? 1 : -1, ph: time, load: false, run: false });
+      Object.assign(k, {
+        n,
+        x: h.x,
+        y: h.y,
+        mode: 'idle',
+        dir: n % 2 ? 1 : -1,
+        ph: time,
+        load: false,
+        run: false,
+      });
       this.list.push(k);
     }
   }

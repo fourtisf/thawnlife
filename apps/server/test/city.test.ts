@@ -13,6 +13,7 @@ import {
   upgradeStep,
 } from '@thawline/shared';
 import { loadCity } from '../src/game/state';
+import { maxBuilders } from '../src/game/actions';
 import { isWarmAt, kindLvl } from '../src/game/model';
 import { hopeInputsOf } from '../src/game/tick';
 import { worldCtx } from '../src/game/worldplay';
@@ -675,5 +676,27 @@ describe('later buildings (opened by the Furnace level)', () => {
     expect(pet.body.state.army.pets.fox.readyAt).toBe(
       h.clock.t + Math.round(GAME_DATA.pets.fox.cd * 1000 * 0.7),
     );
+  });
+
+  it('the Furnace adds builders: Lv.4 lets two upgrades run at once without buying one', async () => {
+    const g = await h.guest();
+    await g.get('/me/sync');
+    await warmAll(g);
+    const furnace = (lvl: number) =>
+      Promise.all([
+        h.db.city.update({ where: { playerId: g.playerId }, data: { furnaceLvl: lvl } }),
+        h.db.building.updateMany({ where: { cityId: g.playerId, slot: 'furnace' }, data: { lvl } }),
+      ]);
+    await furnace(3);
+    for (const slot of ['camp', 'hunter', 'shelter']) await set(g, slot, { built: true, lvl: 1 });
+    const a = await g.post('/build/start', { slot: 'camp' });
+    expect(a.status, JSON.stringify(a.body)).toBe(200);
+    expect((await g.post('/build/start', { slot: 'hunter' })).body.error).toBe('builders_busy');
+    await furnace(4);
+    const b = await g.post('/build/start', { slot: 'hunter' });
+    expect(b.status, JSON.stringify(b.body)).toBe(200);
+    expect((await g.post('/build/start', { slot: 'shelter' })).body.error).toBe('builders_busy');
+    const agg = await h.db.$transaction((tx) => loadCity(tx, g.playerId));
+    expect(maxBuilders(agg)).toBe(2);
   });
 });

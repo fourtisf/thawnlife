@@ -136,6 +136,9 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.builders.vipTitle': 'Pekerja VIP',
   'city.builders.vipText': 'Terbuka di VIP 3 (saat ini: VIP {lv}). Setiap pembelian memberi Poin VIP.',
   'city.builders.vipBtn': 'VIP',
+  'city.builders.furnTitle': 'Pekerja Tungku',
+  'city.builders.furnText': 'Bergabung gratis di Tungku Lv.{lvl} (saat ini: Lv.{now}).',
+  'city.builders.furnBtn': 'TUNGKU',
   'city.builders.owned': 'Semua pekerja telah terbuka.',
   'city.builders.got': 'Pekerja baru terbuka!',
   'city.builders.gotSub': 'Kini dua bangunan dapat dibangun atau ditingkatkan sekaligus.',
@@ -149,6 +152,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.guide.builders.3':
     'Pekerja kedua (dengan permata atau lewat aplikasi) memungkinkan dua pembangunan sekaligus — permanen.',
   'city.guide.builders.4': 'VIP 3 menambah satu pekerja lagi.',
+  'city.guide.builders.5': 'Tungku Lv.4, 8, 12, dan 15 masing-masing menambah satu pekerja, gratis.',
 
   // building effects (prototype BDEF.eff)
   'city.eff.furnace': 'Radius Panas {r} · Daya Panas {p} · Tangki Bahan Bakar {f}',
@@ -322,6 +326,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'sim.toast.needBed': 'Penyintas butuh tempat tidur — bangun atau tingkatkan <b>Tempat Berlindung</b>',
   'sim.toast.hopeLow': 'Harapan rendah memperlambat produksi. Tetapkan hukum atau beri makan penyintas',
   'sim.toast.newPlot': 'Baru: <b>{name}</b> — {desc}',
+  'sim.toast.newBuilder': '🔨 <b>Pekerja baru bergabung!</b> Kini Anda punya {n} pekerja.',
   'sim.toast.newPlotF': 'Bangunan baru: <b>{name}</b> — {desc}. Tersedia di menu Bangun.',
   'sim.toast.tipUpgrade': 'Datangi Tungku dan ketuk <b>TINGKATKAN</b>',
   'sim.toast.skyWhite': 'Langit memutih… badai salju mendekat',

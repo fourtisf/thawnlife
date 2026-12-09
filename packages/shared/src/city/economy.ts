@@ -160,9 +160,16 @@ export function researchSeconds(
 
 export const canAfford = (have: Cost, c: Cost): boolean => have.w >= c.w && have.c >= c.c && have.m >= c.m;
 
-/** Builders available (prototype `buildersMax`). */
-export const buildersMax = (vipLvl: number, secondBuilder: boolean): number =>
-  1 + (vipLvl >= 3 ? 1 : 0) + (secondBuilder ? 1 : 0);
+/** Furnace levels that each add a builder for free (on top of the Second Builder and VIP 3). */
+export const FURNACE_BUILDER_LVLS = [4, 8, 12, 15] as const;
+
+/** Builders the Furnace level has earned. */
+export const furnaceBuilders = (furnaceLvl: number): number =>
+  FURNACE_BUILDER_LVLS.filter((l) => furnaceLvl >= l).length;
+
+/** Builders available: one to start, the Second Builder, one at VIP 3, and the Furnace's. */
+export const buildersMax = (vipLvl: number, secondBuilder: boolean, furnaceLvl: number): number =>
+  1 + (vipLvl >= 3 ? 1 : 0) + (secondBuilder ? 1 : 0) + furnaceBuilders(furnaceLvl);
 
 export const vipLevel = (points: number): number => {
   const T = GAME_DATA.economy.vipThresholds;

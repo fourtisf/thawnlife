@@ -370,7 +370,9 @@ export class Game {
     if (this.loopErrs.size < 8 && !this.loopErrs.has(msg)) {
       this.loopErrs.add(msg);
       console.error(err);
-      const at = (err instanceof Error && err.stack ? err.stack.split('\n')[1] ?? '' : '').trim().slice(-100);
+      const at = (err instanceof Error && err.stack ? (err.stack.split('\n')[1] ?? '') : '')
+        .trim()
+        .slice(-100);
       this.opts.analytics?.track('error', { where: 'loop', msg, at });
     }
     if (now - this.loopToastAt < 60_000) return;

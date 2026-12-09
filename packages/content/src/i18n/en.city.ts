@@ -185,7 +185,6 @@ export const enCity = {
 
   // ---------------------------------------------------------------- build shop
   'city.shop.kicker': 'Building Shop',
-  'city.shop.sub': 'Pick a building and tap BUILD — a builder walks over and puts it up.',
   'city.shop.cat.all': 'All',
   'city.shop.cat.res': 'Resources',
   'city.shop.cat.mil': 'Military',
@@ -195,9 +194,7 @@ export const enCity = {
   'city.shop.crewIdle': '{free} of {max} idle',
   'city.shop.crewJob': 'Building {name}',
   'city.shop.crewRest': 'Resting by the Furnace',
-  'city.shop.crewMore': 'MORE',
-  'city.shop.readyN': '{n} ready to build',
-  'city.shop.new': 'NEW',
+  'city.shop.crewMore': 'Manage',
   'city.shop.build': 'BUILD',
   'city.shop.short': 'NOT ENOUGH',
   'city.shop.frozen': 'FROZEN GROUND',
@@ -216,6 +213,12 @@ export const enCity = {
   'city.shop.pylonDesc': 'Spreads Furnace heat to melt more ice. Placed where your Chief stands.',
   'city.shop.pylonCount': '{n} / {lim} placed',
   'city.shop.locate': 'Show on the map',
+  'city.shop.addBuilder': '+ Builder',
+  'city.shop.sec.building': 'Under Construction',
+  'city.shop.sec.new': 'New Buildings',
+  'city.shop.sec.upgrade': 'Upgrades',
+  'city.shop.sec.locked': 'Locked',
+  'city.shop.sec.lockedHint': 'Upgrade the Furnace to unlock more',
 
   // ---------------------------------------------------------------- research
   'city.research.kicker': 'Research Lab · Lv.{lvl}',

@@ -146,3 +146,24 @@ export const cardsIn = (cards: readonly ShopCard[], tab: ShopTabId): ShopCard[] 
 export function readyCount(cards: readonly ShopCard[], tab: ShopTabId): number {
   return cardsIn(cards, tab).filter((k) => k.state === 'ready').length;
 }
+
+/** The shop's shelves, top to bottom. */
+export type ShopSection = 'building' | 'new' | 'upgrade' | 'locked';
+export const SECTIONS: readonly ShopSection[] = ['building', 'new', 'upgrade', 'locked'];
+const SECTION_OF: Record<CardState, ShopSection> = {
+  building: 'building',
+  ready: 'new',
+  short: 'new',
+  frozen: 'new',
+  upgrade: 'upgrade',
+  max: 'upgrade',
+  quest: 'locked',
+  furnace: 'locked',
+};
+export const sectionOf = (k: Pick<ShopCard, 'state'>): ShopSection => SECTION_OF[k.state];
+
+/** A tab's cards grouped by shelf, in shelf order (shelf order kept inside each); empty shelves left out. */
+export function shopSections(cards: readonly ShopCard[], tab: ShopTabId): { id: ShopSection; cards: ShopCard[] }[] {
+  const list = cardsIn(cards, tab);
+  return SECTIONS.map((id) => ({ id, cards: list.filter((k) => sectionOf(k) === id) })).filter((s) => s.cards.length);
+}

@@ -393,10 +393,11 @@ test('buildings: the later ones wait for the Furnace level; Build and the Furnac
   await expect(first).toHaveAttribute('data-card', 'workshop');
   await expect(first).toContainText('Workshop');
   await expect(first.locator('.bs-badge')).toContainText('FURNACE LV.4');
-  await expect(first.locator('.bs-tip')).toContainText('Upgrade the Furnace to Lv.4 to unlock it.');
+  await expect(first).toHaveAttribute('title', 'Upgrade the Furnace to Lv.4 to unlock it.');
   await expect(first).toContainText('Increases building speed');
-  await expect(first.locator('.bs-meta .cost:not(.bs-time)')).toHaveCount(2);
-  await expect(first.locator('.bs-time')).toHaveCount(1);
+  // the locked ones sit on their own shelf, after everything that can be done now
+  await expect(s.locator('.bs-shelf.sec-locked .bs-card')).toHaveCount(21);
+  await expect(s.locator('.bs-shelf').last()).toHaveClass(/sec-locked/);
   await expect(later.last().locator('.bs-badge')).toContainText('FURNACE LV.15');
   // the second wave is there too, each with its effect
   await expect(s.locator('[data-card="yard"]')).toContainText('Increases troop training speed');
@@ -412,7 +413,7 @@ test('buildings: the later ones wait for the Furnace level; Build and the Furnac
   await expect(s.locator('#bsGrid [data-card="tower1"], #bsGrid [data-card="workshop"]')).toHaveCount(0);
   await s.locator('.bs-tab[data-shop="all"]').click();
   // the button leads to the Furnace, which names what its next level opens
-  await first.locator('[data-act="furn"]').click();
+  await first.click();
   await expect(s.locator('.f-opens')).toContainText('Lv.4 unlocks');
   await expect(s.locator('.f-opens')).toContainText('Workshop');
   await close(page);

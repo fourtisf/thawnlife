@@ -186,7 +186,6 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
 
   // ---------------------------------------------------------------- build shop
   'city.shop.kicker': 'Toko Bangunan',
-  'city.shop.sub': 'Pilih bangunan lalu ketuk BANGUN — pekerja akan berjalan ke lokasi dan membangunnya.',
   'city.shop.cat.all': 'Semua',
   'city.shop.cat.res': 'Sumber Daya',
   'city.shop.cat.mil': 'Militer',
@@ -196,9 +195,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.shop.crewIdle': '{free} dari {max} siaga',
   'city.shop.crewJob': 'Membangun {name}',
   'city.shop.crewRest': 'Beristirahat dekat Tungku',
-  'city.shop.crewMore': 'TAMBAH',
-  'city.shop.readyN': '{n} siap dibangun',
-  'city.shop.new': 'BARU',
+  'city.shop.crewMore': 'Kelola',
   'city.shop.build': 'BANGUN',
   'city.shop.short': 'KURANG',
   'city.shop.frozen': 'TANAH BEKU',
@@ -217,6 +214,12 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   'city.shop.pylonDesc': 'Menyebarkan panas Tungku untuk mencairkan es. Dipasang di posisi Chief Anda.',
   'city.shop.pylonCount': '{n} / {lim} terpasang',
   'city.shop.locate': 'Tunjukkan di peta',
+  'city.shop.addBuilder': '+ Pekerja',
+  'city.shop.sec.building': 'Sedang Dibangun',
+  'city.shop.sec.new': 'Bangunan Baru',
+  'city.shop.sec.upgrade': 'Tingkatkan',
+  'city.shop.sec.locked': 'Terkunci',
+  'city.shop.sec.lockedHint': 'Tingkatkan Tungku untuk membuka lebih banyak',
 
   // ---------------------------------------------------------------- research
   'city.research.kicker': 'Lab Riset · Lv.{lvl}',

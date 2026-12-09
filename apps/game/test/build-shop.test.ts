@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { catOf, cardsIn, readyCount, shopCard, shopCards } from '../src/hud/build-shop-model';
+import {
+  catOf,
+  cardsIn,
+  readyCount,
+  sectionOf,
+  shopCard,
+  shopCards,
+  shopSections,
+} from '../src/hud/build-shop-model';
 import { Crew, bodyBox, crewPath, siteDoor, walkTime, type CrewSite } from '../src/render/world/crew';
 import { buildPlot, plotNeed, plotTime, startUpgrade } from '../src/sim/actions';
 import { City } from '../src/sim/city';
@@ -96,6 +104,32 @@ describe('build shop: cards', () => {
     const total = (['res', 'mil', 'def', 'town'] as const).reduce((n, t) => n + readyCount(cards, t), 0);
     expect(readyCount(cards, 'all')).toBe(total);
     expect(total).toBeGreaterThan(0);
+  });
+});
+
+describe('build shop: shelves', () => {
+  it('each state has its shelf: jobs, new buildings, upgrades, locked', () => {
+    expect(sectionOf({ state: 'building' })).toBe('building');
+    for (const st of ['ready', 'short', 'frozen'] as const) expect(sectionOf({ state: st })).toBe('new');
+    for (const st of ['upgrade', 'max'] as const) expect(sectionOf({ state: st })).toBe('upgrade');
+    for (const st of ['quest', 'furnace'] as const) expect(sectionOf({ state: st })).toBe('locked');
+  });
+
+  it('shelves come in order, hold every card of the tab once, and skip the empty ones', () => {
+    const c = thawed(city());
+    c.furnace.lvl = 3;
+    expect(startUpgrade(c, c.furnace)).toBe(true);
+    const cards = shopCards(c);
+    const secs = shopSections(cards, 'all');
+    expect(secs.map((s) => s.id)).toEqual(['building', 'new', 'upgrade', 'locked']);
+    expect(secs.flatMap((s) => s.cards)).toHaveLength(cards.length);
+    expect(secs[0]!.cards.map((k) => k.b.id)).toEqual([c.furnace.id]);
+    for (const s of secs) expect(s.cards.every((k) => sectionOf(k) === s.id)).toBe(true);
+    // the Furnace locks keep their order by level inside their shelf
+    const locks = secs.at(-1)!.cards.filter((k) => k.state === 'furnace').map((k) => k.need);
+    expect(locks).toEqual([...locks].sort((a, z) => a - z));
+    // a tab with nothing under construction has no jobs shelf
+    expect(shopSections(cards, 'mil').some((s) => s.id === 'building')).toBe(false);
   });
 });
 

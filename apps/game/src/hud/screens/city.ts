@@ -28,7 +28,15 @@ import {
 } from '../../sim/actions';
 import { survivorKey } from '../../render/painters';
 import { builderJobs, builderSlots, canBuyBuilder } from '../builders-model';
-import { SHOP_TABS, cardsIn, readyCount, shopCards, type ShopCard, type ShopTabId } from '../build-shop-model';
+import {
+  SHOP_TABS,
+  readyCount,
+  shopCards,
+  shopSections,
+  type ShopCard,
+  type ShopSection,
+  type ShopTabId,
+} from '../build-shop-model';
 import { builderFace } from '../builder-face';
 import type { City } from '../../sim/city';
 import type { BuildTimer, Building, Item, ResearchQueue } from '../../sim/types';
@@ -311,18 +319,28 @@ const SHOP_TAB_KEY: Record<ShopTabId, I18nKey> = {
   town: 'city.shop.cat.town',
 };
 
-/** The builders up top: their faces, who is idle, and what the busy ones are putting up. */
+/** The builders up top: their faces, who is idle and what the busy ones put up, in one slim bar. */
 function crewHtml(h: ScreenHost): string {
   const c = h.city;
   const slots = builderSlots(c).filter((s) => s.k === 'busy' || s.k === 'free');
   const faces = slots
-    .map((s) => `<span class="bsc-f ${s.k}">${builderFace(s.n)}<i aria-hidden="true">${s.k === 'busy' ? '🔨' : '☕'}</i></span>`)
+    .map((s) => `<span class="bsc-f ${s.k}">${builderFace(s.n)}<i aria-hidden="true"></i></span>`)
     .join('');
   const jobs = slots.flatMap((s) => (s.k === 'busy' ? [t('city.shop.crewJob', { name: s.name })] : []));
   const line = jobs.length ? jobs.join(' · ') : t('city.shop.crewRest');
   const free = Math.max(0, maxBuilders(c) - busyBuilders(c));
-  return `<div class="bsc"><div class="bsc-fs">${faces}</div><div class="grow"><small>${esc(t('city.shop.crew'))} · ${esc(t('city.shop.crewIdle', { free, max: maxBuilders(c) }))}</small><b>${esc(line)}</b></div><button class="btn ghost sm" id="bsCrew">${esc(t('city.shop.crewMore'))}</button></div>`;
+  const more = canBuyBuilder(c)
+    ? `<button class="bs-pill gold" id="bmBld">${esc(t('city.shop.addBuilder'))}</button>`
+    : '';
+  return `<div class="bsc"><div class="bsc-fs">${faces}</div><div class="grow"><small>${esc(t('city.shop.crew'))} <em class="${free ? 'ok' : ''}">${esc(t('city.shop.crewIdle', { free, max: maxBuilders(c) }))}</em></small><b>${esc(line)}</b></div>${more}<button class="bs-pill" id="bsCrew">${esc(t('city.shop.crewMore'))}</button></div>`;
 }
+
+/** A small map pin (the card's "show on the map"). */
+const PIN =
+  '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>';
+
+const actBtn = (id: string, kind: 'gold' | 'ice' | 'ghost', act: string, label: string, off = false): string =>
+  `<button class="bs-act ${kind}" data-act="${act}" data-id="${id}" ${off ? 'disabled' : ''}>${esc(label)}</button>`;
 
 /** The Heat Pylon: placed where the Chief stands, so it gets a card of its own. */
 function pylonCardHtml(h: ScreenHost): string {
@@ -332,12 +350,37 @@ function pylonCardHtml(h: ScreenHost): string {
   const full = n >= lim;
   const cost = nextPylonCost(c);
   const btn = full
-    ? `<button class="btn ghost bs-act" disabled>${esc(t('city.build.limit', { lvl: (n + 1) * 2 }))}</button>`
-    : `<button class="btn ember bs-act" id="placeP" ${canAffordHave(cost, have(h)) ? '' : 'disabled'}>${esc(t('city.build.placeHere'))}</button>`;
-  return `<div class="bs-card st-pylon"><div class="bs-art tier1"><canvas data-spr="pylon@1@1" width="220" height="220"></canvas><span class="bs-badge heat">🔥 ${esc(t('city.shop.pylonCount', { n, lim }))}</span></div><div class="bs-body"><h4>${esc(t('city.build.pylonTitle'))}</h4><p class="bs-desc">${esc(t('city.shop.pylonDesc'))}</p><div class="bs-meta">${costHtml(cost, have(h))}</div>${btn}</div></div>`;
+    ? `<button class="bs-act ghost" disabled>${esc(t('city.build.limit', { lvl: (n + 1) * 2 }))}</button>`
+    : `<button class="bs-act gold" id="placeP" ${canAffordHave(cost, have(h)) ? '' : 'disabled'}>${esc(t('city.build.placeHere'))}</button>`;
+  return `<div class="bs-card st-pylon cat-def"><div class="bs-art"><canvas data-spr="pylon@1@1" width="220" height="220"></canvas><span class="bs-badge heat">${esc(t('city.shop.pylonCount', { n, lim }))}</span></div><div class="bs-body"><span class="bs-cat">${esc(t('city.shop.cat.def'))}</span><h4>${esc(t('city.build.pylonTitle'))}</h4><p class="bs-desc">${esc(t('city.shop.pylonDesc'))}</p><div class="bs-foot"><div class="bs-meta">${costHtml(cost, have(h))}</div>${btn}</div></div></div>`;
+}
+
+/** A building not open yet: a slim row with what it does and what opens it. */
+function lockedTileHtml(k: ShopCard): string {
+  const b = k.b;
+  const id = esc(b.id);
+  const furn = k.state === 'furnace';
+  const req = furn ? t('city.shop.furnace', { n: k.need }) : t('city.shop.quest', { n: k.need });
+  const tip = furn ? t('city.shop.furnaceTip', { n: k.need }) : t('city.shop.questTip', { n: k.need });
+  return `<button class="bs-card bs-mini st-${k.state} cat-${k.cat}" data-card="${id}" data-act="${furn ? 'furn' : 'loc'}" data-id="${id}" title="${esc(tip)}"><span class="bs-thumb"><canvas data-spr="${esc(b.spr)}@1@1" width="96" height="96"></canvas></span><span class="bs-mi"><b>${esc(b.name)}</b><span class="bs-desc">${esc(b.desc)}</span></span><span class="bs-badge lock">${esc(req)}</span></button>`;
+}
+
+/** A job in progress: a full-width row with the building, what it becomes, the timer and SPEED UP. */
+function jobRowHtml(h: ScreenHost, k: ShopCard): string {
+  const c = h.city;
+  const b = k.b;
+  const id = esc(b.id);
+  const bd = k.build!;
+  const lv = Math.max(1, k.lvl);
+  const r = remainMs(c, bd);
+  const p = Math.min(1, Math.max(0, 1 - r / Math.max(1, bd.total)));
+  const what = bd.first ? t('city.building.underConstruction') : t('city.building.upgradingTo', { lvl: bd.toLvl });
+  return `<div class="bs-card bs-job st-building cat-${k.cat}" data-card="${id}"><span class="bs-thumb" data-act="open" data-id="${id}"><canvas data-spr="${esc(b.spr)}@${buildingTier(lv)}@${lv}" width="120" height="120"></canvas></span><span class="bs-mi"><span class="bs-cat">${esc(t(SHOP_TAB_KEY[k.cat]))}</span><b>${esc(b.name)}</b><span class="bs-tip">${esc(what)}</span></span><div class="bs-prog"><div class="bs-bar"><i id="bsB-${id}" style="width:${(p * 100).toFixed(1)}%"></i></div><b id="bsT-${id}">${esc(fmtT(r / 1000))}</b></div>${actBtn(id, 'ice', 'open', t('city.shop.speed'))}</div>`;
 }
 
 function shopCardHtml(h: ScreenHost, k: ShopCard): string {
+  if (k.state === 'quest' || k.state === 'furnace') return lockedTileHtml(k);
+  if (k.state === 'building') return jobRowHtml(h, k);
   const c = h.city;
   const b = k.b;
   const id = esc(b.id);
@@ -346,69 +389,61 @@ function shopCardHtml(h: ScreenHost, k: ShopCard): string {
   const costs = k.cost ? costHtml(k.cost, have(h)) : '';
   const time = k.secs ? `<span class="cost bs-time">⏱ ${esc(fmtT(k.secs))}</span>` : '';
   const lvTag = k.lvl ? `<span class="bs-lv">${esc(t('city.lv', { lvl: k.lvl }))}</span>` : '';
-  const btn = (cls: string, act: string, label: string, off = false) =>
-    `<button class="btn ${cls} bs-act" data-act="${act}" data-id="${id}" ${off ? 'disabled' : ''}>${esc(label)}</button>`;
   let badge = '';
   let tip = '';
   let meta = costs + time;
   let act = '';
   switch (k.state) {
     case 'ready':
-      badge = `<span class="bs-badge new">✦ ${esc(t('city.shop.new'))}</span>`;
-      act = btn('ember', 'build', t('city.shop.build'));
+      act = actBtn(id, 'gold', 'build', t('city.shop.build'));
       break;
     case 'short':
-      badge = `<span class="bs-badge new">✦ ${esc(t('city.shop.new'))}</span>`;
-      act = btn('ghost', 'none', t('city.shop.short'), true);
+      act = actBtn(id, 'ghost', 'none', t('city.shop.short'), true);
       break;
     case 'frozen':
-      badge = `<span class="bs-badge ice">❄ ${esc(t('city.shop.frozen'))}</span>`;
+      badge = `<span class="bs-badge ice">${esc(t('city.shop.frozen'))}</span>`;
       tip = t('city.shop.frozenTip');
-      act = btn('ghost', 'loc', t('city.build.show'));
+      act = actBtn(id, 'ghost', 'loc', t('city.build.show'));
       break;
-    case 'quest':
-      badge = `<span class="bs-badge lock">🔒 ${esc(t('city.shop.quest', { n: k.need }))}</span>`;
-      tip = t('city.shop.questTip', { n: k.need });
-      act = btn('ghost', 'loc', t('city.build.show'));
-      break;
-    case 'furnace':
-      badge = `<span class="bs-badge lock">🔒 ${esc(t('city.shop.furnace', { n: k.need }))}</span>`;
-      tip = t('city.shop.furnaceTip', { n: k.need });
-      act = btn('ghost', 'furn', t('city.build.toFurnace'));
-      break;
-    case 'building': {
-      const bd = k.build!;
-      const r = remainMs(c, bd);
-      const p = Math.min(1, Math.max(0, 1 - r / Math.max(1, bd.total)));
-      badge = `<span class="bs-badge work">🔨 ${esc(t('city.shop.building'))}</span>`;
-      tip = bd.first ? t('city.building.underConstruction') : t('city.building.upgradingTo', { lvl: bd.toLvl });
-      meta = `<div class="bs-prog"><div class="tbar"><i id="bsB-${id}" style="width:${(p * 100).toFixed(1)}%"></i></div><b id="bsT-${id}">${esc(fmtT(r / 1000))}</b></div>`;
-      act = btn('ice', 'open', t('city.shop.speed'));
-      break;
-    }
     case 'upgrade':
       tip = t('city.shop.next', { eff: buildingEffect(c, b.kind, lv + 1) });
       act = k.crewBusy
-        ? btn('ghost', 'crew', t('city.building.busyBtn'))
+        ? actBtn(id, 'ghost', 'crew', t('city.building.busyBtn'))
         : canAffordHave(k.cost!, have(h))
-          ? btn('ice', 'up', t('city.shop.upgrade', { lvl: lv + 1 }))
-          : btn('ghost', 'none', t('city.shop.short'), true);
+          ? actBtn(id, 'ice', 'up', t('city.shop.upgrade', { lvl: lv + 1 }))
+          : actBtn(id, 'ghost', 'none', t('city.shop.short'), true);
       break;
     case 'max':
       tip = b.kind === 'furnace' ? t('sim.toast.furnaceMax') : t('city.shop.maxTip');
       meta = '';
-      act = btn('ghost', 'none', t('city.shop.max'), true);
+      act = actBtn(id, 'ghost', 'none', t('city.shop.max'), true);
       break;
   }
-  const locked = k.state === 'quest' || k.state === 'furnace';
-  return `<div class="bs-card st-${k.state} cat-${k.cat}" data-card="${id}"><div class="bs-art tier${k.lvl ? tier : 0}${locked ? ' locked' : ''}" data-act="${k.lvl || k.state === 'building' ? 'open' : 'loc'}" data-id="${id}"><canvas data-spr="${esc(b.spr)}@${tier}@${lv}" width="220" height="220"></canvas>${badge}${lvTag}<button class="bs-loc" data-act="loc" data-id="${id}" title="${esc(t('city.shop.locate'))}" aria-label="${esc(t('city.shop.locate'))}">📍</button></div><div class="bs-body"><h4>${esc(b.name)}</h4><p class="bs-desc">${esc(b.desc || (b.kind === 'furnace' ? t('city.building.furnaceDesc') : ''))}</p>${tip ? `<p class="bs-tip">${esc(tip)}</p>` : ''}<div class="bs-meta">${meta}</div>${act}</div></div>`;
+  const desc = b.desc || (b.kind === 'furnace' ? t('city.building.furnaceDesc') : '');
+  return `<div class="bs-card st-${k.state} cat-${k.cat}" data-card="${id}"><div class="bs-art" data-act="${k.lvl ? 'open' : 'loc'}" data-id="${id}"><canvas data-spr="${esc(b.spr)}@${tier}@${lv}" width="220" height="220"></canvas>${badge}${lvTag}<button class="bs-loc" data-act="loc" data-id="${id}" title="${esc(t('city.shop.locate'))}" aria-label="${esc(t('city.shop.locate'))}">${PIN}</button></div><div class="bs-body"><span class="bs-cat">${esc(t(SHOP_TAB_KEY[k.cat]))}</span><h4>${esc(b.name)}</h4><p class="bs-desc">${esc(desc)}</p>${tip ? `<p class="bs-tip">${esc(tip)}</p>` : ''}<div class="bs-foot"><div class="bs-meta">${meta}</div>${act}</div></div></div>`;
 }
 
+const SECTION_KEY: Record<ShopSection, I18nKey> = {
+  building: 'city.shop.sec.building',
+  new: 'city.shop.sec.new',
+  upgrade: 'city.shop.sec.upgrade',
+  locked: 'city.shop.sec.locked',
+};
+
+/** The shop's shelves for the open tab: a heading each, then its cards (the locked ones as rows). */
 function shopGridHtml(h: ScreenHost, cards: readonly ShopCard[]): string {
-  const list = cardsIn(cards, shopTab);
-  const pylon = shopTab === 'all' || shopTab === 'def' ? pylonCardHtml(h) : '';
-  const body = list.map((k) => shopCardHtml(h, k)).join('');
-  return body || pylon ? pylon + body : `<p class="sub bs-empty">${esc(t('city.shop.empty'))}</p>`;
+  const pylon = shopTab === 'all' || shopTab === 'def';
+  const secs = shopSections(cards, shopTab);
+  if (pylon && !secs.some((s) => s.id === 'new')) secs.splice(secs[0]?.id === 'building' ? 1 : 0, 0, { id: 'new', cards: [] });
+  if (!secs.length) return `<p class="sub bs-empty">${esc(t('city.shop.empty'))}</p>`;
+  return secs
+    .map((s) => {
+      const n = s.cards.length + (s.id === 'new' && pylon ? 1 : 0);
+      const hint = s.id === 'locked' ? `<span class="bs-hint">${esc(t('city.shop.sec.lockedHint'))}</span>` : '';
+      const body = (s.id === 'new' && pylon ? pylonCardHtml(h) : '') + s.cards.map((k) => shopCardHtml(h, k)).join('');
+      return `<section class="bs-shelf sec-${s.id}"><header class="bs-sec"><h3>${esc(t(SECTION_KEY[s.id]))}</h3><span class="bs-n">${n}</span><i></i>${hint}</header><div class="bs-grid${s.id === 'locked' ? ' bs-rows' : s.id === 'building' ? ' bs-jobs' : ''}">${body}</div></section>`;
+    })
+    .join('');
 }
 
 function shopTabsHtml(cards: readonly ShopCard[]): string {
@@ -424,8 +459,7 @@ const shopSig = (cards: readonly ShopCard[]): string => cards.map((k) => k.b.id 
 export function openBuildMenu(h: ScreenHost): void {
   const c = h.city;
   let cards = shopCards(c);
-  const ready = readyCount(cards, 'all');
-  const html = `<div class="m-kicker">${esc(t('city.kicker'))} · ${esc(t('city.shop.kicker'))}</div><h2>${esc(t('city.build.title'))}</h2>${cityTabs('build')}<p class="sub">${esc(t('city.shop.sub'))}${ready ? ` <b class="bs-ready">${esc(t('city.shop.readyN', { n: ready }))}</b>` : ''}</p>${crewHtml(h)}<div class="bs-tabs" role="tablist">${shopTabsHtml(cards)}</div><div class="bs-grid" id="bsGrid">${shopGridHtml(h, cards)}</div>${canBuyBuilder(c) ? `<button class="btn ember bld-more" id="bmBld">${esc(t('city.builders.getMore'))}</button>` : ''}`;
+  const html = `<div class="m-kicker">${esc(t('city.kicker'))} · ${esc(t('city.shop.kicker'))}</div><h2>${esc(t('city.build.title'))}</h2>${cityTabs('build')}${crewHtml(h)}<div class="bs-tabs" role="tablist">${shopTabsHtml(cards)}</div><div class="bs-shop" id="bsGrid">${shopGridHtml(h, cards)}</div>`;
   const reopen = () => h.modal.reopen(() => openBuildMenu(h));
   const sig = shopSig(cards);
   h.modal.open(html, null, () => {

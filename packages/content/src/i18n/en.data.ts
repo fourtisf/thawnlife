@@ -344,7 +344,7 @@ export const enData = {
   'data.quest.40.text': 'Catch 3 fish at the Ice Fishing Hut',
   'data.quest.40.hint': 'Go to the Ice Fishing Hut',
   'data.quest.41.text': 'Enact your first law',
-  'data.quest.41.hint': 'CITY → LAWS',
+  'data.quest.41.hint': 'BUILD → LAWS',
   'data.quest.42.text': 'Explore a story site',
   'data.quest.42.hint': 'Tap WORLD',
 } as const;

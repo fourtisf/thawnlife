@@ -31,7 +31,7 @@ export const enHud = {
   'hud.mini.label': 'VALLEY',
   'hud.nav.alliance': 'ALLIANCE',
   'hud.nav.battle': 'BATTLE',
-  'hud.nav.city': 'CITY',
+  'hud.nav.city': 'BUILD',
   'hud.nav.heroes': 'HEROES',
   'hud.nav.mail': 'MAIL',
   'hud.nav.troops': 'TROOPS',

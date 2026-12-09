@@ -37,6 +37,8 @@ import { fishingQA } from './hud/screens/fishing';
 import { endColossus, forceColossus, startColossus } from './sim/colossus';
 import { ensureLocalPvp } from './sim/pvp';
 import { qualityProfile, type QualityProfile } from './render/quality';
+import { gradCacheSize, gradStats } from './render/pen';
+import { guardEmptyBatches } from './render/pixi-fixes';
 import { FrameCap, FrameWatch } from './render/adaptive';
 
 export interface GameOptions {
@@ -144,6 +146,8 @@ export class Game {
   private saveT = SAVE_EVERY_SEC;
   private last = 0;
   private loopErr = 0;
+  private readonly loopErrs = new Set<string>();
+  private loopToastAt = -Infinity;
   /** Seconds until the scene behind an open menu is drawn again (M8). */
   private menuT = 0;
   /** At most 60 frames a second, also on 90–144 Hz screens. */
@@ -254,6 +258,7 @@ export class Game {
       resolution: q.resolution,
       powerPreference: 'high-performance',
     });
+    guardEmptyBatches(app.renderer.renderPipes);
     app.canvas.id = 'game';
     opts.root.appendChild(app.canvas);
     app.ticker.stop();
@@ -351,17 +356,31 @@ export class Game {
     try {
       this.frame0(now);
     } catch (err) {
-      if (!this.loopErr++) {
-        console.error(err);
-        this.opts.analytics?.track('error', { where: 'loop', msg: String(err).slice(0, 100) });
-        try {
-          this.hud.toast(t('city.toast.recovered'), 'bad');
-        } catch {
-          /* HUD itself failed */
-        }
-      }
+      this.onLoopError(err, now);
     }
   };
+
+  /**
+   * A frame that threw: the next frame runs as usual. Each different error is logged and reported
+   * once (with where it came from), and the player hears about it at most once a minute.
+   */
+  private onLoopError(err: unknown, now: number): void {
+    this.loopErr++;
+    const msg = String(err).slice(0, 100);
+    if (this.loopErrs.size < 8 && !this.loopErrs.has(msg)) {
+      this.loopErrs.add(msg);
+      console.error(err);
+      const at = (err instanceof Error && err.stack ? err.stack.split('\n')[1] ?? '' : '').trim().slice(-100);
+      this.opts.analytics?.track('error', { where: 'loop', msg, at });
+    }
+    if (now - this.loopToastAt < 60_000) return;
+    this.loopToastAt = now;
+    try {
+      this.hud.toast(t('city.toast.recovered'), 'bad');
+    } catch {
+      /* HUD itself failed */
+    }
+  }
 
   private frame0(now: number): void {
     let dt = (now - this.last) / 1000;
@@ -459,6 +478,7 @@ export class Game {
       systems,
       fishing: fishingQA,
       colossus: this.colossusQA(),
+      gradients: { stats: gradStats, size: gradCacheSize },
     };
   }
 

@@ -27,6 +27,24 @@ import {
 
 type Blend = 'normal' | 'add';
 
+/**
+ * Animated glows build their colours every frame (`rgba(255,180,90,${a})`), so each one would ask
+ * for a new gradient texture every frame. Stops are rounded to a fine grid (invisible on screen)
+ * so they reuse a small set of textures.
+ */
+const ALPHA_STEPS = 64;
+const COLOR_CACHE = new Map<string, string>();
+export function quantizeStop(color: string): string {
+  if (color.indexOf('.') < 0 || !color.startsWith('rgb')) return color;
+  const hit = COLOR_CACHE.get(color);
+  if (hit !== undefined) return hit;
+  const [rgb, a] = parseColor(color);
+  const q = `rgba(${rgb >> 16},${(rgb >> 8) & 255},${rgb & 255},${Math.round(a * ALPHA_STEPS) / ALPHA_STEPS})`;
+  if (COLOR_CACHE.size > 4096) COLOR_CACHE.clear();
+  COLOR_CACHE.set(color, q);
+  return q;
+}
+
 /** A canvas gradient recorded in the coordinate space it was created in. */
 export class PenGradient implements GradientLike {
   readonly stops: [number, string][] = [];
@@ -35,11 +53,10 @@ export class PenGradient implements GradientLike {
     readonly p: readonly number[],
   ) {}
   addColorStop(offset: number, color: string): void {
-    this.stops.push([offset, color]);
+    this.stops.push([Math.round(offset * 200) / 200, quantizeStop(color)]);
   }
 }
 
-/** FillGradient subclass carrying a cached texture + per-use matrix (keeps clamp-to-edge). */
 class CachedFill extends FillGradient {
   constructor(tex: Texture, m: Matrix) {
     super({ type: 'linear', textureSpace: 'global' });
@@ -53,12 +70,50 @@ class CachedFill extends FillGradient {
 
 const LIN_SIZE = 256;
 const RAD_SIZE = 128;
-const gradTextures = new Map<string, Texture>();
+/** The cache holds at most this many gradient textures; past it the least recently used go. */
+const GRAD_MAX = 640;
+const GRAD_KEEP = 448;
+/**
+ * A dropped texture is destroyed only this long after: the frame being drawn (and anything Pixi
+ * still has queued) may hold it. Destroying a texture a Graphics in this frame uses breaks the
+ * render (a null texture source, then broken GL draws: a torn, flickering town).
+ */
+const GRAD_GRACE_MS = 5000;
+interface GradEntry {
+  tex: Texture;
+  used: number;
+}
+const gradTextures = new Map<string, GradEntry>();
+const gradGraveyard: { tex: Texture; at: number }[] = [];
+let gradUse = 0;
+/** Cache counters (QA and tests). */
+export const gradStats = { made: 0, dropped: 0, destroyed: 0 };
+export const gradCacheSize = (): number => gradTextures.size;
+
+function dropOldGradients(now: number): void {
+  const old = [...gradTextures].sort((a, z) => a[1].used - z[1].used);
+  for (let i = 0; i < old.length - GRAD_KEEP; i++) {
+    const [key, e] = old[i]!;
+    gradTextures.delete(key);
+    gradGraveyard.push({ tex: e.tex, at: now });
+    gradStats.dropped++;
+  }
+}
+
+function buryGradients(now: number): void {
+  while (gradGraveyard.length && now - gradGraveyard[0]!.at > GRAD_GRACE_MS) {
+    gradGraveyard.shift()!.tex.destroy(true);
+    gradStats.destroyed++;
+  }
+}
 
 function gradientTexture(g: PenGradient, innerRatio: number): Texture {
   const key = `${g.kind}|${innerRatio.toFixed(3)}|${g.stops.map((s) => s[0] + ':' + s[1]).join(',')}`;
-  let tex = gradTextures.get(key);
-  if (tex) return tex;
+  const hit = gradTextures.get(key);
+  if (hit) {
+    hit.used = ++gradUse;
+    return hit.tex;
+  }
   const c = document.createElement('canvas');
   const x = c.getContext('2d')!;
   if (g.kind === 'linear') {
@@ -76,12 +131,12 @@ function gradientTexture(g: PenGradient, innerRatio: number): Texture {
     x.fillStyle = gr;
     x.fillRect(0, 0, RAD_SIZE, RAD_SIZE);
   }
-  tex = new Texture({ source: new ImageSource({ resource: c, addressMode: 'clamp-to-edge' }) });
-  if (gradTextures.size > 512) {
-    for (const t of gradTextures.values()) t.destroy(true);
-    gradTextures.clear();
-  }
-  gradTextures.set(key, tex);
+  const tex = new Texture({ source: new ImageSource({ resource: c, addressMode: 'clamp-to-edge' }) });
+  gradStats.made++;
+  const now = performance.now();
+  buryGradients(now);
+  if (gradTextures.size >= GRAD_MAX) dropOldGradients(now);
+  gradTextures.set(key, { tex, used: ++gradUse });
   return tex;
 }
 

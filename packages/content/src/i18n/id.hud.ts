@@ -33,7 +33,7 @@ export const idHud: { [K in keyof typeof enHud]: string } = {
   'hud.mini.label': 'LEMBAH',
   'hud.nav.alliance': 'ALIANSI',
   'hud.nav.battle': 'TEMPUR',
-  'hud.nav.city': 'KOTA',
+  'hud.nav.city': 'BANGUN',
   'hud.nav.heroes': 'HERO',
   'hud.nav.mail': 'SURAT',
   'hud.nav.troops': 'PASUKAN',

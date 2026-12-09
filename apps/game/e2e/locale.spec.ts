@@ -36,7 +36,7 @@ test.describe('Indonesian device', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('#btnBegin')).toHaveText('LIGHT THE FURNACE');
     await begin(page);
-    await expect(page.locator('#btnBuild .nl')).toHaveText('CITY');
+    await expect(page.locator('#btnBuild .nl')).toHaveText('BUILD');
     expect(errors).toEqual([]);
   });
 });
@@ -49,7 +49,7 @@ test.describe('English device', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('#btnBegin')).toHaveText('LIGHT THE FURNACE');
     await begin(page);
-    await expect(page.locator('#btnBuild .nl')).toHaveText('CITY');
+    await expect(page.locator('#btnBuild .nl')).toHaveText('BUILD');
     await page.locator('.chief .av').click();
     const lang = page.locator('#sheet #pfLang');
     await expect(lang.locator('[data-lang="en"]')).toHaveAttribute('aria-pressed', 'true');
@@ -60,7 +60,7 @@ test.describe('English device', () => {
     // the run was saved before the reload
     await expect(page.locator('#btnBegin')).toHaveText('LANJUTKAN');
     await begin(page);
-    await expect(page.locator('#btnBuild .nl')).toHaveText('KOTA');
+    await expect(page.locator('#btnBuild .nl')).toHaveText('BANGUN');
     await expect(page.locator('#qText')).toHaveText(/^Tebang 8 kayu/);
     await page.locator('.chief .av').click();
     await expect(page.locator('#sheet #pfLang [data-lang="id"]')).toHaveAttribute('aria-pressed', 'true');

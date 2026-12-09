@@ -373,7 +373,7 @@ export const idData: { [K in keyof typeof enData]: string } = {
   'data.quest.40.text': 'Tangkap 3 ikan di Pondok Pancing Es',
   'data.quest.40.hint': 'Pergi ke Pondok Pancing Es',
   'data.quest.41.text': 'Tetapkan hukum pertama Anda',
-  'data.quest.41.hint': 'KOTA → HUKUM',
+  'data.quest.41.hint': 'BANGUN → HUKUM',
   'data.quest.42.text': 'Jelajahi situs kisah',
   'data.quest.42.hint': 'Ketuk DUNIA',
 };

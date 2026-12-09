@@ -14,6 +14,8 @@ export interface Atlas {
 
 /** Chief outfit colours (prototype SKINS[id] drawing fields). */
 export interface SkinPalette {
+  /** The outfit, for its signature art (`painters/skin-art.ts`); absent: none. */
+  id?: string;
   coat: readonly [string, string, string];
   hood: string;
   a1: string;

@@ -19,6 +19,7 @@ import {
 import { drawTroop, troopKit, type Kit, type Pose } from '../painters/fighters';
 import { compoundPieces, drawCompound } from '../painters/compound';
 import { drawAscendBack, drawAscendFront } from '../painters/ascend';
+import { drawSkinBehind, drawSkinFront, hasSkinArt, type SkinArtOpts } from '../painters/skin-art';
 import { LEGEND_LV, MAX_LOOK_LV } from '../../sim/tier';
 import { MARCH_FADE, type Bird, type Footprint, type Marcher, type TimedSpot } from './fx';
 import { drawCampExtras } from './camp';
@@ -1823,6 +1824,29 @@ export function drawChief(g: Surface, P: ChiefView, f: FrameInfo): void {
   g.translate(0, -Math.max(0, bob));
   g.scale(sqX, sqY);
   g.lineCap = 'round';
+  const hb = mv ? Math.sin(ph * 2 + 0.6) * 0.7 : tp ? tp.lean * 6 : 0;
+  const look = !mv && !act && Math.sin(t * 0.45) > 0.9 ? 1.6 : 0;
+  const hy = -39 + hb;
+  // the outfit's signature art (wings, halo, crown, sparks…), drawn around the hood
+  const art: SkinArtOpts | null =
+    SK.id && hasSkinArt(SK.id)
+      ? {
+          R: 11,
+          t,
+          hi: false,
+          away: P.up,
+          eyes: [
+            [-0.1 + look, 1.7],
+            [4.7 + look, 1.7],
+          ],
+        }
+      : null;
+  if (art) {
+    g.save();
+    g.translate(0, hy);
+    drawSkinBehind(g, SK.id!, art);
+    g.restore();
+  }
   if (act) {
     // spare tool on the back
     g.strokeStyle = '#6b4a30';
@@ -1879,9 +1903,6 @@ export function drawChief(g: Surface, P: ChiefView, f: FrameInfo): void {
   g.quadraticCurveTo(-7 + w1, -23, -3, -28);
   g.closePath();
   g.fill();
-  const hb = mv ? Math.sin(ph * 2 + 0.6) * 0.7 : tp ? tp.lean * 6 : 0;
-  const look = !mv && !act && Math.sin(t * 0.45) > 0.9 ? 1.6 : 0;
-  const hy = -39 + hb;
   g.fillStyle = SK.hood;
   g.beginPath();
   g.arc(0, hy, 11, 0, TAU);
@@ -1928,6 +1949,12 @@ export function drawChief(g: Surface, P: ChiefView, f: FrameInfo): void {
     g.beginPath();
     g.arc(0, hy + 1, 8, 0, TAU);
     g.fill();
+  }
+  if (art) {
+    g.save();
+    g.translate(0, hy);
+    drawSkinFront(g, SK.id!, art);
+    g.restore();
   }
   let hx = 0;
   let hyy = 0;

@@ -5,6 +5,8 @@
 import { GAME_DATA, type SkinId } from '@thawline/content';
 
 export interface SkinPalette {
+  /** The outfit (its signature art, `skin-art.ts`). */
+  id: SkinId;
   /** Coat gradient stops: left, middle (0.55), right. */
   coat: readonly [string, string, string];
   hood: string;
@@ -28,8 +30,10 @@ export const DEFAULT_SKIN: SkinId = 'frost';
 const isSkinId = (id: string): id is SkinId => Object.prototype.hasOwnProperty.call(GAME_DATA.skins, id);
 
 export function skinPalette(id: string | null | undefined): SkinPalette {
-  const s = GAME_DATA.skins[id && isSkinId(id) ? id : DEFAULT_SKIN];
+  const sid = id && isSkinId(id) ? id : DEFAULT_SKIN;
+  const s = GAME_DATA.skins[sid];
   return {
+    id: sid,
     coat: s.coat,
     hood: s.hood,
     a1: s.a1,

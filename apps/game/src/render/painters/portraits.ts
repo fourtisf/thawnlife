@@ -8,6 +8,7 @@ import { petPortrait, skinPortrait } from './army';
 import { drawWyrm, troopPortrait } from './fighters';
 import { paintHeroBust, paintSurvivorBust } from './hero-art';
 import { animatePortrait, stillPortrait } from './portrait-anim';
+import { drawSkinFront } from './skin-art';
 import { skinPalette } from './skins';
 import { squadScene } from './squad-scene';
 import type { SpriteAtlas } from './sprites';
@@ -67,6 +68,20 @@ export function chiefPortrait(cv: HTMLCanvasElement, skinId?: string | null): vo
   g.arc(40, 59, 3, 0, TAU);
   g.arc(60, 59, 3, 0, TAU);
   g.fill();
+  // the outfit's crown, ears, tiara or helm (no particles at this size)
+  g.save();
+  g.translate(50, 48);
+  drawSkinFront(g, SK.id, {
+    R: 30,
+    t: 0,
+    hi: true,
+    fx: false,
+    eyes: [
+      [-6, 5],
+      [6, 5],
+    ],
+  });
+  g.restore();
   g.restore();
 }
 

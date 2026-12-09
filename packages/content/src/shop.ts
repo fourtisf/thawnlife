@@ -2,7 +2,7 @@
  * Shop and monetization (M7), from GAME_DATA `economy` and the prototype `openShop`, `buy`,
  * `grantOffer`, `openFirstBuy` and `passXP` code. Every product is sold through Apple and Google
  * in-app purchases: the server grants it after validating the store's receipt. `cents` is the
- * reference price in US cents (the cheapest product is $2.99); the stores set real prices per
+ * reference price in US cents (the cheapest product is $3.99); the stores set real prices per
  * country. VIP points are awarded from the reference price (1 point per cent), so every country
  * earns the same points.
  */
@@ -31,10 +31,20 @@ export type OfferId = 'coal' | 'storm' | 'hero' | 'builder' | 'gems';
 export const OFFER_IDS: readonly OfferId[] = ['coal', 'storm', 'hero', 'builder', 'gems'];
 
 /** Legendary outfits sold in top-up bundles (M10; `ARMY.skins.bundleOnly`). */
-export type BundleId = 'phoenix' | 'winterking';
-export const BUNDLE_IDS: readonly BundleId[] = ['phoenix', 'winterking'];
+export type BundleId = 'phoenix' | 'winterking' | 'stormcaller' | 'frostempress' | 'sunforge' | 'shadowfang';
+export const BUNDLE_IDS: readonly BundleId[] = [
+  'phoenix',
+  'winterking',
+  'stormcaller',
+  'frostempress',
+  'sunforge',
+  'shadowfang',
+];
 
-/** The gem packs, cheapest first (named by the gems they give). */
+/**
+ * The gem packs, cheapest first (named by the gems they gave at launch; the smallest gives 680 since
+ * the $3.99 floor, the store id stays `thawline.gems500`).
+ */
 export type GemPackId = 'gems500' | 'gems1000' | 'gems2100' | 'gems4500' | 'gems12000' | 'gems26000';
 export const GEM_PACK_IDS: readonly GemPackId[] = [
   'gems500',
@@ -63,7 +73,7 @@ export type ProductId =
 export interface ProductDef {
   id: ProductId;
   kind: ProductKind;
-  /** Reference price in US cents (299 = $2.99). */
+  /** Reference price in US cents (399 = $3.99). */
   cents: number;
   /** Gem packs: the bonus gems inside `reward.g` (shown as "+N bonus"). */
   bonus?: number;
@@ -79,13 +89,13 @@ export interface ProductDef {
 }
 
 /**
- * Offer prices in US cents, and the bigger crates that came with the $2.99 floor (the rest keep the
+ * Offer prices in US cents, and the bigger crates that came with the $3.99 floor (the rest keep the
  * prototype's items).
  */
 const OFFER_USD: Record<OfferId, { cents: number; items?: Reward }> = {
-  coal: { cents: 299, items: { c: 4500, s5: 5 } },
-  storm: { cents: 299, items: { c: 1500, m: 500, g: 150 } },
-  hero: { cents: 299 },
+  coal: { cents: 399, items: { c: 6000, s5: 7 } },
+  storm: { cents: 399, items: { c: 2000, m: 700, g: 200 } },
+  hero: { cents: 399, items: { t: 400, shb: 40 } },
   builder: { cents: 499 },
   gems: { cents: 499 },
 };
@@ -103,7 +113,7 @@ const offer = (id: OfferId): ProductDef => {
   };
 };
 
-/** A gem pack: 170 gems a dollar, plus a bonus that grows with the pack. */
+/** A gem pack: 170 gems a dollar (`SHOP.gemsPerDollar`), plus a bonus that grows with the pack. */
 const gems = (id: GemPackId, cents: number, g: number, bonus = 0, tag?: 'popular' | 'best'): ProductDef => ({
   id,
   kind: 'gems',
@@ -119,28 +129,28 @@ export const PRODUCTS: readonly ProductDef[] = [
   {
     id: 'starter',
     kind: 'once',
-    cents: 299,
-    reward: { w: 1500, c: 1000, g: 800, s5: 10 },
+    cents: 399,
+    reward: { w: 2000, c: 1500, g: 1000, s5: 15 },
     perk: 'starter',
   },
   { id: 'monthly', kind: 'card', cents: 499, reward: { g: 300 }, perk: 'monthly' },
   { id: 'pass', kind: 'pass', cents: 999, reward: {}, perk: 'passPrem' },
   { id: 'builder', kind: 'once', cents: 499, reward: {}, perk: 'builder2' },
-  { id: 'speed', kind: 'pack', cents: 299, reward: { s5: 15, s60: 3 } },
-  { id: 'growth', kind: 'pack', cents: 299, reward: { t: 300, shb: 30 } },
-  gems('gems500', 299, 500),
+  { id: 'speed', kind: 'pack', cents: 399, reward: { s5: 20, s60: 4 } },
+  { id: 'growth', kind: 'pack', cents: 399, reward: { t: 400, shb: 40 } },
+  gems('gems500', 399, 680),
   gems('gems1000', 499, 1000, 150),
   gems('gems2100', 999, 2100, 400, 'popular'),
   gems('gems4500', 1999, 4500, 1100),
   gems('gems12000', 4999, 12000, 3500),
   gems('gems26000', 9999, 26000, 9000, 'best'),
-  { id: 'coal', kind: 'pack', cents: 299, reward: { c: 6000, m: 1500 } },
+  { id: 'coal', kind: 'pack', cents: 399, reward: { c: 8000, m: 2000 } },
   // M10: the Daily Deal, the Growth Fund, the War Chest and the legendary outfit bundles
   {
     id: 'daily',
     kind: 'daily',
-    cents: 299,
-    reward: { g: 500, s60: 2 },
+    cents: 399,
+    reward: { g: 700, s60: 3 },
     boosts: { horn: 1, ward: 1, fury: 1 },
   },
   { id: 'fund', kind: 'once', cents: 999, reward: {}, perk: 'fund' },
@@ -167,6 +177,38 @@ export const PRODUCTS: readonly ProductDef[] = [
     skin: 'winterking',
     boosts: { banner: 2, bulwark: 2 },
   },
+  {
+    id: 'bundle.stormcaller',
+    kind: 'once',
+    cents: 999,
+    reward: { g: 1000 },
+    skin: 'stormcaller',
+    boosts: { banner: 2, horn: 4 },
+  },
+  {
+    id: 'bundle.frostempress',
+    kind: 'once',
+    cents: 999,
+    reward: { g: 1000 },
+    skin: 'frostempress',
+    boosts: { bulwark: 2, ward: 4 },
+  },
+  {
+    id: 'bundle.sunforge',
+    kind: 'once',
+    cents: 999,
+    reward: { g: 1200 },
+    skin: 'sunforge',
+    boosts: { banner: 1, bulwark: 1, fury: 5 },
+  },
+  {
+    id: 'bundle.shadowfang',
+    kind: 'once',
+    cents: 999,
+    reward: { g: 1000 },
+    skin: 'shadowfang',
+    boosts: { banner: 3, fury: 3 },
+  },
   ...OFFER_IDS.map(offer),
 ];
 
@@ -175,8 +217,13 @@ export const productOf = (id: string): ProductDef | undefined => PRODUCTS.find((
 export const SHOP = {
   /** Store product id: `thawline.<id>` with dots as underscores (`thawline.offer_coal`). */
   storePrefix: 'thawline.',
-  /** VIP points per reference US cent ($2.99 = 299 points). */
+  /** VIP points per reference US cent ($3.99 = 399 points). */
   vipPerCent: 1,
+  /**
+   * Every gem pack's base rate before its bonus: the yardstick of a pack's value in the shop ("+64%
+   * VALUE" = its contents cost 64% more gems in the game than its price buys at this rate).
+   */
+  gemsPerDollar: 170,
   vipThresholds: E.vipThresholds as readonly number[],
   /** Monthly Card length; a second card adds 30 days on top. */
   monthlyDays: 30,

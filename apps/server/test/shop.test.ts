@@ -178,11 +178,11 @@ describe('purchases', () => {
     const g = await h.guest();
     const s = await buy(g, 'starter');
     expect(s.body.state.perks.starter).toBe(true);
-    expect(s.body.result.reward).toEqual({ w: 1500, c: 1000, g: 800, s5: 10 });
+    expect(s.body.result.reward).toEqual({ w: 2000, c: 1500, g: 1000, s5: 15 });
     const dup = await buy(g, 'starter');
     expect(dup.body.result).toMatchObject({
-      duplicateGems: Math.round(299 * SHOP.duplicateGemsPerCent),
-      reward: { g: 598 },
+      duplicateGems: Math.round(399 * SHOP.duplicateGemsPerCent),
+      reward: { g: 798 },
     });
     expect((await g.get('/shop')).body.products.find((p: { id: string }) => p.id === 'starter').owned).toBe(
       true,
@@ -195,9 +195,9 @@ describe('purchases', () => {
     expect(m2.body.state.perks.monthlyUntil).toBe(h.clock.t + 60 * DAY);
     const gr = await buy(g, 'growth');
     const hero = bannerHero(h.clock.t, 7 * 24 * 3600);
-    expect(gr.body.result.reward).toEqual({ t: 300, sh: { [hero]: 30 } });
-    // VIP from every purchase (1 a cent): 299 + 299 + 499 + 499 + 499 + 299
-    expect(gr.body.state.player.vipPts).toBe(2394);
+    expect(gr.body.result.reward).toEqual({ t: 400, sh: { [hero]: 40 } });
+    // VIP from every purchase (1 a cent): 399 + 399 + 499 + 499 + 499 + 399
+    expect(gr.body.state.player.vipPts).toBe(2694);
   });
 
   it('the Second Builder for gems: once, then the store product reads as owned', async () => {
@@ -253,7 +253,7 @@ describe('purchases', () => {
     const audit = await h.db.auditLog.findFirstOrThrow({
       where: { playerId: g.playerId, reason: 'iap.refund' },
     });
-    expect(audit.delta).toMatchObject({ vipPts: -299, g: -800 });
+    expect(audit.delta).toMatchObject({ vipPts: -399, g: -1000 });
     // a second notice changes nothing
     await h.call('POST', '/iap/notify/apple', undefined, { signedPayload: JSON.stringify({ txId: tx }) });
     expect(await h.db.auditLog.count({ where: { playerId: g.playerId, reason: 'iap.refund' } })).toBe(1);
@@ -298,7 +298,7 @@ describe('purchases', () => {
     const g = await h.guest();
     const d = await buy(g, 'daily');
     expect(d.body.result).toMatchObject({
-      reward: { g: 500, s60: 2 },
+      reward: { g: 700, s60: 3 },
       boosts: { horn: 1, ward: 1, fury: 1 },
     });
     expect(d.body.state.army.items).toMatchObject({ horn: 1, ward: 1, fury: 1 });

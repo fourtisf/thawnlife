@@ -38,7 +38,7 @@ export const packChips = (xs: PackItem[]): string =>
 
 const off = (disabled: boolean, busy: boolean): string => (disabled || busy ? 'disabled' : '');
 
-/** "+299 VIP" under a buy button. */
+/** "+399 VIP" under a buy button. */
 export const vipLine = (id: ProductId): string => `<small class="vipc">${esc(vipChip(id))}</small>`;
 
 /** The value ribbon and "Worth 950 Gems" (the game's own gem prices, `valueView`), if it has one. */

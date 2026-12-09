@@ -3,7 +3,7 @@ import type { enTopup } from './en.topup';
 
 export const idTopup: { [K in keyof typeof enTopup]: string } = {
   'shop.product.daily': 'Daily Deal',
-  'shop.product.daily.desc': '500 permata, 2 Percepatan 1 jam, dan 3 penguat · Sekali sehari',
+  'shop.product.daily.desc': '700 permata, 3 Percepatan 1 jam, dan 3 penguat · Sekali sehari',
   'shop.product.fund': 'Growth Fund',
   'shop.product.fund.desc': 'Permata setiap Tungku naik level · total 5.000',
   'shop.product.warchest': 'War Chest',
@@ -12,6 +12,14 @@ export const idTopup: { [K in keyof typeof enTopup]: string } = {
   'shop.product.bundle.phoenix.desc': 'Skin Phoenix of the Thaw, 1.000 permata, dan 7 penguat tempur',
   'shop.product.bundle.winterking': 'Winter King Bundle',
   'shop.product.bundle.winterking.desc': 'Skin Winter King, 1.000 permata, dan 4 penguat tempur',
+  'shop.product.bundle.stormcaller': 'Storm Caller Bundle',
+  'shop.product.bundle.stormcaller.desc': 'Skin Storm Caller, 1.000 permata, dan 6 penguat tempur',
+  'shop.product.bundle.frostempress': 'Frost Empress Bundle',
+  'shop.product.bundle.frostempress.desc': 'Skin Frost Empress, 1.000 permata, dan 6 penguat tempur',
+  'shop.product.bundle.sunforge': 'Sunforge Titan Bundle',
+  'shop.product.bundle.sunforge.desc': 'Skin Sunforge Titan, 1.200 permata, dan 7 penguat tempur',
+  'shop.product.bundle.shadowfang': 'Shadow Fang Bundle',
+  'shop.product.bundle.shadowfang.desc': 'Skin Shadow Fang, 1.000 permata, dan 6 penguat tempur',
   'shop.deal.kicker': 'HANYA HARI INI',
   'shop.deal.bought': 'SUDAH DIBELI',
   'shop.deal.next': 'Diperbarui dalam {t}',
@@ -30,9 +38,9 @@ export const idTopup: { [K in keyof typeof enTopup]: string } = {
   // toko yang lebih jelas (nilai jujur, VIP per produk, struk, pembayaran aman)
   'shop.vipChip': '+{n} VIP',
   'shop.value.worth': 'Senilai {n} permata',
-  'shop.value.x': 'NILAI {x}×',
+  'shop.value.x': 'NILAI +{p}%',
   'shop.value.note':
-    'Nilai = harga permata dari isi paket (permata, Percepatan, dan penguat) di dalam game, dibanding Handful of Gems ($2.99 = 500 permata). Sumber daya, skin, dan bonus permanen tidak dihitung.',
+    'NILAI +% = seberapa lebih mahal isi paket (permata, Percepatan, dan penguat) jika dibeli dengan permata di dalam game, dibanding yang didapat dari harganya pada tarif dasar (170 permata per $1, sebelum bonus paket permata). Sumber daya, skin, dan bonus permanen tidak dihitung.',
   'shop.welcome.plus': '+ sumber daya dan bonus permanen',
   'shop.nav.offers': 'Penawaran',
   'shop.nav.gems': 'Permata',

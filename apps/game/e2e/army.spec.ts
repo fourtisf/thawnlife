@@ -252,8 +252,8 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   await sheet(page).locator('[data-pt="pets"]').click();
   await expect(sheet(page).locator('.petc')).toHaveCount(3);
   await sheet(page).locator('[data-pt="skins"]').click();
-  await expect(sheet(page).locator('.skc')).toHaveCount(12);
-  await expect(sheet(page).locator('#skWard')).toContainText('Collection 1 / 12');
+  await expect(sheet(page).locator('.skc')).toHaveCount(16);
+  await expect(sheet(page).locator('#skWard')).toContainText('Collection 1 / 16');
   // the gift-only skin points to the First Top-Up Gift (M7)
   await expect(sheet(page).locator('[data-fb]')).toHaveText('1ST TOP-UP GIFT');
   await sheet(page).locator('[data-fb]').click();
@@ -272,10 +272,10 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   // M10: an epic skin for gems adds to the collection; legendaries point to their bundle
   await sheet(page).locator('[data-buysk="blizzard"]').click();
   await expect(sheet(page).locator('.skc.on')).toContainText('Blizzard Warlord');
-  await expect(sheet(page).locator('#skWard')).toContainText('Collection 3 / 12');
+  await expect(sheet(page).locator('#skWard')).toContainText('Collection 3 / 16');
   await expect(sheet(page).locator('#skWard')).toContainText('+3.0% troop ATK & HP');
-  await expect(sheet(page).locator('.skc.legendary')).toHaveCount(2);
-  await sheet(page).locator('[data-skshop="phoenix"]').click();
+  await expect(sheet(page).locator('.skc.legendary')).toHaveCount(6);
+  await sheet(page).locator('[data-skshop="sunforge"]').click();
   await expect(sheet(page).locator('#shopScreen')).toBeVisible();
   expect(errors).toEqual([]);
 });

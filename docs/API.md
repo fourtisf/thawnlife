@@ -508,7 +508,8 @@ granted, as far as the balance allows; the rest is written to the audit (`gemsSh
 
 **M10 products.**
 
-- **Legendary outfit bundles** (`bundle.phoenix`, `bundle.winterking`, one-time): gems, combat
+- **Legendary outfit bundles** (`bundle.phoenix`, `bundle.winterking`, `bundle.stormcaller`,
+  `bundle.frostempress`, `bundle.sunforge`, `bundle.shadowfang`, one-time): gems, combat
   boost items, and the outfit, added to `army.skins` and worn. A bundle whose outfit is owned
   already comes back as gems.
 - **War Chest** (`warchest`, repeatable): gems and 11 boost items.

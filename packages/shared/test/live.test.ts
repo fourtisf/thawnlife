@@ -257,8 +257,9 @@ describe('purchases', () => {
     for (const k of Object.keys(GAME_DATA.economy.shopPacksIDR))
       if (!k.startsWith('gems')) expect(ids).toContain(k);
     for (const k of GEM_PACK_IDS) expect(ids).toContain(k);
-    // every price is in US cents, and nothing costs less than $2.99
-    for (const p of PRODUCTS) expect(p.cents).toBeGreaterThanOrEqual(299);
+    // every price is in US cents, and nothing costs less than $3.99
+    for (const p of PRODUCTS) expect(p.cents).toBeGreaterThanOrEqual(399);
+    expect(Math.min(...PRODUCTS.map((p) => p.cents))).toBe(399);
     // a bigger gem pack always gives more gems a dollar
     const rate = GEM_PACK_IDS.map((id) => productOf(id)!.reward.g! / productOf(id)!.cents);
     for (let i = 1; i < rate.length; i++) expect(rate[i]).toBeGreaterThan(rate[i - 1]!);
@@ -273,8 +274,8 @@ describe('purchases', () => {
     const o = applyPurchase(p, none, T0, 'sera');
     expect(o).toMatchObject({ reward: { g: 1000 }, vipPts: 499, duplicateGems: 0 });
     expect(o.perks.firstTopUp).toBe(1);
-    expect(vipPtsOf(productOf('starter')!)).toBe(299);
-    expect(vipLevel(vipPtsOf(productOf('starter')!))).toBe(1);
+    expect(vipPtsOf(productOf('starter')!)).toBe(399);
+    expect(vipLevel(vipPtsOf(productOf('starter')!))).toBe(2);
     const s = applyPurchase(productOf('starter')!, none, T0, 'sera');
     expect(s.perks.starter).toBe(true);
     expect(applyPurchase(productOf('offer.builder')!, none, T0, 'sera').perks.builder2).toBe(true);
@@ -283,8 +284,8 @@ describe('purchases', () => {
 
   it('turns banner shards into the banner hero and stacks the Monthly Card', () => {
     expect(applyPurchase(productOf('growth')!, none, T0, 'kael').reward).toEqual({
-      t: 300,
-      sh: { kael: 30 },
+      t: 400,
+      sh: { kael: 40 },
     });
     const m1 = applyPurchase(productOf('monthly')!, none, T0, 'sera');
     expect(m1.reward).toEqual({ g: 300 });
@@ -296,7 +297,7 @@ describe('purchases', () => {
   it('a duplicate becomes gems at the gem-pack rate (never lost)', () => {
     const owned = { ...none, starter: true, firstTopUp: 2 as const };
     const o = applyPurchase(productOf('starter')!, owned, T0, 'sera');
-    expect(o.duplicateGems).toBe(Math.round(299 * SHOP.duplicateGemsPerCent));
+    expect(o.duplicateGems).toBe(Math.round(399 * SHOP.duplicateGemsPerCent));
     expect(o.reward).toEqual({ g: o.duplicateGems });
     expect(o.perks.firstTopUp).toBe(2);
   });
@@ -336,7 +337,7 @@ describe('purchases', () => {
     const L = newLive(T0, C());
     const p = productOf('daily')!;
     const o = applyPurchase(p, { ...none, deal: L.deal }, T0, 'sera');
-    expect(o).toMatchObject({ reward: { g: 500, s60: 2 }, boosts: { horn: 1, ward: 1, fury: 1 } });
+    expect(o).toMatchObject({ reward: { g: 700, s60: 3 }, boosts: { horn: 1, ward: 1, fury: 1 } });
     L.deal = o.perks.deal;
     expect(L.deal).toBe(true);
     // a second one today (two devices racing) comes back as gems

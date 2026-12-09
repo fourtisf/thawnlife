@@ -303,6 +303,10 @@ export const GameDataSchema = z
       solstice: SkinDef,
       phoenix: SkinDef,
       winterking: SkinDef,
+      stormcaller: SkinDef,
+      frostempress: SkinDef,
+      sunforge: SkinDef,
+      shadowfang: SkinDef,
     }),
     achievements: z.array(
       z.object({

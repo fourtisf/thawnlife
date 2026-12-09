@@ -790,7 +790,7 @@ describe('Chief, gear, pets and skins', () => {
 
   it('M10 outfits: rarities, bonuses of the outfit worn, the wardrobe and bundle-only legendaries', () => {
     expect(SKIN_IDS).toHaveLength(Object.keys(GAME_DATA.skins).length);
-    expect(SKIN_IDS.map(skinRarity).filter((r) => r === 'legendary')).toEqual(['legendary', 'legendary']);
+    expect(SKIN_IDS.map(skinRarity).filter((r) => r === 'legendary')).toHaveLength(6);
     const A = newArmy(T0);
     const W = wallet({ gems: 5000 });
     const base = armyBonus(A, null, T0);
@@ -809,10 +809,19 @@ describe('Chief, gear, pets and skins', () => {
     expect(chiefDamageMul(A, T0)).toBe(1);
     // legendaries come only with their top-up bundle
     expect(code(() => buySkin(A, W, 'phoenix'))).toBe('skin_bundle_only');
-    expect(code(() => buySkin(A, W, 'winterking'))).toBe('skin_bundle_only');
-    // a full wardrobe: 5 rare, 4 epic, 2 legendary
-    expect(wardrobeBonus(SKIN_IDS)).toBeCloseTo(0.05 + 0.08 + 0.06, 12);
-    expect(skinBonus('phoenix', SKIN_IDS)).toEqual({ atk: 0.12 + 0.19, hp: 0.19, chief: 0.3 });
+    for (const id of ['winterking', 'stormcaller', 'frostempress', 'sunforge', 'shadowfang'] as const)
+      expect(code(() => buySkin(A, W, id))).toBe('skin_bundle_only');
+    // a full wardrobe: 5 rare, 4 epic, 6 legendary
+    expect(wardrobeBonus(SKIN_IDS)).toBeCloseTo(0.05 + 0.08 + 0.18, 12);
+    const ph = skinBonus('phoenix', SKIN_IDS);
+    expect(ph.atk).toBeCloseTo(0.12 + 0.31, 12);
+    expect(ph.hp).toBeCloseTo(0.31, 12);
+    expect(ph.chief).toBe(0.3);
+    // the four new legendaries: Sunforge Titan is all-round, the others lean one way
+    expect(skinBonus('sunforge', [])).toEqual({ atk: 0.07, hp: 0.07, chief: 0.2 });
+    expect(skinBonus('frostempress', [])).toEqual({ atk: 0.04, hp: 0.14, chief: 0 });
+    expect(skinBonus('shadowfang', [])).toEqual({ atk: 0.14, hp: 0, chief: 0 });
+    expect(skinBonus('stormcaller', [])).toEqual({ atk: 0.12, hp: 0, chief: 0 });
     // an unknown id in an old save counts nothing
     expect(wardrobeBonus(['frost', 'nope' as never, 'pine', 'pine'])).toBeCloseTo(0.01, 12);
   });

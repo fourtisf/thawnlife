@@ -269,6 +269,14 @@ export const idData: { [K in keyof typeof enData]: string } = {
   'data.skin.phoenix.bonus': '+12% ATK pasukan, +30% kerusakan Chief',
   'data.skin.winterking.name': 'Winter King',
   'data.skin.winterking.bonus': '+10% ATK & HP pasukan',
+  'data.skin.stormcaller.name': 'Storm Caller',
+  'data.skin.stormcaller.bonus': '+12% ATK pasukan, +8% kecepatan barisan',
+  'data.skin.frostempress.name': 'Frost Empress',
+  'data.skin.frostempress.bonus': '+14% HP pasukan, +4% ATK pasukan',
+  'data.skin.sunforge.name': 'Sunforge Titan',
+  'data.skin.sunforge.bonus': '+7% ATK & HP pasukan, +20% kerusakan Chief',
+  'data.skin.shadowfang.name': 'Shadow Fang',
+  'data.skin.shadowfang.bonus': '+14% ATK pasukan',
 
   // achievements
   'data.achievement.chop.name': 'Penebang',

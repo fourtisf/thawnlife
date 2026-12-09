@@ -154,10 +154,17 @@ export const ARMY = {
     /** Ember Lord comes only with the first top-up (M7). */
     giftOnly: ['ember'] as SkinId[],
     /** Legendary outfits come only with their top-up bundle (M10). */
-    bundleOnly: ['phoenix', 'winterking'] as SkinId[],
+    bundleOnly: [
+      'phoenix',
+      'winterking',
+      'stormcaller',
+      'frostempress',
+      'sunforge',
+      'shadowfang',
+    ] as SkinId[],
     /** Gameplay bonuses of the outfit worn (GAME_DATA keeps only the text). */
     chopMine: { pine: 0.03 } as Partial<Record<SkinId, number>>,
-    marchSpeed: { aurora: 0.05 } as Partial<Record<SkinId, number>>,
+    marchSpeed: { aurora: 0.05, stormcaller: 0.08 } as Partial<Record<SkinId, number>>,
     troopAtk: {
       ember: 0.05,
       raven: 0.04,
@@ -166,12 +173,23 @@ export const ARMY = {
       solstice: 0.04,
       phoenix: 0.12,
       winterking: 0.1,
+      stormcaller: 0.12,
+      frostempress: 0.04,
+      sunforge: 0.07,
+      shadowfang: 0.14,
     } as Partial<Record<SkinId, number>>,
-    troopHp: { glacier: 0.05, raven: 0.04, bastion: 0.08, winterking: 0.1 } as Partial<
+    troopHp: {
+      glacier: 0.05,
+      raven: 0.04,
+      bastion: 0.08,
+      winterking: 0.1,
+      frostempress: 0.14,
+      sunforge: 0.07,
+    } as Partial<Record<SkinId, number>>,
+    /** The Chief's own hits in the city: torch, Flare and the hero skill (not the watchtowers). */
+    chiefDmg: { hunter: 0.15, solstice: 0.25, phoenix: 0.3, sunforge: 0.2 } as Partial<
       Record<SkinId, number>
     >,
-    /** The Chief's own hits in the city: torch, Flare and the hero skill (not the watchtowers). */
-    chiefDmg: { hunter: 0.15, solstice: 0.25, phoenix: 0.3 } as Partial<Record<SkinId, number>>,
     /** Wardrobe: every outfit owned adds troop attack and health, worn or not (M10). */
     collection: { common: 0, rare: 0.01, epic: 0.02, legendary: 0.03 } as Record<SkinRarity, number>,
   },

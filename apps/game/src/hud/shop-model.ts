@@ -44,7 +44,7 @@ const DAY = 86_400_000;
 
 // ------------------------------------------------------------------ prices and names
 
-/** The reference price in US cents as dollars: `$2.99`, `$99.99`. */
+/** The reference price in US cents as dollars: `$3.99`, `$99.99`. */
 export const fmtUsd = (cents: number): string =>
   t('shop.price', { n: (Math.round(cents) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',') });
 
@@ -185,18 +185,14 @@ function gemCard(id: ProductId, tier: number, price: string, off: boolean): GemC
 
 // ------------------------------------------------------------------ honest value and VIP points
 
-/** VIP points a product gives: its reference price in US cents ($2.99 = 299 points). */
+/** VIP points a product gives: its reference price in US cents ($3.99 = 399 points). */
 export const vipOf = (id: ProductId): number => Math.round((productOf(id)?.cents ?? 0) * SHOP.vipPerCent);
 
-/** "+299 VIP" for a buy button. */
+/** "+399 VIP" for a buy button. */
 export const vipChip = (id: ProductId): string => t('shop.vipChip', { n: fmtN(vipOf(id)) });
 
-const REF_PACK = productOf('gems500');
-/** Gems one US cent buys in the smallest gem pack: the yardstick of a pack's value. */
-const GEMS_PER_CENT = (REF_PACK?.reward.g ?? 0) / (REF_PACK?.cents ?? 1);
-
-/** A pack's value shows only from this multiple up (a smaller one is not worth a ribbon). */
-const VALUE_MIN_X = 1.3;
+/** A pack's value shows only from +30% up (a smaller one is not worth a ribbon). */
+const VALUE_MIN_PCT = 30;
 
 /**
  * What a product's contents would cost in gems inside the game: its gems, its speed-ups at the gem
@@ -219,23 +215,26 @@ export function gemWorth(id: ProductId): number {
 export interface ValueView {
   /** "Worth 950 Gems". */
   worth: string;
-  /** "1.9× VALUE": the worth against what the price buys in the smallest gem pack. */
+  /** "+64% VALUE": how much more the worth is than the price buys at the base gem rate. */
   x: string;
 }
 
 /**
- * A pack's value, worked out from the game's own gem prices (`gemWorth`) against the smallest gem
- * pack, rounded down. Null for gem packs (their bonus says it) and for packs below 1.3×.
+ * A pack's value, worked out from the game's own gem prices (`gemWorth`) against what its price buys
+ * at the gem packs' base rate (`SHOP.gemsPerDollar`, before their bonus), as a percentage rounded
+ * down: twice the gems is "+100%". Null for gem packs (their bonus says it) and below +30%.
  */
 export function valueView(id: ProductId): ValueView | null {
   const p = productOf(id);
-  if (!p || p.kind === 'gems' || GEMS_PER_CENT <= 0) return null;
+  const base = (p?.cents ?? 0) * SHOP.gemsPerDollar;
+  if (!p || p.kind === 'gems' || base <= 0) return null;
   const w = gemWorth(id);
-  const x = w / (p.cents * GEMS_PER_CENT);
-  if (!(x >= VALUE_MIN_X)) return null;
+  // whole numbers until the division, so 2× is exactly +100%
+  const pct = Math.floor((w * 10_000) / base) - 100;
+  if (!(pct >= VALUE_MIN_PCT)) return null;
   return {
     worth: t('shop.value.worth', { n: fmtN(w) }),
-    x: t('shop.value.x', { x: fmtDec(Math.floor(x * 10) / 10) }),
+    x: t('shop.value.x', { p: fmtN(pct) }),
   };
 }
 

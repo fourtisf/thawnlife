@@ -54,17 +54,17 @@ test('shop local: catalogue with buying off and why, first top-up gift, VIP', as
   await expect(sheet(page).locator('#shopScreen')).toBeVisible();
   await expect(sheet(page)).toContainText('Welcome Pack');
   await expect(sheet(page)).toContainText('Monthly Card');
-  await expect(sheet(page)).toContainText('$2.99');
+  await expect(sheet(page)).toContainText('$3.99');
   await expect(sheet(page).locator('.gem-card')).toHaveCount(6);
   await expect(sheet(page).locator('[data-buy="gems26000"]')).toContainText('BEST VALUE');
   await expect(sheet(page).locator('[data-buy="gems26000"]')).toContainText('+9,999 VIP');
   // value worked out from the game's gem prices, and how the payment and delivery work
-  await expect(sheet(page).locator('#shStarter')).toContainText('1.9× VALUE');
+  await expect(sheet(page).locator('#shStarter')).toContainText('+80% VALUE');
   await expect(sheet(page).locator('#shStarter')).not.toContainText('−80%');
   await expect(sheet(page).locator('#shTrust')).toContainText('Safe payment through');
-  await expect(sheet(page).locator('#shTrust')).toContainText('$2.99 = 299 points');
+  await expect(sheet(page).locator('#shTrust')).toContainText('$3.99 = 399 points');
   await expect(sheet(page).locator('#shVip')).toContainText('VIP 0');
-  await expect(sheet(page).locator('#fbOpen')).toContainText('from $2.99');
+  await expect(sheet(page).locator('#fbOpen')).toContainText('from $3.99');
   // every buy button is off, and the note says purchases need the app and the server
   const buys = sheet(page).locator('[data-buy]');
   expect(await buys.count()).toBeGreaterThanOrEqual(10);
@@ -214,9 +214,17 @@ test('top-up local: Daily Deal, Growth Fund (claimed by furnace level), legendar
   await expect(s.locator('#shFund .fst')).toHaveCount(7);
   await expect(s.locator('#shFund')).toContainText('5,000 Gems');
   await expect(s.locator('[data-buy="fund"]')).toBeDisabled();
-  await expect(s.locator('#shBundles .lgb')).toHaveCount(2);
-  await expect(s.locator('#shBundles')).toContainText('Phoenix of the Thaw');
-  await expect(s.locator('#shBundles')).toContainText('Winter King');
+  await expect(s.locator('#shBundles .lgb')).toHaveCount(6);
+  for (const name of [
+    'Phoenix of the Thaw',
+    'Winter King',
+    'Storm Caller',
+    'Frost Empress',
+    'Sunforge Titan',
+    'Shadow Fang',
+  ])
+    await expect(s.locator('#shBundles')).toContainText(name);
+  await expect(s.locator('#shBundles')).toContainText('+100% VALUE');
   await expect(s.locator('[data-buy="bundle.phoenix"]')).toBeDisabled();
   await expect(s.locator('[data-buy="warchest"]')).toBeDisabled();
   await close(page);
@@ -259,13 +267,13 @@ test('test shop (?testshop, the offline test APK): products bought free, kept in
   const s = sheet(page);
   await expect(s.locator('#shopNote')).toContainText('Test build: purchases are free');
   await expect(s.locator('[data-buy="daily"]')).toBeEnabled();
-  await expect(s.locator('[data-buy="daily"] + .vipc')).toHaveText('+299 VIP');
+  await expect(s.locator('[data-buy="daily"] + .vipc')).toHaveText('+399 VIP');
   await s.locator('[data-buy="daily"]').click();
   // the receipt lists what came in, the VIP points and the First Top-Up Gift it unlocked
   const receipt = page.locator('#rcpt');
   await expect(receipt).toContainText('Daily Deal');
-  await expect(receipt).toContainText('+299 VIP Points');
-  await expect(receipt).toContainText('VIP 1 unlocked');
+  await expect(receipt).toContainText('+399 VIP Points');
+  await expect(receipt).toContainText('VIP 2 unlocked');
   await expect(receipt.locator('#rcptFirst')).toBeVisible();
   await receipt.locator('#rcptOk').click();
   await expect(receipt).toHaveCount(0);
@@ -284,7 +292,7 @@ test('test shop (?testshop, the offline test APK): products bought free, kept in
     first: t.city.live.firstTopUp,
     items: t.city.army.items,
   }));
-  expect(after.gems).toBe(gems + 500 + 1000);
+  expect(after.gems).toBe(gems + 700 + 1000);
   expect(after.first).toBe(1);
   expect(after.items).toMatchObject({ horn: 1, ward: 1, fury: 6, banner: 2 });
   // the purchases live in this device's save

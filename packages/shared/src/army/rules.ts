@@ -571,6 +571,10 @@ export const SKIN_IDS: readonly SkinId[] = [
   'solstice',
   'phoenix',
   'winterking',
+  'stormcaller',
+  'frostempress',
+  'sunforge',
+  'shadowfang',
 ];
 export const petFeedCost = (lv: number): number => ARMY.pets.feed.perLevel * lv + ARMY.pets.feed.base;
 /** Passive bonus as a fraction (prototype `petBon`). */

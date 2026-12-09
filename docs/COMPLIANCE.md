@@ -35,8 +35,9 @@ Not legal advice: have a lawyer for the launch countries review the policy texts
   validates the receipt (`/iap/validate`). Refunds and revocations come in by server notification
   and take the items back. There is no web shop, no link to outside payment, and no reward for
   watching ads (the game shows no ads).
-- `thawline.starter`, `thawline.builder`, `thawline.fund` and the two outfit bundles
-  (`thawline.bundle_phoenix`, `thawline.bundle_winterking`) are non-consumable; the client has a **Restore
+- `thawline.starter`, `thawline.builder`, `thawline.fund` and the six outfit bundles
+  (`thawline.bundle_phoenix`, `_winterking`, `_stormcaller`, `_frostempress`, `_sunforge`,
+  `_shadowfang`) are non-consumable; the client has a **Restore
   purchases** button (Apple asks for one when there are non-consumables). The Monthly Card and the
   Frost Pass are consumables that grant 30 days or one season: no auto-renewing subscription, so
   no subscription terms are needed. If they become subscriptions, add the price, period and
@@ -187,30 +188,32 @@ in the Families policy (no chat with strangers, certified SDKs only), which the 
 - **Personal data.** The Personal Data Protection Law (UU No. 27/2022) applies; the privacy policy
   names it, offers access, correction and deletion, and gives a contact.
 - **Tax.** Apple and Google collect and pay Indonesian VAT on in-app purchases.
-- **Pricing.** Enter every product in US dollars (the shop's reference prices, cheapest $2.99)
+- **Pricing.** Enter every product in US dollars (the shop's reference prices, cheapest $3.99)
   and let both stores derive local prices, Indonesia included; round the Indonesian and Philippine
   prices to local price points by hand:
 
-| Product                                        | Store ids                                    | USD   |
-| ---------------------------------------------- | -------------------------------------------- | ----- |
-| Welcome Pack                                   | `thawline.starter`                           | 2.99  |
-| Handful of Gems (500)                          | `thawline.gems500`                           | 2.99  |
-| Coal Crate, Emergency Coal Crate (offer)       | `thawline.coal`, `thawline.offer_coal`       | 2.99  |
-| Speed Bundle, Blizzard Survival Pack (offer)   | `thawline.speed`, `thawline.offer_storm`     | 2.99  |
-| Hero Growth Pack (shop and offer)              | `thawline.growth`, `thawline.offer_hero`     | 2.99  |
-| Daily Deal (M10, consumable)                   | `thawline.daily`                             | 2.99  |
-| Pouch of Gems (1,000)                          | `thawline.gems1000`                          | 4.99  |
-| Second Builder (shop and offer)                | `thawline.builder`, `thawline.offer_builder` | 4.99  |
-| Monthly Card                                   | `thawline.monthly`                           | 4.99  |
-| Gem Chest (offer)                              | `thawline.offer_gems`                        | 4.99  |
-| War Chest (M10, consumable)                    | `thawline.warchest`                          | 4.99  |
-| Chest of Gems (2,100)                          | `thawline.gems2100`                          | 9.99  |
-| Frost Pass Premium                             | `thawline.pass`                              | 9.99  |
-| Growth Fund (M10, one-time)                    | `thawline.fund`                              | 9.99  |
-| Phoenix Bundle, Winter King Bundle (M10, once) | `thawline.bundle_phoenix`, `..._winterking`  | 9.99  |
-| Big Chest of Gems (4,500)                      | `thawline.gems4500`                          | 19.99 |
-| Vault of Gems (12,000)                         | `thawline.gems12000`                         | 49.99 |
-| Royal Treasury (26,000)                        | `thawline.gems26000`                         | 99.99 |
+| Product                                        | Store ids                                         | USD   |
+| ---------------------------------------------- | ------------------------------------------------- | ----- |
+| Welcome Pack                                   | `thawline.starter`                                | 3.99  |
+| Handful of Gems (680; the id keeps "500")      | `thawline.gems500`                                | 3.99  |
+| Coal Crate, Emergency Coal Crate (offer)       | `thawline.coal`, `thawline.offer_coal`            | 3.99  |
+| Speed Bundle, Blizzard Survival Pack (offer)   | `thawline.speed`, `thawline.offer_storm`          | 3.99  |
+| Hero Growth Pack (shop and offer)              | `thawline.growth`, `thawline.offer_hero`          | 3.99  |
+| Daily Deal (M10, consumable)                   | `thawline.daily`                                  | 3.99  |
+| Pouch of Gems (1,000)                          | `thawline.gems1000`                               | 4.99  |
+| Second Builder (shop and offer)                | `thawline.builder`, `thawline.offer_builder`      | 4.99  |
+| Monthly Card                                   | `thawline.monthly`                                | 4.99  |
+| Gem Chest (offer)                              | `thawline.offer_gems`                             | 4.99  |
+| War Chest (M10, consumable)                    | `thawline.warchest`                               | 4.99  |
+| Chest of Gems (2,100)                          | `thawline.gems2100`                               | 9.99  |
+| Frost Pass Premium                             | `thawline.pass`                                   | 9.99  |
+| Growth Fund (M10, one-time)                    | `thawline.fund`                                   | 9.99  |
+| Phoenix Bundle, Winter King Bundle (M10, once) | `thawline.bundle_phoenix`, `..._winterking`       | 9.99  |
+| Storm Caller Bundle, Frost Empress Bundle      | `thawline.bundle_stormcaller`, `..._frostempress` | 9.99  |
+| Sunforge Titan Bundle, Shadow Fang Bundle      | `thawline.bundle_sunforge`, `..._shadowfang`      | 9.99  |
+| Big Chest of Gems (4,500)                      | `thawline.gems4500`                               | 19.99 |
+| Vault of Gems (12,000)                         | `thawline.gems12000`                              | 49.99 |
+| Royal Treasury (26,000)                        | `thawline.gems26000`                              | 99.99 |
 
 The store's local price is what the player pays and what the apps show; the web shows the dollar
 prices. VIP points use the reference price everywhere (1 point a US cent), so a purchase earns the

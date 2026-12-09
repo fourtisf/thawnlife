@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { HALL, PASS, PRODUCTS, SHOP, WHEEL, storeIdOf, t, type Reward } from '@thawline/content';
+import { BUNDLE_IDS, HALL, PASS, PRODUCTS, SHOP, WHEEL, storeIdOf, t, type Reward } from '@thawline/content';
 import type {
   AnalyticsBatchBody,
   FestivalBody,
@@ -127,7 +127,7 @@ const city = (seed = 4242, now = NOW): City => {
 
 describe('shop view models', () => {
   it('formats the reference price like the prototype', () => {
-    expect(fmtUsd(299)).toBe('$2.99');
+    expect(fmtUsd(399)).toBe('$3.99');
     expect(fmtUsd(9999)).toBe('$99.99');
     expect(fmtUsd(129900)).toBe('$1,299.00');
   });
@@ -137,7 +137,7 @@ describe('shop view models', () => {
     const web = shopView(shopBody(), { ...o, block: 'app' });
     expect(web.block).toBe(t('shop.needApp'));
     expect([web.starter, ...web.grid].every((c) => c.disabled)).toBe(true);
-    expect(web.starter.btn).toBe('$2.99');
+    expect(web.starter.btn).toBe('$3.99');
     expect(web.grid.find((c) => c.id === 'growth')!.desc).toContain('Sera');
 
     const app = shopView(shopBody({}, ['starter', 'pass', 'builder']), {
@@ -161,24 +161,24 @@ describe('shop view models', () => {
     ]);
     // the gem packs: cheapest first, the bonus inside the count, the two ribbons
     expect(app.gems.map((c) => [c.id, c.gems, c.bonus, c.more, c.tag?.kind ?? null])).toEqual([
-      ['gems500', '500', null, null, null],
+      ['gems500', '680', null, null, null],
       ['gems1000', '1,000', '+150 bonus', '+18% more', null],
       ['gems2100', '2,100', '+400 bonus', '+24% more', 'popular'],
       ['gems4500', '4,500', '+1,100 bonus', '+32% more', null],
       ['gems12000', '12,000', '+3,500 bonus', '+41% more', null],
       ['gems26000', '26,000', '+9,000 bonus', '+53% more', 'best'],
     ]);
-    expect(web.gems.map((c) => c.btn)).toEqual(['$2.99', '$4.99', '$9.99', '$19.99', '$49.99', '$99.99']);
+    expect(web.gems.map((c) => c.btn)).toEqual(['$3.99', '$4.99', '$9.99', '$19.99', '$49.99', '$99.99']);
     expect(web.gems.every((c) => c.disabled)).toBe(true);
   });
 
   it('M10: the Daily Deal, the legendary bundles and the Growth Fund', () => {
     const o = { now: NOW, block: null, price: () => null };
     const deal = dealView(shopBody(), o);
-    expect(deal).toMatchObject({ btn: '$2.99', disabled: false, next: null });
+    expect(deal).toMatchObject({ btn: '$3.99', disabled: false, next: null });
     expect(deal.items.map((x) => x.label)).toEqual([
-      '500',
-      '2× 1h',
+      '700',
+      '3× 1h',
       '1× War Horn',
       '1× Frost Guard',
       "1× Chief's Fury",
@@ -192,6 +192,10 @@ describe('shop view models', () => {
     expect(b.map((x) => [x.id, x.name, x.owned, x.disabled])).toEqual([
       ['bundle.phoenix', 'Phoenix of the Thaw', false, true],
       ['bundle.winterking', 'Winter King', true, true],
+      ['bundle.stormcaller', 'Storm Caller', false, true],
+      ['bundle.frostempress', 'Frost Empress', false, true],
+      ['bundle.sunforge', 'Sunforge Titan', false, true],
+      ['bundle.shadowfang', 'Shadow Fang', false, true],
     ]);
     expect(b[0]!).toMatchObject({
       btn: '$9.99',
@@ -243,43 +247,55 @@ describe('shop view models', () => {
   });
 
   it("pack value comes from the game's own gem prices, never from a made-up discount", () => {
-    // 800 gems + 10 × 5-minute speed-ups (15 gems each); resources and the perk count for nothing
-    expect(gemWorth('starter')).toBe(950);
-    // 500 gems + 2 × 1h (180 each) + War Horn 150 + Iron Ward 150 + Chief's Fury 120
-    expect(gemWorth('daily')).toBe(1280);
+    // 1,000 gems + 15 × 5-minute speed-ups (15 gems each); resources and the perk count for nothing
+    expect(gemWorth('starter')).toBe(1225);
+    // 700 gems + 3 × 1h (180 each) + War Horn 150 + Iron Ward 150 + Chief's Fury 120
+    expect(gemWorth('daily')).toBe(1660);
     // 300 gems + Battle Banner 600 + Bulwark 600 + 3 × 150 + 3 × 150 + 3 × 120
     expect(gemWorth('warchest')).toBe(2760);
     expect(gemWorth('fund')).toBe(5000);
-    // against the Handful of Gems: $2.99 buys 500 gems, so the Welcome Pack is 1.9× and the War
-    // Chest ($4.99 → 834 gems) 3.3×, rounded down
-    expect(valueView('starter')).toEqual({ worth: 'Worth 950 Gems', x: '1.9× VALUE' });
-    expect(valueView('warchest')!.x).toBe('3.3× VALUE');
-    expect(valueView('daily')!.x).toBe('2.5× VALUE');
-    // no ribbon for gem packs, for what has no gem price, or below 1.3×
+    // against the base rate of 170 gems a dollar: $3.99 buys 678.3 gems, so the Welcome Pack is +80%
+    // and the War Chest ($4.99 → 848.3 gems) +225%, rounded down
+    expect(valueView('starter')).toEqual({ worth: 'Worth 1,225 Gems', x: '+80% VALUE' });
+    expect(valueView('warchest')!.x).toBe('+225% VALUE');
+    expect(valueView('daily')!.x).toBe('+144% VALUE');
+    expect(valueView('speed')!.x).toBe('+50% VALUE');
+    expect(valueView('fund')!.x).toBe('+194% VALUE');
+    // twice the gems is exactly +100% (Winter King: 1,000 + 2 × 600 + 2 × 600 = 3,400 for $9.99)
+    expect(valueView('bundle.winterking')).toEqual({ worth: 'Worth 3,400 Gems', x: '+100% VALUE' });
+    expect(BUNDLE_IDS.map((b) => valueView(`bundle.${b}`)!.x)).toEqual([
+      '+64% VALUE',
+      '+100% VALUE',
+      '+64% VALUE',
+      '+64% VALUE',
+      '+76% VALUE',
+      '+86% VALUE',
+    ]);
+    // no ribbon for gem packs, for what has no gem price, or below +30%
     expect(valueView('gems2100')).toBeNull();
     expect(valueView('coal')).toBeNull();
     expect(valueView('monthly')).toBeNull();
     expect(valueView('offer.coal')).toBeNull();
     for (const p of PRODUCTS) {
       const v = valueView(p.id);
-      if (v) expect(Number(v.x.replace('× VALUE', ''))).toBeGreaterThanOrEqual(1.3);
+      if (v) expect(Number(/^\+(\d+)% VALUE$/.exec(v.x)![1])).toBeGreaterThanOrEqual(30);
     }
     const offer = offerView({ id: 'gems', until: NOW + 60_000 }, NOW, 'sera', () => null, null);
-    expect(offer.value?.x).toBe('1.4× VALUE');
+    expect(offer.value?.x).toBe('+41% VALUE');
   });
 
   it('every product shows the VIP points it gives: its price in US cents', () => {
-    expect(vipOf('gems500')).toBe(299);
+    expect(vipOf('gems500')).toBe(399);
     expect(vipOf('gems26000')).toBe(9999);
     expect(vipChip('fund')).toBe('+999 VIP');
     for (const p of PRODUCTS) expect(vipOf(p.id)).toBe(p.cents * SHOP.vipPerCent);
   });
 
   it('first top-up strip and VIP', () => {
-    expect(firstStrip(0, '$2.99')!.btn).toBe('VIEW');
-    expect(firstStrip(0, '$2.99')!.desc).toContain('from $2.99');
-    expect(firstStrip(1, '$2.99')!.btn).toBe('CLAIM');
-    expect(firstStrip(2, '$2.99')).toBeNull();
+    expect(firstStrip(0, '$3.99')!.btn).toBe('VIEW');
+    expect(firstStrip(0, '$3.99')!.desc).toContain('from $3.99');
+    expect(firstStrip(1, '$3.99')!.btn).toBe('CLAIM');
+    expect(firstStrip(2, '$3.99')).toBeNull();
     const v = vipView(200);
     expect(v.lv).toBe(1);
     expect(v.pct).toBe(50);
@@ -459,14 +475,14 @@ describe('LocalShopPort', () => {
     const gems = c.gems;
     // the Welcome Pack: items, the perk, VIP points, the First Top-Up Gift unlocked
     const r = await port.buy('starter');
-    expect(r).toMatchObject({ product: 'starter', reward: { g: 800 }, vipPts: 299, vip: 1, firstTopUp: 1 });
-    expect(c.gems).toBe(gems + 800);
+    expect(r).toMatchObject({ product: 'starter', reward: { g: 1000 }, vipPts: 399, vip: 2, firstTopUp: 1 });
+    expect(c.gems).toBe(gems + 1000);
     expect(c.starter).toBe(true);
     expect(c.live.firstTopUp).toBe(1);
     expect(saved).toBe(1);
     expect(localShopBody(c).products.find((p) => p.id === 'starter')!.owned).toBe(true);
     // bought again: gems instead
-    expect((await port.buy('starter'))!.duplicateGems).toBe(Math.round(299 * SHOP.duplicateGemsPerCent));
+    expect((await port.buy('starter'))!.duplicateGems).toBe(Math.round(399 * SHOP.duplicateGemsPerCent));
     // a legendary bundle: worn, boosts in the bag; the fund and the deal; the Pass
     expect(await port.buy('bundle.winterking')).toMatchObject({ skin: 'winterking', boosts: { banner: 2 } });
     expect(c.army.skin).toBe('winterking');

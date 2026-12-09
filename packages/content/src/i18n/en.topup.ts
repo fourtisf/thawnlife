@@ -1,7 +1,7 @@
 /** The M10 top-up products: the Daily Deal, the Growth Fund, the War Chest and the Skin bundles. */
 export const enTopup = {
   'shop.product.daily': 'Daily Deal',
-  'shop.product.daily.desc': '500 Gems, 2 × 1h Speedups and 3 boosts · Once per day',
+  'shop.product.daily.desc': '700 Gems, 3 × 1h Speedups and 3 boosts · Once per day',
   'shop.product.fund': 'Growth Fund',
   'shop.product.fund.desc': 'Gems as your Furnace levels up · 5,000 total',
   'shop.product.warchest': 'War Chest',
@@ -10,6 +10,14 @@ export const enTopup = {
   'shop.product.bundle.phoenix.desc': 'Phoenix of the Thaw Skin, 1,000 Gems and 7 combat boosts',
   'shop.product.bundle.winterking': 'Winter King Bundle',
   'shop.product.bundle.winterking.desc': 'Winter King Skin, 1,000 Gems and 4 combat boosts',
+  'shop.product.bundle.stormcaller': 'Storm Caller Bundle',
+  'shop.product.bundle.stormcaller.desc': 'Storm Caller Skin, 1,000 Gems and 6 combat boosts',
+  'shop.product.bundle.frostempress': 'Frost Empress Bundle',
+  'shop.product.bundle.frostempress.desc': 'Frost Empress Skin, 1,000 Gems and 6 combat boosts',
+  'shop.product.bundle.sunforge': 'Sunforge Titan Bundle',
+  'shop.product.bundle.sunforge.desc': 'Sunforge Titan Skin, 1,200 Gems and 7 combat boosts',
+  'shop.product.bundle.shadowfang': 'Shadow Fang Bundle',
+  'shop.product.bundle.shadowfang.desc': 'Shadow Fang Skin, 1,000 Gems and 6 combat boosts',
   'shop.deal.kicker': 'TODAY ONLY',
   'shop.deal.bought': 'PURCHASED',
   'shop.deal.next': 'Refreshes in {t}',
@@ -28,9 +36,9 @@ export const enTopup = {
   // the shop made clearer (honest value, VIP per product, the receipt, safe payment)
   'shop.vipChip': '+{n} VIP',
   'shop.value.worth': 'Worth {n} Gems',
-  'shop.value.x': '{x}× VALUE',
+  'shop.value.x': '+{p}% VALUE',
   'shop.value.note':
-    "Value = what a pack's Gems, Speedups and boosts would cost in Gems in the game, compared with the Handful of Gems ($2.99 = 500 Gems). Resources, Skins and permanent perks are not counted.",
+    "+% VALUE = how much more a pack's Gems, Speedups and boosts would cost in Gems in the game than its price buys at the base rate (170 Gems per $1, before gem-pack bonuses). Resources, Skins and permanent perks are not counted.",
   'shop.welcome.plus': '+ resources and permanent perks',
   'shop.nav.offers': 'Offers',
   'shop.nav.gems': 'Gems',

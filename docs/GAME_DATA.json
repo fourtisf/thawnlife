@@ -5947,6 +5947,70 @@
    "price": 0,
    "rarity": "legendary",
    "aura": "#8fdcff"
+  },
+  "stormcaller": {
+   "name": "Storm Caller",
+   "coat": [
+    "#24124a",
+    "#45288a",
+    "#7652d2"
+   ],
+   "hood": "#cbbcff",
+   "a1": "#2e1a60",
+   "a2": "#45288a",
+   "scarf": "#ffe35a",
+   "bonus": "+12% troop ATK, +8% march speed",
+   "price": 0,
+   "rarity": "legendary",
+   "aura": "#b48cff"
+  },
+  "frostempress": {
+   "name": "Frost Empress",
+   "coat": [
+    "#1f5866",
+    "#358c9e",
+    "#7fd4e0"
+   ],
+   "hood": "#f4fbff",
+   "a1": "#276a7a",
+   "a2": "#358c9e",
+   "scarf": "#ff9ad2",
+   "bonus": "+14% troop HP, +4% troop ATK",
+   "price": 0,
+   "rarity": "legendary",
+   "aura": "#a6f6ff"
+  },
+  "sunforge": {
+   "name": "Sunforge Titan",
+   "coat": [
+    "#5a3a0e",
+    "#9c6c18",
+    "#e2aa32"
+   ],
+   "hood": "#3c2a12",
+   "a1": "#6a4612",
+   "a2": "#9c6c18",
+   "scarf": "#fff2b0",
+   "bonus": "+7% troop ATK & HP, +20% Chief damage",
+   "price": 0,
+   "rarity": "legendary",
+   "aura": "#ffd24a"
+  },
+  "shadowfang": {
+   "name": "Shadow Fang",
+   "coat": [
+    "#1a0a14",
+    "#3c1226",
+    "#6c2040"
+   ],
+   "hood": "#140a12",
+   "a1": "#2a0e1c",
+   "a2": "#3c1226",
+   "scarf": "#ff3a5a",
+   "bonus": "+14% troop ATK",
+   "price": 0,
+   "rarity": "legendary",
+   "aura": "#ff4a6a"
   }
  },
  "achievements": [

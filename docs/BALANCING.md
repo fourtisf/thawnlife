@@ -317,14 +317,18 @@ Numbers live in `packages/content/src/shop.ts` (`PRODUCTS`, `SHOP`, `PASS`), `li
 `FESTIVAL`, `WHEEL`, `PUSH`, `ANALYTICS`), GAME_DATA `economy` and the pacing profiles
 (`offerShowSec`, `offerCooldownSec`).
 
-- **Prices.** Reference prices in US dollars (`cents` in `PRODUCTS`, cheapest $2.99; GAME_DATA's
+- **Prices.** Reference prices in US dollars (`cents` in `PRODUCTS`, cheapest $3.99; GAME_DATA's
   `shopPacksIDR` is no longer used); each store sets local prices from its own tiers. VIP points: 1
-  per US cent of the reference price (Welcome Pack 299, Pouch of Gems 499). VIP levels at 100 / 300
+  per US cent of the reference price (Welcome Pack 399, Pouch of Gems 499). VIP levels at 100 / 300
   / 700 / 1500 / 3000 / 6000.
-- **Gem packs.** 170 gems a dollar plus a bonus that grows with the pack: $2.99 → 500, $4.99 →
+- **Gem packs.** 170 gems a dollar plus a bonus that grows with the pack: $3.99 → 680, $4.99 →
   1,000 (+150), $9.99 → 2,100 (+400, most popular), $19.99 → 4,500 (+1,100), $49.99 → 12,000
   (+3,500), $99.99 → 26,000 (+9,000, best value).
-- **Duplicates.** Something owned bought again becomes gems at 2 a US cent (Welcome Pack → 598
+- **Value ribbons.** A pack's "+N% VALUE" compares what its gems, speed-ups, boosts and Growth
+  Fund gems would cost in gems in the game (`gemWorth`) with what its price buys at the base rate
+  of 170 gems a dollar (`SHOP.gemsPerDollar`), rounded down: twice the gems is +100%. Resources,
+  shards, perks and outfits count for nothing; below +30% no ribbon shows.
+- **Duplicates.** Something owned bought again becomes gems at 2 a US cent (Welcome Pack → 798
   gems).
 - **Monthly Card.** 300 gems at once and production ×1.5 for 30 days; a second card adds 30 days.
 - **First top-up.** 500 gems, 80 alloy, 2 one-hour speed-ups, 20 pet food, the Ember Lord outfit

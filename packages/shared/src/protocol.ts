@@ -835,7 +835,7 @@ export interface ProductWire {
   kind: ProductKind;
   /** Store product id (`thawline.gems1000`). */
   sku: string;
-  /** Reference price in US cents (299 = $2.99); the store shows the real local price. */
+  /** Reference price in US cents (399 = $3.99); the store shows the real local price. */
   cents: number;
   reward: Reward;
   owned: boolean;

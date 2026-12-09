@@ -349,10 +349,17 @@ function pylonCardHtml(h: ScreenHost): string {
   const lim = freePylLimit(c);
   const full = n >= lim;
   const cost = nextPylonCost(c);
+  const next = (n + 1) * 2;
   const btn = full
-    ? `<button class="bs-act ghost" disabled>${esc(t('city.build.limit', { lvl: (n + 1) * 2 }))}</button>`
+    ? `<button class="bs-act ghost" disabled title="${esc(t('city.shop.furnaceTip', { n: next }))}">${esc(t('city.shop.furnace', { n: next }))}</button>`
     : `<button class="bs-act gold" id="placeP" ${canAffordHave(cost, have(h)) ? '' : 'disabled'}>${esc(t('city.build.placeHere'))}</button>`;
   return `<div class="bs-card st-pylon cat-def"><div class="bs-art"><canvas data-spr="pylon@1@1" width="220" height="220"></canvas><span class="bs-badge heat">${esc(t('city.shop.pylonCount', { n, lim }))}</span></div><div class="bs-body"><span class="bs-cat">${esc(t('city.shop.cat.def'))}</span><h4>${esc(t('city.build.pylonTitle'))}</h4><p class="bs-desc">${esc(t('city.shop.pylonDesc'))}</p><div class="bs-foot"><div class="bs-meta">${costHtml(cost, have(h))}</div>${btn}</div></div></div>`;
+}
+
+/** Heat Pylons before the Furnace allows the first one: a locked row like the other buildings. */
+function pylonLockedHtml(): string {
+  const n = 2;
+  return `<button class="bs-card bs-mini st-furnace cat-def" data-card="pylon" data-act="furn" data-id="furnace" title="${esc(t('city.shop.furnaceTip', { n }))}"><span class="bs-thumb"><canvas data-spr="pylon@1@1" width="96" height="96"></canvas></span><span class="bs-mi"><b>${esc(t('city.build.pylonTitle'))}</b><span class="bs-desc">${esc(t('city.shop.pylonDesc'))}</span></span><span class="bs-badge lock">${esc(t('city.shop.furnace', { n }))}</span></button>`;
 }
 
 /** A building not open yet: a slim row with what it does and what opens it. */
@@ -432,15 +439,20 @@ const SECTION_KEY: Record<ShopSection, I18nKey> = {
 
 /** The shop's shelves for the open tab: a heading each, then its cards (the locked ones as rows). */
 function shopGridHtml(h: ScreenHost, cards: readonly ShopCard[]): string {
-  const pylon = shopTab === 'all' || shopTab === 'def';
+  const pylonTab = shopTab === 'all' || shopTab === 'def';
+  // the Heat Pylon card sits with the new buildings once the Furnace allows one, else with the locked
+  const pylonIn: ShopSection | null = !pylonTab ? null : freePylLimit(h.city) > 0 ? 'new' : 'locked';
   const secs = shopSections(cards, shopTab);
-  if (pylon && !secs.some((s) => s.id === 'new')) secs.splice(secs[0]?.id === 'building' ? 1 : 0, 0, { id: 'new', cards: [] });
+  if (pylonIn === 'new' && !secs.some((s) => s.id === 'new')) secs.splice(secs[0]?.id === 'building' ? 1 : 0, 0, { id: 'new', cards: [] });
+  if (pylonIn === 'locked' && !secs.some((s) => s.id === 'locked')) secs.push({ id: 'locked', cards: [] });
   if (!secs.length) return `<p class="sub bs-empty">${esc(t('city.shop.empty'))}</p>`;
   return secs
     .map((s) => {
-      const n = s.cards.length + (s.id === 'new' && pylon ? 1 : 0);
+      const withPylon = s.id === pylonIn;
+      const n = s.cards.length + (withPylon ? 1 : 0);
       const hint = s.id === 'locked' ? `<span class="bs-hint">${esc(t('city.shop.sec.lockedHint'))}</span>` : '';
-      const body = (s.id === 'new' && pylon ? pylonCardHtml(h) : '') + s.cards.map((k) => shopCardHtml(h, k)).join('');
+      const pyl = !withPylon ? '' : s.id === 'new' ? pylonCardHtml(h) : pylonLockedHtml();
+      const body = pyl + s.cards.map((k) => shopCardHtml(h, k)).join('');
       return `<section class="bs-shelf sec-${s.id}"><header class="bs-sec"><h3>${esc(t(SECTION_KEY[s.id]))}</h3><span class="bs-n">${n}</span><i></i>${hint}</header><div class="bs-grid${s.id === 'locked' ? ' bs-rows' : s.id === 'building' ? ' bs-jobs' : ''}">${body}</div></section>`;
     })
     .join('');

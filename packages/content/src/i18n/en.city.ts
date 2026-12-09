@@ -178,7 +178,6 @@ export const enCity = {
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Build',
   'city.build.pylonTitle': 'Heat Pylon',
-  'city.build.limit': 'LIMIT REACHED — FURNACE LV.{lvl}',
   'city.build.placeHere': 'PLACE HERE',
   'city.build.toFurnace': 'UPGRADE THE FURNACE',
   'city.build.show': 'SHOW',

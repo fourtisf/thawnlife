@@ -179,7 +179,6 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
   // ---------------------------------------------------------------- build menu
   'city.build.title': 'Bangun',
   'city.build.pylonTitle': 'Pilar Panas',
-  'city.build.limit': 'BATAS TERCAPAI — TUNGKU LV.{lvl}',
   'city.build.placeHere': 'PASANG DI SINI',
   'city.build.toFurnace': 'TINGKATKAN TUNGKU',
   'city.build.show': 'TUNJUKKAN',

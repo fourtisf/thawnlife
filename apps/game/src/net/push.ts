@@ -17,9 +17,6 @@ import type { PushRegisterBody } from '@thawline/shared';
 import type { AnalyticsProps } from './analytics';
 import type { KeyValueStore } from './storage';
 
-/** Quests that make the tutorial (up to "Survive the Blizzard"): the push prompt waits for them. */
-export const TUTORIAL_QUESTS = 10;
-
 export interface PushPrefs {
   /** Categories switched off. */
   off: PushCategory[];

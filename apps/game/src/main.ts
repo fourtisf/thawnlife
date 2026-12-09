@@ -5,6 +5,7 @@ import { Game } from './game';
 import { ServerAccountPort } from './net/account-port';
 import { Analytics } from './net/analytics';
 import { ApiClient } from './net/api';
+import { ErrorReporter, deviceContext } from './net/errors';
 import { NoStore, createIapStore } from './net/iap';
 import { PushService, createPushTransport } from './net/push';
 import { connectWithRetry } from './net/connect-screen';
@@ -20,6 +21,11 @@ import { applyUiSize, loadUiSize } from './core/view-scale';
 import { LocalCityRepository } from './sim/save';
 
 declare const __APP_VERSION__: string;
+
+// uncaught problems → `error` analytics from the first line on (they wait until analytics exists;
+// local play sends nothing)
+const errors = new ErrorReporter();
+errors.install(window);
 
 async function boot(): Promise<void> {
   // M8: the language before any text renders (Settings choice, else English)
@@ -60,7 +66,13 @@ async function boot(): Promise<void> {
   // uses test receipts against a server in test mode), analytics batches and push notifications
   const s = session;
   const iap = s ? await createIapStore({ test: params.get('iap') === 'test' }) : new NoStore();
-  const analytics = new Analytics(s ? (body) => s.api.post('/analytics/batch', body) : null);
+  const analytics = new Analytics(
+    s ? (body, o) => s.api.post('/analytics/batch', body, { keepalive: !!o?.final }) : null,
+  );
+  errors.bind(
+    (name, props) => analytics.track(name, props),
+    deviceContext({ build: __APP_VERSION__, platform: clientPlatform(), mode: s ? 'online' : 'local' }),
+  );
   const push = new PushService({
     post: s ? (path, body) => s.api.post(path, body) : null,
     transport: s ? await createPushTransport() : null,
@@ -87,18 +99,27 @@ async function boot(): Promise<void> {
   if (navigator.webdriver && params.get('fx') !== 'auto') quality.adaptive = false;
   // the low tier never blurs behind panels (a phone's GPU pays for it on every frame)
   if (quality.tier === 'low') document.documentElement.classList.add('fx-lite');
-  const game = await Game.create({
-    root,
-    version: __APP_VERSION__,
-    source,
-    quality,
-    iap,
-    analytics,
-    push,
-    legalBase: legal,
-    requireAccount,
-    account: s ? (city) => new ServerAccountPort(city, { session: s, push, signIn }) : undefined,
-  });
+  let game: Game;
+  try {
+    game = await Game.create({
+      root,
+      version: __APP_VERSION__,
+      source,
+      quality,
+      iap,
+      analytics,
+      reportError: (where, err, extra) => errors.report(where, err, extra),
+      push,
+      legalBase: legal,
+      requireAccount,
+      account: s ? (city) => new ServerAccountPort(city, { session: s, push, signIn }) : undefined,
+    });
+  } catch (e) {
+    // the game could not start (no WebGL, a failed load): report it now, the player may leave
+    errors.report('boot', e);
+    analytics.flush(true);
+    throw e;
+  }
   hideSplash();
   analytics.attach();
   if (session) {

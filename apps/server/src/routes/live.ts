@@ -230,7 +230,20 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   /** Per-process budget per player per hour (the rate limiter covers the rest). */
   const budget = new Map<string, { hour: number; n: number }>();
-  const Prop = z.union([z.string().max(100), z.number().finite(), z.boolean()]);
+  // strings are cut to `ANALYTICS.propMax`, an error's message and stack to `errorProps`
+  const Prop = z.union([z.string().max(ANALYTICS.errorProps.stack), z.number().finite(), z.boolean()]);
+  const errorProps: Readonly<Record<string, number>> = ANALYTICS.errorProps;
+  const trim = (name: string, props: Record<string, z.infer<typeof Prop>>) =>
+    Object.fromEntries(
+      Object.entries(props)
+        .slice(0, 12)
+        .map(([k, v]) => [
+          k,
+          typeof v === 'string'
+            ? v.slice(0, (name === 'error' ? errorProps[k] : undefined) ?? ANALYTICS.propMax)
+            : v,
+        ]),
+    );
 
   app.post('/analytics/batch', async (req) => {
     const b = z
@@ -259,7 +272,7 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext): Promise
         name: e.name,
         // a device clock far off is replaced by the server's
         at: new Date(Math.abs(e.at - now) > 7 * 86_400_000 ? now : e.at),
-        props: json(Object.fromEntries(Object.entries(e.props ?? {}).slice(0, 12))),
+        props: json(trim(e.name, e.props ?? {})),
       }));
     if (rows.length) await ctx.db.analyticsEvent.createMany({ data: rows });
     budget.set(req.playerId, { hour, n: ANALYTICS.hourlyMax - left + rows.length });

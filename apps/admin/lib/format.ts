@@ -36,6 +36,15 @@ export function fmtTime(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '–' : d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 }
 
+/** `Jun 12 09:30` (UTC, for columns whose header says so). */
+export function fmtShortTime(iso: string | null | undefined): string {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '–';
+  const s = d.toISOString();
+  return `${fmtDay(s.slice(0, 10))} ${s.slice(11, 16)}`;
+}
+
 /** Clean axis ticks from 0 to at least `max` (1, 2 or 5 × 10^n steps, about `count` of them). */
 export function niceTicks(max: number, count = 4): number[] {
   if (!(max > 0)) return [0, 1];

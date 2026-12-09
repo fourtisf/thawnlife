@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { checkPassword, parseAdmins, signAdmin, verifyAdmin } from '../admin/auth';
+import { errorSummary, funnel } from '../admin/insights';
 import type { AppContext } from '../context';
 import { notFound, unauthorized } from '../errors';
 import { deletePlayer } from '../game/account';
@@ -175,6 +176,26 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext): Promis
         })),
         questFunnel: quests.map((x) => ({ idx: x.idx, players: Number(x.n) })),
       };
+    });
+
+    // ------------------------------------------------------------------ client errors, funnel
+
+    /** Uncaught client errors of the last `days` × 24 h, grouped by place + message. */
+    a.get('/admin/errors', async (req) => {
+      const q = z
+        .object({
+          days: z.coerce.number().int().min(1).max(90).default(7),
+          sort: z.enum(['count', 'last']).default('count'),
+          limit: z.coerce.number().int().min(1).max(200).default(100),
+        })
+        .parse(req.query ?? {});
+      return errorSummary(ctx.db, ctx.clock(), q);
+    });
+
+    /** New players of the last `days` UTC days: tutorial steps reached, D1 / D7 return. */
+    a.get('/admin/funnel', async (req) => {
+      const q = z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }).parse(req.query ?? {});
+      return funnel(ctx.db, ctx.clock(), q.days);
     });
 
     // ------------------------------------------------------------------ players

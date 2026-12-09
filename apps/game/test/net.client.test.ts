@@ -216,6 +216,28 @@ describe('ApiClient', () => {
       ['/me/sync', 'android/1.2.3'],
     ]);
   });
+
+  it('lets a request outlive the page when asked, within the browsers’ keepalive budget', async () => {
+    const seen: [string, boolean | undefined][] = [];
+    const inner = fakeFetch((c) => ({ body: c.path === '/auth/guest' ? tokens(1) : {} }), []);
+    const api = new ApiClient({
+      baseUrl: 'http://api.test',
+      store: memoryStore(),
+      fetch: ((url: string, init: RequestInit) => {
+        seen.push([url.replace('http://api.test', ''), init.keepalive]);
+        return inner(url, init);
+      }) as unknown as typeof fetch,
+    });
+    await api.post('/analytics/batch', { events: [] }, { keepalive: true });
+    await api.post('/analytics/batch', { events: [], pad: 'x'.repeat(70_000) }, { keepalive: true });
+    await api.post('/analytics/batch', { events: [] });
+    expect(seen).toEqual([
+      ['/auth/guest', undefined],
+      ['/analytics/batch', true],
+      ['/analytics/batch', undefined],
+      ['/analytics/batch', undefined],
+    ]);
+  });
 });
 
 // ------------------------------------------------------------------ session

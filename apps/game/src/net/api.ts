@@ -44,9 +44,16 @@ export interface RequestOptions {
   idempotencyKey?: string;
   /** Skip the Authorization header (auth endpoints). */
   anonymous?: boolean;
+  /**
+   * Let the request outlive the page (fetch `keepalive`: analytics sent as the page is hidden or
+   * closed). Browsers cap such bodies at 64 KB in all, so a larger one goes as a normal request.
+   */
+  keepalive?: boolean;
 }
 
 const REFRESH_KEY = 'thaw.refresh';
+/** Below the browsers' 64 KB budget for `keepalive` bodies (counted in bytes; JSON is mostly ASCII). */
+const KEEPALIVE_MAX = 60_000;
 
 export class ApiClient {
   readonly baseUrl: string;
@@ -229,12 +236,14 @@ export class ApiClient {
     const timer = ctl ? setTimeout(() => ctl.abort(), this.timeoutMs) : null;
     const t0 = this.now();
     let res: Response;
+    const payload = body === undefined ? undefined : JSON.stringify(body);
     try {
       res = await this.fetchImpl(this.baseUrl + path, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: payload,
         signal: ctl?.signal,
+        ...(o.keepalive && (payload?.length ?? 0) < KEEPALIVE_MAX ? { keepalive: true } : {}),
       });
     } catch (e) {
       throw new ApiError('network', 0, e instanceof Error ? e.message : String(e));

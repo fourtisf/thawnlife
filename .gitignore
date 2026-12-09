@@ -26,3 +26,6 @@ apps/game/ios/App/App/GoogleService-Info.plist
 
 # Store screenshots: made by apps/game/scripts/screenshots.mjs (or the Store screenshots workflow)
 store/screenshots/
+
+# temporary git worktrees made by Claude Code agents
+.claude/worktrees/

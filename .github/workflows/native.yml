@@ -1,8 +1,17 @@
 name: Native
 
-# Builds the Capacitor shells: an Android debug APK and release bundle (unsigned) on Linux, and an
-# iOS simulator build on macOS. Runs only when the client or its packages change (macOS minutes are
+# Builds the Capacitor shells: an Android debug APK and release bundle on Linux, and an iOS
+# simulator build on macOS. Runs only when the client or its packages change (macOS minutes are
 # expensive); run it by hand from the Actions tab before a release.
+#
+# The release bundle is ready for Play Console once the repository has (Settings → Secrets and
+# variables → Actions; docs/PLAY_RELEASE.md):
+#   variables  VITE_API_URL (https://api.<domain>), VITE_LEGAL_URL, VITE_GOOGLE_WEB_CLIENT_ID,
+#              VITE_APP_STORE_URL — the production endpoints bundled into the app
+#   secrets    THAWLINE_KEYSTORE_B64 (the upload key, `base64 -w0 thawline-upload.jks`),
+#              THAWLINE_KEYSTORE_PASSWORD, THAWLINE_KEY_ALIAS, THAWLINE_KEY_PASSWORD, and
+#              GOOGLE_SERVICES_JSON_B64 (`base64 -w0 google-services.json`, for push)
+# Without them it still builds: an offline game and an unsigned bundle.
 on:
   push:
     branches: [main, 'claude/**']
@@ -38,13 +47,50 @@ jobs:
           java-version: 21
           cache: gradle
       - run: pnpm install --frozen-lockfile
+      - name: Production endpoints for the store build
+        # the client reads them from the root .env (vite envDir); unset variables are left out
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_LEGAL_URL: ${{ vars.VITE_LEGAL_URL }}
+          VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.VITE_GOOGLE_WEB_CLIENT_ID }}
+          VITE_APP_STORE_URL: ${{ vars.VITE_APP_STORE_URL }}
+        run: |
+          : > .env
+          for k in VITE_API_URL VITE_LEGAL_URL VITE_GOOGLE_WEB_CLIENT_ID VITE_APP_STORE_URL; do
+            if [ -n "${!k}" ]; then echo "$k=${!k}" >> .env; fi
+          done
+          if [ -s .env ]; then cat .env; else echo "::warning::no VITE_API_URL: the app plays offline only"; fi
       - name: Build the web client
         run: pnpm turbo run build --filter=@thawline/game...
       - name: Sync the native project
         run: pnpm --filter @thawline/game exec cap sync android
+      - name: Upload key (Play App Signing) and Firebase config
+        env:
+          KS_B64: ${{ secrets.THAWLINE_KEYSTORE_B64 }}
+          GS_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GS_B64" ]; then
+            printf '%s' "$GS_B64" | base64 -d > apps/game/android/app/google-services.json
+          else
+            echo "::warning::no GOOGLE_SERVICES_JSON_B64 secret: the app gets no pushes"
+          fi
+          if [ -n "$KS_B64" ]; then
+            printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "THAWLINE_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "the release bundle will be signed with the upload key"
+          else
+            echo "::warning::no THAWLINE_KEYSTORE_B64 secret: the release bundle is unsigned"
+          fi
       - name: Debug APK and release bundle
         working-directory: apps/game/android
+        env:
+          THAWLINE_KEYSTORE_PASSWORD: ${{ secrets.THAWLINE_KEYSTORE_PASSWORD }}
+          THAWLINE_KEY_ALIAS: ${{ secrets.THAWLINE_KEY_ALIAS }}
+          THAWLINE_KEY_PASSWORD: ${{ secrets.THAWLINE_KEY_PASSWORD }}
         run: ./gradlew assembleDebug bundleRelease --no-daemon -PversionCode=${{ github.run_number }}
+      - name: Remove the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
       - name: Check the APK (target SDK, permissions, orientation)
         run: |
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)

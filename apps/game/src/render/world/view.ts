@@ -151,6 +151,11 @@ const L_CHEST = 0xbef0ff;
 const L_BEAST = 0x8cdcff;
 const L_FLASH = 0xffaa64;
 
+/** Screen pixels the HUD covers at each edge: how far the camera may look past the map's edge. */
+const CAM_PAD_X = 90;
+const CAM_PAD_TOP = 130;
+const CAM_PAD_BOTTOM = 270;
+
 export class WorldView {
   readonly fx: Fx;
   readonly sink: FxSink;
@@ -683,8 +688,14 @@ export class WorldView {
     cam.y = lerp(cam.y, ly, Math.min(1, dt * 5));
     const hw = this.vw / 2 / this.Z;
     const hh = this.vh / 2 / this.Z;
-    cam.x = W > hw * 2 ? clamp(cam.x, hw, W - hw) : W / 2;
-    cam.y = H > hh * 2 ? clamp(cam.y, hh, H - hh) : H / 2;
+    // the HUD covers the screen's edges (the bottom bar and the Chief's panel most of all): the
+    // camera may go that far past the edge of the map (into the fog), so a Chief out by the edge
+    // still shows above the bar instead of under it
+    const px = CAM_PAD_X / this.Z;
+    const pt = CAM_PAD_TOP / this.Z;
+    const pb = CAM_PAD_BOTTOM / this.Z;
+    cam.x = W + 2 * px > hw * 2 ? clamp(cam.x, hw - px, W - hw + px) : W / 2;
+    cam.y = H + pt + pb > hh * 2 ? clamp(cam.y, hh - pt, H - hh + pb) : H / 2;
   }
 
   private updateFrame(): FrameInfo {

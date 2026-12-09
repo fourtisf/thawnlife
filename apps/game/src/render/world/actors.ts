@@ -17,6 +17,7 @@ import {
   type Tier,
 } from '../painters/tiers';
 import { drawTroop, troopKit, type Kit, type Pose } from '../painters/fighters';
+import { compoundPieces, drawCompound } from '../painters/compound';
 import { MARCH_FADE, type Bird, type Footprint, type Marcher, type TimedSpot } from './fx';
 import { drawCampExtras } from './camp';
 import { drawYardExtras } from './yard';
@@ -1369,10 +1370,12 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   const lvUp = levelUpOf(b, lvl, base, metal, f);
   const a = b.anim > 0 ? easeBack(1 - b.anim) : 1;
   const k0 = buildingScale(b.kind, lvl);
+  // the structures the level has added round the building (sheds, fence, towers…)
+  const cp = compoundPieces(base, b.spr, look);
   const behind =
     f.playerY < b.y - b.fh &&
     f.playerY > b.y - base.ay * 0.95 * k0 &&
-    Math.abs(f.playerX - b.x) < base.w * 0.42 * k0;
+    Math.abs(f.playerX - b.x) < base.w * (cp.back.length ? 0.52 : 0.42) * k0;
   b.fade = lerp(b.fade || 1, behind ? 0.5 : 1, 0.15);
   if (first && b.build) {
     const p = clamp(1 - remainMs(b.build, f.nowMs) / b.build.total, 0, 1);
@@ -1384,6 +1387,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
   const sc = (0.6 + 0.4 * a) * k0;
   drawTierBack(g, b, base, sc, tier, look, f);
   if (lvUp) drawLevelUpBack(g, b, base, sc, lvUp, f);
+  drawCompound(g, cp.back, b.x, b.y, sc, b.fade);
   g.sprite(sp, b.x, b.y, sc, false, b.fade);
   if (lvUp) drawLevelUpFlash(g, b, sp, sc, lvUp, f);
   if (b.kind === 'furnace') {
@@ -1518,6 +1522,7 @@ export function drawBuilding(g: Surface, b: BuildingView, f: FrameInfo): void {
     g.restore();
   }
   g.restore();
+  drawCompound(g, cp.front, b.x, b.y, sc, b.fade);
   drawTierFront(g, b, base, sc, tier, look, f);
   if (lvUp) drawLevelUpFront(g, b, base, sc, lvUp, f);
   if (b.build)

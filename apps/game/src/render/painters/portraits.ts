@@ -12,6 +12,7 @@ import { skinPalette } from './skins';
 import { squadScene } from './squad-scene';
 import type { SpriteAtlas } from './sprites';
 import { tierSprite, type Tier } from './tiers';
+import { compoundSprite } from './compound';
 
 const isHeroId = (id: string): id is HeroId => Object.prototype.hasOwnProperty.call(GAME_DATA.heroes, id);
 
@@ -220,7 +221,10 @@ export function sprCanvas(cv: HTMLCanvasElement, atlas: SpriteAtlas, name: strin
   let sp = Array.isArray(s) ? (s as readonly SpriteDef[])[0] : (s as SpriteDef | undefined);
   const tier = Math.max(0, Math.min(7, Math.floor(Number(at) || 0))) as Tier;
   const lvl = Math.max(1, Math.floor(Number(lv) || 1));
-  if (sp && (tier || lvl > 1)) sp = tierSprite(sp, tier, key === 'furnace', lvl);
+  if (sp && (tier || lvl > 1)) {
+    const base = sp;
+    sp = compoundSprite(base, tierSprite(base, tier, key === 'furnace', lvl), key, lvl);
+  }
   fitSprite(cv, sp, 0.92);
 }
 

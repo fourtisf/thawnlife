@@ -5,16 +5,22 @@ import { finishBuild } from '../src/sim/systems';
 import {
   LEVEL_PAINT,
   MAX_LOOK_LV,
+  PIECE_LV,
   TIER_LV,
   buildingScale,
   buildingTier,
+  compoundOf,
+  hasCompound,
   hueGap,
   hueOf,
   levelPaints,
   lookLv,
   lookStep,
   nextTierLv,
+  pieceAt,
+  pieceKeyAt,
 } from '../src/sim/tier';
+import { en, t } from '@thawline/content';
 
 describe('building looks by level', () => {
   it('a new material every two levels: Timber, Stone, Iron, Bronze, Silver, Gold, Crystal, Legendary', () => {
@@ -80,6 +86,65 @@ describe('building looks by level', () => {
     expect(levelPaints(null).slice(2)).toEqual(LEVEL_PAINT.slice(2));
   });
 
+  it('every level from 2 also builds a structure round the building, and the compound only grows', () => {
+    expect(pieceAt(1)).toBeNull();
+    expect(pieceAt(MAX_LOOK_LV + 1)).toBeNull();
+    const seen = new Set<string>();
+    let prev = compoundOf(1);
+    expect(prev).toEqual({
+      crates: false,
+      left: 0,
+      right: 0,
+      towers: 0,
+      tall: false,
+      fence: 0,
+      spires: false,
+    });
+    for (let lvl = 2; lvl <= MAX_LOOK_LV; lvl++) {
+      const p = pieceAt(lvl);
+      expect(p, `Lv.${lvl}`).toBeTruthy();
+      expect(seen.has(p!), `Lv.${lvl} repeats ${p}`).toBe(false);
+      seen.add(p!);
+      const now = compoundOf(lvl);
+      // something changed, and nothing was taken away
+      expect(now, `Lv.${lvl}`).not.toEqual(prev);
+      expect(now.left).toBeGreaterThanOrEqual(prev.left);
+      expect(now.right).toBeGreaterThanOrEqual(prev.right);
+      expect(now.towers).toBeGreaterThanOrEqual(prev.towers);
+      expect(now.fence).toBeGreaterThanOrEqual(prev.fence);
+      prev = now;
+    }
+    expect(Object.keys(PIECE_LV)).toHaveLength(MAX_LOOK_LV - 1);
+    expect(compoundOf(99)).toEqual(compoundOf(MAX_LOOK_LV));
+    expect(compoundOf(MAX_LOOK_LV)).toEqual({
+      crates: true,
+      left: 3,
+      right: 3,
+      towers: 2,
+      tall: true,
+      fence: 3,
+      spires: true,
+    });
+  });
+
+  it('every structure has a name in both languages; tent buildings build tents', () => {
+    for (const spr of ['sawmill', 'medtent']) {
+      for (let lvl = 2; lvl <= MAX_LOOK_LV; lvl++) {
+        const k = pieceKeyAt(lvl, spr)!;
+        expect(en[k], `${spr} Lv.${lvl} ${k}`).toBeTruthy();
+        expect(t(k, undefined, 'id'), `${spr} Lv.${lvl} ${k}`).not.toBe(en[k]);
+      }
+    }
+    expect(pieceKeyAt(3, 'sawmill')).toBe('city.piece.shed');
+    expect(pieceKeyAt(3, 'medtent')).toBe('city.piece.tent.shed');
+    expect(pieceKeyAt(9, 'medtent')).toBe('city.piece.wall');
+    // the Furnace, pylons, watchtowers and the ring wall keep their own look
+    for (const spr of ['furnace', 'pylon', 'tower', 'palisade']) {
+      expect(hasCompound(spr)).toBe(false);
+      expect(pieceKeyAt(5, spr)).toBeNull();
+    }
+  });
+
   it('every upgrade is celebrated with what it added: a decoration or a new look', () => {
     const floats: string[] = [];
     const c = new City(
@@ -93,10 +158,10 @@ describe('building looks by level', () => {
     b.build = { toLvl: 4, startAt: 0, endAt: 0, total: 1 };
     finishBuild(c, b);
     expect(b.lvl).toBe(4);
-    expect(floats).toEqual(['New decoration: Lantern!']);
+    expect(floats).toEqual(['New decoration: Lantern!', 'New structure: Timber Fence!']);
     b.build = { toLvl: 7, startAt: 0, endAt: 0, total: 1 };
     b.lvl = 6;
     finishBuild(c, b);
-    expect(floats).toEqual(['New decoration: Lantern!', 'New look: Bronze!']);
+    expect(floats.slice(2)).toEqual(['New look: Bronze!', 'New structure: Watchtower!']);
   });
 });

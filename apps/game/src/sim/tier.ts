@@ -52,6 +52,123 @@ export const lookStep = (lvl: number): LookStep | null => {
 };
 
 /**
+ * Each level from 2 also adds a real structure round the building, so the place grows into a
+ * compound (`render/painters/compound.ts` paints it): supply crates, side sheds that grow into
+ * two-storey wings, a timber fence that becomes a stone wall with corner turrets, watchtowers
+ * that grow tall, and golden spires at the top. Tent buildings get tents instead of sheds.
+ *
+ * | lvl | adds              | lvl | adds                |
+ * | --- | ----------------- | --- | ------------------- |
+ * | 2   | supply crates     | 9   | stone wall          |
+ * | 3   | side shed         | 10  | second watchtower   |
+ * | 4   | timber fence      | 11  | tall towers         |
+ * | 5   | second shed       | 12  | two-storey wing     |
+ * | 6   | bigger annex      | 13  | second wing         |
+ * | 7   | watchtower        | 14  | wall turrets        |
+ * | 8   | second annex      | 15  | golden spires       |
+ */
+export type Piece =
+  | 'crates'
+  | 'shed'
+  | 'fence'
+  | 'shed2'
+  | 'annex'
+  | 'tower'
+  | 'annex2'
+  | 'wall'
+  | 'tower2'
+  | 'tall'
+  | 'wing'
+  | 'wing2'
+  | 'turrets'
+  | 'spires';
+/** The structure each level adds. */
+export const PIECE_LV: Readonly<Record<number, Piece>> = {
+  2: 'crates',
+  3: 'shed',
+  4: 'fence',
+  5: 'shed2',
+  6: 'annex',
+  7: 'tower',
+  8: 'annex2',
+  9: 'wall',
+  10: 'tower2',
+  11: 'tall',
+  12: 'wing',
+  13: 'wing2',
+  14: 'turrets',
+  15: 'spires',
+};
+
+/** The structure reaching `lvl` adds (null: none). */
+export const pieceAt = (lvl: number): Piece | null => PIECE_LV[lvl] ?? null;
+
+/** 0: none, 1: a shed (or small tent), 2: an annex, 3: a two-storey wing (or pavilion). */
+export type WingStage = 0 | 1 | 2 | 3;
+
+/** The structures round a building at `lvl` (a look level: higher levels keep the last one). */
+export interface Compound {
+  crates: boolean;
+  /** The wings behind the building, left and right. */
+  left: WingStage;
+  right: WingStage;
+  /** Watchtowers behind (0–2), and whether they are the tall kind with banners. */
+  towers: 0 | 1 | 2;
+  tall: boolean;
+  /** 0: none, 1: timber fence, 2: stone wall, 3: stone wall with corner turrets. */
+  fence: 0 | 1 | 2 | 3;
+  /** Golden spires on the towers, turrets and wings. */
+  spires: boolean;
+}
+
+export function compoundOf(lvl: number): Compound {
+  const l = lookLv(lvl);
+  return {
+    crates: l >= 2,
+    left: l >= 12 ? 3 : l >= 6 ? 2 : l >= 3 ? 1 : 0,
+    right: l >= 13 ? 3 : l >= 8 ? 2 : l >= 5 ? 1 : 0,
+    towers: l >= 10 ? 2 : l >= 7 ? 1 : 0,
+    tall: l >= 11,
+    fence: l >= 14 ? 3 : l >= 9 ? 2 : l >= 4 ? 1 : 0,
+    spires: l >= 15,
+  };
+}
+
+/**
+ * The sprites that keep their own look and get no compound: the Furnace (its own crown and
+ * bands), the pylons, the watchtowers and the ring wall.
+ */
+export const NO_COMPOUND: ReadonlySet<string> = new Set(['furnace', 'pylon', 'tower', 'palisade']);
+/** The sprites whose wings are tents. */
+export const TENT_COMPOUND: ReadonlySet<string> = new Set(['medtent', 'infirmary', 'camp', 'outpost']);
+
+/** Whether a building sprite gets a compound. */
+export const hasCompound = (spr: string): boolean => !NO_COMPOUND.has(spr);
+
+/** The pieces a tent building builds as tents (named differently). */
+type TentPiece = 'shed' | 'shed2' | 'annex' | 'annex2' | 'wing' | 'wing2';
+const TENT_PIECES: ReadonlySet<Piece> = new Set<TentPiece>([
+  'shed',
+  'shed2',
+  'annex',
+  'annex2',
+  'wing',
+  'wing2',
+]);
+export type PieceKey = `city.piece.${Piece}` | `city.piece.tent.${TentPiece}`;
+/** The text key naming `piece` on the sprite `spr` (tents for the tent buildings). */
+export const pieceKey = (piece: Piece, spr: string): PieceKey =>
+  TENT_COMPOUND.has(spr) && TENT_PIECES.has(piece)
+    ? (`city.piece.tent.${piece}` as PieceKey)
+    : `city.piece.${piece}`;
+
+/** What reaching `lvl` builds on the sprite `spr`, as a text key (null: nothing). */
+export const pieceKeyAt = (lvl: number, spr: string): PieceKey | null => {
+  const p = hasCompound(spr) ? pieceAt(lvl) : null;
+  return p ? pieceKey(p, spr) : null;
+};
+
+/**
  * How big a building is drawn at `lvl`. Town buildings start a quarter larger than their painted
  * sprite and grow a little each level; the furnace, already the largest, grows more (it is the heart
  * of the town).

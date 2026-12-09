@@ -41,7 +41,7 @@ import { isColossus, scoreColossus, targets, updColossus } from './colossus';
 import { updRaids } from './pvp';
 import { updWorld, worldPerks } from './world';
 import { questAvailable, type City } from './city';
-import { buildingTier, lookStep } from './tier';
+import { buildingTier, lookStep, pieceKeyAt } from './tier';
 import type { Chest, Coal, Den, EnemyKind, Item, Target, Tree, Worker } from './types';
 
 const rand = (c: City, a: number, b: number) => a + c.rand() * (b - a);
@@ -1510,6 +1510,9 @@ export function finishBuild(c: City, b: (typeof c.B)[string]): void {
       c.fx.fx.embers(b.x, b.y - 40, 24, 220);
       c.fx.float(b.x, b.y - 120, tr('sim.float.newLook', { name: tr(`city.tier.${tier}`) }), '#ffe08a', true);
     }
+    // the structure this level builds round it
+    const piece = pieceKeyAt(b.lvl, b.spr);
+    if (piece) c.fx.float(b.x, b.y - 158, tr('sim.float.newPiece', { name: tr(piece) }), '#bfe8ff');
   }
   if (b.kind === 'furnace') {
     const F = CITY.furnace;

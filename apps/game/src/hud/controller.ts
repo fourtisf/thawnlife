@@ -244,6 +244,7 @@ export class Hud implements ScreenHost {
     // hero portraits idle at a lower rate on weak phones
     setPortraitMotion(this.quality.tier === 'low' ? 15 : 30);
     this.modal = new Modal(root, deps.atlas);
+    this.modal.onSheet = (open) => Snd.sfx(open ? 'open' : 'close');
     this.fly = new FlyLayer(root, deps.atlas);
     this.worldMap = new WorldMap({
       host: this,
@@ -280,8 +281,15 @@ export class Hud implements ScreenHost {
     return this.worldMap.open;
   }
 
+  /** A fight is playing on the battle screen (its Skip button is up until the result shows). */
+  get inBattle(): boolean {
+    return this.modal.isOpen && this.modal.$('bSkip') !== null;
+  }
+
   /** A toast (HTML; buttons inside stay clickable). `ms`: how long it stays (default 2.9 s). */
   toast(html: string, kind: ToastKind = '', ms = 2900): void {
+    // a refusal or a warning: the "no" sound (its cooldown folds it into a caller's own)
+    if (kind === 'bad') Snd.sfx('deny');
     // over an open screen the HUD's toast row is hidden behind it: use a layer on top instead
     const box = this.modal.isOpen ? this.overToasts() : this.$('toasts');
     if (!box) return;
@@ -595,10 +603,10 @@ export class Hud implements ScreenHost {
     this.defReports.add(`${e.id}:d`);
     if (e.raided) {
       this.banner(t('pvp.banner.raided'), t('pvp.banner.raidedSub'), 'ice');
-      this.sfx('hurt');
+      this.sfx('defeat');
     } else {
       this.banner(t('pvp.banner.held'), t('pvp.banner.heldSub'), '');
-      this.sfx('win');
+      this.sfx('victory');
     }
     this.worldMap.onEvents([e]);
   }

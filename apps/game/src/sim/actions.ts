@@ -75,7 +75,7 @@ export function startUpgrade(c: City, b: Building): boolean {
   if (!k) return false;
   if (!canAfford(have(c), k)) {
     c.fx.toast(tr('sim.toast.noRes'), 'bad');
-    c.fx.sfx('ui');
+    c.fx.sfx('deny');
     return false;
   }
   if (busyBuilders(c) >= maxBuilders(c)) {
@@ -120,13 +120,13 @@ export function buildPlot(c: City, b: Building): boolean {
   }
   if (!c.plotLand(b)) {
     c.fx.toast(tr('sim.toast.plotFrozen'), 'bad');
-    c.fx.sfx('ui');
+    c.fx.sfx('deny');
     return false;
   }
   const k = plotNeed(b);
   if (!canAfford(have(c), k)) {
     c.fx.toast(tr('sim.toast.noRes'), 'bad');
-    c.fx.sfx('ui');
+    c.fx.sfx('deny');
     return false;
   }
   pay(c, k);
@@ -383,7 +383,7 @@ export function useSkill(c: City, k: SkillId): boolean {
     return false;
   }
   if (c.cds[k] > 0) {
-    c.fx.sfx('ui');
+    c.fx.sfx('deny');
     return false;
   }
   const alive = targets(c).filter((e) => !e.dead);

@@ -16,6 +16,8 @@ export class Modal {
   private keepScroll = false;
   /** Called whenever the modal opens (input clears held keys / joystick). */
   onOpen: (() => void) | null = null;
+  /** Called when the sheet comes up (true) or goes away (false), not on a re-render (the sound). */
+  onSheet: ((open: boolean) => void) | null = null;
 
   constructor(
     root: ParentNode,
@@ -57,6 +59,7 @@ export class Modal {
     this.onClose = onClose;
     sh.querySelector<HTMLElement>('#mClose')!.onclick = () => this.close();
     if (refresh) this.tick = setInterval(refresh, 500);
+    if (fresh) this.onSheet?.(true);
   }
 
   /** Re-render the open screen keeping its scroll position (prototype `reopen`). */
@@ -71,11 +74,13 @@ export class Modal {
   }
 
   close(): void {
+    const was = this.isOpen;
     this.stopTick();
     this.el.classList.add('hide');
     this.el.classList.remove('front');
     const f = this.onClose;
     this.onClose = null;
+    if (was) this.onSheet?.(false);
     f?.();
   }
 

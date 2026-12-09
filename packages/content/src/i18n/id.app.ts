@@ -29,6 +29,10 @@ export const idApp: { [K in keyof typeof enApp]: string } = {
   'settings.ui.m': 'Normal',
   'settings.ui.l': 'Besar',
 
+  'settings.credits': 'Kredit',
+  'settings.credits.audio':
+    'Musik: "Snowland Town" dan fanfare kemenangan "Lively Meadow" oleh Matthew Pablo (matthewpablo.com), CC BY 3.0 (creativecommons.org/licenses/by/3.0), disunting untuk gim ini. Musik pertempuran dan jingle oleh MintoDog; efek suara oleh Kenney, rubberduck, artisticdude, lentikula, IgnasD, Tsorthan Grove, dan seniman OpenGameArt.org lainnya, CC0. Daftar lengkap beserta sumber dan lisensi: AUDIO_CREDITS.md.',
+
   'city.surv.trait.Hardy': 'Tangguh',
   'city.surv.trait.Hardy.desc': 'Jarang sakit',
   'city.surv.trait.Swift': 'Gesit',

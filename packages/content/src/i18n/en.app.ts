@@ -32,6 +32,11 @@ export const enApp = {
   'settings.ui.m': 'Normal',
   'settings.ui.l': 'Large',
 
+  // Settings → Credits (every audio file, its source and license: docs/AUDIO_CREDITS.md)
+  'settings.credits': 'Credits',
+  'settings.credits.audio':
+    'Music: "Snowland Town" and the "Lively Meadow" victory fanfare by Matthew Pablo (matthewpablo.com), CC BY 3.0 (creativecommons.org/licenses/by/3.0), edited for the game. Battle music and jingles by MintoDog; sound effects by Kenney, rubberduck, artisticdude, lentikula, IgnasD, Tsorthan Grove and other OpenGameArt.org artists, CC0. Full list with sources and licenses: AUDIO_CREDITS.md.',
+
   // survivor traits (GAME_DATA.survivors.traits; the save keeps the English trait id)
   'city.surv.trait.Hardy': 'Hardy',
   'city.surv.trait.Hardy.desc': 'Rarely falls ill',

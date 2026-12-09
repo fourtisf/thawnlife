@@ -422,11 +422,14 @@ export class Game {
       playerCold: !c.isWarm(c.P.x, c.P.y),
       furnaceDist: Math.hypot(c.P.x - c.furnace.x, c.P.y - c.furnace.y),
     });
+    const raid = c.enemies.some((e) => e.raid && !e.dead);
     Music.tick({
       enabled: !Snd.muted,
       started: this.started,
       hidden: document.hidden,
-      tense: c.bliz.state === 'storm' || c.enemies.some((e) => e.raid && !e.dead),
+      tense: c.bliz.state === 'storm' || raid,
+      // the battle music while a fight plays on the battle screen or raiders are in the town
+      battle: raid || this.hud.inBattle,
       night,
     });
     // behind an open menu (the sheet and a blur cover the scene) the scene is drawn less often
@@ -483,6 +486,8 @@ export class Game {
       fishing: fishingQA,
       colossus: this.colossusQA(),
       gradients: { stats: gradStats, size: gradCacheSize },
+      // which audio files decoded (`snd.samples.status(file)`) and the music track playing
+      audio: { snd: Snd, music: Music },
     };
   }
 

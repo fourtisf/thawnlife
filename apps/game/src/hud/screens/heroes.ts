@@ -374,7 +374,9 @@ export function showReveal(h: ScreenHost, r: RecruitResult): void {
     wrap.onclick = (e) => {
       if ((e.target as HTMLElement).id !== 'recOk') wrap.classList.add('skip');
     };
-  if (best === 'SSR') setTimeout(() => h.modal.$('gOpen') && h.sfx('win'), OPEN_S * 1000 - 250);
+  // the box bursts open: a sparkle, a bright chime for an SR, the fanfare for an SSR
+  const burst = best === 'SSR' ? 'legend' : best === 'SR' ? 'rare' : 'found';
+  setTimeout(() => h.modal.$('gOpen') && h.sfx(burst), OPEN_S * 1000 - 250);
   const ok = h.modal.$('recOk');
   if (ok) ok.onclick = () => openHeroes(h, ui.sel);
 }

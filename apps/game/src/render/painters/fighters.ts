@@ -7,6 +7,7 @@
  */
 import { GAME_DATA } from '@thawline/content';
 import type { Ctx2D } from '../ctx';
+import { outfitAura, outfitSparks } from './outfit-fx';
 
 const TAU = Math.PI * 2;
 const INK = 'rgba(12,18,30,0.9)';
@@ -19,6 +20,8 @@ export interface Kit {
   col2: string;
   hair: string;
   proj: string;
+  /** The hero outfit worn (its aura, particles and headwear); none for their own clothes. */
+  skin?: string;
 }
 
 /** How a figure stands this frame. */
@@ -170,6 +173,14 @@ export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean):
   const stride = o.walk ? run * 4.5 : p >= 0 && melee ? Math.sin(p * TAU * 2) * 4 : 0;
   const bob = o.walk ? -Math.abs(run) * 2 : Math.sin(t * 3 + o.ph) * 1.1;
   if (o.cheer) g.translate(0, -Math.abs(Math.sin(t * 7 + o.ph)) * 9);
+  const fx = { t, R: 34, hi: false, ph: o.ph };
+  if (K.skin) {
+    g.save();
+    g.translate(0, -38);
+    outfitAura(g, K.skin, fx);
+    g.restore();
+    if (K.skin === 'nika_fox') foxTail(g, t + o.ph, bob);
+  }
   const trou = shade(K.col2, -0.35);
   // the cape, streaming back
   const wv = Math.sin(t * 3.4 + o.ph) * 2.5 - (o.walk || (melee && p >= 0) ? 5 : 0);
@@ -218,10 +229,10 @@ export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean):
   g.fillStyle = '#ffcf5a';
   g.fillRect(2.2, -29.8, 4.4, 4.6);
   if (id === 'bram') {
-    // the guardian's round shield, across his body
+    // the guardian's round shield, across his body (gold-rimmed crimson for the Golden Lion)
     g.beginPath();
     g.arc(-3, -32, 10.5, 0, TAU);
-    fillOut(g, '#9fb6cc', 1.8);
+    fillOut(g, K.skin === 'bram_lion' ? '#c81e2e' : '#9fb6cc', 1.8);
     g.strokeStyle = K.col;
     g.lineWidth = 2.6;
     g.beginPath();
@@ -236,7 +247,7 @@ export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean):
   g.beginPath();
   g.ellipse(4, -45, 6.6, 4.3, -0.2, 0, TAU);
   fillOut(g, steel ? '#b8c6d4' : shade(K.col, -0.08), 1.3);
-  heroHead(g, id, K);
+  heroHead(g, id, K, t + o.ph);
   // front arm + weapon
   const a = o.cheer ? -1.9 : armAngle(p, melee);
   const hx = 3 + Math.cos(a) * 12;
@@ -250,9 +261,145 @@ export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean):
   g.beginPath();
   g.arc(hx, hy, 2.8, 0, TAU);
   fillOut(g, SKIN, 1.1);
+  if (K.skin) {
+    g.save();
+    g.translate(0, -38);
+    outfitSparks(g, K.skin, fx);
+    g.restore();
+  }
 }
 
-function heroHead(g: Ctx2D, id: string, K: Kit): void {
+/** Nika's fox tail, swishing behind her (Ember Fox outfit). */
+function foxTail(g: Ctx2D, t: number, bob: number): void {
+  const sw = Math.sin(t * 3.2) * 4;
+  g.beginPath();
+  g.moveTo(-6, -24 + bob);
+  g.bezierCurveTo(-16, -22, -24 + sw * 0.5, -30, -27 + sw, -42);
+  g.bezierCurveTo(-21 + sw, -36, -15, -30, -5, -20 + bob);
+  g.closePath();
+  fillOut(g, '#ff8a2a', 1.3);
+  g.beginPath();
+  g.moveTo(-27 + sw, -42);
+  g.quadraticCurveTo(-25 + sw * 0.8, -35, -21 + sw * 0.6, -33);
+  g.quadraticCurveTo(-23 + sw, -38, -27 + sw, -42);
+  g.fillStyle = '#fff4e6';
+  g.fill();
+}
+
+/** Headwear of the outfit worn, over the hero's own head (drawn last on the head). */
+function outfitHat(g: Ctx2D, skin: string, t: number): void {
+  switch (skin) {
+    case 'sera_frost': {
+      // a crown of ice crystals with a cold twinkle
+      for (const [x, h, l] of [
+        [-6, 5, -0.5],
+        [-2.5, 7.5, -0.2],
+        [1, 10, 0],
+        [4.5, 7.5, 0.2],
+        [8, 5, 0.5],
+      ] as const) {
+        g.save();
+        g.translate(x, -66.5);
+        g.rotate(l);
+        g.beginPath();
+        g.moveTo(-1.6, 0);
+        g.lineTo(0, -h);
+        g.lineTo(1.6, 0);
+        g.closePath();
+        fillOut(g, '#bdf0ff', 1);
+        g.restore();
+      }
+      const tw = 0.5 + 0.5 * Math.sin(t * 3);
+      dot(g, 1, -68, 1.6, '#5ad8ff');
+      dot(g, 1, -77, 1.4 * tw, '#ffffff');
+      break;
+    }
+    case 'kaia_crimson':
+      // a gold circlet with swept wings and a ruby
+      for (const sd of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(1 + sd * 7, -64);
+        g.quadraticCurveTo(1 + sd * 13, -68, 1 + sd * 15, -75);
+        g.quadraticCurveTo(1 + sd * 11, -70, 1 + sd * 6, -66.5);
+        g.closePath();
+        fillOut(g, '#ffcf5a', 1);
+      }
+      rr(g, -8, -66, 18, 3, 1.2);
+      fillOut(g, '#e0a43a', 1.1);
+      dot(g, 1, -64.5, 1.8, '#ff2a4a');
+      break;
+    case 'bram_lion':
+      rr(g, -8.6, -64.5, 19.2, 3, 1.2);
+      fillOut(g, '#ffcf5a', 1.1);
+      dot(g, 1, -63, 1.5, '#ff3a3a');
+      break;
+    case 'nika_fox':
+      // fox ears on the hood, white inside
+      for (const [x, a] of [
+        [-5, -0.35],
+        [6, 0.3],
+      ] as const) {
+        g.save();
+        g.translate(x, -66);
+        g.rotate(a + Math.sin(t * 4) * 0.05);
+        g.beginPath();
+        g.moveTo(-3.6, 1);
+        g.lineTo(0, -8);
+        g.lineTo(3.6, 1);
+        g.closePath();
+        fillOut(g, '#ff8a2a', 1.1);
+        g.beginPath();
+        g.moveTo(-1.7, 0);
+        g.lineTo(0, -4.6);
+        g.lineTo(1.7, 0);
+        g.closePath();
+        g.fillStyle = '#fff4e6';
+        g.fill();
+        g.restore();
+      }
+      break;
+    case 'lyra_moon': {
+      // a silver crescent floating over her head
+      const y = -74 + Math.sin(t * 2) * 1;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      dot(g, 1, y, 6, 'rgba(200,210,255,0.35)');
+      g.restore();
+      g.beginPath();
+      g.moveTo(3, y - 4.5);
+      g.quadraticCurveTo(-5, y, 3, y + 4.5);
+      g.quadraticCurveTo(-1.5, y, 3, y - 4.5);
+      fillOut(g, '#eef0ff', 1);
+      break;
+    }
+    case 'dax_lava': {
+      // horns on the obsidian helm, its cracks glowing
+      for (const sd of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(1 + sd * 8.5, -64);
+        g.quadraticCurveTo(1 + sd * 15, -66, 1 + sd * 15.5, -75);
+        g.quadraticCurveTo(1 + sd * 12, -69, 1 + sd * 6.5, -67);
+        g.closePath();
+        fillOut(g, '#e8dccb', 1.1);
+      }
+      const gl = 0.6 + 0.4 * Math.sin(t * 3.1);
+      g.strokeStyle = `rgba(255,${130 + Math.round(60 * gl)},40,1)`;
+      g.lineWidth = 1.1;
+      g.beginPath();
+      g.moveTo(-5, -63);
+      g.lineTo(-3, -67);
+      g.lineTo(-4, -69);
+      g.moveTo(6, -63);
+      g.lineTo(5, -66.5);
+      g.lineTo(7, -69);
+      g.stroke();
+      dot(g, 1, -66, 1.8 * gl + 0.6, '#ffb03a');
+      break;
+    }
+  }
+}
+
+function heroHead(g: Ctx2D, id: string, K: Kit, hatT: number): void {
   g.fillStyle = SKIN_D;
   g.fillRect(-2.6, -50.5, 5.2, 5);
   if (LONG_HAIR.has(id)) {
@@ -313,6 +460,7 @@ function heroHead(g: Ctx2D, id: string, K: Kit): void {
     g.quadraticCurveTo(5, -61, 1, -61);
     g.closePath();
     g.fill();
+    if (K.skin) outfitHat(g, K.skin, hatT);
     return;
   }
   // hair
@@ -339,14 +487,15 @@ function heroHead(g: Ctx2D, id: string, K: Kit): void {
       g.closePath();
       fillOut(g, K.hair, 1.2);
       break;
-    case 'dax':
+    case 'dax': {
+      const lava = K.skin === 'dax_lava';
       g.beginPath();
       g.arc(1, -60.5, 10.8, Math.PI, 0);
       g.closePath();
-      fillOut(g, '#ffc93c');
+      fillOut(g, lava ? '#2e2424' : '#ffc93c');
       rr(g, -10.5, -62, 24.5, 3.2, 1.4);
-      fillOut(g, '#ffb21c', 1.2);
-      g.fillStyle = '#ff8f1c';
+      fillOut(g, lava ? '#3e3030' : '#ffb21c', 1.2);
+      g.fillStyle = lava ? '#ff6a2a' : '#ff8f1c';
       g.fillRect(-0.6, -71, 3, 9);
       g.beginPath();
       g.moveTo(3.8, -53.4);
@@ -354,15 +503,25 @@ function heroHead(g: Ctx2D, id: string, K: Kit): void {
       g.quadraticCurveTo(7, -52.6, 3.8, -53.4);
       fillOut(g, K.hair, 1);
       break;
-    case 'oren':
+    }
+    case 'oren': {
+      const neon = K.skin === 'oren_neon';
       rr(g, -9.5, -64, 20.5, 4.2, 1.6);
-      fillOut(g, '#c27a42', 1.2);
+      fillOut(g, neon ? '#2a3550' : '#c27a42', 1.2);
+      if (neon) {
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        dot(g, 6.6, -62, 6, `rgba(255,74,224,${0.25 + 0.2 * Math.sin(hatT * 5)})`);
+        g.restore();
+      }
       g.beginPath();
       g.arc(6.6, -62, 3.5, 0, TAU);
-      fillOut(g, '#8fe3ff', 1.3);
+      fillOut(g, neon ? '#ff4ae0' : '#8fe3ff', 1.3);
       dot(g, 7.6, -63, 1.1, '#ffffff');
       break;
+    }
     case 'lyra':
+      if (K.skin === 'lyra_moon') break;
       g.save();
       g.globalCompositeOperation = 'lighter';
       g.strokeStyle = 'rgba(255,232,176,0.45)';
@@ -378,6 +537,7 @@ function heroHead(g: Ctx2D, id: string, K: Kit): void {
       g.stroke();
       break;
     case 'kaia':
+      if (K.skin === 'kaia_crimson') break;
       g.beginPath();
       g.moveTo(-6, -65);
       g.lineTo(-4.5, -71);
@@ -390,6 +550,7 @@ function heroHead(g: Ctx2D, id: string, K: Kit): void {
       fillOut(g, '#b48cff', 1.2);
       break;
   }
+  if (K.skin) outfitHat(g, K.skin, hatT);
 }
 
 /** The hero's weapon in the hand, pointing along +x. */
@@ -418,8 +579,8 @@ function heroWeapon(g: Ctx2D, id: string, K: Kit, p: number): void {
     case 'dax':
       seg(g, 3.2, '#6b4a2b', -3, 0, 22, 0);
       rr(g, 16, -8.5, 11, 17, 2.4);
-      fillOut(g, '#8a96a3', 1.4);
-      g.fillStyle = '#c3ccd6';
+      fillOut(g, K.skin === 'dax_lava' ? '#3a2a28' : '#8a96a3', 1.4);
+      g.fillStyle = K.skin === 'dax_lava' ? '#ff7a2a' : '#c3ccd6';
       g.fillRect(17.6, -7, 3, 14);
       break;
     case 'oren':
@@ -429,7 +590,7 @@ function heroWeapon(g: Ctx2D, id: string, K: Kit, p: number): void {
       g.arc(6, 0, 5.2, 0, TAU);
       fillOut(g, '#2b2f36', 1.3);
       dot(g, 4.4, -1.8, 1.4, 'rgba(255,255,255,0.45)');
-      dot(g, 9.6, -9.4, 1.6 + Math.random() * 0.8, '#ffd27a');
+      dot(g, 9.6, -9.4, 1.6 + Math.random() * 0.8, K.skin ? K.proj : '#ffd27a');
       break;
     case 'sera':
     case 'lyra': {
@@ -437,7 +598,14 @@ function heroWeapon(g: Ctx2D, id: string, K: Kit, p: number): void {
       g.beginPath();
       g.arc(25.5, 0, 3, 0, TAU);
       fillOut(g, '#ffcf5a', 1.1);
-      const orb = id === 'sera' ? ['255,232,170', '255,128,60'] : ['255,250,225', '255,208,118'];
+      const orb =
+        K.skin === 'sera_frost'
+          ? ['235,250,255', '90,200,255']
+          : K.skin === 'lyra_moon'
+            ? ['246,247,255', '170,180,255']
+            : id === 'sera'
+              ? ['255,232,170', '255,128,60']
+              : ['255,250,225', '255,208,118'];
       const r = 4.6 + (p >= 0 && p < 0.35 ? (p / 0.35) * 2.6 : 0);
       const gl = g.createRadialGradient(30, 0, 0, 30, 0, r * 2.5);
       gl.addColorStop(0, `rgba(${orb[0]},1)`);
@@ -452,7 +620,7 @@ function heroWeapon(g: Ctx2D, id: string, K: Kit, p: number): void {
     default: {
       // a bow (nika, kaia), upright across the aim line
       const pull = p >= 0 && p < 0.3 ? (p / 0.3) * 6.5 : 0;
-      const col = id === 'kaia' ? '#b48cff' : '#7ef0c8';
+      const col = K.skin ? K.col : id === 'kaia' ? '#b48cff' : '#7ef0c8';
       g.lineCap = 'round';
       g.strokeStyle = INK;
       g.lineWidth = 5;

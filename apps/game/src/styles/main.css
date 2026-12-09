@@ -13626,3 +13626,131 @@ html.fx-lite .rl-track.fast {
     animation: none;
   }
 }
+
+/* hero outfit reveal: the change plays above the open screen */
+.hsr {
+  --aura: #ffd76a;
+  position: fixed;
+  inset: 0;
+  z-index: 56;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(3, 8, 14, 0.7);
+  animation: rcptIn 0.2s ease both;
+}
+.hsr-card {
+  position: relative;
+  width: min(380px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 18px 18px 16px;
+  border-radius: 22px;
+  text-align: center;
+  border: 1px solid color-mix(in srgb, var(--aura) 55%, transparent);
+  background:
+    radial-gradient(110% 60% at 50% 0%, color-mix(in srgb, var(--aura) 28%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(24, 40, 60, 0.98), rgba(10, 20, 34, 0.98));
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.5),
+    0 0 40px color-mix(in srgb, var(--aura) 25%, transparent);
+}
+.hsr-stage {
+  position: relative;
+  width: min(220px, 62vw);
+  aspect-ratio: 1;
+  margin: 4px auto 12px;
+}
+.hsr-stage canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 28px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--aura) 70%, white);
+}
+.hsr-rays {
+  position: absolute;
+  inset: -34%;
+  border-radius: 50%;
+  opacity: 0;
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--aura) 55%, transparent) 0deg 9deg,
+    transparent 9deg 24deg
+  );
+  mask: radial-gradient(circle, #000 30%, transparent 70%);
+  -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%);
+  transition: opacity 0.4s ease;
+  animation: hsrSpin 9s linear infinite;
+}
+.hsr.on .hsr-rays {
+  opacity: 1;
+}
+.hsr-card > .m-kicker,
+.hsr-card > h3,
+.hsr-card > .hsr-sub,
+.hsr-card > small,
+.hsr-card > .btn {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+.hsr.on .hsr-card > * {
+  opacity: 1;
+  transform: none;
+}
+.hsr.on .hsr-card > h3 {
+  transition-delay: 0.08s;
+}
+.hsr.on .hsr-card > .hsr-sub {
+  transition-delay: 0.16s;
+}
+.hsr.on .hsr-card > small,
+.hsr.on .hsr-card > .btn {
+  transition-delay: 0.24s;
+}
+.hsr-card > h3 {
+  margin: 4px 0 2px;
+  font:
+    900 21px/1.15 Inter,
+    system-ui,
+    sans-serif;
+  color: #fff;
+  text-shadow: 0 0 16px color-mix(in srgb, var(--aura) 70%, transparent);
+}
+.hsr-sub {
+  margin: 0 0 4px;
+  font:
+    700 12.5px/1.3 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.hsr-sub b {
+  color: #9ff0c0;
+}
+.hsr-card > small {
+  display: block;
+  margin-bottom: 12px;
+  color: #ffe6b0;
+  font:
+    600 11.5px/1.3 Inter,
+    system-ui,
+    sans-serif;
+}
+.hsr-card > .btn {
+  width: 100%;
+}
+@keyframes hsrSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hsr,
+  .hsr-rays {
+    animation: none;
+  }
+}

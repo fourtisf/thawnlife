@@ -26,6 +26,7 @@ import {
   type BustCostume,
   type G,
 } from './hero-art';
+import { outfitAura, outfitSparks } from './outfit-fx';
 import { hueRemap, tone as shade } from './recolor';
 
 // ------------------------------------------------------------------ shared pieces
@@ -195,6 +196,22 @@ function leaves(g: G, n: number, cols: readonly string[]): void {
 
 // ------------------------------------------------------------------ the costumes
 
+/** The outfit's moving aura behind the bust (shared with the battle figures). */
+function fxBehind(g: G, id: HeroSkinId): void {
+  g.save();
+  g.translate(50, 54);
+  outfitAura(g, id, { t: bustTime(), R: 46, hi: true });
+  g.restore();
+}
+
+/** The outfit's particles in front of the bust. */
+function fxFront(g: G, id: HeroSkinId): void {
+  g.save();
+  g.translate(50, 52);
+  outfitSparks(g, id, { t: bustTime(), R: 48, hi: true });
+  g.restore();
+}
+
 /** Sera, Frostfire: blue fire, ice-white hair, a midnight gown, a crystal crown. */
 const seraFrost: BustCostume = {
   recolor: hueRemap([
@@ -202,6 +219,10 @@ const seraFrost: BustCostume = {
     { hue: [12, 31], to: 198, s: 0.6, l: 0.2 },
     { hue: [31, 64], to: 190, s: 0.85, l: 0.05 },
   ]),
+  behind(g) {
+    // a cold glow and ice crystals circling her
+    fxBehind(g, 'sera_frost');
+  },
   dress(g) {
     torso(g, '#1d3c86');
     // silver-white fur mantle over the shoulders
@@ -245,17 +266,17 @@ const seraFrost: BustCostume = {
     const tw = 0.5 + 0.5 * wave(1.7);
     if (tw > 0.6) twinkle(g, 51, 10.5, 3.2 * tw);
     // snowflakes drifting down in front
-    const T = bustTime();
-    for (let k = 0; k < 5; k++) {
-      const u = cyc(6 + k, k * 1.9);
-      snowflake(g, ((k * 23 + 9) % 92) + 3 * Math.sin(T + k), -4 + u * 108, 1.6 + (k % 3) * 0.5, T * 0.6 + k);
-    }
+    fxFront(g, 'sera_frost');
   },
 };
 
 /** Kaia, Crimson Tempest: red lightning, rose-silver hair, black-and-crimson armour, a winged circlet. */
 const kaiaCrimson: BustCostume = {
   recolor: hueRemap([{ hue: [232, 305], to: 350, s: 1, l: -0.02 }]),
+  behind(g) {
+    // crimson lightning striking behind her
+    fxBehind(g, 'kaia_crimson');
+  },
   dress(g) {
     torso(g, '#3a0a18');
     // a black steel breastplate with a red rune
@@ -339,21 +360,7 @@ const kaiaCrimson: BustCostume = {
     ink(g, 2, '#2a2a34');
     gem(g, 50, 24.6, 2.4, '#ff2a4a');
     // red sparks crackling about her
-    const T = bustTime();
-    for (let k = 0; k < 4; k++) {
-      const u = cyc(1.3, k * 0.33);
-      if (u > 0.5) continue;
-      const x = 20 + ((k * 29) % 62);
-      const y = 18 + ((k * 41) % 50);
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + 2.4, y + 2.2 + Math.sin(T * 9 + k));
-      g.lineTo(x + 0.8, y + 3.6);
-      g.lineTo(x + 3.4, y + 6.4);
-      g.globalAlpha = 1 - u * 2;
-      ink(g, 1, '#ff8aa0');
-      g.globalAlpha = 1;
-    }
+    fxFront(g, 'kaia_crimson');
   },
 };
 
@@ -363,6 +370,10 @@ const bramLion: BustCostume = {
     { hue: [200, 240], sat: [0.35, 1], to: 354, s: 0.9 },
     { hue: [195, 245], sat: [0.04, 0.35], to: 44, sAdd: 0.5, l: -0.04 },
   ]),
+  behind(g) {
+    // a slow sunburst of gold rays
+    fxBehind(g, 'bram_lion');
+  },
   dress(g) {
     torso(g, '#8a1420', 4);
     // gold breastplate edges and a crimson tabard down the middle
@@ -452,6 +463,8 @@ const bramLion: BustCostume = {
     gem(g, 50, 29.4, 2, '#ff3a3a');
     const tw = Math.max(0, wave(1.3, 1));
     if (tw > 0.7) twinkle(g, 77, 72, 4 * tw);
+    // gold motes rising
+    fxFront(g, 'bram_lion');
   },
 };
 
@@ -464,6 +477,8 @@ const nikaFox: BustCostume = {
   back: ['#ff9a4a', '#2a0e04', 'dust', false],
   behind(g) {
     leaves(g, 6, ['rgba(255,150,60,0.55)', 'rgba(220,80,30,0.5)', 'rgba(255,200,90,0.5)']);
+    // fox-fire wisps chasing round her
+    fxBehind(g, 'nika_fox');
   },
   dress(g) {
     torso(g, '#3a2418');
@@ -550,7 +565,7 @@ const nikaFox: BustCostume = {
       g.stroke();
     }
     g.restore();
-    leaves(g, 4, ['#ff9a3a', '#e05a1a', '#ffc85a']);
+    fxFront(g, 'nika_fox');
   },
 };
 
@@ -584,6 +599,8 @@ const lyraMoon: BustCostume = {
       const tw = 0.5 + 0.5 * wave(2.1, ph);
       twinkle(g, x, y, 1.6 + 2 * tw);
     }
+    // a halo ring breathing out
+    fxBehind(g, 'lyra_moon');
   },
   dress(g) {
     torso(g, '#22226a');
@@ -643,6 +660,8 @@ const lyraMoon: BustCostume = {
     g.fill('evenodd');
     g.restore();
     glowAt(g, 49, 30, 7, 'rgba(210,215,255,0.9)', 0.6 + 0.3 * wave(2.7));
+    // stars twinkling and a shooting star now and then
+    fxFront(g, 'lyra_moon');
   },
 };
 
@@ -653,6 +672,10 @@ const orenNeon: BustCostume = {
     { hue: [34, 62], to: 186, s: 0.9 },
   ]),
   back: ['#36c8ff', '#060e1e', 'sparks', false],
+  behind(g) {
+    // neon rings turning round him
+    fxBehind(g, 'oren_neon');
+  },
   dress(g) {
     torso(g, '#16243e', 2);
     // armoured shoulder plates edged in light
@@ -741,12 +764,20 @@ const orenNeon: BustCostume = {
     }
     g.restore();
   },
+  front(g) {
+    // data bits rising and fading
+    fxFront(g, 'oren_neon');
+  },
 };
 
 /** Dax, Lavaforge: obsidian armour split by glowing lava, a horned obsidian helm. */
 const daxLava: BustCostume = {
   recolor: hueRemap([{ hue: [190, 230], sat: [0.04, 0.6], to: 12, s: 0.35, l: -0.22 }]),
   back: ['#ff6a2a', '#1a0804', 'embers', false],
+  behind(g) {
+    // a lava glow and molten rock turning round him
+    fxBehind(g, 'dax_lava');
+  },
   dress(g) {
     torso(g, '#2a1e1e', 3);
     for (const sd of [-1, 1] as const) pauldron(g, sd, '#3a2c2c', '#ff7a2a');
@@ -840,17 +871,7 @@ const daxLava: BustCostume = {
     g.stroke();
     gem(g, 50, 22, 3.6, '#ff7a1a');
     // embers rising off the helm
-    for (let k = 0; k < 3; k++) {
-      const u = cyc(1.6, k * 0.53);
-      glowAt(
-        g,
-        40 + k * 10 + 2 * Math.sin(u * 6 + k),
-        14 - u * 16,
-        2.2 * (1 - u) + 0.4,
-        'rgba(255,190,90,0.95)',
-        1 - u,
-      );
-    }
+    fxFront(g, 'dax_lava');
   },
 };
 

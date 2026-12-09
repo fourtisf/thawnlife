@@ -321,6 +321,7 @@ export const enArmy = {
   'army.outfit.pow': '+{pct}% Power',
   'army.outfit.recruit': 'RECRUIT FIRST',
   'army.outfit.bought': 'New Outfit equipped',
+  'army.outfit.reveal': 'NEW OUTFIT',
   'army.outfit.name.sera_frost': 'Frostfire Sera',
   'army.outfit.name.kaia_crimson': 'Crimson Tempest Kaia',
   'army.outfit.name.bram_lion': 'Golden Lion Bram',

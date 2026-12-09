@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ARMY, GAME_DATA, dataText, type HeroSkinId } from '@thawline/content';
 import { HERO_IDS, HERO_SKIN_IDS, SKIN_IDS } from '@thawline/shared';
+import { paintReveal, REVEAL_SWAP } from '../src/hud/screens/outfit-reveal';
 import { paintChiefBust } from '../src/render/painters/chief-busts';
+import { drawHero } from '../src/render/painters/fighters';
+import { hasOutfitFx, outfitAura, outfitSparks } from '../src/render/painters/outfit-fx';
 import { paintHeroBust } from '../src/render/painters/hero-art';
 import { HERO_COSTUMES, heroCostume } from '../src/render/painters/hero-costumes';
 import { heroKitOf, setHeroLookSource, wornSkin } from '../src/render/painters/hero-looks';
@@ -119,7 +122,8 @@ describe('worn outfits', () => {
     setHeroLookSource(() => look);
     expect(wornSkin('sera')).toBe('sera_frost');
     expect(wornSkin('bram')).toBeNull();
-    expect(heroKitOf('sera', true)).toEqual(ARMY.heroSkins.defs.sera_frost.kit);
+    expect(heroKitOf('sera', true)).toEqual({ ...ARMY.heroSkins.defs.sera_frost.kit, skin: 'sera_frost' });
+    expect(heroKitOf('sera', false).skin).toBeUndefined();
     expect(heroKitOf('sera', false).col).toBe(GAME_DATA.heroes.sera.col);
     expect(heroKitOf('bram', true).col).toBe(GAME_DATA.heroes.bram.col);
     expect(heroKitOf('nobody', true).col).toBe('#9fb6cc');
@@ -156,5 +160,69 @@ describe('Chief busts', () => {
     const rest = SKIN_IDS.filter((id) => GAME_DATA.skins[id].rarity !== 'legendary');
     const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
     expect(avg(legend.map(ops))).toBeGreaterThan(avg(rest.map(ops)));
+  });
+});
+
+describe('outfit animation', () => {
+  const frame = (fn: (g: CanvasRenderingContext2D) => void) => {
+    const { g, log } = fakeCtx();
+    fn(g);
+    return log;
+  };
+
+  it('every outfit has a moving aura and particles, for portraits and the field', () => {
+    expect(HERO_SKIN_IDS.filter((id) => !hasOutfitFx(id))).toEqual([]);
+    expect(hasOutfitFx(null)).toBe(false);
+    expect(hasOutfitFx('frost')).toBe(false);
+    expect(frame((g) => outfitAura(g, 'nope', { t: 1, R: 30, hi: false })).ops).toBe(0);
+    for (const id of HERO_SKIN_IDS)
+      for (const hi of [true, false]) {
+        const sigs = new Set<string>();
+        for (const t of [0.4, 1.3, 2.7, 5.1]) {
+          const log = frame((g) => {
+            outfitAura(g, id, { t, R: hi ? 46 : 34, hi, ph: 0.3 });
+            outfitSparks(g, id, { t, R: hi ? 46 : 34, hi, ph: 0.3 });
+          });
+          expect(log.depth, `${id} hi=${hi} t=${t}`).toBe(0);
+          expect(log.minDepth).toBe(0);
+          expect(log.ops, id).toBeGreaterThan(5);
+          sigs.add(log.sig.join('|'));
+        }
+        // it moves
+        expect(sigs.size, id).toBeGreaterThan(2);
+      }
+  });
+
+  it('a hero on the field wears the outfit: aura, particles, headwear, outfit-coloured weapon', () => {
+    const pose = { t: 1.7, p: -1, walk: false, cheer: false, ph: 0 };
+    for (const id of HERO_SKIN_IDS) {
+      const hero = ARMY.heroSkins.defs[id].hero;
+      const own = frame((g) => drawHero(g, hero, heroKitOf(hero, false), pose, false));
+      const kit = { ...ARMY.heroSkins.defs[id].kit, skin: id };
+      const worn = frame((g) => drawHero(g, hero, kit, pose, false));
+      expect(worn.depth, id).toBe(0);
+      expect(worn.minDepth).toBe(0);
+      expect(worn.ops, id).toBeGreaterThan(own.ops + 10);
+      // the field figure keeps moving in the outfit
+      const later = frame((g) => drawHero(g, hero, kit, { ...pose, t: 3.2 }, false));
+      expect(later.sig.join('|')).not.toBe(worn.sig.join('|'));
+    }
+  });
+
+  it('the buy reveal charges up, flashes white at the change, then shows the outfit', () => {
+    const at = (s: number) => frame((g) => paintReveal(g, 220, 'kaia', 'kaia_crimson', s));
+    for (const s of [0, 0.4, REVEAL_SWAP, REVEAL_SWAP + 0.2, REVEAL_SWAP + 2]) {
+      const log = at(s);
+      expect(log.depth, `s=${s}`).toBe(0);
+      expect(log.minDepth).toBe(0);
+    }
+    // the flash peaks at the change
+    expect(at(REVEAL_SWAP).cols.at(-1)).toBe('#ffffff');
+    expect(at(0.2).cols.at(-1)).not.toBe('#ffffff');
+    expect(at(REVEAL_SWAP + 2).cols.at(-1)).not.toBe('#ffffff');
+    // before: the hero's own colours; after: the outfit's
+    const before = new Set(at(0.5).cols);
+    const after = at(REVEAL_SWAP + 1.5).cols;
+    expect(after.filter((c) => !before.has(c)).length).toBeGreaterThan(after.length * 0.3);
   });
 });

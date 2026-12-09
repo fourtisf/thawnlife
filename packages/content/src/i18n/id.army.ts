@@ -327,6 +327,7 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.outfit.pow': '+{pct}% Power',
   'army.outfit.recruit': 'REKRUT DULU',
   'army.outfit.bought': 'Kostum baru dipakai',
+  'army.outfit.reveal': 'KOSTUM BARU',
   'army.outfit.name.sera_frost': 'Sera Api Beku',
   'army.outfit.name.kaia_crimson': 'Kaia Badai Merah',
   'army.outfit.name.bram_lion': 'Bram Singa Emas',

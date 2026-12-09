@@ -298,6 +298,14 @@ test('Hero Outfits: buy on the hero card, back to classic; all seven in the shop
   await expect(out.locator('.hoc')).toHaveCount(2);
   await expect(out.locator('.hoc.on')).toContainText('Classic');
   await out.locator('[data-hsbuy="sera_frost"]').click();
+  // the change plays above the screen: the classic hero, a flash, then the outfit
+  const reveal = page.locator('#hsReveal');
+  await expect(reveal).toBeVisible();
+  await expect(reveal).toHaveClass(/\bon\b/);
+  await expect(reveal.locator('h3')).toHaveText('Frostfire Sera');
+  await expect(reveal).toContainText('+8% Power');
+  await reveal.locator('#hsrOk').click();
+  await expect(reveal).toHaveCount(0);
   await expect(sheet(page).locator('#hOut .hoc.on')).toContainText('Frostfire Sera');
   expect((await army()).heroLook).toEqual({ sera: 'sera_frost' });
   expect(await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.gems)).toBe(5000 - 1980);

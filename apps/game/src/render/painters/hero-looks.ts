@@ -24,11 +24,11 @@ export function wornSkin(hero: string): HeroSkinId | null {
 
 /**
  * A hero's battle colours: their own from GAME_DATA, or (`mine`, the player's side) those of the
- * outfit they wear. Unknown ids get neutral steel.
+ * outfit they wear, with its id (its moving aura and headwear). Unknown ids get neutral steel.
  */
 export function heroKitOf(hero: string, mine: boolean): Kit {
   const worn = mine ? wornSkin(hero) : null;
-  if (worn) return { ...ARMY.heroSkins.defs[worn].kit };
+  if (worn) return { ...ARMY.heroSkins.defs[worn].kit, skin: worn };
   const H = (GAME_DATA.heroes as Readonly<Record<string, Partial<Kit> | undefined>>)[hero];
   return {
     col: H?.col ?? '#9fb6cc',

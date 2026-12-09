@@ -8,6 +8,7 @@ import { GAME_DATA, dataText, t } from '@thawline/content';
 import { HERO_SKIN_IDS, heroSkinDef, heroSkinsOf, type HeroId, type HeroSkinId } from '@thawline/shared';
 import { esc, fmtN, icI } from '../format';
 import type { ScreenHost } from './host';
+import { showOutfitReveal } from './outfit-reveal';
 
 const pct = (id: HeroSkinId): number => Math.round(heroSkinDef(id).pow * 100);
 
@@ -58,9 +59,9 @@ export function wireOutfits(h: ScreenHost, reopen: () => void): void {
     b.onclick = () => {
       const id = b.dataset.hsbuy as HeroSkinId;
       if (!h.army.act({ t: 'heroskins.buy', id })) return;
-      h.sfx('win');
-      h.banner(dataText.heroSkinName(id).toUpperCase(), t('army.outfit.bought'), '');
       reopen();
+      // the change plays above the screen, which already shows the outfit underneath
+      showOutfitReveal(h, id);
     };
   for (const b of h.modal.all('[data-hswear]'))
     b.onclick = () => {

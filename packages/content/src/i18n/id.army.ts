@@ -320,6 +320,20 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.skins.wearing': 'DIPAKAI',
   'army.skins.wear': 'PAKAI',
   'army.skins.firstTopUp': 'HADIAH TOP-UP 1',
+  'army.outfit.title': 'KOSTUM',
+  'army.outfit.sub':
+    'Kostum mengubah tampilan Hero ini di mana pun, termasuk saat bertarung, dan menambah +{pct}% Power Hero.',
+  'army.outfit.classic': 'Klasik',
+  'army.outfit.pow': '+{pct}% Power',
+  'army.outfit.recruit': 'REKRUT DULU',
+  'army.outfit.bought': 'Kostum baru dipakai',
+  'army.outfit.name.sera_frost': 'Sera Api Beku',
+  'army.outfit.name.kaia_crimson': 'Kaia Badai Merah',
+  'army.outfit.name.bram_lion': 'Bram Singa Emas',
+  'army.outfit.name.nika_fox': 'Nika Rubah Bara',
+  'army.outfit.name.lyra_moon': 'Lyra Cahaya Bulan',
+  'army.outfit.name.oren_neon': 'Oren Teknisi Neon',
+  'army.outfit.name.dax_lava': 'Dax Tempa Lava',
 
   // toasts and banners
   'army.toast.trained': '{n} {name} {tier} selesai dilatih',

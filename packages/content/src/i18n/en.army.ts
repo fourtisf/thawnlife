@@ -314,6 +314,20 @@ export const enArmy = {
   'army.skins.wearing': 'EQUIPPED',
   'army.skins.wear': 'EQUIP',
   'army.skins.firstTopUp': '1ST TOP-UP GIFT',
+  'army.outfit.title': 'OUTFITS',
+  'army.outfit.sub':
+    'An Outfit changes how this Hero looks everywhere, battles included, and adds +{pct}% Hero Power.',
+  'army.outfit.classic': 'Classic',
+  'army.outfit.pow': '+{pct}% Power',
+  'army.outfit.recruit': 'RECRUIT FIRST',
+  'army.outfit.bought': 'New Outfit equipped',
+  'army.outfit.name.sera_frost': 'Frostfire Sera',
+  'army.outfit.name.kaia_crimson': 'Crimson Tempest Kaia',
+  'army.outfit.name.bram_lion': 'Golden Lion Bram',
+  'army.outfit.name.nika_fox': 'Ember Fox Nika',
+  'army.outfit.name.lyra_moon': 'Moonlit Lyra',
+  'army.outfit.name.oren_neon': 'Neon Tinker Oren',
+  'army.outfit.name.dax_lava': 'Lavaforge Dax',
 
   // toasts and banners
   'army.toast.trained': '{n} {tier} {name} trained',

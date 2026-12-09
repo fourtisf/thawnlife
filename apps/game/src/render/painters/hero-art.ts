@@ -7,13 +7,14 @@
 import type { HeroId } from '@thawline/content';
 import { TAU } from '../ctx';
 import { shade } from './fighters';
+import { recolorCtx } from './recolor';
 
-type G = CanvasRenderingContext2D;
+export type G = CanvasRenderingContext2D;
 
 /** Outline colour and weight: a dark, warm ink around every shape. */
-const INK = '#1c1322';
+export const INK = '#1c1322';
 
-function ink(g: G, w = 1.5, col = INK): void {
+export function ink(g: G, w = 1.5, col = INK): void {
   g.strokeStyle = col;
   g.lineWidth = w;
   g.lineJoin = 'round';
@@ -21,13 +22,13 @@ function ink(g: G, w = 1.5, col = INK): void {
   g.stroke();
 }
 
-function fill(g: G, style: string | CanvasGradient, w = 1.5): void {
+export function fill(g: G, style: string | CanvasGradient, w = 1.5): void {
   g.fillStyle = style;
   g.fill();
   if (w > 0) ink(g, w);
 }
 
-function lin(
+export function lin(
   g: G,
   x0: number,
   y0: number,
@@ -40,19 +41,28 @@ function lin(
   return gr;
 }
 
-function rad(g: G, x: number, y: number, r: number, stops: [number, string][], x0 = x, y0 = y, r0 = 0) {
+export function rad(
+  g: G,
+  x: number,
+  y: number,
+  r: number,
+  stops: [number, string][],
+  x0 = x,
+  y0 = y,
+  r0 = 0,
+) {
   const gr = g.createRadialGradient(x0, y0, r0, x, y, r);
   for (const [o, c] of stops) gr.addColorStop(o, c);
   return gr;
 }
 
-function ellipse(g: G, x: number, y: number, rx: number, ry: number, rot = 0): void {
+export function ellipse(g: G, x: number, y: number, rx: number, ry: number, rot = 0): void {
   g.beginPath();
   g.ellipse(x, y, rx, ry, rot, 0, TAU);
 }
 
 /** A tiny deterministic random, so every portrait paints the same way each time. */
-function rnd(seed: number): () => number {
+export function rnd(seed: number): () => number {
   let s = Math.max(1, Math.floor(seed) % 2147483646);
   return () => {
     s = (s * 16807) % 2147483647;
@@ -70,11 +80,12 @@ let glance = 0;
 /** This frame's lightning flash (0 … 1), for the storm backdrop and Kaia's bolt. */
 let flash = 0;
 
-const wave = (speed: number, phase = 0): number => Math.sin(T * speed + phase);
+export const wave = (speed: number, phase = 0): number => Math.sin(T * speed + phase);
 /** 0 … 1 through a cycle of `period` seconds. */
-const cyc = (period: number, phase = 0): number => ((((T + phase) % period) + period) % period) / period;
+export const cyc = (period: number, phase = 0): number =>
+  ((((T + phase) % period) + period) % period) / period;
 /** A soft 0 → 1 → 0 bump while `u` (0 … 1) runs from `a` to `b`, else 0. */
-const bump = (u: number, a: number, b: number): number =>
+export const bump = (u: number, a: number, b: number): number =>
   u > a && u < b ? Math.sin(((u - a) / (b - a)) * Math.PI) : 0;
 
 /** A blink every ~4 s (a double blink every third time); `phase` keeps heroes out of step. */
@@ -87,7 +98,7 @@ export function blinkAt(t: number, phase: number): number {
 }
 
 /** Now and then the eyes slide to one side for a moment (alternating), then back. */
-function glanceAt(t: number, phase: number): number {
+export function glanceAt(t: number, phase: number): number {
   const period = 7.4;
   const k = Math.floor((t + phase) / period);
   const u = ((t + phase) % period) / period;
@@ -95,7 +106,7 @@ function glanceAt(t: number, phase: number): number {
 }
 
 /** Two quick strikes every ~5 s, fading out. */
-function flashAt(t: number): number {
+export function flashAt(t: number): number {
   const u = (t + 2.6) % 5.2;
   if (u > 0.55) return 0;
   return (1 - u / 0.55) * (u < 0.07 || (u > 0.14 && u < 0.26) ? 1 : 0.3);
@@ -103,9 +114,9 @@ function flashAt(t: number): number {
 
 // ------------------------------------------------------------------ background
 
-type Motif = 'embers' | 'storm' | 'steel' | 'snow' | 'light' | 'sparks' | 'dust';
+export type Motif = 'embers' | 'storm' | 'steel' | 'snow' | 'light' | 'sparks' | 'dust';
 
-function background(g: G, inner: string, outer: string, motif: Motif, rays: boolean): void {
+export function background(g: G, inner: string, outer: string, motif: Motif, rays: boolean): void {
   g.fillStyle = rad(g, 50, 42, 78, [
     [0, shade(inner, 0.15)],
     [0.45, inner],
@@ -293,7 +304,7 @@ function background(g: G, inner: string, outer: string, motif: Motif, rays: bool
 // ------------------------------------------------------------------ body and face kit
 
 /** Shoulders and chest (the outfit's base colour, lit from the upper left). */
-function torso(g: G, col: string, wide = 0): void {
+export function torso(g: G, col: string, wide = 0): void {
   torsoPath(g, wide);
   fill(
     g,
@@ -307,7 +318,7 @@ function torso(g: G, col: string, wide = 0): void {
   rimLight(g, () => torsoPath(g, wide), 0.5);
 }
 
-function torsoPath(g: G, wide: number): void {
+export function torsoPath(g: G, wide: number): void {
   g.beginPath();
   g.moveTo(2, 101);
   g.bezierCurveTo(3, 88, 10 - wide, 79, 24 - wide, 75);
@@ -318,7 +329,7 @@ function torsoPath(g: G, wide: number): void {
   g.closePath();
 }
 
-function neck(g: G, skin: string, w = 8): void {
+export function neck(g: G, skin: string, w = 8): void {
   g.beginPath();
   g.moveTo(50 - w, 56);
   g.lineTo(50 - w, 70);
@@ -336,7 +347,7 @@ function neck(g: G, skin: string, w = 8): void {
   );
 }
 
-interface HeadOpts {
+export interface HeadOpts {
   cx?: number;
   cy?: number;
   rx?: number;
@@ -348,7 +359,7 @@ interface HeadOpts {
   ears?: boolean;
 }
 
-function headPath(g: G, cx: number, cy: number, rx: number, ry: number, jaw: number): void {
+export function headPath(g: G, cx: number, cy: number, rx: number, ry: number, jaw: number): void {
   g.beginPath();
   g.moveTo(cx, cy - ry);
   g.bezierCurveTo(cx + rx * 0.62, cy - ry, cx + rx, cy - ry * 0.55, cx + rx, cy - ry * 0.05);
@@ -377,7 +388,7 @@ function headPath(g: G, cx: number, cy: number, rx: number, ry: number, jaw: num
 let rim = '#ffffff';
 
 /** A thin light line just inside the right-hand edge of a shape built by `path`. */
-function rimLight(g: G, path: () => void, a = 0.75): void {
+export function rimLight(g: G, path: () => void, a = 0.75): void {
   g.save();
   path();
   g.clip();
@@ -391,7 +402,7 @@ function rimLight(g: G, path: () => void, a = 0.75): void {
 }
 
 /** The shadow a fringe casts on the forehead: `path` drawn a little lower, clipped to the face. */
-function hairShadow(g: G, o: Omit<HeadOpts, 'skin'>, path: () => void): void {
+export function hairShadow(g: G, o: Omit<HeadOpts, 'skin'>, path: () => void): void {
   g.save();
   headPath(g, o.cx ?? 50, o.cy ?? 44, o.rx ?? 16.5, o.ry ?? 19, o.jaw ?? 0.3);
   g.clip();
@@ -403,7 +414,7 @@ function hairShadow(g: G, o: Omit<HeadOpts, 'skin'>, path: () => void): void {
 }
 
 /** Ears, the face shape with soft shading, cheek blush. */
-function head(g: G, o: HeadOpts): void {
+export function head(g: G, o: HeadOpts): void {
   const cx = o.cx ?? 50;
   const cy = o.cy ?? 44;
   const rx = o.rx ?? 16.5;
@@ -453,7 +464,7 @@ function head(g: G, o: HeadOpts): void {
   g.restore();
 }
 
-interface EyeOpts {
+export interface EyeOpts {
   iris: string;
   /** How far the upper lid comes down (0 wide open … 0.45 narrowed, determined). */
   lid?: number;
@@ -468,7 +479,7 @@ interface EyeOpts {
   size?: number;
 }
 
-function eye(g: G, x: number, y: number, side: -1 | 1, o: EyeOpts, skin: string): void {
+export function eye(g: G, x: number, y: number, side: -1 | 1, o: EyeOpts, skin: string): void {
   const s = o.size ?? 1;
   const rx = 4.2 * s;
   const ry = 4.8 * s;
@@ -564,7 +575,7 @@ function eye(g: G, x: number, y: number, side: -1 | 1, o: EyeOpts, skin: string)
   }
 }
 
-interface BrowOpts {
+export interface BrowOpts {
   col: string;
   len?: number;
   th?: number;
@@ -573,7 +584,7 @@ interface BrowOpts {
   arch?: number;
 }
 
-function brow(g: G, ex: number, y: number, side: -1 | 1, o: BrowOpts): void {
+export function brow(g: G, ex: number, y: number, side: -1 | 1, o: BrowOpts): void {
   const len = o.len ?? 8;
   const th = o.th ?? 1.8;
   const tilt = o.tilt ?? 0;
@@ -591,7 +602,7 @@ function brow(g: G, ex: number, y: number, side: -1 | 1, o: BrowOpts): void {
   fill(g, o.col, 0.8);
 }
 
-function nose(g: G, x: number, y: number, skin: string, big = 0): void {
+export function nose(g: G, x: number, y: number, skin: string, big = 0): void {
   if (big > 0) {
     ellipse(g, x, y, 3.4 + big, 2.9 + big * 0.8);
     fill(
@@ -626,9 +637,9 @@ function nose(g: G, x: number, y: number, skin: string, big = 0): void {
   g.fill();
 }
 
-type MouthKind = 'smile' | 'smirk' | 'grin' | 'laugh' | 'set';
+export type MouthKind = 'smile' | 'smirk' | 'grin' | 'laugh' | 'set';
 
-function mouth(g: G, x: number, y: number, kind: MouthKind, w = 7): void {
+export function mouth(g: G, x: number, y: number, kind: MouthKind, w = 7): void {
   const h = w / 2;
   if (kind === 'smile' || kind === 'smirk' || kind === 'set') {
     g.beginPath();
@@ -679,7 +690,7 @@ function mouth(g: G, x: number, y: number, kind: MouthKind, w = 7): void {
 }
 
 /** A soft shine band across a hair (or metal) shape: call between `save()`+clip and `restore()`. */
-function shine(g: G, x: number, y: number, rx: number, ry: number, rot = -0.25, a = 0.35): void {
+export function shine(g: G, x: number, y: number, rx: number, ry: number, rot = -0.25, a = 0.35): void {
   g.save();
   g.globalAlpha = a;
   g.strokeStyle = '#ffffff';
@@ -696,7 +707,7 @@ function shine(g: G, x: number, y: number, rx: number, ry: number, rot = -0.25, 
 }
 
 /** A hand closed around something / held up (palm toward the viewer). */
-function hand(g: G, x: number, y: number, skin: string, s = 1): void {
+export function hand(g: G, x: number, y: number, skin: string, s = 1): void {
   g.beginPath();
   g.moveTo(x - 5 * s, y + 2 * s);
   g.quadraticCurveTo(x - 6 * s, y - 4 * s, x - 3 * s, y - 5 * s);
@@ -722,7 +733,7 @@ function hand(g: G, x: number, y: number, skin: string, s = 1): void {
 }
 
 /** A metal plate shape's fill: bright top-left, dark bottom-right. */
-const metal = (g: G, x0: number, y0: number, x1: number, y1: number, col: string): CanvasGradient =>
+export const metal = (g: G, x0: number, y0: number, x1: number, y1: number, col: string): CanvasGradient =>
   lin(g, x0, y0, x1, y1, [
     [0, shade(col, 0.55)],
     [0.35, col],
@@ -730,7 +741,7 @@ const metal = (g: G, x0: number, y0: number, x1: number, y1: number, col: string
     [1, shade(col, -0.1)],
   ]);
 
-function rivet(g: G, x: number, y: number, r = 1.1): void {
+export function rivet(g: G, x: number, y: number, r = 1.1): void {
   ellipse(g, x, y, r, r);
   g.fillStyle = rad(
     g,
@@ -750,7 +761,7 @@ function rivet(g: G, x: number, y: number, r = 1.1): void {
 }
 
 /** A four-pointed star of light (a glint on metal or a gem). */
-function twinkle(g: G, x: number, y: number, r: number): void {
+export function twinkle(g: G, x: number, y: number, r: number): void {
   glowAt(g, x, y, r * 1.4, 'rgba(255,255,255,0.7)');
   g.fillStyle = '#ffffff';
   g.beginPath();
@@ -762,7 +773,7 @@ function twinkle(g: G, x: number, y: number, r: number): void {
   g.fill();
 }
 
-function glowAt(g: G, x: number, y: number, r: number, col: string, a = 1): void {
+export function glowAt(g: G, x: number, y: number, r: number, col: string, a = 1): void {
   g.save();
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = a;
@@ -776,7 +787,7 @@ function glowAt(g: G, x: number, y: number, r: number, col: string, a = 1): void
 
 // ------------------------------------------------------------------ the heroes
 
-const SKIN = {
+export const SKIN = {
   fair: '#f6cfae',
   warm: '#efbf96',
   tan: '#d9a074',
@@ -853,6 +864,7 @@ function sera(g: G): void {
     ]),
     1.4,
   );
+  dress(g);
   neck(g, sk, 6.5);
   // an amber brooch
   ellipse(g, 50, 86, 4.2, 4.2);
@@ -1078,6 +1090,7 @@ function kaia(g: G): void {
   g.moveTo(66, 74);
   g.bezierCurveTo(76, 71, 84, 75, 88, 81);
   ink(g, 0.9, 'rgba(255,255,255,0.7)');
+  dress(g);
   neck(g, sk, 6.5);
   head(g, { skin: sk, rx: 15.5, ry: 18.5, jaw: 0.1, ears: false });
   // a lightning mark under her eye
@@ -1285,6 +1298,7 @@ function bram(g: G): void {
     1.2,
   );
   glowAt(g, 50, 92, 9, 'rgba(255,190,90,0.55)', 0.5 + 0.4 * wave(2.2));
+  dress(g);
   neck(g, sk, 8);
   head(g, { skin: sk, rx: 17.5, ry: 19, jaw: 1, cy: 43 });
   // short swept hair
@@ -1483,6 +1497,7 @@ function nika(g: G): void {
     g.stroke();
   }
   g.restore();
+  dress(g);
   // a white wolf-fur hood, pushed back, its ears up
   const hood = (): void => {
     g.beginPath();
@@ -1654,6 +1669,7 @@ function lyra(g: G): void {
   g.moveTo(38, 67);
   g.quadraticCurveTo(50, 74, 62, 67);
   ink(g, 2.2, '#e0a43a');
+  dress(g);
   neck(g, sk, 6);
   head(g, { skin: sk, rx: 15.5, ry: 18.5, jaw: 0, ears: false });
   brow(g, 43, 38.8, -1, { col: '#c8943a', tilt: -0.8, len: 7.5, th: 1.4, arch: 1.6 });
@@ -1811,6 +1827,7 @@ function oren(g: G): void {
   ellipse(g, 0, 0, 1.8, 1.8);
   fill(g, '#5a3218', 0.6);
   g.restore();
+  dress(g);
   neck(g, sk, 7.5);
   head(g, { skin: sk, rx: 16.5, ry: 18.5, jaw: 0.6 });
   // soot smudges and stubble
@@ -1952,6 +1969,7 @@ function dax(g: G): void {
     ink(g, 2.6, '#a8541e');
     rivet(g, 50 + sd * 12.6, 80, 1.2);
   }
+  dress(g);
   neck(g, sk, 8);
   head(g, { skin: sk, rx: 17.5, ry: 18, jaw: 0.8, cy: 44 });
   brow(g, 42, 38.5, -1, { col: '#c26a2a', tilt: -0.6, len: 10, th: 3, arch: 1.6 });
@@ -2114,26 +2132,75 @@ const PHASE: Record<HeroId, number> = {
 };
 
 /**
+ * An alternate outfit for a hero's bust (see `hero-costumes.ts`). Everything the hero's own painter
+ * draws goes through `recolor` (hair, outfit, props, effects); `dress` paints a new outfit over the
+ * old one before the head goes on, and `behind` / `front` add pieces under and over the figure.
+ * The layers draw with their own colours (not recoloured).
+ */
+export interface BustCostume {
+  recolor?: (css: string) => string;
+  /** Backdrop override: inner and outer colour, motif and rays (drawn without the recolour). */
+  back?: [string, string, Motif, boolean];
+  behind?: (g: G) => void;
+  dress?: (g: G) => void;
+  front?: (g: G) => void;
+}
+
+/** The costume being painted and the real (not recolouring) context, for `dress`. */
+let COS: BustCostume | null = null;
+let RAW: G | null = null;
+
+/** The costume's outfit, painted by each hero's painter over its own before the head goes on. */
+function dress(_g: G): void {
+  if (COS?.dress && RAW) COS.dress(RAW);
+}
+
+/**
+ * Set up the idle loop for a bust painted outside this file (the Chief's outfits): `t` seconds in,
+ * `phase` keeping it out of step, `rimCol` the backdrop's light on its edges. Call `endBust` after.
+ */
+export function beginBust(t: number, phase: number, rimCol: string): void {
+  T = Math.max(0, t);
+  shut = T ? blinkAt(T, phase) : 0;
+  glance = T ? glanceAt(T, phase * 1.7) : 0;
+  flash = T ? flashAt(T) : 0;
+  rim = rimCol;
+}
+
+export function endBust(): void {
+  T = 0;
+  shut = 0;
+  glance = 0;
+  flash = 0;
+}
+
+/** Seconds into the loop and this frame's lightning flash (0 … 1), for busts painted elsewhere. */
+export const bustTime = (): number => T;
+export const bustFlash = (): number => flash;
+
+/**
  * Paint hero `id`'s bust into the current 100×100 space of `g`, `t` seconds into its idle loop:
  * breathing, blinking, a glance now and then, the backdrop drifting (embers, storm, snow, motes,
- * sparks, glints) and the hero's own effects. `t` = 0 is the still pose.
+ * sparks, glints) and the hero's own effects. `t` = 0 is the still pose. `costume` dresses the
+ * hero in an alternate outfit.
  */
-export function paintHeroBust(g: G, id: HeroId, t = 0): void {
-  T = Math.max(0, t);
+export function paintHeroBust(g: G, id: HeroId, t = 0, costume?: BustCostume | null): void {
   const ph = PHASE[id];
-  shut = T ? blinkAt(T, ph) : 0;
-  glance = T ? glanceAt(T, ph * 1.7) : 0;
-  flash = T ? flashAt(T) : 0;
+  const [a, b, m, rays] = costume?.back ?? BACK[id];
+  beginBust(t, ph, shade(a, 0.45));
+  const p = costume?.recolor ? recolorCtx(g, costume.recolor) : g;
+  COS = costume ?? null;
+  RAW = g;
   g.save();
-  const [a, b, m, rays] = BACK[id];
-  background(g, a, b, m, rays);
-  rim = shade(a, 0.45);
+  background(costume?.back ? g : p, a, b, m, rays);
   // breathing: the bust swells from the bottom edge, so the head rises more than the shoulders
   const br = T ? wave(1.9, ph) : 0;
   g.translate(50, 108);
   g.scale(ZOOM * (1 + 0.006 * br), ZOOM * (1 + 0.016 * br));
   g.translate(-50, -108);
-  PAINT[id](g);
+  costume?.behind?.(g);
+  PAINT[id](p);
+  costume?.front?.(g);
   g.restore();
   if (m === 'storm' && flash > 0) {
     // the strike lights up the hero too
@@ -2143,10 +2210,9 @@ export function paintHeroBust(g: G, id: HeroId, t = 0): void {
     g.fillRect(0, 0, 100, 100);
     g.restore();
   }
-  T = 0;
-  shut = 0;
-  glance = 0;
-  flash = 0;
+  COS = null;
+  RAW = null;
+  endBust();
 }
 
 // ------------------------------------------------------------------ survivors

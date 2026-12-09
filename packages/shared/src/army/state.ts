@@ -25,6 +25,8 @@ import {
   heroPow,
   HERO_IDS,
   heroRarity,
+  heroSkinDef,
+  isHeroSkinId,
   isBossStage,
   leaderBonus,
   stageBeasts,
@@ -62,6 +64,7 @@ import {
   type Gear,
   type GearSlotId,
   type HeroId,
+  type HeroSkinId,
   type PetId,
   type SkinId,
   type Troops,
@@ -138,6 +141,9 @@ export interface ArmyData {
   pets: Partial<Record<PetId, PetState>>;
   skins: SkinId[];
   skin: SkinId;
+  /** Hero outfits owned, and the one each hero wears (none = their own clothes) (M10). */
+  heroSkins: HeroSkinId[];
+  heroLook: Partial<Record<HeroId, HeroSkinId>>;
   /** Counters for tasks and achievements. */
   counts: { recruits: number; trained: number; healed: number; expWins: number };
   /** Combat boost items held and the boosts running (M10). */
@@ -204,6 +210,8 @@ export function newArmy(now: number): ArmyData {
     pets: { fox: { lv: 1, readyAt: 0 } },
     skins: [ARMY.skins.default],
     skin: ARMY.skins.default,
+    heroSkins: [],
+    heroLook: {},
     counts: { recruits: 0, trained: 0, healed: 0, expWins: 0 },
     items: {},
     boosts: {},
@@ -215,9 +223,13 @@ export function newArmy(now: number): ArmyData {
 export const ownsHero = (A: ArmyData, id: HeroId): boolean => (A.heroes[id]?.stars ?? 0) > 0;
 export const ownedHeroes = (A: ArmyData): HeroId[] => HERO_IDS.filter((h) => ownsHero(A, h));
 const hero = (A: ArmyData, id: HeroId): HeroState => A.heroes[id] ?? fail('hero_not_owned');
+/** A hero's power, with the outfit they wear (M10). */
 export const heroPowerOf = (A: ArmyData, id: HeroId): number => {
   const h = A.heroes[id];
-  return h && h.stars > 0 ? heroPow(id, h.lvl, h.stars) : 0;
+  if (!h || h.stars <= 0) return 0;
+  const p = heroPow(id, h.lvl, h.stars);
+  const worn = A.heroLook?.[id];
+  return worn && A.heroSkins?.includes(worn) ? Math.round(p * (1 + heroSkinDef(worn).pow)) : p;
 };
 
 const canPay = (W: Wallet, c: Cost3): boolean => W.wood >= c.w && W.coal >= c.c && W.meat >= c.m;
@@ -669,6 +681,28 @@ export function buySkin(A: ArmyData, W: Wallet, id: SkinId): void {
 export function wearSkin(A: ArmyData, id: SkinId): void {
   if (!A.skins.includes(id)) fail('skin_not_owned');
   A.skin = id;
+}
+
+/** Buy a hero outfit with gems; the hero puts it on (M10). */
+export function buyHeroSkin(A: ArmyData, W: Wallet, id: HeroSkinId): void {
+  if (!isHeroSkinId(id)) fail('bad_request');
+  const d = heroSkinDef(id);
+  if (!ownsHero(A, d.hero)) fail('hero_not_owned');
+  if (A.heroSkins.includes(id)) fail('skin_owned');
+  payGems(W, d.gems);
+  A.heroSkins.push(id);
+  A.heroLook[d.hero] = id;
+}
+
+/** Hero `hero` puts on outfit `id`, or their own clothes (`null`). */
+export function wearHeroSkin(A: ArmyData, hero: HeroId, id: HeroSkinId | null): void {
+  if (id === null) {
+    delete A.heroLook[hero];
+    return;
+  }
+  if (!isHeroSkinId(id) || heroSkinDef(id).hero !== hero) fail('bad_request');
+  if (!A.heroSkins.includes(id)) fail('skin_not_owned');
+  A.heroLook[hero] = id;
 }
 
 // ------------------------------------------------------------------ bonuses & power

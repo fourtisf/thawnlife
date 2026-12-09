@@ -47,6 +47,7 @@ import type { PvpPort } from '../net/pvp-port';
 import type { ShopPort } from '../net/shop-port';
 import type { WorldPort } from '../net/world-port';
 import type { SpriteDef } from '../render/ctx';
+import { setHeroLookSource } from '../render/painters/hero-looks';
 import type { MapView } from '../render/map/view';
 import { allyDotOn } from './alliance-model';
 import { bossDotOn } from './boss-model';
@@ -260,6 +261,8 @@ export class Hud implements ScreenHost {
     this.disp = { w: c.wood, c: c.coal, g: c.gems, m: c.meat };
     this.coalSeen = c.coal;
     this.coalUsed = 0;
+    // every hero portrait and battle figure dresses in the outfit the hero wears
+    setHeroLookSource(() => this.city.army.heroLook);
     fillIcons(root, deps.atlas);
     this.paintSkin();
     this.addQuestSkip();

@@ -10,7 +10,6 @@
  *
  * The value is `squadKey` (army-model): `side|lead|troop|tier|men`.
  */
-import { GAME_DATA } from '@thawline/content';
 import { TAU } from '../ctx';
 import {
   GOLEM_ICE,
@@ -30,6 +29,7 @@ import {
   type Kit,
   type Pose,
 } from './fighters';
+import { heroKitOf } from './hero-looks';
 import { animatePortrait } from './portrait-anim';
 
 /** The scene's drawing space (the canvas is scaled to fit). */
@@ -99,16 +99,6 @@ export function parseSquad(v: string): SquadScene {
 
 const isBeast = (lead: string): boolean =>
   lead === 'wolf' || lead === 'wraith' || lead === 'titan' || lead === 'wyrm';
-
-function heroKit(id: string): Kit {
-  const H0 = (GAME_DATA.heroes as Readonly<Record<string, Partial<Kit> | undefined>>)[id];
-  return {
-    col: H0?.col ?? '#9fb6cc',
-    col2: H0?.col2 ?? '#24313e',
-    hair: H0?.hair ?? '#3a2a20',
-    proj: H0?.proj ?? '#ffffff',
-  };
-}
 
 function attackOf(lead: string): Attack {
   if (lead === 'wolf') return 'bite';
@@ -271,7 +261,7 @@ export function paintSquadScene(g: CanvasRenderingContext2D, s: SquadScene, t: n
   const enemy = s.side === 'enemy';
   const dir = enemy ? -1 : 1;
   const beast = isBeast(s.lead);
-  const kit = beast ? null : heroKit(s.lead);
+  const kit = beast ? null : heroKitOf(s.lead, s.side !== 'enemy');
   const lx = enemy ? W - LEAD_X : LEAD_X;
   const atk = attackOf(s.lead);
   const lp = strikeAt(t, seed);
@@ -315,7 +305,7 @@ export function paintSquadScene(g: CanvasRenderingContext2D, s: SquadScene, t: n
             drawTitan(c, o, GOLEM_ICE);
             break;
           default: {
-            const K = kit ?? heroKit('bram');
+            const K = kit ?? heroKitOf('bram', false);
             if (j === 0) {
               // the squad's banner, carried by the first soldier
               c.save();
@@ -474,7 +464,7 @@ function strikeFx(
 export function squadScene(cv: HTMLCanvasElement, v: string): void {
   const s = parseSquad(v);
   const seed = seedOf(v);
-  const kit = isBeast(s.lead) ? null : heroKit(s.lead);
+  const kit = isBeast(s.lead) ? null : heroKitOf(s.lead, s.side !== 'enemy');
   animatePortrait(cv, (t) => {
     const g = cv.getContext('2d');
     if (!g) return;

@@ -151,6 +151,7 @@ See `battleModel`. Summary:
 - **Chief gear**: 6 slots (Hood, Coat, Gauntlets, Torch Charm, Boots, Belt). Levels 0–40. Quality Common → Uncommon → Rare → Epic → Legendary every 8 levels; ascending costs gems. Costs per level are in `chief.gearCostByLevel` (alloy + coal + gems at ascension). Each level is +0.5% of the slot's stat and +60 power.
 - **Pets** (stay home, never follow on the map): Snow Fox (gather speed; skill Forage), Frost Owl (march speed; skill Tailwind = all marches arrive instantly), Ember Hound (troop attack; skill Warcry = +20% next battle). Feed with pet food, max level 30.
 - **Skins** (Chief outfits recolour the in-city Chief and the portrait): Frost Warden (default), Pine Ranger (480 gems, +3% chop), Aurora Seer (880 gems or 600 festival tokens, +5% march speed), Ember Lord (first top-up exclusive, +5% troop attack).
+- **Hero outfits** (M10): one alternate costume per hero, bought with gems on the hero card or in the shop, shown in every portrait and in battle; worn, +8% Hero Power. `ARMY.heroSkins`, routes `/heroskins/buy` and `/heroskins/wear`.
 - **Profile** (tap the Chief card) has tabs: CHIEF (name, level, power breakdown, settings), GEAR, PETS, SKINS, STORY, CODEX, ACHIEVEMENTS.
 
 ### 3.11 Retention features

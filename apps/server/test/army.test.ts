@@ -436,6 +436,46 @@ describe('gear, pets, skins', () => {
     // Solstice Blade: +25% Chief damage raises the Colossus cap
     expect((await g.get('/me/sync')).body.alliance.colossus.cap).toBeGreaterThan(cap0);
   });
+
+  it('hero outfits: bought for gems by the hero owner, worn, saved, replayed once', async () => {
+    const g = await h.guest();
+    await h.db.player.update({ where: { id: g.playerId }, data: { gems: 3000 } });
+    const s0 = (await g.get('/me/sync')).body;
+    expect(s0.army).toMatchObject({ heroSkins: [], heroLook: {} });
+    expect((await g.post('/heroskins/buy', { id: 'dax_lava' }, key())).body.error).toBe('hero_not_owned');
+    await giveHero(g, 'dax');
+    const pow0 = (await g.get('/me/sync')).body.army.power.total as number;
+    const k = key();
+    const b = await g.post('/heroskins/buy', { id: 'dax_lava' }, k);
+    expect(b.body.state.army).toMatchObject({ heroSkins: ['dax_lava'], heroLook: { dax: 'dax_lava' } });
+    expect(b.body.state.player.gems).toBe(3000 - 1280);
+    // a retry with the same key charges once
+    const r = await g.post('/heroskins/buy', { id: 'dax_lava' }, k);
+    expect(r.body.state.player.gems).toBe(3000 - 1280);
+    expect((await g.post('/heroskins/buy', { id: 'dax_lava' }, key())).body.error).toBe('skin_owned');
+    expect((await g.post('/heroskins/buy', { id: 'nope' }, key())).status).toBe(400);
+    // the worn outfit adds Hero Power; the row keeps what was bought and worn
+    const s1 = (await g.get('/me/sync')).body;
+    expect(s1.army.power.total).toBeGreaterThan(pow0);
+    expect((await h.db.army.findUnique({ where: { playerId: g.playerId } }))?.heroSkins).toEqual({
+      own: ['dax_lava'],
+      wear: { dax: 'dax_lava' },
+    });
+    expect((await g.post('/heroskins/wear', { hero: 'sera', id: 'dax_lava' })).body.error).toBe(
+      'bad_request',
+    );
+    const off = await g.post('/heroskins/wear', { hero: 'dax', id: null });
+    expect(off.body.state.army.heroLook).toEqual({});
+    expect((await g.get('/me/sync')).body.army.power.total).toBe(pow0);
+    const on = await g.post('/heroskins/wear', { hero: 'dax', id: 'dax_lava' });
+    expect(on.body.state.army.heroLook).toEqual({ dax: 'dax_lava' });
+    // an old or edited row: unknown ids are dropped
+    await setArmy(g, { heroSkins: { own: ['dax_lava', 'zzz'], wear: { dax: 'dax_lava', nobody: 'x' } } });
+    expect((await g.get('/me/sync')).body.army).toMatchObject({
+      heroSkins: ['dax_lava'],
+      heroLook: { dax: 'dax_lava' },
+    });
+  });
 });
 
 describe('combat boosts (M10)', () => {

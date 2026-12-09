@@ -8870,6 +8870,91 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.75;
 }
 
+/* hero outfits: on the hero card and in the shop */
+.hout {
+  margin: 12px 0 4px;
+  padding: 10px 12px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(30, 44, 70, 0.85), rgba(14, 22, 38, 0.9));
+  box-shadow: inset 0 0 0 1px rgba(160, 200, 255, 0.18);
+}
+.hout-h {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 9px;
+}
+.hout-h b {
+  font:
+    900 12px/1 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  color: #ffd98a;
+}
+.hout-h small {
+  font:
+    500 11px/1.35 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.hout-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hout-row.shop {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  margin: 8px 0 14px;
+}
+.hoc {
+  --aura: #9fc8ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 8px;
+  border-radius: 16px;
+  text-align: center;
+  border: 1px solid color-mix(in srgb, var(--aura) 45%, transparent);
+  background: radial-gradient(
+    120% 80% at 50% 0%,
+    color-mix(in srgb, var(--aura) 24%, transparent),
+    rgba(10, 20, 35, 0.45) 72%
+  );
+}
+.hoc > canvas {
+  width: 92px;
+  height: 92px;
+  border-radius: 20px;
+}
+.hoc b {
+  font:
+    900 12.5px/1.2 Inter,
+    system-ui,
+    sans-serif;
+}
+.hoc small {
+  font:
+    700 10.5px/1.3 Inter,
+    system-ui,
+    sans-serif;
+  color: #9ff0c0;
+}
+.hoc > .btn,
+.hoc > .pill2 {
+  margin-top: auto;
+}
+.hoc > .btn {
+  width: 100%;
+}
+.hoc.on {
+  border-color: color-mix(in srgb, var(--aura) 90%, white);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--aura) 40%, transparent);
+}
+
 /* building sheet: the look now and at the next level */
 .lk-prev {
   margin: 12px 0 4px;

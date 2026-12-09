@@ -20,6 +20,19 @@ export interface BoostDef {
   gems: number;
 }
 
+/** Hero outfits (M10): one alternate costume per hero, bought with gems and worn per hero. */
+export type HeroSkinId =
+  'sera_frost' | 'kaia_crimson' | 'bram_lion' | 'nika_fox' | 'lyra_moon' | 'oren_neon' | 'dax_lava';
+export interface HeroSkinDef {
+  hero: HeroId;
+  /** Gem price. */
+  gems: number;
+  /** Extra power for the hero wearing it (+0.08 = +8%). */
+  pow: number;
+  /** Battle colours of the outfit: main and dark cloth, hair, the hero's shots. */
+  kit: { col: string; col2: string; hair: string; proj: string };
+}
+
 export const ARMY = {
   heroes: {
     /** Order of the roster (prototype `Object.keys(HEROES)`). Random picks index into it. */
@@ -192,6 +205,62 @@ export const ARMY = {
     >,
     /** Wardrobe: every outfit owned adds troop attack and health, worn or not (M10). */
     collection: { common: 0, rare: 0.01, epic: 0.02, legendary: 0.03 } as Record<SkinRarity, number>,
+  },
+  heroSkins: {
+    /** The shop's order (the heroes' order). */
+    order: [
+      'sera_frost',
+      'kaia_crimson',
+      'bram_lion',
+      'nika_fox',
+      'lyra_moon',
+      'oren_neon',
+      'dax_lava',
+    ] as HeroSkinId[],
+    defs: {
+      sera_frost: {
+        hero: 'sera',
+        gems: 1980,
+        pow: 0.08,
+        kit: { col: '#7fd8ff', col2: '#1d3c86', hair: '#e2f4ff', proj: '#9fe8ff' },
+      },
+      kaia_crimson: {
+        hero: 'kaia',
+        gems: 1980,
+        pow: 0.08,
+        kit: { col: '#ff4a6a', col2: '#3a0a18', hair: '#ffe0e8', proj: '#ff7a90' },
+      },
+      bram_lion: {
+        hero: 'bram',
+        gems: 1680,
+        pow: 0.08,
+        kit: { col: '#ffcf5a', col2: '#8a1420', hair: '#7a4a2a', proj: '#ffe08a' },
+      },
+      nika_fox: {
+        hero: 'nika',
+        gems: 1680,
+        pow: 0.08,
+        kit: { col: '#ff8a2a', col2: '#3a2418', hair: '#ffd8b8', proj: '#ffb070' },
+      },
+      lyra_moon: {
+        hero: 'lyra',
+        gems: 1680,
+        pow: 0.08,
+        kit: { col: '#c8ccff', col2: '#22226a', hair: '#e6e8ff', proj: '#d8dcff' },
+      },
+      oren_neon: {
+        hero: 'oren',
+        gems: 1280,
+        pow: 0.08,
+        kit: { col: '#36e0ff', col2: '#16243e', hair: '#3a2a20', proj: '#ff4ae0' },
+      },
+      dax_lava: {
+        hero: 'dax',
+        gems: 1280,
+        pow: 0.08,
+        kit: { col: '#ff6a2a', col2: '#2a1e1e', hair: '#c27a42', proj: '#ffb03a' },
+      },
+    } as Record<HeroSkinId, HeroSkinDef>,
   },
   /**
    * Combat boosts (M10): items bought with gems or in top-up packs, used for a timed bonus. One boost

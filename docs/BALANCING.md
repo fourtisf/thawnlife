@@ -194,6 +194,9 @@ point for real players:
   - Hound +1.5% troop attack per level, Warcry +20% (980 gems or the first top-up gift).
 - **Skins:** Pine Ranger 480 gems (+3% chop and mine speed), Aurora Seer 880 gems (+5% march
   speed), Ember Lord from the first top-up only (+5% troop attack).
+- **Hero outfits (M10):** one per hero in `ARMY.heroSkins`; worn, the hero's power is
+  ×1.08 (rounded). Sera and Kaia (SSR) 1,980 gems, Bram, Nika and Lyra (SR) 1,680, Oren and Dax
+  (R) 1,280. The hero must be recruited first. Only the look and the +8% change; skills stay.
 - **Chief power** = furnace·1200 + building levels·450 + survivors·150 + hero power·4 + warm
   cells·1.5 + troop power + gear·60 + pet levels·90 + Chief level·200.
 

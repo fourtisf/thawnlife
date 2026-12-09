@@ -17,6 +17,7 @@ import {
   expeditionBattle,
   GEAR_SLOTS,
   HERO_IDS,
+  HERO_SKIN_IDS,
   PET_IDS,
   recruit,
   rngFor,
@@ -40,6 +41,7 @@ const enumOf = <T extends string>(xs: readonly T[]) => z.enum(xs as unknown as [
 const Hero = enumOf(HERO_IDS);
 const Pet = enumOf(PET_IDS);
 const Skin = enumOf(SKIN_IDS);
+const HeroSkin = enumOf(HERO_SKIN_IDS);
 const Empty = z.object({});
 /** A troop tier index (0 = Recruit). */
 const Tier = z.number().int().min(0);
@@ -73,6 +75,8 @@ const BODIES: Record<ArmyIntentType, z.ZodTypeAny> = {
   'pets.skill': z.object({ id: Pet }),
   'skins.buy': z.object({ id: Skin }),
   'skins.wear': z.object({ id: Skin }),
+  'heroskins.buy': z.object({ id: HeroSkin }),
+  'heroskins.wear': z.object({ hero: Hero, id: HeroSkin.nullable() }),
   'boosts.buy': z.object({ id: enumOf(BOOST_IDS), n: z.number().int().min(1).max(ARMY.boosts.maxBuy) }),
   'boosts.use': z.object({ id: enumOf(BOOST_IDS) }),
 };

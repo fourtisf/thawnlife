@@ -12,10 +12,18 @@ import {
   armyIntentPath,
   ArmyError,
   ARMY_INTENT_TYPES,
+  ARMY_IDEMPOTENT,
   bannerEndsAt,
   bannerHero,
   batchMax,
   buySkin,
+  buyHeroSkin,
+  wearHeroSkin,
+  heroPowerOf,
+  heroSkinsOf,
+  heroSkinDef,
+  isHeroSkinId,
+  HERO_SKIN_IDS,
   chiefDamageMul,
   colossusDamageCap,
   chiefPower,
@@ -868,6 +876,78 @@ describe('intents', () => {
     applyArmyIntent(ctxOf(), A, W, { t: 'skins.buy', id: 'pine' });
     expect(A.skins).toContain('pine');
     expect(ARMY.skins.giftOnly).toEqual(['ember']);
+  });
+});
+
+describe('hero outfits', () => {
+  it('give every hero one outfit with a price, a bonus and battle colours', () => {
+    expect(HERO_SKIN_IDS).toHaveLength(HERO_IDS.length);
+    for (const hero of HERO_IDS) expect(heroSkinsOf(hero)).toHaveLength(1);
+    for (const id of HERO_SKIN_IDS) {
+      const d = heroSkinDef(id);
+      expect(id.startsWith(d.hero + '_')).toBe(true);
+      expect(d.gems).toBeGreaterThan(0);
+      expect(d.pow).toBeGreaterThan(0);
+      expect(d.pow).toBeLessThanOrEqual(0.1);
+      for (const c of [d.kit.col, d.kit.col2, d.kit.hair, d.kit.proj]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(isHeroSkinId('sera_frost')).toBe(true);
+    expect(isHeroSkinId('frost')).toBe(false);
+  });
+
+  it('are bought with gems by the owner of the hero, who puts the outfit on', () => {
+    const A = newArmy(T0);
+    const W = wallet({ gems: 5000 });
+    const price = heroSkinDef('sera_frost').gems;
+    expect(code(() => buyHeroSkin(A, W, 'sera_frost'))).toBe('hero_not_owned');
+    grantHero(A, 'sera');
+    expect(code(() => buyHeroSkin(A, wallet({ gems: price - 1 }), 'sera_frost'))).toBe('not_enough_gems');
+    const before = heroPowerOf(A, 'sera');
+    buyHeroSkin(A, W, 'sera_frost');
+    expect(W.gems).toBe(5000 - price);
+    expect(A.heroSkins).toEqual(['sera_frost']);
+    expect(A.heroLook).toEqual({ sera: 'sera_frost' });
+    expect(heroPowerOf(A, 'sera')).toBe(Math.round(before * (1 + heroSkinDef('sera_frost').pow)));
+    expect(code(() => buyHeroSkin(A, W, 'sera_frost'))).toBe('skin_owned');
+    expect(W.gems).toBe(5000 - price);
+    expect(code(() => buyHeroSkin(A, W, 'nope' as never))).toBe('bad_request');
+  });
+
+  it('can be taken off and put back on; only the bought outfit of that hero', () => {
+    const A = newArmy(T0);
+    const W = wallet({ gems: 5000 });
+    grantHero(A, 'sera');
+    grantHero(A, 'bram');
+    const base = heroPowerOf(A, 'sera');
+    expect(code(() => wearHeroSkin(A, 'sera', 'sera_frost'))).toBe('skin_not_owned');
+    buyHeroSkin(A, W, 'sera_frost');
+    wearHeroSkin(A, 'sera', null);
+    expect(A.heroLook).toEqual({});
+    expect(heroPowerOf(A, 'sera')).toBe(base);
+    wearHeroSkin(A, 'sera', 'sera_frost');
+    expect(A.heroLook.sera).toBe('sera_frost');
+    expect(code(() => wearHeroSkin(A, 'bram', 'sera_frost'))).toBe('bad_request');
+    // a worn id the army no longer owns (an edited save) adds nothing
+    A.heroSkins = [];
+    expect(heroPowerOf(A, 'sera')).toBe(base);
+  });
+
+  it('go through the intents; a buy carries an Idempotency-Key', () => {
+    expect(ARMY_IDEMPOTENT.has('heroskins.buy')).toBe(true);
+    expect(ARMY_IDEMPOTENT.has('heroskins.wear')).toBe(false);
+    expect(armyIntentPath('heroskins.buy')).toBe('/heroskins/buy');
+    expect(armyIntentPath('heroskins.wear')).toBe('/heroskins/wear');
+    expect(armyIntentBody({ t: 'heroskins.wear', hero: 'sera', id: null })).toEqual({
+      hero: 'sera',
+      id: null,
+    });
+    const A = newArmy(T0);
+    const W = wallet({ gems: 5000 });
+    grantHero(A, 'oren');
+    applyArmyIntent(ctxOf(), A, W, { t: 'heroskins.buy', id: 'oren_neon' });
+    expect(A.heroLook.oren).toBe('oren_neon');
+    applyArmyIntent(ctxOf(), A, W, { t: 'heroskins.wear', hero: 'oren', id: null });
+    expect(A.heroLook.oren).toBeUndefined();
   });
 });
 

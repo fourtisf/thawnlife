@@ -79,6 +79,7 @@ export const dataText = {
   gearQuality: (index: number): string => tx(`data.gear.quality.${index}`),
   skinName: (id: string): string => tx(`data.skin.${id}.name`),
   skinBonus: (id: string): string => tx(`data.skin.${id}.bonus`),
+  heroSkinName: (id: string): string => tx(`army.outfit.name.${id}`),
   achievementName: (id: string): string => tx(`data.achievement.${id}.name`),
   achievementDesc: (id: string): string => tx(`data.achievement.${id}.desc`),
   daily: (id: string): string => tx(`data.daily.${id}`),

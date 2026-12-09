@@ -105,6 +105,7 @@ HEAT UP.
 | victory / defeat       | MENANG / KALAH           | headings: Kemenangan / Kekalahan                                          |
 | duplicate              | duplikat                 |                                                                           |
 | skin                   | skin                     | "Skin Collection": Koleksi Skin                                           |
+| outfit (hero)          | kostum                   | "Hero Outfits": Kostum Hero                                               |
 | collection             | Koleksi                  |                                                                           |
 | disband (alliance)     | bubarkan                 |                                                                           |
 | repel (raid)           | pukul mundur             |                                                                           |

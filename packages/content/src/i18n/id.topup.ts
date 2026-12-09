@@ -25,6 +25,9 @@ export const idTopup: { [K in keyof typeof enTopup]: string } = {
   'shop.deal.next': 'Diperbarui dalam {t}',
   'shop.legend.kicker': 'SKIN LEGENDARIS',
   'shop.legend.sub': 'Eksklusif dalam paket. Langsung dipakai — dengan aura bercahaya.',
+  'shop.outfits.kicker': 'KOSTUM HERO',
+  'shop.outfits.sub':
+    'Tampilan baru untuk Hero-mu, di setiap potret dan di medan perang. Dibayar dengan Gem.',
   'shop.fund.desc': 'Beli sekali dan dapatkan {g} permata seiring Tungku naik level.',
   'shop.fund.lv': 'Tungku Lv.{lv}',
   'shop.fund.progress': '{n} / {total} permata diklaim',

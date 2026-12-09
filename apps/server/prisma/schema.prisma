@@ -257,6 +257,8 @@ model Army {
   /// Combat boost items held and the boosts running (M10).
   items        Json     @default("{}")
   boosts       Json     @default("{}")
+  /// Hero outfits owned and worn: { own: string[], wear: { [heroId]: skinId } } (M10).
+  heroSkins    Json     @default("{}")
   player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 }
 

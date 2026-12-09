@@ -16,6 +16,8 @@ interface Thaw {
       energy: number;
       skin: string;
       lineup: Record<string, string>;
+      heroSkins: string[];
+      heroLook: Record<string, string>;
     };
   };
   game: { started: boolean };
@@ -277,6 +279,44 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   await expect(sheet(page).locator('.skc.legendary')).toHaveCount(6);
   await sheet(page).locator('[data-skshop="sunforge"]').click();
   await expect(sheet(page).locator('#shopScreen')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Hero Outfits: buy on the hero card, back to classic; all seven in the shop', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await start(page);
+  const army = () => page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.army);
+  await page.evaluate(() => {
+    const t = (window as unknown as { THAW: Thaw }).THAW;
+    t.systems.grantHero(t.city, 'sera', false);
+    t.city.gems = 5000;
+  });
+  await page.locator('#btnHeroes').click();
+  await sheet(page).locator('[data-htab="team"]').click();
+  await sheet(page).locator('.hcard[data-sel="sera"]').click();
+  const out = sheet(page).locator('#hOut');
+  await expect(out.locator('.hoc')).toHaveCount(2);
+  await expect(out.locator('.hoc.on')).toContainText('Classic');
+  await out.locator('[data-hsbuy="sera_frost"]').click();
+  await expect(sheet(page).locator('#hOut .hoc.on')).toContainText('Frostfire Sera');
+  expect((await army()).heroLook).toEqual({ sera: 'sera_frost' });
+  expect(await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.gems)).toBe(5000 - 1980);
+  // the hero card portrait wears it; the classic clothes are one tap away
+  await expect(sheet(page).locator('.hd-port canvas')).not.toHaveAttribute('data-hskin');
+  await sheet(page).locator('#hOut [data-hswear=""]').click();
+  await expect(sheet(page).locator('#hOut .hoc.on')).toContainText('Classic');
+  expect((await army()).heroLook).toEqual({});
+  expect((await army()).heroSkins).toEqual(['sera_frost']);
+  await page.locator('#mClose').click();
+  await page.evaluate(() =>
+    (window as unknown as { THAW: { hud: { openShop(tab: string): void } } }).THAW.hud.openShop('topup'),
+  );
+  const shop = sheet(page).locator('#shOutfits');
+  await expect(shop.locator('.hoc')).toHaveCount(7);
+  // owned outfit: EQUIP; a hero not recruited yet: RECRUIT FIRST, which opens the recruit page
+  await expect(shop.locator('[data-hswear="sera_frost"]')).toHaveText('EQUIP');
+  await shop.locator('[data-hsrec="kaia"]').click();
+  await expect(sheet(page).locator('[data-hpane="rec"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -2,9 +2,9 @@
  * Army painters (prototype petPortrait, skinPortrait, gIcon). Shapes and colours match the prototype.
  */
 import { GAME_DATA, type GearSlotId, type SkinId } from '@thawline/content';
-import { TAU, rr } from '../ctx';
+import { TAU } from '../ctx';
 import { animatePortrait, stillPortrait } from './portrait-anim';
-import { drawSkinBehind, drawSkinFront, type SkinArtOpts } from './skin-art';
+import { paintChiefBust } from './chief-busts';
 
 const PET_BG: Record<string, [string, string]> = {
   fox: ['#7fc8e8', '#16344c'],
@@ -191,10 +191,9 @@ export function petPortrait(cv: HTMLCanvasElement, id: string): void {
 const isSkin = (id: string): id is SkinId => Object.prototype.hasOwnProperty.call(GAME_DATA.skins, id);
 
 /**
- * Full outfit preview for the SKINS tab and the shop, alive on the portraits' shared clock: the
- * Chief breathes, blinks and the scarf flutters, and every outfit above common shows its signature
- * art (`skin-art.ts`: fire wings, crowns, lightning, halos…). A canvas marked `data-still` keeps
- * the still pose.
+ * Full outfit preview for the SKINS tab and the shop: the outfit's character (`chief-busts.ts`,
+ * each outfit its own face, hair, armour, weapon and magic), alive on the portraits' shared clock.
+ * A canvas marked `data-still` keeps the still pose.
  */
 export function skinPortrait(cv: HTMLCanvasElement, id: string): void {
   const sid: SkinId = isSkin(id) ? id : 'frost';
@@ -203,131 +202,14 @@ export function skinPortrait(cv: HTMLCanvasElement, id: string): void {
   else animatePortrait(cv, paint);
 }
 
-/** Head space of the portrait: the hood's centre and radius in the 100×100 frame. */
-const HEAD = { x: 50, y: 40, R: 20 } as const;
-/** Eye centres relative to the hood's centre. */
-const EYES: readonly (readonly [number, number])[] = [
-  [-2.5, 3],
-  [6.5, 3],
-];
-
 /** One frame of the outfit preview, `t` seconds into its loop (0 = still). */
 export function paintSkin(cv: HTMLCanvasElement, id: SkinId, t: number): void {
-  const k = GAME_DATA.skins[id];
   const g = cv.getContext('2d');
   if (!g) return;
   g.clearRect(0, 0, cv.width, cv.height);
   g.save();
   g.scale(cv.width / 100, cv.height / 100);
-  const bg = g.createRadialGradient(50, 40, 5, 50, 52, 70);
-  bg.addColorStop(0, k.coat[2]);
-  bg.addColorStop(1, '#0e1a28');
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 100, 100);
-  if (k.aura) {
-    // legendary outfits glow (M10), breathing with the Chief
-    const ag = g.createRadialGradient(50, 58, 6, 50, 58, 50);
-    ag.addColorStop(0, k.aura);
-    ag.addColorStop(0.45, `${k.aura}66`);
-    ag.addColorStop(1, `${k.aura}00`);
-    g.globalAlpha = t ? 0.8 + 0.2 * Math.sin(t * 2.4) : 1;
-    g.fillStyle = ag;
-    g.fillRect(0, 0, 100, 100);
-    g.fillStyle = '#fff6d8';
-    for (const [i, [x, y, r]] of (
-      [
-        [18, 26, 1.6],
-        [82, 20, 1.3],
-        [86, 62, 1.8],
-        [14, 70, 1.2],
-        [70, 10, 1],
-      ] as const
-    ).entries()) {
-      g.globalAlpha = t ? 0.45 + 0.55 * Math.abs(Math.sin(t * 1.7 + i * 1.3)) : 1;
-      g.beginPath();
-      g.arc(x, y, r, 0, TAU);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-  }
-  const br = t ? Math.sin(t * 2.1) : 0;
-  const hy = HEAD.y + br * 0.6;
-  const art: SkinArtOpts = { R: HEAD.R, t, hi: true, eyes: EYES };
-  g.save();
-  g.translate(HEAD.x, hy);
-  drawSkinBehind(g, id, art);
-  g.restore();
-
-  // the coat, breathing from the hem
-  g.save();
-  g.translate(50, 98);
-  g.scale(1 - br * 0.008, 1 + br * 0.012);
-  g.translate(-50, -98);
-  const cg = g.createLinearGradient(26, 0, 74, 0);
-  cg.addColorStop(0, k.coat[0]);
-  cg.addColorStop(0.55, k.coat[1]);
-  cg.addColorStop(1, k.coat[2]);
-  g.fillStyle = cg;
-  g.beginPath();
-  g.moveTo(34, 58);
-  g.quadraticCurveTo(22, 80, 24, 98);
-  g.lineTo(76, 98);
-  g.quadraticCurveTo(78, 80, 66, 58);
-  g.closePath();
-  g.fill();
-  g.fillStyle = '#efe6d6';
-  rr(g, 22, 90, 56, 8, 4);
-  g.fill();
-  g.restore();
-
-  // the scarf, its loose end fluttering
-  const sy = 54 + br * 0.3;
-  const w = t ? Math.sin(t * 3.1) : 0;
-  g.fillStyle = k.scarf;
-  g.beginPath();
-  g.moveTo(37, sy + 5);
-  g.quadraticCurveTo(32 + w * 1.5, sy + 13, 33 + w * 3.2, sy + 24);
-  g.lineTo(40 + w * 3.2, sy + 23);
-  g.quadraticCurveTo(39 + w * 1.5, sy + 13, 44, sy + 5);
-  g.closePath();
-  g.fill();
-  g.fillStyle = 'rgba(0,0,0,.18)';
-  g.fillRect(33.4 + w * 3.2, sy + 19.5, 6.4, 1.6);
-  g.fillStyle = k.scarf;
-  rr(g, 32, sy, 36, 8, 4);
-  g.fill();
-
-  // the hood and the face
-  g.fillStyle = k.hood;
-  g.beginPath();
-  g.arc(50, hy, 20, 0, TAU);
-  g.fill();
-  g.fillStyle = '#f3ecdf';
-  g.beginPath();
-  g.arc(52, hy + 2, 15.5, 0, TAU);
-  g.fill();
-  g.fillStyle = '#f1c9a5';
-  g.beginPath();
-  g.arc(52, hy + 3, 11.5, 0, TAU);
-  g.fill();
-  g.fillStyle = '#2a1d1a';
-  if (t && (t + 0.6) % 3.7 < 0.12) {
-    g.fillRect(46, hy + 2.6, 3, 1.2);
-    g.fillRect(55, hy + 2.6, 3, 1.2);
-  } else {
-    g.fillRect(46, hy + 1, 3, 4);
-    g.fillRect(55, hy + 1, 3, 4);
-  }
-  g.fillStyle = 'rgba(255,120,150,.45)';
-  g.beginPath();
-  g.arc(44, hy + 8, 2.5, 0, TAU);
-  g.arc(60, hy + 8, 2.5, 0, TAU);
-  g.fill();
-
-  g.save();
-  g.translate(HEAD.x, hy);
-  drawSkinFront(g, id, art);
-  g.restore();
+  paintChiefBust(g, id, t);
   g.restore();
 }
 

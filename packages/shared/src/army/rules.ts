@@ -14,6 +14,8 @@ import {
   type GearSlotId,
   type HeroId,
   type HeroRarity,
+  type HeroSkinDef,
+  type HeroSkinId,
   type PetId,
   type SkinId,
   type SkinRarity,
@@ -24,7 +26,18 @@ import type { Rng } from '../rng';
 
 // ------------------------------------------------------------------ heroes
 
-export type { BoostId, BoostKind, HeroId, HeroRarity, TroopTypeId, GearSlotId, PetId, SkinId, SkinRarity };
+export type {
+  BoostId,
+  BoostKind,
+  HeroId,
+  HeroRarity,
+  HeroSkinId,
+  TroopTypeId,
+  GearSlotId,
+  PetId,
+  SkinId,
+  SkinRarity,
+};
 
 export const HERO_IDS: readonly HeroId[] = ARMY.heroes.order;
 export const heroRarity = (id: HeroId): HeroRarity => GAME_DATA.heroes[id].rar;
@@ -615,6 +628,17 @@ export function skinBonus(worn: SkinId, owned: readonly SkinId[]): SkinBonus {
     chief: ARMY.skins.chiefDmg[worn] ?? 0,
   };
 }
+
+// ------------------------------------------------------------------ hero outfits (M10)
+
+/** Every hero outfit, in the heroes' order. */
+export const HERO_SKIN_IDS: readonly HeroSkinId[] = ARMY.heroSkins.order;
+export const isHeroSkinId = (id: unknown): id is HeroSkinId =>
+  typeof id === 'string' && Object.prototype.hasOwnProperty.call(ARMY.heroSkins.defs, id);
+export const heroSkinDef = (id: HeroSkinId): HeroSkinDef => ARMY.heroSkins.defs[id];
+/** The outfits made for hero `hero`. */
+export const heroSkinsOf = (hero: HeroId): HeroSkinId[] =>
+  HERO_SKIN_IDS.filter((id) => ARMY.heroSkins.defs[id].hero === hero);
 
 // ------------------------------------------------------------------ combat boosts (M10)
 

@@ -10,6 +10,7 @@ import {
   emptyTroops,
   fitTroops,
   isHeroId,
+  isHeroSkinId,
   newArmy,
   type ArmyData,
   type HealQueue,
@@ -507,6 +508,13 @@ function armyFromRows(
     A.items = j(r.items, {});
     A.boosts = j(r.boosts, {});
     A.lineup = j(r.lineup, {});
+    const hs = j<{ own?: unknown; wear?: unknown }>(r.heroSkins, {});
+    A.heroSkins = (Array.isArray(hs.own) ? hs.own : []).filter(isHeroSkinId);
+    A.heroLook = Object.fromEntries(
+      Object.entries(hs.wear && typeof hs.wear === 'object' ? hs.wear : {}).filter(
+        ([h, id]) => isHeroId(h) && isHeroSkinId(id) && A.heroSkins.includes(id),
+      ),
+    ) as ArmyData['heroLook'];
   }
   for (const h of p.heroes)
     if (isHeroId(h.heroId)) A.heroes[h.heroId] = { lvl: h.lvl, stars: h.stars, shards: h.shards };
@@ -533,6 +541,7 @@ async function saveArmy(tx: Tx, a: CityAgg): Promise<void> {
     items: json(A.items),
     boosts: json(A.boosts),
     lineup: json(A.lineup),
+    heroSkins: json({ own: A.heroSkins, wear: A.heroLook }),
     xpBase: nul(A.xpBase),
     counts: json(A.counts),
     stage: A.stage,

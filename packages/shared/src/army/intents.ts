@@ -4,9 +4,10 @@
  * routes (`/heroes/recruit`, `/expedition/battle`).
  */
 import { buyBoost, useBoost } from './boosts';
-import type { BoostId, GearSlotId, HeroId, PetId, SkinId, TroopType } from './rules';
+import type { BoostId, GearSlotId, HeroId, HeroSkinId, PetId, SkinId, TroopType } from './rules';
 import {
   adoptPet,
+  buyHeroSkin,
   buySkin,
   collectAfk,
   feedPet,
@@ -19,6 +20,7 @@ import {
   startTrain,
   upgradeGear,
   usePetSkill,
+  wearHeroSkin,
   wearSkin,
   type ArmyCtx,
   type ArmyData,
@@ -41,6 +43,9 @@ export type ArmyIntent =
   | { t: 'pets.skill'; id: PetId }
   | { t: 'skins.buy'; id: SkinId }
   | { t: 'skins.wear'; id: SkinId }
+  /** Hero outfits (M10): buy one with gems; put one on (`null` = the hero's own clothes). */
+  | { t: 'heroskins.buy'; id: HeroSkinId }
+  | { t: 'heroskins.wear'; hero: HeroId; id: HeroSkinId | null }
   | { t: 'boosts.buy'; id: BoostId; n: number }
   | { t: 'boosts.use'; id: BoostId };
 
@@ -61,6 +66,8 @@ export const ARMY_INTENT_TYPES: readonly ArmyIntentType[] = [
   'pets.skill',
   'skins.buy',
   'skins.wear',
+  'heroskins.buy',
+  'heroskins.wear',
   'boosts.buy',
   'boosts.use',
 ];
@@ -80,6 +87,7 @@ export const ARMY_IDEMPOTENT: ReadonlySet<ArmyIntentType> = new Set([
   'pets.adopt',
   'pets.skill',
   'skins.buy',
+  'heroskins.buy',
   'afk.collect',
   'boosts.buy',
   'boosts.use',
@@ -121,6 +129,12 @@ export function applyArmyIntent(ctx: ArmyCtx, A: ArmyData, W: Wallet, i: ArmyInt
     case 'skins.wear':
       wearSkin(A, i.id);
       return { id: i.id };
+    case 'heroskins.buy':
+      buyHeroSkin(A, W, i.id);
+      return { id: i.id };
+    case 'heroskins.wear':
+      wearHeroSkin(A, i.hero, i.id);
+      return { hero: i.hero, id: i.id };
     case 'boosts.buy':
       return { id: i.id, held: buyBoost(A, W, i.id, i.n) };
     case 'boosts.use':

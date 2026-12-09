@@ -25,6 +25,7 @@ import { lootHtml, tk } from '../world-model';
 import { legalLinks } from './account';
 import type { ScreenHost } from './host';
 import { itemsTab, itemsTick, wireItemsTab } from './items';
+import { shopOutfitsHtml, wireOutfits } from './outfits';
 import { showReceipt } from './receipt';
 import { bundlesHtml, dealHtml, dealNextText, fundHtml, valueRow, vipLine, wireFund } from './topup';
 
@@ -247,7 +248,7 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup', focus?: ShopFocu
     if (shopUi.tab === 'items') return `${head}${itemsTab(h)}</div>`;
     const offers = `<section class="shsec" id="shOffers"><div class="shsec-h"><h3>${esc(t('shop.offers.title'))}</h3><p>${esc(t('shop.offers.sub'))}</p></div>${offer}${starter}${dealHtml(h, body, busy)}</section>`;
     const more = `<section class="shsec" id="shMore"><div class="shsec-h"><h3>${esc(t('shop.more.title'))}</h3></div><div class="grid3">${v.grid.map((g) => cardHtml(g, busy)).join('')}</div></section>`;
-    return `${head}${note}${busyNote}${vipBarHtml(c.vipPts)}${navHtml()}${fb}${offers}${gemsHtml(v.gems, busy)}${fundHtml(h, body, busy)}<section class="shsec" id="shSkins">${bundlesHtml(h, body, busy)}</section>${more}${trustHtml(h)}</div>`;
+    return `${head}${note}${busyNote}${vipBarHtml(c.vipPts)}${navHtml()}${fb}${offers}${gemsHtml(v.gems, busy)}${fundHtml(h, body, busy)}<section class="shsec" id="shSkins">${bundlesHtml(h, body, busy)}${shopOutfitsHtml(h)}</section>${more}${trustHtml(h)}</div>`;
   };
   const boostTick = itemsTick(h, () => h.modal.reopen(open));
   const tick = () => {
@@ -282,6 +283,7 @@ export function openShop(h: ScreenHost, tab: ShopTab = 'topup', focus?: ShopFocu
         h.modal.reopen(open);
       };
     wireItemsTab(h, () => h.modal.reopen(open));
+    wireOutfits(h, () => h.modal.reopen(open));
     wireFund(h, (f) => {
       if (f) body = { ...body, fund: f };
       if (h.modal.$('shopScreen')) h.modal.reopen(open);

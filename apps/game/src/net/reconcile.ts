@@ -221,7 +221,10 @@ export function applyServerState(c: City, s: SyncPayload, o: ApplyOptions = {}):
 /** The wire army without its derived fields; `xpBase` is server bookkeeping (local XP is off). */
 export function fromWire(w: ArmyWire): ArmyData {
   const { banner: _b, bannerEndsAt: _e, energyCap: _c, power: _p, ...rest } = w;
-  return { ...(JSON.parse(JSON.stringify(rest)) as Omit<ArmyData, 'xpBase'>), xpBase: null };
+  const a = JSON.parse(JSON.stringify(rest)) as Partial<Omit<ArmyData, 'xpBase'>> &
+    Omit<ArmyData, 'xpBase' | 'heroSkins' | 'heroLook'>;
+  // a server from before hero outfits sends none
+  return { ...a, heroSkins: a.heroSkins ?? [], heroLook: a.heroLook ?? {}, xpBase: null };
 }
 
 /** The wire world as shared `WorldData` (marches and the cast carry no seed on the client). */

@@ -17,7 +17,6 @@
  * titan and its golems shatter, wraiths thin into wisps). At the end the losers fall and the
  * winners cheer. Purely visual: the outcome comes from the rules (`battleScript`, `BattleReplay`).
  */
-import { GAME_DATA } from '@thawline/content';
 import type { SquadSpec, TroopKind } from './army-model';
 import type { SkillFx } from './battle-replay';
 import {
@@ -40,6 +39,7 @@ import {
   type Pose,
 } from '../render/painters/fighters';
 import { FrameCap } from '../render/adaptive';
+import { heroKitOf } from '../render/painters/hero-looks';
 
 export type { Fighter, SquadSpec } from './army-model';
 
@@ -106,16 +106,6 @@ const LANES: readonly (readonly (readonly [number, number])[])[] = [
 ];
 /** How long a skill's name stays up (s). */
 const BANNER = 1.35;
-
-function heroKit(id: string): Kit {
-  const H = (GAME_DATA.heroes as Readonly<Record<string, Kit | undefined>>)[id];
-  return {
-    col: H?.col ?? '#9fb6cc',
-    col2: H?.col2 ?? '#24313e',
-    hair: H?.hair ?? '#3a2a20',
-    proj: H?.proj ?? '#ffffff',
-  };
-}
 
 /** Out, hold, back: the shape of a dash or a lunge through `p` 0..1. */
 const dash = (p: number): number => (p < 0.45 ? ease(p / 0.45) : p < 0.55 ? 1 : 1 - ease((p - 0.55) / 0.45));
@@ -822,7 +812,7 @@ export class BattleStage {
       side,
       idx,
       spec: q,
-      kit: f.kind === 'hero' ? heroKit(f.id) : null,
+      kit: f.kind === 'hero' ? heroKitOf(f.id, side === 'ally') : null,
       troop: q.troop,
       tier: q.tier,
       attack:

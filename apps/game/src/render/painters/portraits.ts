@@ -6,9 +6,11 @@ import { GAME_DATA, type HeroId } from '@thawline/content';
 import { TAU, rr, type SpriteDef } from '../ctx';
 import { petPortrait, skinPortrait } from './army';
 import { drawWyrm, troopPortrait } from './fighters';
+import { paintChiefBust } from './chief-busts';
 import { paintHeroBust, paintSurvivorBust } from './hero-art';
+import { heroCostume } from './hero-costumes';
+import { wornSkin } from './hero-looks';
 import { animatePortrait, stillPortrait } from './portrait-anim';
-import { drawSkinFront } from './skin-art';
 import { skinPalette } from './skins';
 import { squadScene } from './squad-scene';
 import type { SpriteAtlas } from './sprites';
@@ -28,65 +30,25 @@ function begin(cv: HTMLCanvasElement): CanvasRenderingContext2D | null {
   return g;
 }
 
-/** The player's Chief avatar in the current outfit. */
+/**
+ * The player's Chief avatar in the current outfit: the outfit's character bust
+ * (`chief-busts.ts`), idling like the heroes; a canvas marked `data-still` keeps the still pose.
+ */
 export function chiefPortrait(cv: HTMLCanvasElement, skinId?: string | null): void {
-  const g = begin(cv);
-  if (!g) return;
-  const SK = skinPalette(skinId);
-  const bg = g.createRadialGradient(50, 40, 5, 50, 50, 70);
-  bg.addColorStop(0, '#3d6f94');
-  bg.addColorStop(1, '#12263a');
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 100, 100);
-  g.fillStyle = SK.scarf;
-  rr(g, 24, 78, 52, 30, 12);
-  g.fill();
-  g.fillStyle = SK.hood;
-  g.beginPath();
-  g.arc(50, 48, 30, 0, TAU);
-  g.fill();
-  g.fillStyle = '#f3ecdf';
-  g.beginPath();
-  g.arc(50, 52, 22, 0, TAU);
-  g.fill();
-  g.fillStyle = '#f1c9a5';
-  g.beginPath();
-  g.arc(50, 54, 17, 0, TAU);
-  g.fill();
-  g.fillStyle = '#2a1d1a';
-  g.beginPath();
-  g.arc(44, 53, 2.2, 0, TAU);
-  g.arc(56, 53, 2.2, 0, TAU);
-  g.fill();
-  g.strokeStyle = '#8a5a40';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.arc(50, 58, 5, 0.2, Math.PI - 0.2);
-  g.stroke();
-  g.fillStyle = 'rgba(255,120,120,.4)';
-  g.beginPath();
-  g.arc(40, 59, 3, 0, TAU);
-  g.arc(60, 59, 3, 0, TAU);
-  g.fill();
-  // the outfit's crown, ears, tiara or helm (no particles at this size)
-  g.save();
-  g.translate(50, 48);
-  drawSkinFront(g, SK.id, {
-    R: 30,
-    t: 0,
-    hi: true,
-    fx: false,
-    eyes: [
-      [-6, 5],
-      [6, 5],
-    ],
-  });
-  g.restore();
-  g.restore();
+  const id = skinPalette(skinId).id;
+  const paint = (t: number): void => {
+    const g = begin(cv);
+    if (!g) return;
+    paintChiefBust(g, id, t);
+    g.restore();
+  };
+  if (cv.hasAttribute('data-still')) stillPortrait(cv, paint);
+  else animatePortrait(cv, paint);
 }
 
 /**
- * A hero's card portrait (a shaded cartoon bust, see `hero-art.ts`), alive with its idle loop
+ * A hero's card portrait (a shaded cartoon bust, see `hero-art.ts`) in the outfit they wear
+ * (`hero-costumes.ts`), alive with its idle loop
  * (`portrait-anim.ts`); a canvas marked `data-still` (a hero not owned yet) keeps the still pose.
  * Unknown ids leave the canvas cleared.
  */
@@ -99,7 +61,9 @@ export function heroPortrait(cv: HTMLCanvasElement, id: string): void {
   const paint = (t: number): void => {
     const g = begin(cv);
     if (!g) return;
-    paintHeroBust(g, id, t);
+    // `data-hskin` shows a given outfit ("" = the hero's own clothes); else the one they wear
+    const hs = cv.dataset.hskin;
+    paintHeroBust(g, id, t, heroCostume(hs !== undefined ? hs : wornSkin(id)));
     g.restore();
   };
   if (cv.hasAttribute('data-still')) stillPortrait(cv, paint);

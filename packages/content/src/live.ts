@@ -182,4 +182,16 @@ export const ANALYTICS = {
   hourlyMax: 600,
   /** Kept in the database for this many days (older rows are deleted by the worker). */
   retainDays: 90,
+  /** Longest string prop (an `error` event's message and stack may be longer: `errorProps`). */
+  propMax: 100,
+  /** The longer strings an `error` event carries: its message and the top of its stack. */
+  errorProps: { msg: 300, stack: 1500 },
+  /** `error` events one session reports at most (each place + message once). */
+  errorsPerSession: 20,
 } as const;
+
+/**
+ * Quests that make the tutorial (up to "Survive the Blizzard"): each one completed is reported as
+ * `tutorial_step` (`quest` 1..N), the push prompt waits for them and the admin funnel counts them.
+ */
+export const TUTORIAL_QUESTS = 10;

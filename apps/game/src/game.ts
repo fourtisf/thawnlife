@@ -4,7 +4,7 @@
  * input → sim (or paused tick) → fx/camera/snow → audio → render → HUD.
  */
 import { Application } from 'pixi.js';
-import { t } from '@thawline/content';
+import { TUTORIAL_QUESTS, t } from '@thawline/content';
 import { Music, Snd, type SfxName } from './core/audio';
 import { Input, type ZoomControl } from './core/input';
 import { loadZoom, saveZoom } from './core/view-scale';
@@ -22,10 +22,11 @@ import type { ChiefLevelUp, GameEvent, PvpEvent } from '@thawline/shared';
 import type { AllianceEvent, AlliancePort } from './net/alliance-port';
 import type { ArmyPort } from './net/army-port';
 import type { PvpPort } from './net/pvp-port';
-import type { Analytics } from './net/analytics';
+import type { Analytics, AnalyticsProps } from './net/analytics';
+import type { ErrorWhere } from './net/errors';
 import { NoStore, type IapStore } from './net/iap';
 import { LocalAccountPort, type AccountPort } from './net/account-port';
-import { PushService, TUTORIAL_QUESTS } from './net/push';
+import { PushService } from './net/push';
 import type { ShopPort } from './net/shop-port';
 import { browserStore, memoryStore } from './net/storage';
 import { EventDedup, isWorldEvent, type WorldPort } from './net/world-port';
@@ -50,6 +51,8 @@ export interface GameOptions {
   iap?: IapStore;
   /** Client analytics (M7; none in local play). */
   analytics?: Analytics | null;
+  /** Uncaught problems as `error` analytics: the loop's frame errors and a lost WebGL context. */
+  reportError?: (where: ErrorWhere, err: unknown, extra?: AnalyticsProps) => void;
   /** Push notifications and their switches (M7). */
   push?: PushService;
   /** The account screen's way to the server (M8; none: local play, no account). */
@@ -259,6 +262,8 @@ export class Game {
       powerPreference: 'high-performance',
     });
     guardEmptyBatches(app.renderer.renderPipes);
+    // the GPU took the context back (driver reset, memory pressure, the app in the background)
+    app.canvas.addEventListener('webglcontextlost', () => opts.reportError?.('webgl', 'WebGL context lost'));
     app.canvas.id = 'game';
     opts.root.appendChild(app.canvas);
     app.ticker.stop();
@@ -370,10 +375,7 @@ export class Game {
     if (this.loopErrs.size < 8 && !this.loopErrs.has(msg)) {
       this.loopErrs.add(msg);
       console.error(err);
-      const at = (err instanceof Error && err.stack ? (err.stack.split('\n')[1] ?? '') : '')
-        .trim()
-        .slice(-100);
-      this.opts.analytics?.track('error', { where: 'loop', msg, at });
+      this.opts.reportError?.('loop', err);
     }
     if (now - this.loopToastAt < 60_000) return;
     this.loopToastAt = now;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtCompact, fmtDay, fmtUsd, fmtPct, fmtTime, niceTicks } from '../lib/format';
+import { fmtCompact, fmtDay, fmtShortTime, fmtUsd, fmtPct, fmtTime, niceTicks } from '../lib/format';
 
 describe('format', () => {
   it('writes numbers in full below 10,000 and compact above', () => {
@@ -13,6 +13,8 @@ describe('format', () => {
     expect(fmtDay('2031-06-12')).toBe('Jun 12');
     expect(fmtTime('2031-06-12T09:30:00.000Z')).toBe('2031-06-12 09:30 UTC');
     expect(fmtTime(null)).toBe('–');
+    expect(fmtShortTime('2031-06-02T09:30:00.000Z')).toBe('Jun 2 09:30');
+    expect(fmtShortTime('nope')).toBe('–');
   });
 
   it('picks clean axis ticks that cover the maximum', () => {

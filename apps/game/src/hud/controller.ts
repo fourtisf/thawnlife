@@ -8,7 +8,7 @@
  * live events (their badges come from `city.live`). The daily gift button keeps the prototype
  * layout and opens a "coming in a later update" sheet.
  */
-import { CITY, dataText, t, type AnalyticsEventName } from '@thawline/content';
+import { CITY, TUTORIAL_QUESTS, dataText, t, type AnalyticsEventName } from '@thawline/content';
 import {
   clamp,
   lerp,
@@ -41,7 +41,7 @@ import type { AnalyticsProps } from '../net/analytics';
 import type { ArmyPort } from '../net/army-port';
 import type { AccountPort } from '../net/account-port';
 import type { QualityProfile } from '../render/quality';
-import { TUTORIAL_QUESTS, type PushService } from '../net/push';
+import type { PushService } from '../net/push';
 import type { PvpPort } from '../net/pvp-port';
 import type { ShopPort } from '../net/shop-port';
 import type { WorldPort } from '../net/world-port';

@@ -33,6 +33,7 @@ import {
   drawWraith,
   drawWyrm,
   ease,
+  heroMuzzle,
   paintField,
   rr,
   type Kit,
@@ -1156,7 +1157,8 @@ export class BattleStage {
     const s = this.s * u.persp;
     const p = this.chest(u);
     const x = p.x + (this.rand() - 0.5) * 14 * s;
-    const y = Math.max(46 * this.s, p.y - 26 * s * u.big);
+    // over the head (a hero's big chibi head stands taller than the chest)
+    const y = Math.max(46 * this.s, p.y - (u.kit ? 32 : 26) * s * u.big);
     const fx = this.add('num', x, y, 1.05, col, 1);
     fx.text = text;
     fx.big = big;
@@ -1613,8 +1615,11 @@ export class BattleStage {
     const from = this.pos(u);
     const to = this.chest(A.target);
     const col = u.kit?.proj ?? '#bfeaff';
-    const x0 = from.x + this.dir(u) * 16 * s;
-    const y0 = from.y - 40 * s * u.big;
+    // a hero's shot leaves from the orb, the arrow's tip or the thrown flask
+    const lead = u.spec.lead;
+    const m = lead.kind === 'hero' ? heroMuzzle(lead.id) : { x: 16, y: -40 };
+    const x0 = from.x + this.dir(u) * m.x * s;
+    const y0 = from.y + m.y * s * u.big;
     if (u.attack === 'bolt') this.add('zap', to.x, to.y, 0.22, '#d9c8ff', 1);
     // the flash where it leaves the hand
     this.add('burst', x0, y0, 0.2, col, 1).size = 0.7;
@@ -1985,7 +1990,7 @@ export class BattleStage {
         if (u.side !== side || u.dead) continue;
         const k = this.s * u.persp * u.big;
         const p = this.chest(u);
-        const y = p.y - 26 * k;
+        const y = p.y - (u.kit ? 32 : 26) * k;
         g.save();
         g.globalAlpha = Math.min(1, t / 0.3);
         g.fillStyle = '#ffe27a';
@@ -2788,7 +2793,7 @@ export class BattleStage {
             : lead.beast === 'wyrm'
               ? 112
               : 94
-        : 82) *
+        : 85) *
       s *
       u.big;
     const w = 36 * s;

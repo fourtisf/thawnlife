@@ -379,7 +379,7 @@ export function paintSquadScene(g: CanvasRenderingContext2D, s: SquadScene, t: n
   if (br < 0.5 && !beast) {
     g.fillStyle = `rgba(230,242,255,${0.22 * (1 - br * 2)})`;
     g.beginPath();
-    g.arc(lx + dir * (10 + br * 14) * lk, GROUND - 52 * lk - br * 4, 2 + br * 5, 0, TAU);
+    g.arc(lx + dir * (10 + br * 14) * lk, GROUND - 48 * lk - br * 4, 2 + br * 5, 0, TAU);
     g.fill();
   }
 }

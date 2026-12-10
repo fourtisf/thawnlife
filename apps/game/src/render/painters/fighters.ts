@@ -1,9 +1,9 @@
 /**
- * Fighters: heroes, troops (Shieldwall infantry, Lancer cavalry, Crossbows) and frost beasts with
- * their packs, in a cartoon style with dark outlines, plus the battlefield behind them. The
- * battle stage, the War Camp's cards and yard, and the recruits marching on the city map all
- * draw with them. Each figure painter draws one figure standing at (0, 0) and facing +x, in its
- * own units (a hero is about 76 tall); the caller scales, mirrors and places it.
+ * Fighters: heroes (anime chibi), troops (Shieldwall infantry, Lancer cavalry, Crossbows) and
+ * frost beasts with their packs, in a cartoon style with dark outlines, plus the battlefield behind
+ * them. The battle stage, the War Camp's cards and yard, and the recruits marching on the city map
+ * all draw with them. Each figure painter draws one figure standing at (0, 0) and facing +x, in its
+ * own units (a hero is about 72 tall, 80 with headwear); the caller scales, mirrors and places it.
  */
 import { GAME_DATA } from '@thawline/content';
 import type { Ctx2D } from '../ctx';
@@ -12,7 +12,6 @@ import { outfitAura, outfitSparks } from './outfit-fx';
 const TAU = Math.PI * 2;
 const INK = 'rgba(12,18,30,0.9)';
 const SKIN = '#f2c9a0';
-const SKIN_D = '#d6a47c';
 
 /** A leader's colours (heroes: their data; the troops they lead wear them too). */
 export interface Kit {
@@ -176,107 +175,923 @@ export function armAngle(p: number, melee: boolean): number {
 
 // ------------------------------------------------------------------ heroes
 
-const LONG_HAIR = new Set(['sera', 'lyra', 'kaia', 'solenne', 'ivy']);
+/*
+ * Heroes are anime chibi: a big head in three-quarter view (about a third of the figure), large
+ * eyes with a coloured iris and catchlights, layered hair with a sheen, a cel-shaded outfit in the
+ * kit's colours with gold trims, mitten hands, shaped boots and a flowing cape. The feet stand on
+ * (0, 0) and the figure faces +x; the head reaches about y = -71, headwear about -80.
+ */
 
-export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean): void {
-  const { t, p } = o;
-  const run = o.walk ? Math.sin(t * 12 + o.ph) : 0;
-  const stride = o.walk ? run * 4.5 : p >= 0 && melee ? Math.sin(p * TAU * 2) * 4 : 0;
-  const bob = o.walk ? -Math.abs(run) * 2 : Math.sin(t * 3 + o.ph) * 1.1;
-  if (o.cheer) g.translate(0, -Math.abs(Math.sin(t * 7 + o.ph)) * 9);
-  const fx = { t, R: 34, hi: false, ph: o.ph };
-  if (K.skin) {
-    g.save();
-    g.translate(0, -38);
-    outfitAura(g, K.skin, fx);
-    g.restore();
-    if (K.skin === 'nika_fox') foxTail(g, t + o.ph, bob);
-  }
-  const trou = shade(K.col2, -0.35);
-  // the cape, streaming back
-  const wv = Math.sin(t * 3.4 + o.ph) * 2.5 - (o.walk || (melee && p >= 0) ? 5 : 0);
-  g.beginPath();
-  g.moveTo(-6, -46 + bob);
-  g.quadraticCurveTo(-14 + wv * 0.3, -32, -18 + wv, -11);
-  g.quadraticCurveTo(-11, -8, -4, -14);
-  g.lineTo(5, -46 + bob);
-  g.closePath();
-  fillOut(g, shade(K.col, -0.32));
-  // legs
-  seg2(g, 5.5, shade(trou, -0.3), -2, -21 + bob, -3 - stride * 0.4, -11, -4 - stride, -3);
-  boot(g, -4 - stride, -2);
-  seg2(g, 5.5, trou, 3, -21 + bob, 4 + stride * 0.4, -11, 5 + stride, -3);
-  boot(g, 5 + stride, -2);
-  g.translate(0, bob);
-  // back arm
-  seg2(g, 4.6, shade(K.col2, -0.25), -5, -42, -9, -34, -8, -27);
-  // torso, lit from the front
-  g.beginPath();
-  g.moveTo(-10, -47);
-  g.lineTo(10, -47);
-  g.lineTo(12.5, -19);
-  g.lineTo(-12.5, -19);
-  g.closePath();
-  fillOut(g, K.col2);
-  g.fillStyle = shade(K.col2, 0.16);
-  g.beginPath();
-  g.moveTo(3, -45.5);
-  g.lineTo(9.4, -45.5);
-  g.lineTo(11.4, -21);
-  g.lineTo(4, -21);
-  g.closePath();
+/** The head: centre and radius, before the breathing bob. */
+const HX = 2.5;
+const HY = -56.5;
+const HR = 11.5;
+/** Where the upper body pivots when the hero leans into a blow. */
+const HIP = -22;
+const GOLD = '#ffcf5a';
+const GOLD_D = '#c8902a';
+const LEATHER = '#4a3326';
+const LASH = '#1c1424';
+
+type Cut = 'long' | 'braid' | 'short' | 'top' | 'bun' | 'hood' | 'wolf' | 'cap';
+type Mood = 'idle' | 'blink' | 'fierce' | 'happy';
+
+/** What the kit does not carry: skin tone, iris, haircut and the cut of the clothes. */
+interface Look {
+  skin: string;
+  eye: string;
+  cut: Cut;
+  /** A long robe (its hem at the knees). */
+  robe?: boolean;
+  /** A steel pauldron on the weapon shoulder. */
+  steel?: boolean;
+  /** Lashes with a flick at the outer corner. */
+  lash?: boolean;
+}
+
+const LOOKS: Readonly<Record<string, Look>> = {
+  sera: { skin: '#f8d6b8', eye: '#ff9a2a', cut: 'long', robe: true, lash: true },
+  kaia: { skin: '#f8d8c0', eye: '#9a6aff', cut: 'long', lash: true },
+  bram: { skin: '#efbf98', eye: '#3a86d8', cut: 'short', steel: true },
+  nika: { skin: '#f8d8c0', eye: '#1fb890', cut: 'hood', lash: true },
+  lyra: { skin: '#fadcc4', eye: '#2fae6e', cut: 'long', robe: true, lash: true },
+  oren: { skin: '#b9805a', eye: '#6a3c22', cut: 'short' },
+  dax: { skin: '#f2c6a0', eye: '#3a7ac8', cut: 'cap', steel: true },
+  kenji: { skin: '#efbf94', eye: '#b03430', cut: 'top', steel: true },
+  solenne: { skin: '#b4794c', eye: '#f0a020', cut: 'braid', steel: true, lash: true },
+  torvin: { skin: '#efc6a2', eye: '#3aa0e0', cut: 'wolf' },
+  zara: { skin: '#f8d4b6', eye: '#6cbc2c', cut: 'bun', lash: true },
+  ivy: { skin: '#f8d6b8', eye: '#2fa848', cut: 'long', robe: true, lash: true },
+  pip: { skin: '#f6caa6', eye: '#4a7aa8', cut: 'cap' },
+  hal: { skin: '#efbe96', eye: '#6a4626', cut: 'cap' },
+  finn: { skin: '#f8d4b2', eye: '#2a9ee0', cut: 'cap' },
+};
+const PLAIN: Look = { skin: SKIN, eye: '#4a7aa8', cut: 'short' };
+
+/** Heroes who hold a staff upright, its orb above the hand. */
+const STAFF = new Set(['sera', 'lyra', 'ivy']);
+/** Heroes who thrust a spear rather than swing. */
+const SPEAR = new Set(['solenne', 'torvin']);
+/** Heroes who throw what they hold (a bomb, a flask). */
+const THROW = new Set(['oren', 'zara']);
+/** Heroes who draw a string with the other hand. */
+const DRAW = new Set(['kaia', 'nika', 'finn']);
+
+/** Outline the union of the current path's pieces (a wide stroke under the fill), then fill. */
+function merged(g: Ctx2D, col: string, w = 1.3): void {
+  g.strokeStyle = INK;
+  g.lineWidth = w * 2;
+  g.lineJoin = 'round';
+  g.stroke();
+  g.fillStyle = col;
   g.fill();
-  // collar + hem in the hero colour, belt with a gold buckle
-  g.fillStyle = K.col;
-  g.beginPath();
-  g.moveTo(-4.5, -47);
-  g.lineTo(0.5, -36);
-  g.lineTo(5.5, -47);
+}
+
+/**
+ * Adds a tapered lock to the path: `w` wide at (x0, y0), pointed at (x1, y1), bowed by `bend`.
+ * Every piece that `merged` fills together winds clockwise on screen (as `arc` does), so where
+ * pieces overlap the fill adds up instead of cancelling into a hole.
+ */
+function lock(g: Ctx2D, x0: number, y0: number, x1: number, y1: number, w: number, bend: number): void {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const mx = (x0 + x1) / 2 + nx * bend;
+  const my = (y0 + y1) / 2 + ny * bend;
+  g.moveTo(x0 - (nx * w) / 2, y0 - (ny * w) / 2);
+  g.quadraticCurveTo(mx - nx * w * 0.32, my - ny * w * 0.32, x1, y1);
+  g.quadraticCurveTo(mx + nx * w * 0.32, my + ny * w * 0.32, x0 + (nx * w) / 2, y0 + (ny * w) / 2);
   g.closePath();
-  g.fill();
-  g.fillRect(-12.2, -22.6, 24.4, 3);
-  g.fillStyle = '#3b2a1c';
-  g.fillRect(-11.5, -29.2, 23, 3.4);
-  g.fillStyle = '#ffcf5a';
-  g.fillRect(2.2, -29.8, 4.4, 4.6);
-  if (id === 'bram') {
-    // the guardian's round shield, across his body (gold-rimmed crimson for the Golden Lion)
+}
+
+/** Locks in head radii round (x, y): [root x, root y, tip x, tip y, width, bend]. */
+type Locks = readonly (readonly [number, number, number, number, number, number])[];
+
+function addLocks(g: Ctx2D, x: number, y: number, r: number, L: Locks, sw = 0): void {
+  for (const [a, b, c, d, w, k] of L)
+    lock(g, x + a * r, y + b * r, x + c * r + sw * Math.max(0, d), y + d * r, w * r, k * r);
+}
+
+/** The fringe over the brow and the side locks by the cheeks, from the far side round. */
+const FRINGE: Locks = [
+  [0.9, -0.52, 1.02, 0.62, 0.36, 0.05],
+  [0.74, -0.68, 0.76, -0.02, 0.42, -0.04],
+  [0.48, -0.76, 0.42, 0.24, 0.4, -0.05],
+  [0.18, -0.76, 0.1, -0.04, 0.5, -0.05],
+  [-0.14, -0.7, -0.26, 0.08, 0.42, -0.06],
+  [-0.4, -0.46, -0.5, 0.82, 0.36, -0.05],
+];
+/** Longer side locks for the long-haired, down to the shoulders. */
+const LONG_SIDES: Locks = [
+  [0.88, -0.3, 1.06, 1.3, 0.4, 0.08],
+  [-0.42, -0.3, -0.58, 1.45, 0.42, -0.1],
+];
+/** A short, spiky cut: a fringe of points and a few at the nape. */
+const SPIKY: Locks = [
+  [0.86, -0.56, 1.04, 0.3, 0.38, 0.06],
+  [0.66, -0.74, 0.7, 0.02, 0.44, -0.04],
+  [0.38, -0.84, 0.36, 0.14, 0.44, -0.08],
+  [0.08, -0.84, -0.04, -0.06, 0.48, -0.08],
+  [-0.22, -0.76, -0.4, 0.0, 0.44, -0.08],
+  [-0.62, -0.5, -1.02, 0.36, 0.5, -0.08],
+  [-0.4, -0.92, -0.98, -0.48, 0.5, -0.1],
+  [-0.05, -1.0, -0.3, -1.3, 0.3, 0.06],
+];
+/** Kenji: swept back to the topknot, a couple of strands over the brow. */
+const SWEPT: Locks = [
+  [0.86, -0.5, 1.06, 0.52, 0.4, 0.06],
+  [0.7, -0.76, 0.86, 0.08, 0.46, 0.02],
+  [0.44, -0.86, 0.46, 0.32, 0.46, -0.06],
+  [0.16, -0.88, 0.08, -0.04, 0.52, -0.08],
+  [-0.14, -0.82, -0.34, 0.0, 0.48, -0.1],
+  [-0.42, -0.55, -0.52, 0.76, 0.36, -0.05],
+  [-0.55, -0.7, -1.16, -0.3, 0.46, -0.1],
+  [-0.62, -0.3, -1.12, 0.3, 0.42, -0.08],
+  [-0.3, -0.98, -0.85, -0.95, 0.4, -0.1],
+];
+
+/** The skull under the hair: from behind the ear, over the top, to the far temple. */
+function capPath(g: Ctx2D, x: number, y: number, r: number, low: number): void {
+  g.moveTo(x - r * 0.96, y + r * low);
+  g.bezierCurveTo(x - r * 1.22, y - r * 1.22, x + r * 0.72, y - r * 1.58, x + r * 1.12, y - r * 0.3);
+  g.quadraticCurveTo(x + r * 0.4, y - r * 0.62, x - r * 0.4, y - r * 0.3);
+  g.quadraticCurveTo(x - r * 0.7, y + r * 0.1, x - r * 0.96, y + r * low);
+  g.closePath();
+}
+
+/** The sheen on the hair: a bright band across the crown and a glint. */
+function sheen(g: Ctx2D, x: number, y: number, r: number, hair: string): void {
+  // black hair shines blue
+  const n = parseInt(hair.slice(1, 7), 16);
+  const dark = ((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255) < 150;
+  g.strokeStyle = dark ? '#6c7cae' : shade(hair, 0.55);
+  g.lineCap = 'round';
+  g.lineWidth = r * 0.13;
+  g.beginPath();
+  g.arc(x - r * 0.05, y - r * 0.12, r * 0.84, Math.PI * 1.13, Math.PI * 1.36);
+  g.stroke();
+  g.beginPath();
+  g.arc(x - r * 0.05, y - r * 0.12, r * 0.84, Math.PI * 1.44, Math.PI * 1.6);
+  g.stroke();
+  dot(g, x + r * 0.62, y - r * 0.78, r * 0.07, 'rgba(255,255,255,0.9)');
+}
+
+/** Hair behind the head and shoulders (long hair, a braid, a bun, the back of a hood). */
+function hairBack(g: Ctx2D, id: string, cut: Cut, K: Kit, x: number, y: number, sw: number): void {
+  const r = HR;
+  const dk = shade(K.hair, -0.2);
+  if (cut === 'long') {
     g.beginPath();
-    g.arc(-3, -32, 10.5, 0, TAU);
-    fillOut(g, K.skin === 'bram_lion' ? '#c81e2e' : '#9fb6cc', 1.8);
-    g.strokeStyle = K.col;
-    g.lineWidth = 2.6;
+    g.ellipse(x - r * 0.12, y - r * 0.15, r * 1.12, r * 1.08, 0, 0, TAU);
+    addLocks(
+      g,
+      x,
+      y,
+      r,
+      [
+        [-0.5, -0.5, -1.3, 2.25, 1.0, -0.28],
+        [-0.15, -0.3, -0.85, 2.45, 1.0, -0.12],
+        [0.2, -0.2, -0.3, 2.2, 0.8, -0.06],
+        [0.7, 0.1, 0.95, 1.7, 0.5, 0.1],
+      ],
+      sw,
+    );
+    merged(g, dk);
+    // a darker fall of strands inside the mass
+    g.strokeStyle = shade(K.hair, -0.38);
+    g.lineWidth = 0.9;
     g.beginPath();
-    g.arc(-3, -32, 8, 0, TAU);
+    g.moveTo(x - r * 0.75, y + r * 0.6);
+    g.quadraticCurveTo(x - r * 0.95 + sw * 0.4, y + r * 1.5, x - r * 1.05 + sw, y + r * 2.05);
+    g.moveTo(x - r * 0.3, y + r * 0.9);
+    g.quadraticCurveTo(x - r * 0.45 + sw * 0.4, y + r * 1.7, x - r * 0.6 + sw * 0.8, y + r * 2.2);
     g.stroke();
+  } else if (cut === 'braid') {
     g.beginPath();
-    g.arc(-3, -32, 3.2, 0, TAU);
-    fillOut(g, '#e6eef6', 1.1);
+    g.ellipse(x - r * 0.12, y - r * 0.12, r * 1.1, r * 1.06, 0, 0, TAU);
+    merged(g, dk);
+    // the braid, swinging down her back
+    for (let k = 0; k < 5; k++) {
+      const f = k / 4;
+      g.beginPath();
+      g.ellipse(
+        x - r * (0.78 + f * 0.32) + sw * f,
+        y + r * (0.55 + k * 0.38),
+        r * (0.3 - f * 0.05),
+        r * 0.24,
+        -0.5,
+        0,
+        TAU,
+      );
+      fillOut(g, k % 2 ? K.hair : shade(K.hair, -0.1), 1.1);
+    }
+    const tx = x - r * 1.12 + sw;
+    const ty = y + r * 2.25;
+    g.beginPath();
+    lock(g, tx, ty - 1, tx - 1.5, ty + 5.5, 3.4, -0.6);
+    fillOut(g, K.hair, 1.1);
+    dot(g, tx, ty - 1.4, 1.5, GOLD);
+  } else if (cut === 'bun') {
+    g.beginPath();
+    g.ellipse(x - r * 0.12, y - r * 0.12, r * 1.1, r * 1.06, 0, 0, TAU);
+    addLocks(g, x, y, r, [[-0.6, 0.2, -0.95, 1.05, 0.5, -0.1]], sw * 0.5);
+    merged(g, dk);
+  } else if (cut === 'hood') {
+    // the hood's back, falling to the shoulders
+    g.beginPath();
+    g.moveTo(x + r * 0.9, y - r * 0.5);
+    g.bezierCurveTo(x + r * 0.6, y - r * 1.55, x - r * 1.45, y - r * 1.45, x - r * 1.42, y - r * 0.1);
+    g.quadraticCurveTo(x - r * 1.5 + sw * 0.3, y + r * 1.0, x - r * 1.05 + sw * 0.5, y + r * 1.55);
+    g.lineTo(x + r * 0.2, y + r * 1.2);
+    g.closePath();
+    fillOut(g, shade(K.col, -0.42), 1.3);
+    // a long white strand from under the hood
+    g.beginPath();
+    lock(g, x - r * 0.55, y + r * 0.2, x - r * 0.7 + sw * 0.6, y + r * 1.75, r * 0.4, -r * 0.1);
+    merged(g, K.hair, 1.1);
+  } else if (cut === 'wolf') {
+    // the pelt down his back
+    g.beginPath();
+    g.moveTo(x + r * 0.9, y - r * 0.6);
+    g.bezierCurveTo(x + r * 0.5, y - r * 1.55, x - r * 1.5, y - r * 1.4, x - r * 1.45, y);
+    g.quadraticCurveTo(x - r * 1.55 + sw * 0.3, y + r * 1.1, x - r * 1.2 + sw * 0.5, y + r * 1.7);
+    g.lineTo(x - r * 0.9 + sw * 0.4, y + r * 1.45);
+    g.lineTo(x - r * 0.75 + sw * 0.4, y + r * 1.75);
+    g.lineTo(x + r * 0.1, y + r * 1.2);
+    g.closePath();
+    fillOut(g, '#7d8a96', 1.3);
   }
-  // shoulder plate
-  const steel = id === 'bram' || id === 'dax' || id === 'solenne' || id === 'kenji';
+  if (id === 'kenji') {
+    // the topknot, tied with a crimson cord
+    g.beginPath();
+    g.ellipse(x - r * 0.28, y - r * 1.12, r * 0.3, r * 0.36, -0.5, 0, TAU);
+    lock(g, x - r * 0.42, y - r * 1.3, x - r * 1.0 + sw * 0.4, y - r * 1.25, r * 0.34, -r * 0.12);
+    merged(g, K.hair, 1.1);
+    seg(g, 1.6, K.col, x - r * 0.12, y - r * 0.98, x - r * 0.44, y - r * 1.22);
+  }
+}
+
+/** The face: skin (shaded toward the back), eyes, blush, nose and mouth. */
+function face(g: Ctx2D, L: Look, K: Kit, x: number, y: number, mood: Mood, shout: boolean): void {
+  const r = HR;
+  const skin = L.skin;
+  const skinD = shade(skin, -0.16);
   g.beginPath();
-  g.ellipse(4, -45, 6.6, 4.3, -0.2, 0, TAU);
-  fillOut(g, steel ? '#b8c6d4' : shade(K.col, -0.08), 1.3);
-  heroHead(g, id, K, t + o.ph);
-  // front arm + weapon
-  const a = o.cheer ? -1.9 : armAngle(p, melee);
-  const hx = 3 + Math.cos(a) * 12;
-  const hy = -42 + Math.sin(a) * 12;
-  seg(g, 4.6, K.col2, 3, -42, hx, hy);
-  g.save();
-  g.translate(hx, hy);
-  g.rotate(a);
-  heroWeapon(g, id, K, p);
-  g.restore();
+  g.moveTo(x - r, y + r * 0.05);
+  g.bezierCurveTo(x - r, y - r * 1.36, x + r * 1.02, y - r * 1.36, x + r * 1.02, y - r * 0.05);
+  g.bezierCurveTo(x + r * 1.03, y + r * 0.5, x + r * 0.82, y + r * 0.86, x + r * 0.42, y + r * 1.02);
+  g.quadraticCurveTo(x - r * 0.18, y + r * 1.02, x - r * 0.62, y + r * 0.66);
+  g.quadraticCurveTo(x - r * 1.0, y + r * 0.38, x - r, y + r * 0.05);
+  g.closePath();
+  fillOut(g, skin, 1.4);
+  // the shaded side, toward the back of the head
+  g.fillStyle = skinD;
   g.beginPath();
-  g.arc(hx, hy, 2.8, 0, TAU);
-  fillOut(g, SKIN, 1.1);
-  if (K.skin) {
-    g.save();
-    g.translate(0, -38);
-    outfitSparks(g, K.skin, fx);
-    g.restore();
+  g.moveTo(x - r * 0.62, y + r * 0.64);
+  g.quadraticCurveTo(x - r * 0.98, y + r * 0.36, x - r * 0.98, y);
+  g.lineTo(x - r * 0.6, y);
+  g.quadraticCurveTo(x - r * 0.7, y + r * 0.4, x - r * 0.38, y + r * 0.78);
+  g.closePath();
+  g.fill();
+  const iris = K.skin ? shade(K.col, -0.12) : L.eye;
+  const ey = y + r * 0.29;
+  animeEye(g, x + r * 0.08, ey, r * 0.39, r * 0.55, iris, mood, !!L.lash);
+  animeEye(g, x + r * 0.72, ey, r * 0.28, r * 0.53, iris, mood, !!L.lash);
+  // blush
+  g.fillStyle = 'rgba(255,110,120,0.32)';
+  g.beginPath();
+  g.ellipse(x - r * 0.04, y + r * 0.66, r * 0.2, r * 0.09, 0, 0, TAU);
+  g.ellipse(x + r * 0.8, y + r * 0.66, r * 0.13, r * 0.08, 0, 0, TAU);
+  g.fill();
+  // nose
+  dot(g, x + r * 0.5, y + r * 0.52, r * 0.045, shade(skin, -0.32));
+  mouthAt(g, x + r * 0.44, y + r * 0.8, shout, mood === 'happy');
+}
+
+/** One anime eye centred on (x, y): a coloured iris, a pupil, catchlights, a heavy upper lash. */
+function animeEye(
+  g: Ctx2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  iris: string,
+  mood: Mood,
+  flick: boolean,
+): void {
+  if (mood === 'blink' || mood === 'happy') {
+    g.strokeStyle = LASH;
+    g.lineWidth = 1.3;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x - w * 0.55, y + h * 0.05);
+    if (mood === 'happy') g.quadraticCurveTo(x, y - h * 0.55, x + w * 0.55, y + h * 0.05);
+    else g.quadraticCurveTo(x, y + h * 0.3, x + w * 0.55, y);
+    g.stroke();
+    return;
+  }
+  if (mood === 'fierce') {
+    // narrowed: the eye is shorter and sits a little lower
+    y += h * 0.1;
+    h *= 0.8;
+  }
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.ellipse(x, y, w * 0.52, h * 0.5, 0, 0, TAU);
+  g.fill();
+  const ix = x + w * 0.06;
+  const iy = y + h * 0.04;
+  g.fillStyle = iris;
+  g.beginPath();
+  g.ellipse(ix, iy, w * 0.42, h * 0.46, 0, 0, TAU);
+  g.fill();
+  g.fillStyle = shade(iris, -0.5);
+  g.beginPath();
+  g.ellipse(ix, iy, w * 0.42, h * 0.46, 0, Math.PI, TAU);
+  g.fill();
+  g.beginPath();
+  g.ellipse(ix + w * 0.02, iy + h * 0.06, w * 0.2, h * 0.24, 0, 0, TAU);
+  g.fillStyle = '#160c1c';
+  g.fill();
+  g.fillStyle = shade(iris, 0.5);
+  g.beginPath();
+  g.ellipse(ix, iy + h * 0.3, w * 0.26, h * 0.1, 0, 0, TAU);
+  g.fill();
+  dot(g, x - w * 0.12, y - h * 0.14, Math.max(0.65, w * 0.2), '#ffffff');
+  dot(g, x + w * 0.22, y + h * 0.18, Math.max(0.35, w * 0.09), '#ffffff');
+  // the upper lash, thick, with a flick at the outer corner
+  const top = y - h * 0.5;
+  g.fillStyle = LASH;
+  g.beginPath();
+  g.moveTo(x - w * 0.62, top + h * 0.26);
+  g.quadraticCurveTo(x - w * 0.1, top - h * 0.12, x + w * 0.6, top + h * 0.1);
+  if (flick) g.lineTo(x + w * 0.86, top - h * 0.04);
+  g.lineTo(x + w * 0.62, top + h * 0.24);
+  g.quadraticCurveTo(x - w * 0.1, top + h * 0.06, x - w * 0.62, top + h * 0.26);
+  g.fill();
+}
+
+/** A small mouth: a smile, or open (a shout, a cheer). */
+function mouthAt(g: Ctx2D, x: number, y: number, open: boolean, happy: boolean): void {
+  if (open) {
+    g.beginPath();
+    g.moveTo(x - 1.5, y - 0.5);
+    g.quadraticCurveTo(x, y - (happy ? 0.2 : 0.9), x + 1.5, y - 0.5);
+    g.quadraticCurveTo(x + 1.1, y + 2.2, x, y + 2.2);
+    g.quadraticCurveTo(x - 1.1, y + 2.2, x - 1.5, y - 0.5);
+    g.fillStyle = '#6a2232';
+    g.fill();
+    dot(g, x + 0.1, y + 1.4, 0.75, '#ff8a96');
+    return;
+  }
+  g.strokeStyle = '#8a3a34';
+  g.lineWidth = 0.9;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x - 1.3, y - 0.3);
+  g.quadraticCurveTo(x, y + 0.8, x + 1.2, y - 0.4);
+  g.stroke();
+}
+
+/** Brows over the fringe: soft arcs, angled down toward the nose in a fight. */
+function brows(g: Ctx2D, x: number, y: number, col: string, mood: Mood): void {
+  const r = HR;
+  const by = y - r * 0.12;
+  const f = mood === 'fierce' ? 1 : 0;
+  g.strokeStyle = col;
+  g.lineWidth = 1;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x - r * 0.12, by - r * 0.02);
+  g.quadraticCurveTo(x + r * 0.08, by - r * 0.1, x + r * 0.28, by + f * r * 0.12);
+  g.moveTo(x + r * 0.6, by + f * r * 0.1);
+  g.quadraticCurveTo(x + r * 0.74, by - r * 0.08, x + r * 0.88, by - r * 0.02);
+  g.stroke();
+}
+
+/** Hair over the face: the crown, the fringe and the side locks, with a sheen. */
+function hairFront(g: Ctx2D, cut: Cut, K: Kit, x: number, y: number, sw: number): void {
+  const r = HR;
+  if (cut === 'wolf' || cut === 'hood') {
+    // only a fringe shows under the hood
+    g.beginPath();
+    addLocks(g, x, y, r, FRINGE.slice(1, 5));
+    if (cut === 'wolf') addLocks(g, x, y, r, [[-0.44, -0.3, -0.62, 0.62, 0.42, -0.06]]);
+    else addLocks(g, x, y, r, [[0.86, -0.4, 1.0, 0.5, 0.34, 0.05]]);
+    merged(g, K.hair, 1.1);
+    return;
+  }
+  g.beginPath();
+  capPath(g, x, y, r, cut === 'long' ? 0.5 : 0.62);
+  if (cut === 'short') addLocks(g, x, y, r, SPIKY);
+  else if (cut === 'top') addLocks(g, x, y, r, SWEPT);
+  else {
+    addLocks(g, x, y, r, FRINGE);
+    if (cut === 'long') addLocks(g, x, y, r, LONG_SIDES, sw * 0.5);
+  }
+  merged(g, K.hair, 1.25);
+  if (cut !== 'cap') sheen(g, x, y, r, K.hair);
+}
+
+/** A hero's head, from the hair behind the face to the headwear. */
+function heroHead(
+  g: Ctx2D,
+  id: string,
+  L: Look,
+  K: Kit,
+  x: number,
+  y: number,
+  T: number,
+  mood: Mood,
+  shout: boolean,
+  sw: number,
+): void {
+  const r = HR;
+  face(g, L, K, x, y, mood, shout);
+  // the fringe's shadow on the brow
+  g.beginPath();
+  addLocks(
+    g,
+    x - 0.4,
+    y + 1.4,
+    r,
+    (L.cut === 'short' ? SPIKY : L.cut === 'top' ? SWEPT : FRINGE).slice(1, 5),
+  );
+  g.fillStyle = shade(L.skin, -0.2);
+  g.fill();
+  beardOf(g, id, K, x, y, shout);
+  hairFront(g, L.cut, K, x, y, sw);
+  if (L.cut === 'short' || L.cut === 'top' || L.cut === 'cap' || L.cut === 'bun' || L.cut === 'braid') {
+    // the ear, by the back of the jaw
+    g.beginPath();
+    g.ellipse(x - r * 0.68, y + r * 0.32, r * 0.18, r * 0.25, 0.2, 0, TAU);
+    fillOut(g, L.skin, 1.1);
+    g.strokeStyle = shade(L.skin, -0.3);
+    g.lineWidth = 0.7;
+    g.beginPath();
+    g.arc(x - r * 0.66, y + r * 0.33, r * 0.09, -1.2, 1.6);
+    g.stroke();
+  }
+  brows(g, x, y + r * 0.27, shade(K.hair, -0.45), mood);
+  headwear(g, id, K, x, y, T, sw);
+  if (K.skin) outfitHat(g, K.skin, T, x, y);
+}
+
+/** Beards and moustaches, over the jaw; the mouth is drawn again on top. */
+function beardOf(g: Ctx2D, id: string, K: Kit, x: number, y: number, shout: boolean): void {
+  const r = HR;
+  let long = 0;
+  switch (id) {
+    case 'bram':
+      long = 1.32;
+      break;
+    case 'dax':
+      long = 1.45;
+      break;
+    case 'hal':
+      long = 1.38;
+      break;
+    case 'torvin':
+      long = 2.1;
+      break;
+    case 'pip':
+      break;
+    default:
+      return;
+  }
+  if (long) {
+    g.beginPath();
+    g.moveTo(x - r * 0.62, y + r * 0.2);
+    g.quadraticCurveTo(x - r * 0.62, y + r * (long - 0.2), x + r * 0.3, y + r * long);
+    if (id === 'torvin') {
+      g.lineTo(x + r * 0.22, y + r * (long + 0.15));
+      g.lineTo(x + r * 0.48, y + r * (long - 0.05));
+    }
+    g.quadraticCurveTo(x + r * 1.0, y + r * (long - 0.4), x + r * 1.0, y + r * 0.3);
+    g.lineTo(x + r * 0.9, y + r * 0.42);
+    // the upper edge, under the cheeks and round the mouth
+    g.quadraticCurveTo(x + r * 0.7, y + r * 0.62, x + r * 0.44, y + r * 0.6);
+    g.quadraticCurveTo(x + r * 0.15, y + r * 0.62, x - r * 0.05, y + r * 0.58);
+    g.quadraticCurveTo(x - r * 0.35, y + r * 0.5, x - r * 0.5, y + r * 0.1);
+    g.closePath();
+    fillOut(g, K.hair, 1.2);
+    g.strokeStyle = shade(K.hair, id === 'torvin' ? -0.2 : 0.3);
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.moveTo(x + r * 0.1, y + r * 0.95);
+    g.lineTo(x + r * 0.16, y + r * (long - 0.25));
+    g.moveTo(x + r * 0.6, y + r * 0.92);
+    g.lineTo(x + r * 0.56, y + r * (long - 0.35));
+    g.stroke();
+  }
+  // a moustache over the mouth (Pip's a grey handlebar)
+  const px = x + r * 0.44;
+  const py = y + r * 0.72;
+  const hb = id === 'pip' ? 1 : 0;
+  g.beginPath();
+  g.moveTo(px, py - 1.2);
+  g.quadraticCurveTo(px + 3, py - 2.4, px + 4.2 + hb * 1.8, py - 0.2 - hb * 1.6);
+  g.quadraticCurveTo(px + 3, py + 0.8, px, py + 0.2);
+  g.quadraticCurveTo(px - 3, py + 0.8, px - 4.2 - hb * 1.2, py - 0.2 - hb * 1.4);
+  g.quadraticCurveTo(px - 3, py - 2.4, px, py - 1.2);
+  fillOut(g, id === 'pip' ? K.hair : shade(K.hair, 0.08), 0.9);
+  if (shout) mouthAt(g, px, py + 1.6, true, false);
+}
+
+/** Each hero's headwear and hair ornaments. */
+function headwear(g: Ctx2D, id: string, K: Kit, x: number, y: number, T: number, sw: number): void {
+  const r = HR;
+  switch (id) {
+    case 'sera': {
+      // a little gold flame pin in her hair
+      const cx = x - r * 0.46;
+      const cy = y - r * 0.5;
+      g.beginPath();
+      g.moveTo(cx, cy + 2.2);
+      g.quadraticCurveTo(cx - 2.4, cy + 0.6, cx - 0.4, cy - 3.4);
+      g.quadraticCurveTo(cx + 0.2, cy - 1.2, cx + 1.4, cy - 1.8);
+      g.quadraticCurveTo(cx + 2.4, cy + 1.2, cx, cy + 2.2);
+      fillOut(g, GOLD, 0.9);
+      dot(g, cx, cy + 0.4, 0.9, K.proj);
+      break;
+    }
+    case 'kaia':
+      if (K.skin === 'kaia_crimson') break;
+      // a silver circlet with a lightning bolt
+      g.beginPath();
+      g.moveTo(x - r * 0.1, y - r * 0.95);
+      g.lineTo(x + r * 0.22, y - r * 1.5);
+      g.lineTo(x + r * 0.26, y - r * 1.18);
+      g.lineTo(x + r * 0.5, y - r * 1.62);
+      g.lineTo(x + r * 0.42, y - r * 1.12);
+      g.lineTo(x + r * 0.62, y - r * 1.02);
+      g.closePath();
+      fillOut(g, '#c9a8ff', 1);
+      g.strokeStyle = '#e8eef6';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.arc(x, y - r * 0.15, r * 0.92, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+      break;
+    case 'lyra':
+      if (K.skin === 'lyra_moon') break;
+      // a halo
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.strokeStyle = 'rgba(255,232,176,0.45)';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.ellipse(x, y - r * 1.55, r * 0.8, r * 0.22, -0.08, 0, TAU);
+      g.stroke();
+      g.restore();
+      g.strokeStyle = '#fff0c0';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.ellipse(x, y - r * 1.55, r * 0.8, r * 0.22, -0.08, 0, TAU);
+      g.stroke();
+      break;
+    case 'bram':
+      break;
+    case 'nika':
+    case 'torvin':
+      hoodFront(g, id, K, x, y);
+      break;
+    case 'oren': {
+      // goggles pushed up on the brow
+      const neon = K.skin === 'oren_neon';
+      g.strokeStyle = INK;
+      g.lineWidth = 3.4;
+      g.beginPath();
+      g.arc(x, y - r * 0.05, r * 0.98, Math.PI * 1.05, Math.PI * 1.9);
+      g.stroke();
+      g.strokeStyle = neon ? '#2a3550' : '#7a4a2a';
+      g.lineWidth = 1.8;
+      g.stroke();
+      for (const [lx, lr] of [
+        [0.2, 0.3],
+        [0.76, 0.24],
+      ] as const) {
+        g.beginPath();
+        g.ellipse(x + r * lx, y - r * 0.68, r * lr, r * 0.27, 0, 0, TAU);
+        fillOut(g, neon ? '#3a4560' : GOLD_D, 1.1);
+        g.beginPath();
+        g.ellipse(x + r * lx, y - r * 0.68, r * lr * 0.7, r * 0.19, 0, 0, TAU);
+        g.fillStyle = neon ? '#ff4ae0' : '#8fe3ff';
+        g.fill();
+        dot(g, x + r * (lx - 0.08), y - r * 0.74, 0.8, '#ffffff');
+      }
+      if (neon) {
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        dot(g, x + r * 0.45, y - r * 0.68, 6, `rgba(255,74,224,${0.22 + 0.15 * Math.sin(T * 5)})`);
+        g.restore();
+      }
+      break;
+    }
+    case 'dax': {
+      // a hard hat (obsidian for the Lava outfit) with a ridge and a broad brim
+      const lava = K.skin === 'dax_lava';
+      g.beginPath();
+      g.moveTo(x - r * 1.08, y - r * 0.45);
+      g.bezierCurveTo(x - r * 1.1, y - r * 1.65, x + r * 1.15, y - r * 1.65, x + r * 1.12, y - r * 0.45);
+      g.closePath();
+      fillOut(g, lava ? '#2e2424' : '#ffc93c', 1.3);
+      g.fillStyle = lava ? '#4a3a3a' : '#fff0a8';
+      g.beginPath();
+      g.ellipse(x + r * 0.45, y - r * 1.05, r * 0.22, r * 0.12, -0.5, 0, TAU);
+      g.fill();
+      g.fillStyle = lava ? '#ff6a2a' : '#ff9a1c';
+      g.beginPath();
+      g.moveTo(x - r * 0.08, y - r * 1.36);
+      g.quadraticCurveTo(x + r * 0.08, y - r * 1.38, x + r * 0.2, y - r * 1.34);
+      g.lineTo(x + r * 0.22, y - r * 0.5);
+      g.lineTo(x - r * 0.08, y - r * 0.5);
+      g.closePath();
+      g.fill();
+      rr(g, x - r * 1.2, y - r * 0.6, r * 2.62, r * 0.26, r * 0.12);
+      fillOut(g, lava ? '#3e3030' : '#ffb21c', 1.2);
+      break;
+    }
+    case 'kenji': {
+      // a crimson headband over the brow, its tails streaming back
+      g.beginPath();
+      g.moveTo(x - r * 0.98, y - r * 0.34);
+      g.quadraticCurveTo(x + r * 0.1, y - r * 0.78, x + r * 1.08, y - r * 0.36);
+      g.lineTo(x + r * 1.06, y - r * 0.12);
+      g.quadraticCurveTo(x + r * 0.1, y - r * 0.54, x - r * 0.96, y - r * 0.08);
+      g.closePath();
+      for (const k of [0, 1]) {
+        const fl = Math.sin(T * 6 + k * 1.3) * 1.6 + sw * 0.8;
+        lock(
+          g,
+          x - r * 0.96,
+          y - r * 0.22 + k * 0.8,
+          x - r * 1.85 + k * 1.2 + fl * 0.6,
+          y + r * (0.45 + k * 0.4) + fl,
+          2.6,
+          1.8 - k * 0.8 + fl * 0.4,
+        );
+      }
+      merged(g, K.col, 1.1);
+      dot(g, x - r * 0.95, y - r * 0.22, 1.6, shade(K.col, -0.3));
+      // a thin scar across the cheek
+      g.strokeStyle = 'rgba(170,70,60,0.9)';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(x - r * 0.2, y + r * 0.54);
+      g.lineTo(x + r * 0.12, y + r * 0.76);
+      g.stroke();
+      break;
+    }
+    case 'solenne': {
+      // a gold sun crown, softly glowing
+      softGlow(g, x + r * 0.1, y - r * 1.2, r * 1.0, '255,214,110', 0.4 + 0.18 * Math.sin(T * 2.4));
+      g.beginPath();
+      for (let k = 0; k < 7; k++) {
+        const a = Math.PI * (1.2 + k * 0.1);
+        const h = (k === 3 ? 0.78 : k % 2 ? 0.5 : 0.36) * r;
+        const ux = Math.cos(a);
+        const uy = Math.sin(a);
+        const bx = x + r * 0.05 + ux * (r * 0.9 - 0.5);
+        const by = y - r * 0.2 + uy * (r * 0.9 - 0.5);
+        g.moveTo(bx + uy * 1.6, by - ux * 1.6);
+        g.lineTo(bx + ux * h, by + uy * h);
+        g.lineTo(bx - uy * 1.6, by + ux * 1.6);
+        g.closePath();
+      }
+      merged(g, GOLD, 1);
+      g.strokeStyle = INK;
+      g.lineWidth = 3.6;
+      g.beginPath();
+      g.arc(x + r * 0.05, y - r * 0.2, r * 0.9, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+      g.strokeStyle = '#ffb43a';
+      g.lineWidth = 2;
+      g.stroke();
+      dot(g, x + r * 0.05, y - r * 1.1, 1.6, '#ff5a3a');
+      break;
+    }
+    case 'zara': {
+      // round brass spectacles over the eyes, and the rods through her bun
+      seg(g, 1.3, GOLD_D, x - r * 0.95, y - r * 1.5, x - r * 0.1, y - r * 0.75);
+      seg(g, 1.3, '#8a5a2a', x - r * 0.2, y - r * 1.62, x - r * 0.95, y - r * 0.7);
+      g.beginPath();
+      g.arc(x - r * 0.48, y - r * 1.05, r * 0.42, 0, TAU);
+      fillOut(g, K.hair, 1.2);
+      g.strokeStyle = shade(K.hair, 0.4);
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.arc(x - r * 0.48, y - r * 1.05, r * 0.25, Math.PI * 1.1, Math.PI * 1.7);
+      g.stroke();
+      g.strokeStyle = '#b8862a';
+      g.lineWidth = 1.1;
+      g.beginPath();
+      g.ellipse(x + r * 0.09, y + r * 0.3, r * 0.27, r * 0.3, 0, 0, TAU);
+      g.moveTo(x + r * 0.95, y + r * 0.3);
+      g.ellipse(x + r * 0.73, y + r * 0.3, r * 0.21, r * 0.29, 0, 0, TAU);
+      g.moveTo(x + r * 0.36, y + r * 0.22);
+      g.lineTo(x + r * 0.52, y + r * 0.22);
+      g.moveTo(x - r * 0.18, y + r * 0.26);
+      g.lineTo(x - r * 0.6, y + r * 0.18);
+      g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.7)';
+      g.lineWidth = 0.7;
+      g.beginPath();
+      g.moveTo(x + r * 0.0, y + r * 0.42);
+      g.lineTo(x + r * 0.14, y + r * 0.2);
+      g.stroke();
+      break;
+    }
+    case 'ivy': {
+      // a crown of leaves with a pink blossom
+      for (const odd of [0, 1]) {
+        g.beginPath();
+        for (let k = odd; k < 6; k += 2) {
+          const a = Math.PI * (1.1 + k * 0.16);
+          const rot = a + Math.PI / 2 + (odd ? 0.3 : -0.3);
+          const cx = x + Math.cos(a) * r * 0.98 + Math.sin(rot) * 2.4;
+          const cy = y - r * 0.12 + Math.sin(a) * r * 0.98 - Math.cos(rot) * 2.4;
+          g.moveTo(cx + Math.cos(rot) * 1.8, cy + Math.sin(rot) * 1.8);
+          g.ellipse(cx, cy, 1.8, 3.4, rot, 0, TAU);
+        }
+        merged(g, odd ? '#5aa83a' : '#7ccc50', 1);
+      }
+      const bx = x + r * 0.72;
+      const by = y - r * 0.92;
+      g.fillStyle = '#ff8ac0';
+      g.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * TAU + 0.3;
+        g.moveTo(bx, by);
+        g.arc(bx + Math.cos(a) * 1.6, by + Math.sin(a) * 1.6, 1.4, 0, TAU);
+      }
+      g.fill();
+      dot(g, bx, by, 1, '#ffe27a');
+      break;
+    }
+    case 'pip': {
+      // a tall puffy chef's hat
+      g.beginPath();
+      g.moveTo(x + r * 0.05, y - r * 1.34);
+      g.arc(x - r * 0.45, y - r * 1.34, r * 0.5, 0, TAU);
+      g.moveTo(x + r * 0.75, y - r * 1.56);
+      g.arc(x + r * 0.17, y - r * 1.56, r * 0.58, 0, TAU);
+      g.moveTo(x + r * 1.27, y - r * 1.3);
+      g.arc(x + r * 0.77, y - r * 1.3, r * 0.5, 0, TAU);
+      g.moveTo(x - r * 0.88, y - r * 0.6);
+      g.lineTo(x - r * 0.9, y - r * 1.35);
+      g.lineTo(x + r * 1.08, y - r * 1.35);
+      g.lineTo(x + r * 1.04, y - r * 0.6);
+      g.closePath();
+      merged(g, '#ffffff', 1.2);
+      // soft folds
+      g.fillStyle = '#e2e2ee';
+      g.beginPath();
+      g.ellipse(x - r * 0.7, y - r * 1.25, r * 0.2, r * 0.4, 0.2, 0, TAU);
+      g.ellipse(x + r * 0.0, y - r * 1.45, r * 0.16, r * 0.3, 0.2, 0, TAU);
+      g.fill();
+      g.strokeStyle = '#cfd0dc';
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(x - r * 0.2, y - r * 0.78);
+      g.lineTo(x - r * 0.24, y - r * 1.25);
+      g.moveTo(x + r * 0.45, y - r * 0.78);
+      g.lineTo(x + r * 0.48, y - r * 1.25);
+      g.stroke();
+      rr(g, x - r * 0.98, y - r * 0.72, r * 2.12, r * 0.36, r * 0.14);
+      fillOut(g, '#f0ece4', 1.1);
+      break;
+    }
+    case 'hal': {
+      // a mustard beanie with a ribbed band and a pompom
+      g.beginPath();
+      g.arc(x - r * 0.12, y - r * 1.62, r * 0.32, 0, TAU);
+      fillOut(g, '#f4e0b0', 1.1);
+      g.beginPath();
+      g.moveTo(x - r * 1.06, y - r * 0.4);
+      g.bezierCurveTo(x - r * 1.15, y - r * 1.75, x + r * 1.0, y - r * 1.7, x + r * 1.1, y - r * 0.42);
+      g.closePath();
+      fillOut(g, '#e0a83a', 1.3);
+      g.fillStyle = '#f4c45a';
+      g.beginPath();
+      g.ellipse(x + r * 0.4, y - r * 1.1, r * 0.3, r * 0.14, -0.4, 0, TAU);
+      g.fill();
+      rr(g, x - r * 1.1, y - r * 0.66, r * 2.26, r * 0.36, r * 0.14);
+      fillOut(g, '#c88a2a', 1.1);
+      g.strokeStyle = 'rgba(90,50,10,0.45)';
+      g.lineWidth = 0.7;
+      g.beginPath();
+      for (let k = 1; k < 8; k++) {
+        const lx = x - r * 1.1 + k * r * 0.28;
+        g.moveTo(lx, y - r * 0.62);
+        g.lineTo(lx, y - r * 0.34);
+      }
+      g.stroke();
+      break;
+    }
+    case 'finn': {
+      // a leather flying cap with a fur trim, an ear flap and a feather
+      const ft = Math.sin(T * 3) * 0.8;
+      g.beginPath();
+      lock(g, x - r * 0.35, y - r * 0.95, x - r * 1.4, y - r * 1.6 + ft, 4.2, -1.4);
+      fillOut(g, '#f6f2ea', 1);
+      g.strokeStyle = '#b8a888';
+      g.lineWidth = 0.7;
+      g.beginPath();
+      g.moveTo(x - r * 0.35, y - r * 0.95);
+      g.quadraticCurveTo(x - r * 0.95, y - r * 1.35, x - r * 1.36, y - r * 1.58 + ft);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(x - r * 1.04, y - r * 0.3);
+      g.bezierCurveTo(x - r * 1.12, y - r * 1.62, x + r * 1.0, y - r * 1.62, x + r * 1.1, y - r * 0.38);
+      g.closePath();
+      fillOut(g, '#8a5a36', 1.3);
+      g.fillStyle = '#a8764a';
+      g.beginPath();
+      g.ellipse(x + r * 0.42, y - r * 1.05, r * 0.3, r * 0.14, -0.4, 0, TAU);
+      g.fill();
+      rr(g, x - r * 1.08, y - r * 0.56, r * 2.24, r * 0.3, r * 0.14);
+      fillOut(g, '#f0e6d4', 1);
+      // the ear flap, fur-edged
+      g.beginPath();
+      g.moveTo(x - r * 0.95, y - r * 0.32);
+      g.lineTo(x - r * 0.36, y - r * 0.32);
+      g.quadraticCurveTo(x - r * 0.3, y + r * 0.2, x - r * 0.42, y + r * 0.5);
+      g.quadraticCurveTo(x - r * 0.68, y + r * 0.66, x - r * 0.9, y + r * 0.42);
+      g.quadraticCurveTo(x - r * 1.02, y + r * 0.05, x - r * 0.95, y - r * 0.32);
+      g.closePath();
+      fillOut(g, '#8a5a36', 1.1);
+      g.strokeStyle = '#f0e6d4';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(x - r * 0.4, y + r * 0.1);
+      g.quadraticCurveTo(x - r * 0.4, y + r * 0.42, x - r * 0.62, y + r * 0.52);
+      g.stroke();
+      break;
+    }
+  }
+}
+
+/** The front of Nika's hood or Torvin's wolf pelt, framing the face. */
+function hoodFront(g: Ctx2D, id: string, K: Kit, x: number, y: number): void {
+  const r = HR;
+  const wolf = id === 'torvin';
+  const col = wolf ? '#8f9ba6' : shade(K.col, -0.3);
+  if (wolf) {
+    // ears up
+    for (const [ex, a] of [
+      [-0.55, -0.45],
+      [0.3, -0.12],
+    ] as const) {
+      g.save();
+      g.translate(x + r * ex, y - r * 1.05);
+      g.rotate(a);
+      g.beginPath();
+      g.moveTo(-3.4, 1.5);
+      g.lineTo(0, -7.5);
+      g.lineTo(3.4, 1.5);
+      g.closePath();
+      fillOut(g, '#7d8a96', 1.1);
+      g.fillStyle = '#d8b8b0';
+      g.beginPath();
+      g.moveTo(-1.5, 0.8);
+      g.lineTo(0, -4);
+      g.lineTo(1.5, 0.8);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+  }
+  // the rim of the hood round the face
+  g.beginPath();
+  g.moveTo(x - r * 0.62, y + r * 0.95);
+  g.quadraticCurveTo(x - r * 1.25, y - r * 0.2, x - r * 0.75, y - r * 0.92);
+  g.bezierCurveTo(x - r * 0.2, y - r * 1.45, x + r * 0.95, y - r * 1.35, x + r * 1.2, y - r * 0.55);
+  g.quadraticCurveTo(x + r * 1.25, y - r * 0.2, x + r * 1.12, y + r * 0.08);
+  g.quadraticCurveTo(x + r * 0.7, y - r * 0.95, x - r * 0.15, y - r * 0.85);
+  g.quadraticCurveTo(x - r * 0.75, y - r * 0.6, x - r * 0.72, y + r * 0.1);
+  g.quadraticCurveTo(x - r * 0.72, y + r * 0.6, x - r * 0.62, y + r * 0.95);
+  g.closePath();
+  fillOut(g, col, 1.3);
+  g.strokeStyle = wolf ? '#c4ccd4' : shade(K.col, 0.1);
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(x - r * 0.5, y - r * 0.95);
+  g.quadraticCurveTo(x + r * 0.4, y - r * 1.28, x + r * 0.95, y - r * 0.7);
+  g.stroke();
+  if (wolf) {
+    // the snout over his brow, with a nose and the pelt's eyes
+    g.beginPath();
+    g.moveTo(x + r * 0.2, y - r * 1.05);
+    g.quadraticCurveTo(x + r * 1.0, y - r * 1.12, x + r * 1.38, y - r * 0.72);
+    g.quadraticCurveTo(x + r * 1.4, y - r * 0.5, x + r * 1.15, y - r * 0.45);
+    g.quadraticCurveTo(x + r * 0.7, y - r * 0.62, x + r * 0.2, y - r * 0.72);
+    g.closePath();
+    fillOut(g, '#a2aeb8', 1.1);
+    dot(g, x + r * 1.33, y - r * 0.66, 1.3, '#1d1416');
+    dot(g, x + r * 0.62, y - r * 0.9, 0.9, '#cfe2f2');
   }
 }
 
@@ -284,25 +1099,683 @@ export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean):
 function foxTail(g: Ctx2D, t: number, bob: number): void {
   const sw = Math.sin(t * 3.2) * 4;
   g.beginPath();
-  g.moveTo(-6, -24 + bob);
-  g.bezierCurveTo(-16, -22, -24 + sw * 0.5, -30, -27 + sw, -42);
-  g.bezierCurveTo(-21 + sw, -36, -15, -30, -5, -20 + bob);
+  g.moveTo(-5, -24 + bob);
+  g.bezierCurveTo(-16, -22, -25 + sw * 0.5, -30, -28 + sw, -43);
+  g.bezierCurveTo(-21 + sw, -37, -14, -30, -4, -19 + bob);
   g.closePath();
   fillOut(g, '#ff8a2a', 1.3);
   g.beginPath();
-  g.moveTo(-27 + sw, -42);
-  g.quadraticCurveTo(-25 + sw * 0.8, -35, -21 + sw * 0.6, -33);
-  g.quadraticCurveTo(-23 + sw, -38, -27 + sw, -42);
+  g.moveTo(-28 + sw, -43);
+  g.quadraticCurveTo(-26 + sw * 0.8, -36, -22 + sw * 0.6, -34);
+  g.quadraticCurveTo(-24 + sw, -39, -28 + sw, -43);
   g.fillStyle = '#fff4e6';
   g.fill();
 }
 
-/** Headwear of the outfit worn, over the hero's own head (drawn last on the head). */
-function outfitHat(g: Ctx2D, skin: string, t: number): void {
+/** The clothes' colours: a coat in the kit's colour, cel-shaded, over darker underclothes. */
+interface Cloth {
+  coat: string;
+  coatD: string;
+  coatL: string;
+  under: string;
+  trim: string;
+}
+
+function clothOf(K: Kit): Cloth {
+  return {
+    coat: K.col,
+    coatD: shade(K.col, -0.32),
+    coatL: shade(K.col, 0.3),
+    under: shade(K.col2, 0.08),
+    trim: K.col2,
+  };
+}
+
+export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean): void {
+  const L = LOOKS[id] ?? PLAIN;
+  const C = clothOf(K);
+  const { t, p } = o;
+  const T = t + o.ph;
+  const atk = p >= 0;
+  const run = o.walk ? Math.sin(t * 12 + o.ph) : 0;
+  const bob = o.walk ? -Math.abs(run) * 2 : Math.sin(T * 2.6) * 0.8;
+  if (o.cheer) g.translate(0, -Math.abs(Math.sin(t * 7 + o.ph)) * 9);
+  // a melee blow steps in
+  const step =
+    !atk || !melee
+      ? 0
+      : p < 0.4
+        ? -ease(p / 0.4) * 1.5
+        : p < 0.55
+          ? -1.5 + ease((p - 0.4) / 0.15) * 5.5
+          : 4 * (1 - ease((p - 0.55) / 0.45));
+  const lean = o.walk ? 0.06 : leanOf(p, melee);
+  const gust = o.walk || (atk && melee) ? 1 : 0;
+  const sw = Math.sin(T * 2.2) * 1.4 - gust * 2.4;
+  const blink = !atk && !o.cheer && ((T % 3.7) + 3.7) % 3.7 < 0.13;
+  const mood: Mood = o.cheer ? 'happy' : atk ? 'fierce' : blink ? 'blink' : 'idle';
+  const shout = o.cheer || (atk && p > 0.3 && p < 0.72);
+  const fx = { t, R: 35, hi: false, ph: o.ph };
+  if (K.skin) {
+    g.save();
+    g.translate(0, -39);
+    outfitAura(g, K.skin, fx);
+    g.restore();
+    if (K.skin === 'nika_fox') foxTail(g, T, bob);
+  }
+  cape(g, K, T, bob, gust, lean);
+  legs(g, K, o.walk ? run : 0, step, bob);
+  g.save();
+  g.translate(0, bob);
+  if (lean) {
+    g.translate(0, HIP);
+    g.rotate(lean);
+    g.translate(0, -HIP);
+  }
+  const hy = HY + Math.sin(T * 2.6 - 0.8) * 0.35;
+  hairBack(g, id, L.cut, K, HX, hy, sw);
+  if (id === 'kaia' || id === 'nika') quiver(g, K);
+  // the weapon arm: its angle, and how the weapon sits in the hand
+  const [a, wa] = weaponPose(id, p, melee, o.cheer);
+  const sx = SHOULDER_X;
+  const sy = SHOULDER_Y;
+  const hx = sx + Math.cos(a) * ARM;
+  const hyy = sy + Math.sin(a) * ARM;
+  // the other arm: swinging, raised in a cheer, casting, or drawing the string
+  let ba = 1.85 + lean * 2.5;
+  if (o.walk) ba = 1.8 - run * 0.6;
+  if (o.cheer) ba = -2.25;
+  else if (atk && STAFF.has(id))
+    ba = 1.85 - 1.6 * (p < 0.3 ? ease(p / 0.3) : p < 0.55 ? 1 : 1 - ease((p - 0.55) / 0.45));
+  const bsx = -4.5;
+  const bsy = -42.5;
+  let bhx = bsx + Math.cos(ba) * 10.5;
+  let bhy = bsy + Math.sin(ba) * 10.5;
+  let pulling = false;
+  if (DRAW.has(id) && atk && !o.cheer) {
+    const pull = p < 0.3 ? p / 0.3 : 0;
+    const k = id === 'finn' ? 9 - pull * 5 : -2 - pull * 6.5;
+    const w = p < 0.12 ? ease(p / 0.12) : p < 0.5 ? 1 : 1 - ease(Math.min(1, (p - 0.5) / 0.3));
+    bhx += (hx + Math.cos(wa) * k - bhx) * w;
+    bhy += (hyy + Math.sin(wa) * k - bhy) * w;
+    pulling = w > 0.4;
+  }
+  if (!pulling) arm(g, bsx, bsy, bhx, bhy, shade(C.coat, -0.4), shade(L.skin, -0.12), K.col2, -1);
+  if (id === 'oren' && !pulling) wrench(g, bhx, bhy);
+  torso(g, id, L, K, C);
+  if (id === 'bram') shield(g, K, bhx + 2.5, bhy - 1.5);
+  if (id === 'finn') scarf(g, K, T, gust);
+  heroHead(g, id, L, K, HX, hy, T, mood, shout, sw);
+  if (pulling) arm(g, bsx, bsy, bhx, bhy, shade(C.coat, -0.2), L.skin, K.col2, -1);
+  // the weapon arm, the weapon, then the hand round its grip
+  arm(g, sx, sy, hx, hyy, C.coat, null, K.col2, 1);
+  if (L.steel) pauldron(g, sx, sy);
+  g.save();
+  g.translate(hx, hyy);
+  g.rotate(wa);
+  heroWeapon(g, id, K, p);
+  g.restore();
+  mitten(g, hx, hyy, a, L.skin);
+  if (atk && melee) smear(g, id, K, sx, sy, p);
+  g.restore();
+  if (K.skin) {
+    g.save();
+    g.translate(0, -39);
+    outfitSparks(g, K.skin, fx);
+    g.restore();
+  }
+}
+
+/** The weapon shoulder and the arm's length (shoulder to hand). */
+const SHOULDER_X = 6;
+const SHOULDER_Y = -42.6;
+const ARM = 12.5;
+
+/** How far the upper body leans: back into a wind-up, forward into the blow; a shot's kick rocks back. */
+function leanOf(p: number, melee: boolean): number {
+  if (p < 0) return 0;
+  if (melee) {
+    if (p < 0.4) return -0.12 * ease(p / 0.4);
+    if (p < 0.55) return -0.12 + 0.34 * ease((p - 0.4) / 0.15);
+    return 0.22 * (1 - ease((p - 0.55) / 0.45));
+  }
+  if (p < 0.3) return -0.03 * ease(p / 0.3);
+  if (p < 0.5) return -0.03 - 0.09 * Math.sin(((p - 0.3) / 0.2) * Math.PI);
+  return -0.03 * (1 - ease((p - 0.5) / 0.5));
+}
+
+/** [the weapon arm's angle, the weapon's angle in the hand] this frame. */
+function weaponPose(id: string, p: number, melee: boolean, cheer: boolean): [number, number] {
+  // a cheer raises the weapon high beside the head, clear of the face
+  if (cheer) return [-0.75, DRAW.has(id) && id !== 'finn' ? -0.15 : -1.45];
+  if (SPEAR.has(id)) return spearPose(p);
+  const a = THROW.has(id) && p >= 0 ? throwAngle(p) : armAngle(p, melee);
+  // a staff stays upright at rest and tips forward to cast
+  if (STAFF.has(id)) return [a, -1.3 + (0.9 - a) * 0.8];
+  return [a, a];
+}
+
+/**
+ * Where a ranged hero's shot leaves, in figure units (feet at the origin, facing +x): the staff's
+ * orb, the arrow's tip, the sling or the thrown flask at the moment of release (attack progress 0.3).
+ */
+export function heroMuzzle(id: string): { x: number; y: number } {
+  const p = 0.3;
+  const [a, wa] = weaponPose(id, p, false, false);
+  const reach = STAFF.has(id) ? 30 : THROW.has(id) ? 6 : id === 'finn' ? 12 : 20;
+  const x = SHOULDER_X + Math.cos(a) * ARM + Math.cos(wa) * reach;
+  const y = SHOULDER_Y + Math.sin(a) * ARM + Math.sin(wa) * reach - HIP;
+  const l = leanOf(p, false);
+  return { x: x * Math.cos(l) - y * Math.sin(l), y: HIP + x * Math.sin(l) + y * Math.cos(l) };
+}
+
+/** A spear's thrust: [arm angle, spear angle]. Held upright, drawn back level, driven forward. */
+function spearPose(p: number): [number, number] {
+  if (p < 0) return [0.9, -1.3];
+  if (p < 0.4) {
+    const e = ease(p / 0.4);
+    return [0.9 + e * 1.1, -1.3 + e * 1.18];
+  }
+  if (p < 0.55) {
+    const e = ease((p - 0.4) / 0.15);
+    return [2 - e * 1.95, -0.12 + e * 0.06];
+  }
+  const e = ease((p - 0.55) / 0.45);
+  return [0.05 + e * 0.85, -0.06 - e * 1.24];
+}
+
+/** A throw: the arm swings back over the shoulder, flings forward at 0.3, and drops back. */
+function throwAngle(p: number): number {
+  if (p < 0.2) return 0.9 - ease(p / 0.2) * 3.4;
+  if (p < 0.3) return -2.5 + ((p - 0.2) / 0.1) * 1.9; // whipping forward: let go at 0.3
+  if (p < 0.42) return -0.6 + ease((p - 0.3) / 0.12) * 0.9;
+  return 0.3 + ease((p - 0.42) / 0.58) * 0.6;
+}
+
+/** The cape, streaming back from the shoulders: the kit's colour, a dark fold, a gold hem. */
+function cape(g: Ctx2D, K: Kit, T: number, bob: number, gust: number, lean: number): void {
+  const wv = Math.sin(T * 3.1) * 2.2 - gust * 5;
+  const top = -45 + bob;
+  const lx = lean * 22;
+  const path = (): void => {
+    g.beginPath();
+    g.moveTo(-5 + lx, top);
+    g.bezierCurveTo(-12 + lx * 0.6 + wv * 0.2, top + 8, -16 + wv * 0.5, -24, -20 + wv, -7.5);
+    g.quadraticCurveTo(-16 + wv * 0.8, -4.6, -12.5 + wv * 0.6, -7.8);
+    g.quadraticCurveTo(-9 + wv * 0.4, -5.2, -5 + wv * 0.2, -9);
+    g.lineTo(5 + lx, top + 1);
+    g.closePath();
+  };
+  path();
+  g.fillStyle = shade(K.col2, 0.12);
+  g.fill();
+  // the lining, turned out along the back edge
+  g.fillStyle = shade(K.col, -0.12);
+  g.beginPath();
+  g.moveTo(-5 + lx, top);
+  g.bezierCurveTo(-12 + lx * 0.6 + wv * 0.2, top + 8, -16 + wv * 0.5, -24, -20 + wv, -7.5);
+  g.quadraticCurveTo(-17.5 + wv * 0.8, -7.2, -16 + wv * 0.7, -9.8);
+  g.bezierCurveTo(-13 + wv * 0.4, -24, -9 + lx * 0.5, top + 9, -3 + lx, top + 1);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = GOLD;
+  g.lineWidth = 1.1;
+  g.beginPath();
+  g.moveTo(-16 + wv * 0.8, -5.4);
+  g.quadraticCurveTo(-14 + wv * 0.7, -5.8, -12.5 + wv * 0.6, -7.6);
+  g.quadraticCurveTo(-9 + wv * 0.4, -5, -5 + wv * 0.2, -8.8);
+  g.stroke();
+  path();
+  outline(g, 1.3);
+}
+
+/** Legs in the underclothes' colour, with shaped boots; `run` strides them, `step` lunges. */
+function legs(g: Ctx2D, K: Kit, run: number, step: number, bob: number): void {
+  const tr = shade(K.col2, 0.16);
+  const stride = run * 4.5;
+  const bf = -3 - stride - step * 0.5;
+  const ff = 4 + stride + step;
+  const bl = run > 0 ? run * 2.4 : 0;
+  const fl = run < 0 ? -run * 2.4 : 0;
+  const hip = HIP + bob;
+  seg2(g, 5.4, shade(K.col2, -0.25), -2.2, hip, (bf - 2.2) / 2 - 0.8, -12 - bl * 0.6, bf, -7 - bl);
+  boot2(g, bf, bl, shade(LEATHER, -0.2), shade(K.col2, -0.2));
+  seg2(g, 5.6, tr, 2.8, hip, (ff + 2.8) / 2 + 0.8, -12 - fl * 0.6, ff, -7 - fl);
+  boot2(g, ff, fl, LEATHER, K.col2);
+}
+
+/** A shaped boot: a shaft, a rounded toe forward, a heel, a cuff and a shine. */
+function boot2(g: Ctx2D, x: number, lift: number, col: string, cuff: string): void {
+  const y = -lift;
+  g.beginPath();
+  g.moveTo(x - 2.8, y - 10);
+  g.lineTo(x + 2.6, y - 10);
+  g.quadraticCurveTo(x + 2.7, y - 5.4, x + 3.2, y - 4);
+  g.quadraticCurveTo(x + 6.6, y - 3.6, x + 6.4, y - 0.8);
+  g.quadraticCurveTo(x + 6.2, y + 0.4, x + 4.6, y + 0.4);
+  g.lineTo(x - 3, y + 0.4);
+  g.quadraticCurveTo(x - 3.5, y - 4.5, x - 2.8, y - 10);
+  g.closePath();
+  fillOut(g, col, 1.3);
+  g.fillStyle = 'rgba(255,255,255,0.28)';
+  g.beginPath();
+  g.ellipse(x + 4.2, y - 2.4, 1.3, 0.8, -0.3, 0, TAU);
+  g.ellipse(x + 1.4, y - 7, 0.6, 1.8, 0, 0, TAU);
+  g.fill();
+  rr(g, x - 3.3, y - 11.4, 6.5, 2.8, 1.2);
+  fillOut(g, cuff, 1.1);
+}
+
+/** The coat over the body: cel-shaded, with a collar, a belt with a gold buckle and a trimmed hem. */
+function torso(g: Ctx2D, id: string, L: Look, K: Kit, C: Cloth): void {
+  const hem = L.robe ? -12.5 : -19.5;
+  const fl = L.robe ? 2.4 : 0.8;
+  const path = (): void => {
+    g.beginPath();
+    g.moveTo(-6.8, -45.2);
+    g.quadraticCurveTo(1, -47.2, 8.4, -45.2);
+    g.quadraticCurveTo(9.4, -38, 7.4, -31.5);
+    g.quadraticCurveTo(9 + fl * 0.5, hem + 5, 10.5 + fl, hem);
+    g.quadraticCurveTo(0.5, hem + 2.6, -9.5 - fl, hem);
+    g.quadraticCurveTo(-8 - fl * 0.5, hem + 5, -6.4, -31.5);
+    g.quadraticCurveTo(-8.2, -38, -6.8, -45.2);
+    g.closePath();
+  };
+  path();
+  g.fillStyle = C.coat;
+  g.fill();
+  // shade on the back, light down the front
+  g.fillStyle = C.coatD;
+  g.beginPath();
+  g.moveTo(-6.8, -45.2);
+  g.lineTo(-2.4, -46);
+  g.quadraticCurveTo(-3.8, -38, -2.8, -31.5);
+  g.quadraticCurveTo(-3.8, hem + 4, -4.6, hem + 1.8);
+  g.quadraticCurveTo(-7.5, hem + 1.2, -9.5 - fl, hem);
+  g.quadraticCurveTo(-8 - fl * 0.5, hem + 5, -6.4, -31.5);
+  g.quadraticCurveTo(-8.2, -38, -6.8, -45.2);
+  g.fill();
+  g.fillStyle = C.coatL;
+  g.beginPath();
+  g.moveTo(5.8, -45.7);
+  g.lineTo(8.2, -45.3);
+  g.quadraticCurveTo(9.1, -38, 7.2, -31.5);
+  g.quadraticCurveTo(8.6 + fl * 0.5, hem + 5, 9.8 + fl, hem + 0.4);
+  g.lineTo(8 + fl * 0.7, hem + 0.9);
+  g.quadraticCurveTo(6.8 + fl * 0.3, hem + 5, 5.6, -31.5);
+  g.quadraticCurveTo(7, -38, 5.8, -45.7);
+  g.fill();
+  // the front: a panel of the underclothes down to the hem, edged in gold
+  g.fillStyle = C.under;
+  g.beginPath();
+  g.moveTo(-1.6, -45.8);
+  g.lineTo(5.4, -45.8);
+  g.lineTo(2.6, -36);
+  g.lineTo(4.6, hem + 2.2);
+  g.lineTo(0.2, hem + 2.4);
+  g.lineTo(1.4, -36);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = GOLD;
+  g.lineWidth = 0.9;
+  g.beginPath();
+  g.moveTo(-1.6, -45.8);
+  g.lineTo(1.4, -36);
+  g.lineTo(0.2, hem + 2.4);
+  g.moveTo(5.4, -45.8);
+  g.lineTo(2.6, -36);
+  g.lineTo(4.6, hem + 2.2);
+  g.stroke();
+  // the hem band
+  g.fillStyle = C.trim;
+  g.beginPath();
+  g.moveTo(-9.5 - fl, hem);
+  g.quadraticCurveTo(0.5, hem + 2.6, 10.5 + fl, hem);
+  g.lineTo(10.2 + fl * 0.95, hem - 2.4);
+  g.quadraticCurveTo(0.5, hem, -9.2 - fl * 0.95, hem - 2.4);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = GOLD;
+  g.lineWidth = 0.8;
+  g.beginPath();
+  g.moveTo(-9.2 - fl * 0.95, hem - 2.4);
+  g.quadraticCurveTo(0.5, hem, 10.2 + fl * 0.95, hem - 2.4);
+  g.stroke();
+  bodyExtras(g, id, K, C, hem);
+  // the belt and its buckle (Kenji: a crimson sash)
+  g.fillStyle = id === 'kenji' ? shade(K.col, -0.1) : '#3b2a1c';
+  g.beginPath();
+  g.moveTo(-6.6, -32.4);
+  g.quadraticCurveTo(0.6, -31, 7.6, -32.4);
+  g.lineTo(7.7, -29.2);
+  g.quadraticCurveTo(0.6, -27.8, -6.5, -29.2);
+  g.closePath();
+  g.fill();
+  if (id !== 'kenji') {
+    rr(g, 1.4, -32.6, 3.8, 4.4, 1);
+    fillOut(g, GOLD, 0.9);
+    g.fillStyle = GOLD_D;
+    g.fillRect(2.5, -31.3, 1.6, 1.8);
+  }
+  path();
+  outline(g, 1.4);
+  // the collar, with a gem
+  g.beginPath();
+  g.moveTo(-4, -46.4);
+  g.quadraticCurveTo(-1.5, -41.5, 2, -38.8);
+  g.lineTo(0.6, -43.2);
+  g.closePath();
+  g.moveTo(7.2, -46.2);
+  g.quadraticCurveTo(5.2, -41.5, 2, -38.8);
+  g.lineTo(4, -43.4);
+  g.closePath();
+  fillOut(g, C.trim, 1);
+  g.beginPath();
+  g.arc(2, -39.2, 1.7, 0, TAU);
+  fillOut(g, GOLD, 0.9);
+  dot(g, 2, -39.2, 0.9, K.proj);
+}
+
+/** What a hero wears over the coat: an apron, plaid, a breastplate, a fur mantle, vials. */
+function bodyExtras(g: Ctx2D, id: string, K: Kit, C: Cloth, hem: number): void {
+  switch (id) {
+    case 'pip':
+    case 'oren': {
+      const cook = id === 'pip';
+      g.beginPath();
+      g.moveTo(-3.2, -40);
+      g.lineTo(6.2, -40);
+      g.lineTo(7.4, -31);
+      g.quadraticCurveTo(8.6, hem + 2, 8.4, hem - 1);
+      g.quadraticCurveTo(2, hem + 1.5, -4.6, hem - 1);
+      g.quadraticCurveTo(-4.8, hem + 2, -4.2, -31);
+      g.closePath();
+      fillOut(g, cook ? '#f8f6f0' : '#7a5232', 1.1);
+      g.fillStyle = cook ? '#dcdae4' : '#5e3e26';
+      g.fillRect(-4, hem - 0.8, 12, 1.4);
+      if (!cook) {
+        dot(g, 1.6, -35.5, 2.2, GOLD_D);
+        dot(g, 1.6, -35.5, 0.9, '#7a5232');
+      } else {
+        rr(g, 3.4, -27, 3.4, 3, 0.8);
+        g.fillStyle = '#e4e0d8';
+        g.fill();
+      }
+      break;
+    }
+    case 'hal': {
+      g.strokeStyle = 'rgba(20,8,8,0.55)';
+      g.lineWidth = 1.1;
+      g.beginPath();
+      for (const y of [-41, -36, -25]) {
+        g.moveTo(-7, y);
+        g.lineTo(9, y);
+      }
+      for (const x of [-3.5, 5.5]) {
+        g.moveTo(x, -45.5);
+        g.lineTo(x + (x > 0 ? 1.5 : -1.5), hem + 1);
+      }
+      g.stroke();
+      break;
+    }
+    case 'solenne':
+    case 'bram': {
+      // a breastplate (Solenne's with a sun)
+      g.beginPath();
+      g.moveTo(-5.6, -44.6);
+      g.quadraticCurveTo(1.5, -46.4, 8, -44.6);
+      g.quadraticCurveTo(8.8, -37, 6.6, -32.6);
+      g.quadraticCurveTo(1, -30.6, -5.2, -32.6);
+      g.quadraticCurveTo(-7, -38, -5.6, -44.6);
+      g.closePath();
+      fillOut(g, id === 'solenne' ? '#fbf3e0' : '#c4d2de', 1.1);
+      g.fillStyle = id === 'solenne' ? '#dccaa4' : '#8a9cae';
+      g.beginPath();
+      g.moveTo(-5.6, -44.6);
+      g.lineTo(-1.5, -45.4);
+      g.quadraticCurveTo(-2.6, -38, -1.5, -31.4);
+      g.quadraticCurveTo(-4, -31.6, -5.2, -32.6);
+      g.quadraticCurveTo(-7, -38, -5.6, -44.6);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.6)';
+      g.beginPath();
+      g.ellipse(5.4, -41, 1, 2.6, 0.15, 0, TAU);
+      g.fill();
+      if (id === 'solenne') {
+        dot(g, 2.4, -38, 2.6, '#ffb43a');
+        dot(g, 2.4, -38, 1.3, '#fff4c8');
+      }
+      break;
+    }
+    case 'torvin': {
+      // a fur mantle over the shoulders
+      g.beginPath();
+      g.moveTo(-8, -46);
+      g.quadraticCurveTo(1, -49, 10, -45.5);
+      g.lineTo(9.6, -40);
+      for (let k = 0; k < 6; k++) g.lineTo(8 - k * 3.2, k % 2 ? -40.6 : -38.6);
+      g.lineTo(-8.8, -40);
+      g.closePath();
+      fillOut(g, '#dfe6ec', 1.1);
+      g.fillStyle = '#b8c4ce';
+      g.beginPath();
+      g.moveTo(-8, -46);
+      g.lineTo(-3, -47);
+      g.lineTo(-4, -40);
+      g.lineTo(-8.8, -40);
+      g.closePath();
+      g.fill();
+      break;
+    }
+    case 'zara': {
+      // vials on the belt
+      for (const [x, c] of [
+        [-4.8, '#ff6a5a'],
+        [-2.4, K.proj],
+        [6.2, '#5ac8ff'],
+      ] as const) {
+        rr(g, x - 1, -29.6, 2, 4.6, 0.9);
+        fillOut(g, c, 0.8);
+      }
+      break;
+    }
+    case 'sera':
+    case 'lyra':
+    case 'ivy':
+    case 'kaia': {
+      // a short mantle over the shoulders (Ivy's cut like leaves)
+      const leaf = id === 'ivy';
+      g.beginPath();
+      g.moveTo(-7.6, -46);
+      g.quadraticCurveTo(1, -49, 9.6, -45.8);
+      g.quadraticCurveTo(10.6, -42, 9.4, -39);
+      for (let k = 0; k < 5; k++) {
+        const x0 = 9.4 - k * 3.8;
+        g.quadraticCurveTo(x0 - 1.9, leaf ? -35.6 : -37.4, x0 - 3.8, -39 + (k === 4 ? 0.6 : 0));
+      }
+      g.quadraticCurveTo(-9.2, -42, -7.6, -46);
+      g.closePath();
+      fillOut(g, leaf ? '#5aa83a' : C.trim, 1.1);
+      g.strokeStyle = leaf ? '#8ad860' : GOLD;
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(-8, -40.4);
+      for (let k = 0; k < 5; k++) {
+        const x0 = 9 - k * 3.7;
+        g.moveTo(x0, -39.6);
+        g.quadraticCurveTo(x0 - 1.85, leaf ? -36.8 : -38.2, x0 - 3.7, -39.6);
+      }
+      g.stroke();
+      break;
+    }
+  }
+}
+
+/** The steel pauldron over the weapon shoulder. */
+function pauldron(g: Ctx2D, x: number, y: number): void {
+  g.beginPath();
+  g.moveTo(x - 2.8, y + 2.4);
+  g.bezierCurveTo(x - 3.4, y - 3.6, x + 5.6, y - 4.2, x + 6.4, y + 2.2);
+  g.quadraticCurveTo(x + 1.8, y + 0.8, x - 2.8, y + 2.4);
+  g.closePath();
+  fillOut(g, '#c4d2de', 1.2);
+  g.strokeStyle = GOLD;
+  g.lineWidth = 0.9;
+  g.beginPath();
+  g.moveTo(x - 2, y + 1.4);
+  g.quadraticCurveTo(x + 1.8, y - 0.2, x + 5.6, y + 1.2);
+  g.stroke();
+  dot(g, x + 2.4, y - 1.6, 0.9, '#ffffff');
+}
+
+/** An arm from the shoulder to the hand, bent a little, with a cuff; a mitten hand unless `skin` is null. */
+function arm(
+  g: Ctx2D,
+  sx: number,
+  sy: number,
+  hx: number,
+  hy: number,
+  col: string,
+  skin: string | null,
+  cuff: string,
+  bend: number,
+): void {
+  const dx = hx - sx;
+  const dy = hy - sy;
+  const len = Math.hypot(dx, dy) || 1;
+  const ex = sx + dx * 0.5 - (dy / len) * 1.6 * bend;
+  const ey = sy + dy * 0.5 + (dx / len) * 1.6 * bend;
+  seg2(g, 4.8, col, sx, sy, ex, ey, hx - dx * 0.12, hy - dy * 0.12);
+  // the cuff: a band round the wrist
+  const ux = hx - ex;
+  const uy = hy - ey;
+  const ul = Math.hypot(ux, uy) || 1;
+  seg(g, 4.6, cuff, hx - (ux / ul) * 3.8, hy - (uy / ul) * 3.8, hx - (ux / ul) * 2.4, hy - (uy / ul) * 2.4);
+  if (skin) mitten(g, hx, hy, Math.atan2(uy, ux), skin);
+}
+
+/** A round mitten hand with a thumb, turned along `ang`. */
+function mitten(g: Ctx2D, x: number, y: number, ang: number, skin: string): void {
+  g.beginPath();
+  g.ellipse(x, y, 2.9, 2.5, ang, 0, TAU);
+  fillOut(g, skin, 1.1);
+  g.strokeStyle = shade(skin, -0.3);
+  g.lineWidth = 0.7;
+  g.beginPath();
+  g.arc(x, y, 1.6, ang - 1.9, ang - 0.6);
+  g.stroke();
+}
+
+/** Bram's round shield, on his other arm across his body (crimson for the Golden Lion). */
+function shield(g: Ctx2D, K: Kit, x: number, y: number): void {
+  g.beginPath();
+  g.arc(x, y, 9.6, 0, TAU);
+  fillOut(g, K.skin === 'bram_lion' ? '#c81e2e' : '#9fb6cc', 1.6);
+  g.fillStyle = K.skin === 'bram_lion' ? '#8a1420' : '#7088a0';
+  g.beginPath();
+  g.arc(x, y, 9.6, Math.PI * 0.55, Math.PI * 1.45);
+  g.arc(x - 3, y, 8.2, Math.PI * 1.36, Math.PI * 0.64, true);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = K.col;
+  g.lineWidth = 2.2;
+  g.beginPath();
+  g.arc(x, y, 7.4, 0, TAU);
+  g.stroke();
+  g.beginPath();
+  g.arc(x, y, 3, 0, TAU);
+  fillOut(g, GOLD, 1.1);
+  dot(g, x - 0.8, y - 0.8, 1, '#fff4c8');
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  g.beginPath();
+  g.ellipse(x + 4.2, y - 4.6, 2.2, 1, -0.7, 0, TAU);
+  g.fill();
+}
+
+/** Oren's wrench, in his other hand. */
+function wrench(g: Ctx2D, x: number, y: number): void {
+  seg(g, 2, '#9aa6b2', x, y, x - 2, y + 9);
+  g.beginPath();
+  g.arc(x - 2.2, y + 10.5, 2.6, -0.4, Math.PI * 1.4);
+  g.lineTo(x - 2.6, y + 10.2);
+  g.closePath();
+  fillOut(g, '#b8c2cc', 1);
+}
+
+/** An archer's quiver on the back, arrows showing over the shoulder. */
+function quiver(g: Ctx2D, K: Kit): void {
+  g.save();
+  g.translate(-6, -38);
+  g.rotate(-0.5);
+  for (const k of [-1.2, 1.2]) {
+    seg(g, 0.9, '#e8e0d0', k, -6, k, -11);
+    g.beginPath();
+    g.moveTo(k - 1.4, -10);
+    g.lineTo(k, -13.5);
+    g.lineTo(k + 1.4, -10);
+    g.closePath();
+    fillOut(g, '#ffffff', 0.8);
+  }
+  rr(g, -3, -7, 6, 15, 2);
+  fillOut(g, '#6b4a2b', 1.2);
+  g.fillStyle = K.col;
+  g.fillRect(-3, -5.5, 6, 1.6);
+  g.restore();
+}
+
+/** Finn's sky-blue scarf, its tail fluttering back. */
+function scarf(g: Ctx2D, K: Kit, T: number, gust: number): void {
+  const fl = Math.sin(T * 7) * 1.8 - gust * 2;
+  g.beginPath();
+  g.moveTo(-6, -46.5);
+  g.quadraticCurveTo(1.5, -43.4, 9, -46.8);
+  g.lineTo(8.6, -43);
+  g.quadraticCurveTo(1.5, -39.8, -6.2, -43.2);
+  g.closePath();
+  lock(g, -4.5, -44.4, -15 + fl * 0.4, -37 + fl * 1.5, 3.2, 1.2);
+  lock(g, -4.5, -43.6, -11 + fl * 0.3, -33.5 + fl, 2.6, 0.6);
+  merged(g, K.col, 1.1);
+  g.strokeStyle = shade(K.col, 0.45);
+  g.lineWidth = 0.8;
+  g.beginPath();
+  g.moveTo(-4, -44.6);
+  g.quadraticCurveTo(1.5, -42.4, 7.6, -45);
+  g.stroke();
+}
+
+/** The streak a melee blow leaves behind the weapon. */
+function smear(g: Ctx2D, id: string, K: Kit, sx: number, sy: number, p: number): void {
+  if (p < 0.4 || p > 0.68 || SPEAR.has(id)) return;
+  const q = (p - 0.4) / 0.28;
+  const r = 34;
+  const a1 = armAngle(Math.min(p, 0.55), true);
+  const a0 = Math.max(-1.5, a1 - 1.5);
+  if (a1 - a0 < 0.2) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha *= 0.65 * (1 - q);
+  g.fillStyle = K.proj;
+  g.beginPath();
+  g.arc(sx, sy, r, a0, a1);
+  g.arc(sx, sy, r - 10, a1, a0 + 0.3, true);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+
+/**
+ * Headwear of the outfit worn, over the hero's own (drawn last on the head). Drawn in the units of
+ * a head of radius 9.5 centred on (1, -57), fitted onto the hero's head at (x, y).
+ */
+function outfitHat(g: Ctx2D, skin: string, t: number, x: number, y: number): void {
+  g.save();
+  g.translate(x, y - 1.6);
+  g.scale(HR / 9.5, HR / 9.5);
+  g.translate(-1, 57);
   switch (skin) {
     case 'sera_frost': {
       // a crown of ice crystals with a cold twinkle
-      for (const [x, h, l] of [
+      for (const [cx, h, l] of [
         [-6, 5, -0.5],
         [-2.5, 7.5, -0.2],
         [1, 10, 0],
@@ -310,7 +1783,7 @@ function outfitHat(g: Ctx2D, skin: string, t: number): void {
         [8, 5, 0.5],
       ] as const) {
         g.save();
-        g.translate(x, -66.5);
+        g.translate(cx, -66.5);
         g.rotate(l);
         g.beginPath();
         g.moveTo(-1.6, 0);
@@ -346,12 +1819,12 @@ function outfitHat(g: Ctx2D, skin: string, t: number): void {
       break;
     case 'nika_fox':
       // fox ears on the hood, white inside
-      for (const [x, a] of [
+      for (const [cx, a] of [
         [-5, -0.35],
         [6, 0.3],
       ] as const) {
         g.save();
-        g.translate(x, -66);
+        g.translate(cx, -66);
         g.rotate(a + Math.sin(t * 4) * 0.05);
         g.beginPath();
         g.moveTo(-3.6, 1);
@@ -371,15 +1844,15 @@ function outfitHat(g: Ctx2D, skin: string, t: number): void {
       break;
     case 'lyra_moon': {
       // a silver crescent floating over her head
-      const y = -74 + Math.sin(t * 2) * 1;
+      const cy = -71.5 + Math.sin(t * 2) * 1;
       g.save();
       g.globalCompositeOperation = 'lighter';
-      dot(g, 1, y, 6, 'rgba(200,210,255,0.35)');
+      dot(g, 1, cy, 6, 'rgba(200,210,255,0.35)');
       g.restore();
       g.beginPath();
-      g.moveTo(3, y - 4.5);
-      g.quadraticCurveTo(-5, y, 3, y + 4.5);
-      g.quadraticCurveTo(-1.5, y, 3, y - 4.5);
+      g.moveTo(3, cy - 4.5);
+      g.quadraticCurveTo(-5, cy, 3, cy + 4.5);
+      g.quadraticCurveTo(-1.5, cy, 3, cy - 4.5);
       fillOut(g, '#eef0ff', 1);
       break;
     }
@@ -408,404 +1881,102 @@ function outfitHat(g: Ctx2D, skin: string, t: number): void {
       break;
     }
   }
-}
-
-function heroHead(g: Ctx2D, id: string, K: Kit, hatT: number): void {
-  g.fillStyle = SKIN_D;
-  g.fillRect(-2.6, -50.5, 5.2, 5);
-  if (LONG_HAIR.has(id)) {
-    g.beginPath();
-    g.moveTo(-8, -63);
-    g.quadraticCurveTo(-17, -50, -12, -37);
-    g.quadraticCurveTo(-7, -39, -3, -45);
-    g.closePath();
-    fillOut(g, shade(K.hair, -0.12));
-  }
-  if (id === 'nika') {
-    // the hunter's hood, hanging down her back
-    g.beginPath();
-    g.moveTo(-9, -63);
-    g.quadraticCurveTo(-16, -50, -11, -40);
-    g.lineTo(-2, -46);
-    g.closePath();
-    fillOut(g, shade(K.col, -0.35));
-  }
-  // face, ear, eye, brow, mouth, cheek
-  g.beginPath();
-  g.arc(1, -57, 9.5, 0, TAU);
-  fillOut(g, SKIN);
-  g.beginPath();
-  g.arc(-3.2, -56, 2.3, 0, TAU);
-  fillOut(g, SKIN_D, 1.1);
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  g.ellipse(5.8, -57.6, 2.1, 2.5, 0, 0, TAU);
-  g.fill();
-  dot(g, 6.5, -57.4, 1.3, '#1d1416');
-  g.lineCap = 'round';
-  g.strokeStyle = shade(K.hair, -0.4);
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.moveTo(3.6, -61.4);
-  g.lineTo(8.4, -60.8);
-  g.stroke();
-  g.strokeStyle = '#8a4a3a';
-  g.lineWidth = 1.1;
-  g.beginPath();
-  g.moveTo(5.8, -51.8);
-  g.lineTo(8.6, -52.4);
-  g.stroke();
-  dot(g, 3.4, -53.6, 2, 'rgba(255,120,110,0.25)');
-  if (id === 'nika') {
-    // white fringe under the hood
-    g.beginPath();
-    g.arc(1, -58, 11.6, Math.PI * 0.95, Math.PI * 1.96);
-    g.quadraticCurveTo(5, -66, -2, -62);
-    g.quadraticCurveTo(-8, -58, -10, -50);
-    g.closePath();
-    fillOut(g, shade(K.col, -0.18));
-    g.fillStyle = K.hair;
-    g.beginPath();
-    g.moveTo(1, -64);
-    g.quadraticCurveTo(7, -64, 9.5, -59);
-    g.quadraticCurveTo(5, -61, 1, -61);
-    g.closePath();
-    g.fill();
-    if (K.skin) outfitHat(g, K.skin, hatT);
-    return;
-  }
-  // hair
-  g.beginPath();
-  g.arc(0.5, -58.5, 10.2, Math.PI, Math.PI * 1.97);
-  g.quadraticCurveTo(5, -64, -1, -60.5);
-  g.lineTo(-7.5, -52);
-  g.closePath();
-  fillOut(g, K.hair);
-  g.strokeStyle = shade(K.hair, 0.35);
-  g.lineWidth = 1.4;
-  g.beginPath();
-  g.arc(0.5, -58.5, 7.4, Math.PI * 1.25, Math.PI * 1.55);
-  g.stroke();
-  switch (id) {
-    case 'bram':
-      // a full beard
-      g.beginPath();
-      g.moveTo(-1.5, -55);
-      g.quadraticCurveTo(-1, -45.5, 5, -45.5);
-      g.quadraticCurveTo(10.6, -46.5, 10.6, -55);
-      g.lineTo(8.6, -53.4);
-      g.quadraticCurveTo(5, -50.6, 1.6, -53.4);
-      g.closePath();
-      fillOut(g, K.hair, 1.2);
-      break;
-    case 'dax': {
-      const lava = K.skin === 'dax_lava';
-      g.beginPath();
-      g.arc(1, -60.5, 10.8, Math.PI, 0);
-      g.closePath();
-      fillOut(g, lava ? '#2e2424' : '#ffc93c');
-      rr(g, -10.5, -62, 24.5, 3.2, 1.4);
-      fillOut(g, lava ? '#3e3030' : '#ffb21c', 1.2);
-      g.fillStyle = lava ? '#ff6a2a' : '#ff8f1c';
-      g.fillRect(-0.6, -71, 3, 9);
-      g.beginPath();
-      g.moveTo(3.8, -53.4);
-      g.quadraticCurveTo(7, -55.4, 10, -53);
-      g.quadraticCurveTo(7, -52.6, 3.8, -53.4);
-      fillOut(g, K.hair, 1);
-      break;
-    }
-    case 'oren': {
-      const neon = K.skin === 'oren_neon';
-      rr(g, -9.5, -64, 20.5, 4.2, 1.6);
-      fillOut(g, neon ? '#2a3550' : '#c27a42', 1.2);
-      if (neon) {
-        g.save();
-        g.globalCompositeOperation = 'lighter';
-        dot(g, 6.6, -62, 6, `rgba(255,74,224,${0.25 + 0.2 * Math.sin(hatT * 5)})`);
-        g.restore();
-      }
-      g.beginPath();
-      g.arc(6.6, -62, 3.5, 0, TAU);
-      fillOut(g, neon ? '#ff4ae0' : '#8fe3ff', 1.3);
-      dot(g, 7.6, -63, 1.1, '#ffffff');
-      break;
-    }
-    case 'lyra':
-      if (K.skin === 'lyra_moon') break;
-      g.save();
-      g.globalCompositeOperation = 'lighter';
-      g.strokeStyle = 'rgba(255,232,176,0.45)';
-      g.lineWidth = 4.5;
-      g.beginPath();
-      g.ellipse(1, -71.5, 9, 2.6, 0, 0, TAU);
-      g.stroke();
-      g.restore();
-      g.strokeStyle = '#ffe8b0';
-      g.lineWidth = 1.8;
-      g.beginPath();
-      g.ellipse(1, -71.5, 9, 2.6, 0, 0, TAU);
-      g.stroke();
-      break;
-    case 'kenji': {
-      // a topknot and a crimson headband, its tails streaming back
-      g.beginPath();
-      g.ellipse(0, -69.5, 3.4, 4.2, -0.2, 0, TAU);
-      fillOut(g, K.hair, 1.1);
-      rr(g, -9.6, -62.8, 20.2, 3.2, 1.2);
-      fillOut(g, K.col, 1.1);
-      for (const k of [0, 1]) {
-        const fl = Math.sin(hatT * 6 + k * 1.3) * 2;
-        g.beginPath();
-        g.moveTo(-9, -61.8 + k * 1.6);
-        g.quadraticCurveTo(-15, -61 + fl + k * 2, -20 + k, -57 + fl * 1.4 + k * 3);
-        g.lineTo(-18.5 + k, -55.2 + fl * 1.4 + k * 3);
-        g.quadraticCurveTo(-13.5, -58.6 + fl + k * 2, -9, -59.6 + k * 1.6);
-        g.closePath();
-        fillOut(g, shade(K.col, -0.1 * k), 1);
-      }
-      // a thin scar under the eye
-      g.strokeStyle = 'rgba(150,60,50,0.8)';
-      g.lineWidth = 0.9;
-      g.beginPath();
-      g.moveTo(3.2, -55.6);
-      g.lineTo(5.6, -53.2);
-      g.stroke();
-      break;
-    }
-    case 'solenne': {
-      // a gold sun crown, softly glowing
-      softGlow(g, 1, -69, 11, '255,214,110', 0.45 + 0.2 * Math.sin(hatT * 2.4));
-      for (let k = 0; k < 5; k++) {
-        const x = -6 + k * 3.6;
-        const h = k === 2 ? 9.5 : k % 2 ? 6 : 4.5;
-        g.beginPath();
-        g.moveTo(x - 1.6, -65);
-        g.lineTo(x, -65 - h);
-        g.lineTo(x + 1.6, -65);
-        g.closePath();
-        fillOut(g, '#ffcf5a', 1);
-      }
-      rr(g, -8.6, -66.4, 19.2, 3.2, 1.3);
-      fillOut(g, '#ffb43a', 1.1);
-      dot(g, 1.2, -64.8, 1.6, '#ff5a3a');
-      break;
-    }
-    case 'torvin': {
-      // a long white beard and a wolf-pelt hood: ears up, the snout over his brow
-      g.beginPath();
-      g.moveTo(-1.5, -55);
-      g.quadraticCurveTo(-1.5, -42, 5, -40.5);
-      g.quadraticCurveTo(11.5, -42, 10.8, -55);
-      g.lineTo(8.6, -53.4);
-      g.quadraticCurveTo(5, -50.6, 1.6, -53.4);
-      g.closePath();
-      fillOut(g, K.hair, 1.2);
-      dot(g, 5, -44.5, 1.3, '#9aa6b0');
-      g.beginPath();
-      g.moveTo(-11, -52);
-      g.quadraticCurveTo(-13, -64, -3, -68.5);
-      g.quadraticCurveTo(8, -71, 12, -62);
-      g.lineTo(9, -60);
-      g.quadraticCurveTo(2, -63, -6, -58);
-      g.lineTo(-8, -50);
-      g.closePath();
-      fillOut(g, '#8a96a0', 1.3);
-      for (const [x, y] of [
-        [-5, -67],
-        [3, -69.5],
-      ] as const) {
-        g.beginPath();
-        g.moveTo(x - 3, y + 1);
-        g.lineTo(x - 0.5, y - 6);
-        g.lineTo(x + 2.5, y + 1);
-        g.closePath();
-        fillOut(g, '#7a8690', 1.1);
-      }
-      g.beginPath();
-      g.ellipse(10.5, -61.4, 4.6, 2.5, 0.15, 0, TAU);
-      fillOut(g, '#9aa6b0', 1.1);
-      dot(g, 14.4, -61, 1.2, '#1d1416');
-      dot(g, 6.5, -64.4, 0.9, '#cfe2f2');
-      break;
-    }
-    case 'zara': {
-      // a messy bun with two stirring rods, round brass spectacles
-      g.beginPath();
-      g.arc(-3.5, -68, 5, 0, TAU);
-      fillOut(g, K.hair, 1.2);
-      seg(g, 1.4, '#c9a24a', -9, -73.5, 0.5, -64.5);
-      seg(g, 1.4, '#8a5a2a', 0.5, -75, -6.5, -63.5);
-      g.strokeStyle = '#c9a24a';
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.arc(6, -57.5, 3.4, 0, TAU);
-      g.stroke();
-      dot(g, 7.2, -58.8, 0.8, 'rgba(255,255,255,0.9)');
-      break;
-    }
-    case 'ivy': {
-      // a crown of leaves with a pink blossom
-      for (let k = 0; k < 5; k++) {
-        const a = Math.PI * (1.08 + k * 0.21);
-        g.save();
-        g.translate(1 + Math.cos(a) * 10, -59 + Math.sin(a) * 10);
-        g.rotate(a + Math.PI / 2);
-        g.beginPath();
-        g.ellipse(0, -2, 1.8, 3.6, 0, 0, TAU);
-        fillOut(g, k % 2 ? '#5aa83a' : '#78c850', 1);
-        g.restore();
-      }
-      dot(g, 7.6, -66.4, 2.2, '#ff8ac0');
-      dot(g, 7.6, -66.4, 0.9, '#ffe27a');
-      break;
-    }
-    case 'pip': {
-      // a tall puffy chef's hat and a grey handlebar moustache
-      rr(g, -8, -66.5, 17.5, 4.5, 1.4);
-      fillOut(g, '#f4f0ea', 1.2);
-      g.beginPath();
-      g.arc(-4, -71, 4.6, 0, TAU);
-      g.arc(1.5, -74, 5.2, 0, TAU);
-      g.arc(6.5, -70.5, 4.4, 0, TAU);
-      fillOut(g, '#ffffff', 1.2);
-      dot(g, 4, -70, 1.4, 'rgba(60,50,40,0.25)');
-      g.beginPath();
-      g.moveTo(3, -53.4);
-      g.quadraticCurveTo(6.5, -55.8, 10, -53.2);
-      g.quadraticCurveTo(12, -51.8, 12.6, -54);
-      g.quadraticCurveTo(10, -50.2, 6.5, -52.4);
-      g.quadraticCurveTo(4, -51.6, 2, -53.6);
-      g.closePath();
-      fillOut(g, K.hair, 1);
-      break;
-    }
-    case 'hal':
-      // a bushy black beard and a mustard beanie with a pompom
-      g.beginPath();
-      g.moveTo(-2, -56);
-      g.quadraticCurveTo(-2.5, -44, 5, -44);
-      g.quadraticCurveTo(12, -45, 11, -56);
-      g.lineTo(8.6, -54);
-      g.quadraticCurveTo(5, -51, 1.6, -54);
-      g.closePath();
-      fillOut(g, K.hair, 1.2);
-      g.beginPath();
-      g.arc(0.8, -61, 10.6, Math.PI, 0);
-      g.closePath();
-      fillOut(g, '#e0a83a', 1.3);
-      rr(g, -10.4, -62.5, 22.6, 3.6, 1.4);
-      fillOut(g, '#c88a2a', 1.1);
-      g.beginPath();
-      g.arc(0.8, -72.5, 3.2, 0, TAU);
-      fillOut(g, '#f4e0b0', 1.1);
-      break;
-    case 'finn': {
-      // a leather flying cap with a fur ear flap and a feather; a sky-blue scarf
-      g.beginPath();
-      g.arc(1, -59.5, 10.6, Math.PI * 1.02, Math.PI * 1.98);
-      g.closePath();
-      fillOut(g, '#7a5232', 1.3);
-      rr(g, -9.8, -61.5, 21.6, 2.6, 1.2);
-      fillOut(g, '#f0e6d4', 1);
-      g.beginPath();
-      g.ellipse(-3.4, -55, 3.2, 5.4, 0.15, 0, TAU);
-      fillOut(g, '#7a5232', 1.1);
-      g.beginPath();
-      g.moveTo(-6, -66);
-      g.quadraticCurveTo(-13, -72 + Math.sin(hatT * 3) * 1.2, -16, -78);
-      g.quadraticCurveTo(-8, -74, -3, -66.5);
-      g.closePath();
-      fillOut(g, '#f6f2ea', 1);
-      seg(g, 0.8, '#c8b89a', -5, -66.4, -14.5, -76);
-      const fl = Math.sin(hatT * 7) * 1.8;
-      rr(g, -6, -50, 13.5, 3.6, 1.4);
-      fillOut(g, K.col, 1.1);
-      g.beginPath();
-      g.moveTo(-5, -49);
-      g.quadraticCurveTo(-13, -48 + fl, -19, -44 + fl * 1.5);
-      g.lineTo(-18, -41.5 + fl * 1.5);
-      g.quadraticCurveTo(-12, -45 + fl, -4, -46.5);
-      g.closePath();
-      fillOut(g, K.col, 1);
-      break;
-    }
-    case 'kaia':
-      if (K.skin === 'kaia_crimson') break;
-      g.beginPath();
-      g.moveTo(-6, -65);
-      g.lineTo(-4.5, -71);
-      g.lineTo(-2, -66.5);
-      g.lineTo(0.5, -77);
-      g.lineTo(3, -66.5);
-      g.lineTo(5.5, -71);
-      g.lineTo(7, -65);
-      g.closePath();
-      fillOut(g, '#b48cff', 1.2);
-      break;
-  }
-  if (K.skin) outfitHat(g, K.skin, hatT);
+  g.restore();
 }
 
 /** The hero's weapon in the hand, pointing along +x. */
 function heroWeapon(g: Ctx2D, id: string, K: Kit, p: number): void {
   switch (id) {
     case 'bram':
-      rr(g, -4.5, -1.7, 6.5, 3.4, 1);
+      // a broadsword: leather grip, gold guard, a bright blade with a fuller
+      rr(g, -5, -1.7, 7, 3.4, 1);
       fillOut(g, '#6b4a2b', 1.1);
-      rr(g, 1.5, -5.5, 2.8, 11, 1);
-      fillOut(g, '#ffcf5a', 1.1);
+      dot(g, -5.6, 0, 2, GOLD);
+      rr(g, 1.5, -5.8, 3, 11.6, 1.2);
+      fillOut(g, GOLD, 1.1);
       g.beginPath();
-      g.moveTo(4.2, -2.3);
-      g.lineTo(26, -1.7);
-      g.lineTo(31, 0);
-      g.lineTo(26, 1.7);
-      g.lineTo(4.2, 2.3);
+      g.moveTo(4.4, -2.5);
+      g.lineTo(27, -2);
+      g.lineTo(32.5, 0);
+      g.lineTo(27, 2);
+      g.lineTo(4.4, 2.5);
       g.closePath();
       fillOut(g, '#e6eef6', 1.2);
+      g.fillStyle = '#a9b8c8';
+      g.beginPath();
+      g.moveTo(4.4, 0.4);
+      g.lineTo(27, 0.3);
+      g.lineTo(32.5, 0);
+      g.lineTo(27, 2);
+      g.lineTo(4.4, 2.5);
+      g.closePath();
+      g.fill();
       g.strokeStyle = '#ffffff';
       g.lineWidth = 0.9;
       g.beginPath();
-      g.moveTo(6, -0.6);
-      g.lineTo(25, -0.4);
+      g.moveTo(6, -0.8);
+      g.lineTo(25, -0.6);
       g.stroke();
       break;
-    case 'dax':
-      seg(g, 3.2, '#6b4a2b', -3, 0, 22, 0);
-      rr(g, 16, -8.5, 11, 17, 2.4);
-      fillOut(g, K.skin === 'dax_lava' ? '#3a2a28' : '#8a96a3', 1.4);
-      g.fillStyle = K.skin === 'dax_lava' ? '#ff7a2a' : '#c3ccd6';
-      g.fillRect(17.6, -7, 3, 14);
+    case 'dax': {
+      // a big hammer (obsidian and lava for the Lava outfit)
+      const lava = K.skin === 'dax_lava';
+      seg(g, 3.2, '#7a5232', -4, 0, 22, 0);
+      rr(g, 16, -9, 12, 18, 2.6);
+      fillOut(g, lava ? '#3a2a28' : '#8a96a3', 1.4);
+      g.fillStyle = lava ? '#2a1e1e' : '#66717c';
+      g.fillRect(16.8, 2.5, 10.4, 5.6);
+      g.fillStyle = lava ? '#ff7a2a' : '#d3dce6';
+      g.fillRect(17.8, -7.4, 2.6, 14.8);
+      rr(g, 15, -2.4, 14, 4.8, 1.2);
+      fillOut(g, lava ? '#ff6a2a' : GOLD_D, 1.1);
       break;
+    }
     case 'oren':
       if (p >= 0.3 && p < 0.75) break; // the bomb is in the air
-      seg(g, 1.4, '#c9a24a', 7, -4, 9.5, -9);
+      seg(g, 1.4, '#c9a24a', 7, -4.5, 9.5, -9.5);
       g.beginPath();
-      g.arc(6, 0, 5.2, 0, TAU);
+      g.arc(6, 0, 5.6, 0, TAU);
       fillOut(g, '#2b2f36', 1.3);
-      dot(g, 4.4, -1.8, 1.4, 'rgba(255,255,255,0.45)');
-      dot(g, 9.6, -9.4, 1.6 + Math.random() * 0.8, K.skin ? K.proj : '#ffd27a');
+      g.fillStyle = '#4a505a';
+      g.beginPath();
+      g.arc(6, 0, 5.6, Math.PI * 0.9, Math.PI * 1.6);
+      g.arc(6, 0, 3.6, Math.PI * 1.6, Math.PI * 0.9, true);
+      g.fill();
+      dot(g, 4.2, -2.2, 1.4, 'rgba(255,255,255,0.55)');
+      rr(g, 4, -6.6, 4, 2.2, 0.6);
+      fillOut(g, GOLD_D, 0.9);
+      dot(g, 9.8, -10, 1.7 + Math.random() * 0.8, K.skin ? K.proj : '#ffd27a');
+      dot(g, 9.8, -10, 0.8, '#ffffff');
       break;
     case 'kenji': {
       // a katana: wrapped hilt, gold guard, a blade with an ember edge
-      seg(g, 3, '#2a1a1e', -7, 0, 3, 0);
+      seg(g, 3.2, '#2a1a1e', -8, 0, 3, 0);
+      g.strokeStyle = shade(K.col, -0.1);
+      g.lineWidth = 0.9;
       g.beginPath();
-      g.ellipse(3.6, 0, 1.4, 3.6, 0, 0, TAU);
-      fillOut(g, '#ffcf5a', 1);
+      for (const x of [-6.5, -4, -1.5]) {
+        g.moveTo(x, -1.6);
+        g.lineTo(x + 1.4, 1.6);
+      }
+      g.stroke();
       g.beginPath();
-      g.moveTo(4.6, -1.6);
-      g.quadraticCurveTo(20, -3.4, 34, -2.6);
-      g.lineTo(31, 0.4);
-      g.quadraticCurveTo(19, 1, 4.6, 1.6);
+      g.ellipse(3.8, 0, 1.5, 3.8, 0, 0, TAU);
+      fillOut(g, GOLD, 1);
+      g.beginPath();
+      g.moveTo(4.8, -1.7);
+      g.quadraticCurveTo(21, -3.6, 36, -2.8);
+      g.lineTo(32.5, 0.5);
+      g.quadraticCurveTo(20, 1.1, 4.8, 1.7);
       g.closePath();
       fillOut(g, '#e8eef4', 1.2);
       g.save();
       g.globalCompositeOperation = 'lighter';
-      g.strokeStyle = `rgba(255,${120 + Math.round(60 * Math.sin(p * 9))},70,0.75)`;
-      g.lineWidth = 1.4;
+      g.strokeStyle = `rgba(255,${120 + Math.round(60 * Math.sin(p * 9))},70,0.8)`;
+      g.lineWidth = 1.5;
       g.beginPath();
-      g.moveTo(6, -1.6);
-      g.quadraticCurveTo(20, -3.2, 33, -2.6);
+      g.moveTo(6, -1.7);
+      g.quadraticCurveTo(21, -3.4, 35, -2.8);
       g.stroke();
       g.restore();
       break;
@@ -814,139 +1985,187 @@ function heroWeapon(g: Ctx2D, id: string, K: Kit, p: number): void {
     case 'torvin': {
       // a long spear: Solenne's sun blade, Torvin's bone tip with feathers
       const sun = id === 'solenne';
-      seg(g, 2.6, sun ? '#c8902a' : '#6b4a2b', -14, 0, 27, 0);
-      if (sun) softGlow(g, 32, 0, 10, '255,226,122', 0.7);
+      seg(g, 2.6, sun ? '#c8902a' : '#6b4a2b', -14, 0, 28, 0);
+      if (sun) {
+        softGlow(g, 33, 0, 10, '255,226,122', 0.65);
+        for (const x of [-10, 22]) {
+          rr(g, x, -2, 3, 4, 0.8);
+          fillOut(g, GOLD, 0.9);
+        }
+      }
       g.beginPath();
-      g.moveTo(26, -3.4);
-      g.quadraticCurveTo(33, -3, 38, 0);
-      g.quadraticCurveTo(33, 3, 26, 3.4);
+      g.moveTo(26, -3.6);
+      g.quadraticCurveTo(33, -3.2, 39, 0);
+      g.quadraticCurveTo(33, 3.2, 26, 3.6);
+      g.quadraticCurveTo(27.5, 0, 26, -3.6);
       g.closePath();
       fillOut(g, sun ? '#ffd86a' : '#efe6d0', 1.2);
+      g.strokeStyle = sun ? '#fff6d0' : '#ffffff';
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(28, -1.2);
+      g.lineTo(36, -0.3);
+      g.stroke();
       if (!sun) {
         g.beginPath();
-        g.ellipse(23, 3.4, 1.4, 3.6, 0.5, 0, TAU);
+        g.ellipse(23, 3.6, 1.4, 3.8, 0.5, 0, TAU);
         fillOut(g, '#6aa8d8', 0.9);
         g.beginPath();
-        g.ellipse(20.5, 3.6, 1.3, 3.2, 0.4, 0, TAU);
+        g.ellipse(20.5, 3.8, 1.3, 3.4, 0.4, 0, TAU);
         fillOut(g, '#f4f6f8', 0.9);
       }
       break;
     }
     case 'zara':
       if (p >= 0.3 && p < 0.75) break; // the flask is in the air
-      rr(g, 3.6, -7.4, 3.6, 4, 0.8);
+      rr(g, 3.7, -8, 3.6, 4.4, 0.8);
       fillOut(g, '#d8e8f0', 1);
+      rr(g, 3.3, -9.4, 4.4, 1.8, 0.6);
+      fillOut(g, '#8a5a2a', 0.9);
       g.beginPath();
-      g.arc(5.4, 0, 5.4, 0, TAU);
-      fillOut(g, 'rgba(216,240,255,0.9)', 1.2);
+      g.arc(5.5, 0, 5.6, 0, TAU);
+      fillOut(g, 'rgba(216,240,255,0.92)', 1.2);
       g.beginPath();
-      g.arc(5.4, 0.8, 4.2, 0, Math.PI);
+      g.arc(5.5, 0.6, 4.4, 0.15, Math.PI - 0.15);
+      g.closePath();
       g.fillStyle = K.proj;
       g.fill();
-      dot(g, 4, 1.6 - ((p + 1) % 1) * 3, 0.9, '#ffffff');
+      dot(g, 3.6, -2.2, 1.2, 'rgba(255,255,255,0.9)');
+      dot(g, 4.4, 2 - ((p + 1) % 1) * 3, 0.9, '#ffffff');
       break;
     case 'pip':
       // a big soup ladle
-      seg(g, 2, '#b8c2cc', -4, 0, 18, 0);
+      seg(g, 2.2, '#b8c2cc', -5, 0, 18, 0);
       g.beginPath();
-      g.arc(22, 0, 4.6, -Math.PI / 2, Math.PI / 2);
+      g.arc(22.5, 0, 5, -Math.PI / 2, Math.PI / 2);
       g.closePath();
       fillOut(g, '#c8d2dc', 1.2);
+      g.fillStyle = K.proj;
+      g.beginPath();
+      g.ellipse(22.5, 0, 1.2, 4.2, 0, 0, TAU);
+      g.fill();
+      dot(g, -5, 0, 1.6, '#8a5a2a');
       break;
     case 'hal':
       // a felling axe
-      seg(g, 3, '#8a5a2a', -6, 0, 24, 0);
+      seg(g, 3.2, '#8a5a2a', -6, 0, 25, 0);
       g.beginPath();
-      g.moveTo(19, -2);
-      g.lineTo(21, -9);
-      g.quadraticCurveTo(27, -8, 28, -1);
-      g.lineTo(28, 1);
-      g.quadraticCurveTo(27, 8, 21, 9);
-      g.lineTo(19, 2);
+      g.moveTo(19, -2.2);
+      g.lineTo(21, -9.5);
+      g.quadraticCurveTo(27.6, -8.6, 28.6, -1);
+      g.lineTo(28.6, 1);
+      g.quadraticCurveTo(27.6, 8.6, 21, 9.5);
+      g.lineTo(19, 2.2);
       g.closePath();
-      fillOut(g, '#b8c2cc', 1.3);
+      fillOut(g, '#a9b4c0', 1.3);
+      g.fillStyle = '#7d8894';
+      g.fillRect(19.4, -2.2, 3, 4.4);
       g.strokeStyle = '#ffffff';
-      g.lineWidth = 0.9;
+      g.lineWidth = 1;
       g.beginPath();
-      g.moveTo(26.6, -5);
-      g.quadraticCurveTo(27.6, 0, 26.6, 5);
+      g.moveTo(27, -5.4);
+      g.quadraticCurveTo(28.1, 0, 27, 5.4);
       g.stroke();
       break;
     case 'finn': {
       // a slingshot; the pebble sits in the band until it is let go
       const pull = p >= 0 && p < 0.3 ? (p / 0.3) * 5 : 0;
-      seg(g, 2.6, '#8a5a2a', -2, 0, 7, 0);
-      seg(g, 2.2, '#8a5a2a', 7, 0, 13, -5);
-      seg(g, 2.2, '#8a5a2a', 7, 0, 13, 5);
+      seg(g, 2.8, '#8a5a2a', -2, 0, 7, 0);
+      seg(g, 2.3, '#8a5a2a', 7, 0, 13, -5.5);
+      seg(g, 2.3, '#8a5a2a', 7, 0, 13, 5.5);
       g.strokeStyle = '#6a3a2a';
-      g.lineWidth = 1;
+      g.lineWidth = 1.1;
       g.beginPath();
-      g.moveTo(13, -5);
+      g.moveTo(13, -5.5);
       g.lineTo(9 - pull, 0);
-      g.lineTo(13, 5);
+      g.lineTo(13, 5.5);
       g.stroke();
-      if (p < 0.3) dot(g, 9 - pull, 0, 1.8, '#8a8a90');
+      if (p < 0.3) dot(g, 9 - pull, 0, 1.9, '#8a8a90');
       break;
     }
     case 'sera':
     case 'ivy':
-    case 'lyra': {
-      seg(g, 2.6, '#5a3a24', -13, 0, 24, 0);
-      g.beginPath();
-      g.arc(25.5, 0, 3, 0, TAU);
-      fillOut(g, id === 'ivy' ? '#5aa83a' : '#ffcf5a', 1.1);
-      const orb =
-        id === 'ivy'
-          ? ['235,255,210', '120,220,90']
-          : K.skin === 'sera_frost'
-            ? ['235,250,255', '90,200,255']
-            : K.skin === 'lyra_moon'
-              ? ['246,247,255', '170,180,255']
-              : id === 'sera'
-                ? ['255,232,170', '255,128,60']
-                : ['255,250,225', '255,208,118'];
-      const r = 4.6 + (p >= 0 && p < 0.35 ? (p / 0.35) * 2.6 : 0);
-      const gl = g.createRadialGradient(30, 0, 0, 30, 0, r * 2.5);
-      gl.addColorStop(0, `rgba(${orb[0]},1)`);
-      gl.addColorStop(0.45, `rgba(${orb[1]},0.85)`);
-      gl.addColorStop(1, `rgba(${orb[1]},0)`);
-      g.fillStyle = gl;
-      g.beginPath();
-      g.arc(30, 0, r * 2.5, 0, TAU);
-      g.fill();
+    case 'lyra':
+      staff(g, id, K, p);
       break;
-    }
     default: {
       // a bow (nika, kaia), upright across the aim line
       const pull = p >= 0 && p < 0.3 ? (p / 0.3) * 6.5 : 0;
       const col = K.skin ? K.col : id === 'kaia' ? '#b48cff' : '#7ef0c8';
       g.lineCap = 'round';
       g.strokeStyle = INK;
-      g.lineWidth = 5;
+      g.lineWidth = 5.2;
       g.beginPath();
-      g.arc(-2, 0, 15, -1.25, 1.25);
+      g.arc(-2, 0, 16, -1.25, 1.25);
       g.stroke();
       g.strokeStyle = col;
-      g.lineWidth = 2.8;
+      g.lineWidth = 3;
+      g.stroke();
+      g.strokeStyle = shade(col, 0.5);
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(-2, 0, 16.6, -1.1, -0.3);
       g.stroke();
       g.strokeStyle = 'rgba(255,255,255,0.85)';
       g.lineWidth = 1;
       g.beginPath();
-      g.moveTo(-2 + Math.cos(-1.25) * 15, Math.sin(-1.25) * 15);
+      g.moveTo(-2 + Math.cos(-1.25) * 16, Math.sin(-1.25) * 16);
       g.lineTo(-2 - pull, 0);
-      g.lineTo(-2 + Math.cos(1.25) * 15, Math.sin(1.25) * 15);
+      g.lineTo(-2 + Math.cos(1.25) * 16, Math.sin(1.25) * 16);
       g.stroke();
+      rr(g, 12.4, -2.6, 2.8, 5.2, 1);
+      fillOut(g, '#6b4a2b', 0.9);
       if (p < 0.3) {
-        seg(g, 1.4, K.proj, -2 - pull, 0, 17, 0);
+        seg(g, 1.4, K.proj, -2 - pull, 0, 18, 0);
         g.beginPath();
-        g.moveTo(21, 0);
-        g.lineTo(16, -3);
-        g.lineTo(16, 3);
+        g.moveTo(22, 0);
+        g.lineTo(17, -3);
+        g.lineTo(17, 3);
         g.closePath();
         fillOut(g, '#ffffff', 1);
       }
     }
   }
+}
+
+/** A mage's staff: a dark wooden shaft, gold prongs round a glowing orb that swells to cast. */
+function staff(g: Ctx2D, id: string, K: Kit, p: number): void {
+  const ivy = id === 'ivy';
+  seg(g, 2.6, ivy ? '#6a4a2a' : '#5a3a24', -13, 0, 25, 0);
+  const orb = ivy
+    ? ['235,255,210', '120,220,90']
+    : K.skin === 'sera_frost'
+      ? ['235,250,255', '90,200,255']
+      : K.skin === 'lyra_moon'
+        ? ['246,247,255', '170,180,255']
+        : id === 'sera'
+          ? ['255,232,170', '255,128,60']
+          : ['255,250,225', '255,208,118'];
+  const r = 4.4 + (p >= 0 && p < 0.35 ? (p / 0.35) * 2.6 : 0);
+  const gl = g.createRadialGradient(30, 0, 0, 30, 0, r * 2.4);
+  gl.addColorStop(0, `rgba(${orb[0]},1)`);
+  gl.addColorStop(0.42, `rgba(${orb[1]},0.9)`);
+  gl.addColorStop(1, `rgba(${orb[1]},0)`);
+  g.fillStyle = gl;
+  g.beginPath();
+  g.arc(30, 0, r * 2.4, 0, TAU);
+  g.fill();
+  // the prongs cradling the orb
+  const pc = ivy ? '#5aa83a' : GOLD;
+  g.beginPath();
+  g.moveTo(24, -1.4);
+  g.quadraticCurveTo(27, -6.4, 32.5, -5.2);
+  g.quadraticCurveTo(28, -4.2, 26, -0.4);
+  g.closePath();
+  g.moveTo(24, 1.4);
+  g.quadraticCurveTo(27, 6.4, 32.5, 5.2);
+  g.quadraticCurveTo(28, 4.2, 26, 0.4);
+  g.closePath();
+  fillOut(g, pc, 1);
+  rr(g, 22.5, -2.2, 3, 4.4, 1);
+  fillOut(g, pc, 1);
+  dot(g, 30, 0, r * 0.55, `rgba(${orb[0]},1)`);
+  dot(g, 28.8, -1.2, r * 0.22, '#ffffff');
 }
 
 // ------------------------------------------------------------------ troops

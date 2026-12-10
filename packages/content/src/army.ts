@@ -107,12 +107,39 @@ export const ARMY = {
     /** Level cap = base + perStar × stars (prototype `lvCap`). */
     lvCap: { base: 10, perStar: 10 },
     maxStars: 5,
-    /** heroPow = round(base × rarity × (1 + lvl·(L−1)) × (1 + star·(S−1))). */
+    /** heroPow = round(base × rarity × bias × (1 + lvl·(L−1)) × (1 + star·(S−1))). */
     pow: { base: 100, lvl: 0.12, star: 0.35 },
+    /**
+     * Each hero's own share of their rarity's power, by role (fighters a little above, healers and
+     * helpers a little below), averaging about 1 per rarity. The ranges never overlap: the weakest
+     * SSR (Solenne, 190) stays above the strongest SR (Torvin, 148), and the weakest SR (Lyra,
+     * 130) above the strongest R (Hal, 106).
+     */
+    powBias: {
+      kenji: 1.06,
+      sera: 1.025,
+      kaia: 0.99,
+      solenne: 0.95,
+      torvin: 1.06,
+      zara: 1.04,
+      nika: 1.02,
+      ivy: 0.99,
+      bram: 0.96,
+      lyra: 0.93,
+      hal: 1.06,
+      finn: 1.02,
+      pip: 1,
+      dax: 0.97,
+      oren: 0.95,
+    } satisfies Record<HeroId, number>,
     /** heroMul = (1 + lvl·(L−1)) × (1 + star·(S−1)). Scales ultimates and the leader bonus. */
     mul: { lvl: 0.08, star: 0.25 },
-    /** Leader troop bonus = rarity × atk × heroMul (attack); hp share of that for health. */
-    leaderBonus: { atk: 0.05, hpShare: 0.6 },
+    /**
+     * Leader troop bonus = rarity × atk × heroMul (attack); hp share of that for health. The
+     * rarity factor keeps the prototype's 1.6 / 1.25 / 1, so troop battles stay as tuned even
+     * though hero power spreads the rarities wider.
+     */
+    leaderBonus: { atk: 0.05, hpShare: 0.6, rarity: { SSR: 1.6, SR: 1.25, R: 1 } },
     /** Tomes to level up from L: perLevel × L. */
     tomesPerLevel: 8,
     /** Team size for expedition and arena. */
@@ -156,8 +183,11 @@ export const ARMY = {
     warcryAtk: 0.2,
   },
   expedition: {
-    /** Stage power = round(base × growth^(stage − 1)). */
-    enemyPow: { base: 220, growth: 1.2 },
+    /**
+     * Stage power = round(base × growth^(stage − 1) × scale). `scale` keeps the fights as hard as
+     * before the heroes' power rework (SSR ×2, SR ×1.4): a usual mixed team grew about 12%.
+     */
+    enemyPow: { base: 220, growth: 1.2, scale: 1.12 },
     /**
      * Early stages are softer so a new Chief with one hero can win them: stage 1 has `start` × the
      * stage power above, rising evenly to the full power at stage `stages` (later stages unchanged).

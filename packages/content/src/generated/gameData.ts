@@ -5301,8 +5301,8 @@ export const GAME_DATA: GameData = {
   },
   "heroRules": {
     "rarityPowerMult": {
-      "SSR": 1.6,
-      "SR": 1.25,
+      "SSR": 2,
+      "SR": 1.4,
       "R": 1
     },
     "starShardsNeeded": [

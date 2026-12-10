@@ -121,10 +121,12 @@ export const ALLIANCE = {
     mainShare: 0.8,
     /**
      * An attack is a fixed-length fight with no troop losses. Damage = round((the lineup's
-     * battle damage × troopMul + its Hero Power × heroMul) × (1 ± spread)).
+     * battle damage × troopMul + its Hero Power × heroMul) × (1 ± spread)). heroMul went from
+     * 100 to 89 when hero power spread its rarities wider (expedition enemies ×1.12), so a usual
+     * lineup hits the boss as hard as before.
      */
     troopMul: 10,
-    heroMul: 100,
+    heroMul: 89,
     spread: 0.05,
     /** Every attack pays this at once. */
     attackReward: { g: 10, t: 15, s5: 1 },

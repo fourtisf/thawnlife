@@ -262,15 +262,45 @@ const code = (fn: () => unknown): string => {
 // ------------------------------------------------------------------ formulas vs the prototype
 
 describe('hero formulas', () => {
-  it('match the prototype heroPow / heroMul / lvCap for every hero, level and star', () => {
-    for (const id of HERO_IDS)
+  it('follow the prototype heroPow curve, with wider rarity gaps and a base per hero', () => {
+    // the prototype weighs rarities 1.6 / 1.25 / 1; we use GAME_DATA's wider spread and each
+    // hero's own base, on the same level and star curve
+    const protoRarity = { SSR: 1.6, SR: 1.25, R: 1 } as const;
+    for (const id of HERO_IDS) {
+      const rar = GAME_DATA.heroes[id].rar;
+      const k = (GAME_DATA.heroRules.rarityPowerMult[rar] * ARMY.heroes.powBias[id]) / protoRarity[rar];
       for (let s = 1; s <= 5; s++)
         for (let l = 1; l <= heroLvCap(s); l += 3) {
           P.S.hlv[id] = l;
           P.S.hstar[id] = s;
-          expect(heroPow(id, l, s)).toBe(P.heroPow(id));
+          expect(Math.abs(heroPow(id, l, s) - P.heroPow(id) * k)).toBeLessThanOrEqual(1.5);
           expect(heroMul(l, s)).toBeCloseTo(P.heroMul(id), 12);
         }
+    }
+    expect(GAME_DATA.heroRules.rarityPowerMult).toEqual({ SSR: 2, SR: 1.4, R: 1 });
+    expect(ARMY.heroes.leaderBonus.rarity).toEqual(protoRarity);
+    // each hero's own base stays inside their rarity: every SSR beats every SR, every SR every R
+    const lv1 = (r: string) =>
+      HERO_IDS.filter((id) => GAME_DATA.heroes[id].rar === r).map((id) => heroPow(id, 1, 1));
+    expect(Math.min(...lv1('SSR'))).toBeGreaterThan(Math.max(...lv1('SR')));
+    expect(Math.min(...lv1('SR'))).toBeGreaterThan(Math.max(...lv1('R')));
+    expect(Object.fromEntries(HERO_IDS.map((id) => [id, heroPow(id, 1, 1)]))).toEqual({
+      kenji: 212,
+      sera: 205,
+      kaia: 198,
+      solenne: 190,
+      torvin: 148,
+      zara: 146,
+      nika: 143,
+      ivy: 139,
+      bram: 134,
+      lyra: 130,
+      hal: 106,
+      finn: 102,
+      pip: 100,
+      dax: 97,
+      oren: 95,
+    });
     expect([1, 2, 3, 4, 5].map(heroLvCap)).toEqual([20, 30, 40, 50, 60]);
     expect(HERO_IDS).toEqual(Object.keys(GAME_DATA.heroes));
   });
@@ -456,11 +486,14 @@ describe('battle model', () => {
 describe('expedition, AFK, Chief and gear tables', () => {
   it('match the prototype stage power, AFK loot, XP curve and gear costs', () => {
     for (let s = 1; s <= 80; s++) expect(protoStagePow(s)).toBe(P.stagePow(s));
-    // the first stages are softer than the prototype (a lone starting hero can win them), then match it
-    expect([1, 2, 3, 4, 5].map(stagePow)).toEqual([88, 123, 169, 228, 304]);
+    // the first stages are softer (a lone starting hero can win them), then the prototype curve
+    // scaled up with the wider hero power spread
+    expect([1, 2, 3, 4, 5].map(stagePow)).toEqual([99, 138, 189, 255, 341]);
     expect(stageRamp(1)).toBe(ARMY.expedition.earlyRamp.start);
     for (let s = 1; s < 80; s++) expect(stagePow(s + 1)).toBeGreaterThan(stagePow(s));
-    for (let s = ARMY.expedition.earlyRamp.stages; s <= 80; s++) expect(stagePow(s)).toBe(P.stagePow(s));
+    const scale = ARMY.expedition.enemyPow.scale;
+    for (let s = ARMY.expedition.earlyRamp.stages; s <= 80; s++)
+      expect(Math.abs(stagePow(s) - P.stagePow(s) * scale)).toBeLessThanOrEqual(1);
     // the first hero (an SR at Lv.2) is the favourite on stage 1 and has a fair shot at stage 2
     const first = heroPow(CITY.pod.hero as HeroId, 2, 1);
     expect(winChance(first, stagePow(1))).toBeGreaterThan(0.9);

@@ -133,10 +133,15 @@ point for real players:
 ## Heroes and army (M3)
 
 - **Heroes.**
-  - Power `round(100 · rarity · (1 + 0.12·(L−1)) · (1 + 0.35·(S−1)))`, with rarity SSR 1.6,
-    SR 1.25, R 1.
+  - Power `round(100 · rarity · base · (1 + 0.12·(L−1)) · (1 + 0.35·(S−1)))`, with rarity SSR 2,
+    SR 1.4, R 1 (GAME_DATA `rarityPowerMult`; the prototype had 1.6 / 1.25 / 1) and each hero's own
+    `base` (`ARMY.heroes.powBias`, 0.93–1.06). At Lv 1 ★1: Kenji 212, Sera 205, Kaia 198,
+    Solenne 190; Torvin 148, Zara 146, Nika 143, Ivy 139, Bram 134, Lyra 130; Hal 106, Finn 102,
+    Pip 100, Dax 97, Oren 95. The bases never let a hero pass the rarity above at the same level
+    and stars.
   - Multiplier `(1 + 0.08·(L−1)) · (1 + 0.25·(S−1))`. It scales ultimates, torch bolts and the
-    leader troop bonus (`rarity · 0.05 · mul`, health at 60% of that).
+    leader troop bonus (`rarity · 0.05 · mul`, health at 60% of that). The leader bonus keeps the
+    prototype's rarity 1.6 / 1.25 / 1 (`leaderBonus.rarity`), so troop battles are unchanged.
   - Level cap `10 + 10·stars`. A level costs `8·L` tomes. Stars cost 10 / 20 / 40 / 80 shards.
 - **Gacha.**
   - SSR 5% (70% of SSRs are the banner hero), SR 35%, R 60%. Pity at 50 guarantees the banner
@@ -161,7 +166,10 @@ point for real players:
     defender all.
   - The test suite compares 3,000 random battles with the prototype.
 - **Expedition.**
-  - Enemy power `220 · 1.2^(stage−1)`.
+  - Enemy power `220 · 1.2^(stage−1) · 1.12`, softened on the first 10 stages (`earlyRamp`, ×0.4
+    on stage 1). The ×1.12 (`enemyPow.scale`) came with the wider hero rarities: a usual early team
+    (Bram and 5–10 recruits) is about 7–15% stronger than before, so fights stay as hard. Players
+    with more SSRs come out ahead, which is the point of the change.
   - Beasts per stage: three wolves; from stage 4 the third is a wraith; every 5th stage (boss) a
     titan, a wraith and a wolf (`stageBeasts`).
   - Trip lineup (`lineup`): each hero leads one troop type (their own by default, or the player's

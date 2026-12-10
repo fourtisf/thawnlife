@@ -50,10 +50,19 @@ const STAR_NEED = GAME_DATA.heroRules.starShardsNeeded;
 export const heroLvCap = (stars: number): number =>
   ARMY.heroes.lvCap.base + ARMY.heroes.lvCap.perStar * stars;
 
-/** Hero power (prototype `heroPow`). */
+/**
+ * Hero power: the prototype's `heroPow` curve over level and stars, with a wider gap between
+ * rarities (GAME_DATA `rarityPowerMult`) and each hero's own base (`ARMY.heroes.powBias`).
+ */
 export function heroPow(id: HeroId, lvl: number, stars: number): number {
   const P = ARMY.heroes.pow;
-  return Math.round(P.base * RARM[heroRarity(id)] * (1 + P.lvl * (lvl - 1)) * (1 + P.star * (stars - 1)));
+  return Math.round(
+    P.base *
+      RARM[heroRarity(id)] *
+      ARMY.heroes.powBias[id] *
+      (1 + P.lvl * (lvl - 1)) *
+      (1 + P.star * (stars - 1)),
+  );
 }
 
 /** Hero multiplier for ultimates and the leader bonus (prototype `heroMul`). */
@@ -78,8 +87,9 @@ export const starUpShards = (stars: number): number => STAR_NEED[stars] ?? Infin
 /** Leader troop bonus (prototype `armyBon` hero term): attack share and health share. */
 export function leaderBonus(id: HeroId | null, lvl: number, stars: number): { atk: number; hp: number } {
   if (!id) return { atk: 0, hp: 0 };
-  const h = RARM[heroRarity(id)] * ARMY.heroes.leaderBonus.atk * heroMul(lvl, stars);
-  return { atk: h, hp: h * ARMY.heroes.leaderBonus.hpShare };
+  const L = ARMY.heroes.leaderBonus;
+  const h = L.rarity[heroRarity(id)] * L.atk * heroMul(lvl, stars);
+  return { atk: h, hp: h * L.hpShare };
 }
 
 // ------------------------------------------------------------------ gacha
@@ -465,11 +475,14 @@ export function stageRamp(stage: number): number {
   return R.start + ((1 - R.start) * (Math.max(1, stage) - 1)) / (R.stages - 1);
 }
 
-/** Frost-beast power at an expedition stage: the prototype's curve, softer on the first stages. */
-export const stagePow = (stage: number): number =>
-  Math.round(
-    ARMY.expedition.enemyPow.base * Math.pow(ARMY.expedition.enemyPow.growth, stage - 1) * stageRamp(stage),
-  );
+/**
+ * Frost-beast power at an expedition stage: the prototype's curve scaled with the heroes' power
+ * (`enemyPow.scale`), softer on the first stages.
+ */
+export const stagePow = (stage: number): number => {
+  const E = ARMY.expedition.enemyPow;
+  return Math.round(E.base * Math.pow(E.growth, stage - 1) * E.scale * stageRamp(stage));
+};
 
 export const isBossStage = (stage: number): boolean => stage % ARMY.expedition.bossEvery === 0;
 

@@ -22,7 +22,7 @@ import {
 } from '../army-model';
 import { esc, fmtN, fmtT, ic, icI } from '../format';
 import { guideCard, wireGuide, type GuideStep } from './guide';
-import { heroOutfitsHtml, wireOutfits } from './outfits';
+import { heroOutfitsHtml, heroPortHtml, wireOutfits } from './outfits';
 import { battlePane, battlePaneTick, wireBattlePane } from './battle';
 import { REEL_COPIES, reelOrder, spinReel } from './hero-reel';
 import type { ScreenHost } from './host';
@@ -309,7 +309,7 @@ function teamPage(h: ScreenHost, id: HeroId, ownedN: number): string {
     <p>${esc(d.desc)}</p>
     <div class="row hd-btns"><button class="btn ember sm" id="hLv" ${d.canLevel ? '' : 'disabled'}>${esc(t('army.heroes.levelUp'))} · ${icI('tome')} ${d.tomeCost}</button><button class="btn ice sm" id="hStar" ${d.canStar ? '' : 'disabled'}>${esc(t('army.heroes.starUp'))} · ${icI('shard')} ${d.shards}/${d.starNeed === null ? esc(t('army.heroes.max')) : d.starNeed}</button>${d.leader ? `<span class="pill2 good">${esc(t('army.heroes.leader'))}</span>` : `<button class="btn ghost sm" id="hEq">${esc(t('army.heroes.setLeader'))}</button>`}</div>`
     : `<p>${esc(d.desc)}</p><div style="font:700 12px ${FONT};color:var(--muted)">${esc(t('army.heroes.locked', { n: d.shards }))}</div>${lockedHow(id, signFree)}`;
-  const det = `<div class="hdet hd2 ${d.rar}"><div class="hd-port ${d.rar}"><canvas data-hero="${id}"${d.owned ? '' : ' data-still'} width="200" height="200"></canvas></div><div class="grow"><div class="hd-chips"><span class="rar ${d.rar}">${d.rar}</span><span class="hd-role">${esc(d.role)}</span></div><h4>${esc(d.name)}</h4>${body}</div></div>`;
+  const det = `<div class="hdet hd2 ${d.rar}"><div class="hd-port ${d.rar}" id="hdPort">${d.owned ? heroPortHtml(h, id) : `<canvas data-hero="${id}" data-still width="200" height="200"></canvas>`}</div><div class="grow"><div class="hd-chips"><span class="rar ${d.rar}">${d.rar}</span><span class="hd-role">${esc(d.role)}</span></div><h4>${esc(d.name)}</h4>${body}</div></div>`;
   return `${det}${d.owned ? heroOutfitsHtml(h, id) : ''}<div class="heroes">${cards}</div>`;
 }
 

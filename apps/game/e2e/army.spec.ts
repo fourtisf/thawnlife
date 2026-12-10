@@ -308,14 +308,17 @@ test('Hero Outfits: a wardrobe on the hero card (pick, buy, back to classic); th
   await expect(out.locator('.hot.sel')).toContainText('DEFAULT');
   await expect(out.locator('.hout-name')).toContainText('Classic');
   await expect(out.locator('.hout-own')).toHaveText('0 / 3 OWNED');
-  // picking a thumbnail previews it, with its rarity, bonus and price
+  await expect(sheet(page).locator('.hd-port .hd-try')).toHaveCount(0);
+  // picking a thumbnail tries it on the card's portrait, with its rarity, bonus and price
   await out.locator('[data-hpick="sera_phoenix"]').click();
   await expect(out.locator('.hout-name')).toHaveText('Phoenix Queen Sera');
-  await expect(out.locator('.hout-main .sk-rar')).toHaveText('LEGENDARY');
+  await expect(out.locator('.hout-info .sk-rar')).toHaveText('LEGENDARY');
+  await expect(sheet(page).locator('.hd-port canvas')).toHaveAttribute('data-hskin', 'sera_phoenix');
+  await expect(sheet(page).locator('.hd-port .hd-try')).toHaveText('PREVIEW');
   await expect(out.locator('.hout-pow')).toHaveText('+12% Power');
   await expect(out.locator('[data-hsbuy="sera_phoenix"]')).toContainText('3,280');
   await out.locator('[data-hpick="sera_frost"]').click();
-  await expect(out.locator('.hout-main .sk-rar')).toHaveText('EPIC');
+  await expect(out.locator('.hout-info .sk-rar')).toHaveText('EPIC');
   await out.locator('[data-hsbuy="sera_frost"]').click();
   // the change plays above the screen: the classic hero, a flash, then the outfit
   const reveal = page.locator('#hsReveal');
@@ -331,10 +334,13 @@ test('Hero Outfits: a wardrobe on the hero card (pick, buy, back to classic); th
   await expect(sheet(page).locator('#hOut .hout-own')).toHaveText('1 / 3 OWNED');
   expect((await army()).heroLook).toEqual({ sera: 'sera_frost' });
   expect(await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.gems)).toBe(5000 - 1980);
-  // the hero card portrait wears it; the classic clothes are one tap away
-  await expect(sheet(page).locator('.hd-port canvas')).not.toHaveAttribute('data-hskin');
+  // the hero card portrait wears it, no longer a preview; the classic clothes are one tap away
+  await expect(sheet(page).locator('.hd-port canvas')).toHaveAttribute('data-hskin', 'sera_frost');
+  await expect(sheet(page).locator('.hd-port .hd-try')).toHaveCount(0);
   await sheet(page).locator('#hOut [data-hpick=""]').click();
+  await expect(sheet(page).locator('.hd-port .hd-try')).toHaveText('PREVIEW');
   await sheet(page).locator('#hOut [data-hswear=""]').click();
+  await expect(sheet(page).locator('.hd-port .hd-try')).toHaveCount(0);
   await expect(sheet(page).locator('#hOut .hot.sel')).toContainText('DEFAULT');
   await expect(sheet(page).locator('#hOut .hout-info .pill2')).toHaveText('EQUIPPED');
   expect((await army()).heroLook).toEqual({});

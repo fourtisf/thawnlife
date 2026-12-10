@@ -1,9 +1,10 @@
 /**
  * Hero Outfits (M10): every hero has a rare, an epic and a legendary outfit, bought with gems. The
- * hero card has a wardrobe: a big live preview of the outfit picked, its rarity, bonus and one
- * action (buy, equip, recruit first), and a row of thumbnails (classic and the three outfits) to
- * pick from. The shop lists all outfits, filtered by rarity. A worn outfit changes the hero's
- * portrait everywhere and their figure in battle, and adds its Hero Power bonus.
+ * hero card has a compact wardrobe: a row of thumbnails (classic and the three outfits) and one
+ * line for the outfit picked (rarity, name, bonus, one action: buy, equip, recruit first). Picking
+ * a thumbnail tries the outfit on the card's own portrait, marked PREVIEW until it is worn. The
+ * shop lists all outfits, filtered by rarity. A worn outfit changes the hero's portrait everywhere
+ * and their figure in battle, and adds its Hero Power bonus.
  */
 import { GAME_DATA, dataText, t, type HeroSkinRarity } from '@thawline/content';
 import { HERO_SKIN_IDS, heroSkinDef, heroSkinsOf, type HeroId, type HeroSkinId } from '@thawline/shared';
@@ -16,13 +17,7 @@ const RARITIES: readonly HeroSkinRarity[] = ['legendary', 'epic', 'rare'];
 const pct = (id: HeroSkinId): number => Math.round(heroSkinDef(id).pow * 100);
 const rarityLabel = (r: HeroSkinRarity): string => t(`army.skins.rarity.${r}`);
 
-/** The power bonus of each rarity, from the defs (the first outfit found of each). */
-function tierPct(r: HeroSkinRarity): number {
-  const id = HERO_SKIN_IDS.find((i) => heroSkinDef(i).rarity === r);
-  return id ? pct(id) : 0;
-}
-
-/** The outfit picked in each hero's wardrobe ('' = the classic clothes), until the game reloads. */
+/** The outfit picked in the open hero's wardrobe ('' = the classic clothes); one hero at a time. */
 const picked: Partial<Record<HeroId, HeroSkinId | ''>> = {};
 
 /** The outfit shown in hero `hero`'s wardrobe: the one picked, else the one worn, else classic. */
@@ -32,17 +27,26 @@ function pickOf(h: ScreenHost, hero: HeroId): HeroSkinId | '' {
   return h.city.army.heroLook[hero] ?? '';
 }
 
+/**
+ * The hero card's portrait: the outfit picked in the wardrobe, with a PREVIEW tag while it is not
+ * the one worn. Goes inside `.hd-port#hdPort`.
+ */
+export function heroPortHtml(h: ScreenHost, hero: HeroId): string {
+  const pick = pickOf(h, hero);
+  const tryOn = pick !== (h.city.army.heroLook[hero] ?? '');
+  return `<canvas data-hero="${hero}" data-hskin="${pick}" width="200" height="200"></canvas>${tryOn ? `<em class="hd-try">${esc(t('army.outfit.preview'))}</em>` : ''}`;
+}
+
 /** The action for one outfit: equipped, equip, recruit first, or buy for gems. */
-function outfitBtn(h: ScreenHost, hero: HeroId, id: HeroSkinId | null, big = false): string {
+function outfitBtn(h: ScreenHost, hero: HeroId, id: HeroSkinId | null): string {
   const A = h.city.army;
   const worn = A.heroLook[hero] ?? null;
-  const sz = big ? '' : ' sm';
   if (worn === id) return `<span class="pill2 good">${esc(t('army.skins.wearing'))}</span>`;
   if (id === null || A.heroSkins.includes(id))
-    return `<button class="btn ice${sz}" data-hswear="${id ?? ''}" data-hshero="${hero}">${esc(t('army.skins.wear'))}</button>`;
+    return `<button class="btn ice sm" data-hswear="${id ?? ''}" data-hshero="${hero}">${esc(t('army.skins.wear'))}</button>`;
   if (!A.heroes[hero])
-    return `<button class="btn ghost${sz}" data-hsrec="${hero}">${esc(t('army.outfit.recruit'))}</button>`;
-  return `<button class="btn ember${sz}" data-hsbuy="${id}">${icI('gem')} ${fmtN(heroSkinDef(id).gems)}</button>`;
+    return `<button class="btn ghost sm" data-hsrec="${hero}">${esc(t('army.outfit.recruit'))}</button>`;
+  return `<button class="btn ember sm" data-hsbuy="${id}">${icI('gem')} ${fmtN(heroSkinDef(id).gems)}</button>`;
 }
 
 /** One thumbnail of the wardrobe row. */
@@ -61,6 +65,8 @@ function tile(h: ScreenHost, hero: HeroId, id: HeroSkinId | null, sel: boolean):
 export function heroOutfitsHtml(h: ScreenHost, hero: HeroId): string {
   const ids = heroSkinsOf(hero);
   if (!ids.length) return '';
+  // a pick is a try-on for the hero on screen: other heroes open in what they wear
+  for (const k of Object.keys(picked) as HeroId[]) if (k !== hero) delete picked[k];
   const A = h.city.army;
   const pick = pickOf(h, hero);
   const id = pick || null;
@@ -69,19 +75,15 @@ export function heroOutfitsHtml(h: ScreenHost, hero: HeroId): string {
   const badge = id
     ? `<span class="sk-rar ${rar}">${esc(rarityLabel(heroSkinDef(id).rarity))}</span>`
     : `<span class="sk-rar">${esc(t('army.outfit.default'))}</span>`;
-  const name = id
-    ? dataText.heroSkinName(id)
-    : `${t('army.outfit.classic')} · ${GAME_DATA.heroes[hero].name}`;
+  const name = id ? dataText.heroSkinName(id) : t('army.outfit.classic');
   const bonus = id ? `<small class="hout-pow">${esc(t('army.outfit.pow', { pct: pct(id) }))}</small>` : '';
   const tiles = [tile(h, hero, null, pick === ''), ...ids.map((i) => tile(h, hero, i, pick === i))].join('');
   return `<div class="hout" id="hOut" data-hero="${hero}">
     <div class="hout-h"><b>${esc(t('army.outfit.title'))}</b><span class="hout-own">${esc(t('army.outfit.owned', { n: owned, total: ids.length }))}</span></div>
-    <div class="hout-main ${rar}">
-      <div class="hout-stage"><canvas data-hero="${hero}" data-hskin="${pick}" width="240" height="240"></canvas></div>
-      <div class="hout-info">${badge}<b class="hout-name">${esc(name)}</b>${bonus}<p>${esc(t('army.outfit.sub'))}</p>${outfitBtn(h, hero, id, true)}</div>
+    <div class="hout-body">
+      <div class="hout-tiles">${tiles}</div>
+      <div class="hout-info ${rar}"><div class="hout-txt">${badge}<b class="hout-name">${esc(name)}</b>${bonus}</div>${outfitBtn(h, hero, id)}</div>
     </div>
-    <div class="hout-tiles">${tiles}</div>
-    <p class="hout-tiers">${esc(t('army.outfit.tiers', { r: tierPct('rare'), e: tierPct('epic'), l: tierPct('legendary') }))}</p>
   </div>`;
 }
 
@@ -136,6 +138,12 @@ function wireIn(h: ScreenHost, root: ParentNode, reopen: () => void): void {
       h.sfx('ui');
       const box = h.modal.$('hOut');
       if (box) swap(h, box, heroOutfitsHtml(h, hero), reopen);
+      // the card's portrait tries the outfit on
+      const port = h.modal.$('hdPort');
+      if (port) {
+        port.innerHTML = heroPortHtml(h, hero);
+        h.fillIcons(port);
+      }
     };
   for (const b of within(root, '[data-hof]'))
     b.onclick = () => {

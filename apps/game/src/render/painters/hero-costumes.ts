@@ -227,7 +227,9 @@ const seraFrost: BustCostume = {
     torso(g, '#1d3c86');
     // silver-white fur mantle over the shoulders
     for (const sd of [-1, 1] as const) furRoll(g, 50 + sd * 14, 69, 50 + sd * 47, 86, -3, 6, '#e6f2ff');
-    // the crystal collar rising round the neck
+    // the crystal collar rising round the neck, and the neckline, under her chin (left of centre)
+    g.save();
+    g.translate(-4.5, 0);
     for (const [x, h, l] of [
       [38, 9, -1.6],
       [42, 12, -0.8],
@@ -236,6 +238,7 @@ const seraFrost: BustCostume = {
     ] as const)
       shard(g, x, 72, 4.6, h, l, '#8fdcff');
     vNeck(g, '#122a5e', '#bfe8ff', 86);
+    g.restore();
     // frost embroidery on the gown
     g.save();
     torsoPath(g, 0);
@@ -245,7 +248,14 @@ const seraFrost: BustCostume = {
     g.restore();
   },
   front(g) {
-    // the crown of ice crystals on her hair, a cold gem glowing at its heart
+    // the crown of ice crystals on her hair, a cold gem glowing at its heart: set on her head,
+    // which sits left of centre and tilts with her neck
+    g.save();
+    g.translate(45, 65.75);
+    g.rotate(-0.08);
+    g.translate(0, -26.25);
+    g.scale(0.94, 1);
+    g.translate(-50, -41.5);
     g.beginPath();
     g.moveTo(35.5, 27.5);
     g.bezierCurveTo(42, 22.5, 58, 22.5, 64.5, 27.5);
@@ -265,6 +275,7 @@ const seraFrost: BustCostume = {
     gem(g, 50, 21.5, 1.8, '#5ad8ff');
     const tw = 0.5 + 0.5 * wave(1.7);
     if (tw > 0.6) twinkle(g, 51, 10.5, 3.2 * tw);
+    g.restore();
     // snowflakes drifting down in front
     fxFront(g, 'sera_frost');
   },
@@ -278,6 +289,9 @@ const kaiaCrimson: BustCostume = {
     fxBehind(g, 'kaia_crimson');
   },
   dress(g) {
+    // fitted to her bust: the chest a little right of centre and lower, the bow shoulder on the left
+    g.save();
+    g.translate(5.5, 1.5);
     torso(g, '#3a0a18');
     // a black steel breastplate with a red rune
     g.beginPath();
@@ -313,11 +327,11 @@ const kaiaCrimson: BustCostume = {
       ]),
       1.2,
     );
-    pauldron(g, 1, '#4a4a5a', '#ff4a6a');
+    pauldron(g, -1, '#4a4a5a', '#ff4a6a');
     for (const [x, y, a] of [
-      [74, 66, -0.5],
-      [84, 68, 0],
-      [92, 74, 0.5],
+      [26, 66, 0.5],
+      [16, 68, 0],
+      [8, 74, -0.5],
     ] as const) {
       g.save();
       g.translate(x, y);
@@ -330,26 +344,50 @@ const kaiaCrimson: BustCostume = {
       fill(g, metal(g, -2, -6, 2, 1, '#8a8a9a'), 1);
       g.restore();
     }
+    g.restore();
   },
   front(g) {
-    // the black-gold circlet over her hood, two swept wings and a ruby
+    // the black-gold circlet on her brow, two swept wings and a ruby: set on her head, which sits
+    // right of centre and tilts with her neck
+    g.save();
+    g.translate(56, 64.5);
+    g.rotate(0.07);
+    g.translate(0, -22.5);
+    g.scale(1.04, 1.04);
+    g.translate(-50, -41.5);
+    // solid wing blades: crimson, two feather points each, a gold spine and a white shine
+    g.beginPath();
     for (const sd of [-1, 1] as const) {
-      g.beginPath();
-      g.moveTo(50 + sd * 11, 25);
-      g.bezierCurveTo(50 + sd * 18, 22, 50 + sd * 24, 14, 50 + sd * 27, 7);
-      g.bezierCurveTo(50 + sd * 24, 13, 50 + sd * 22, 15, 50 + sd * 21, 15.5);
-      g.bezierCurveTo(50 + sd * 22, 18, 50 + sd * 19, 21, 50 + sd * 14, 23.5);
+      g.moveTo(50 + sd * 9, 27.4);
+      g.bezierCurveTo(50 + sd * 14, 22.4, 50 + sd * 20, 15, 50 + sd * 26, 8);
+      g.bezierCurveTo(50 + sd * 26.4, 13.4, 50 + sd * 24.6, 17.4, 50 + sd * 21.4, 20.2);
+      g.lineTo(50 + sd * 24, 21.4);
+      g.bezierCurveTo(50 + sd * 21, 25.2, 50 + sd * 16.4, 27.8, 50 + sd * 10.4, 29);
       g.closePath();
-      fill(
-        g,
-        lin(g, 50, 7, 50 + sd * 27, 25, [
-          [0, '#fff1b0'],
-          [0.5, '#e0a43a'],
-          [1, '#7a4a10'],
-        ]),
-        1.2,
-      );
     }
+    fill(
+      g,
+      lin(g, 50, 8, 50, 29, [
+        [0, '#ff7a8c'],
+        [0.45, '#d81c3e'],
+        [1, '#5e0616'],
+      ]),
+      1.4,
+    );
+    g.beginPath();
+    for (const sd of [-1, 1] as const) {
+      g.moveTo(50 + sd * 10, 26.6);
+      g.bezierCurveTo(50 + sd * 14.6, 22.4, 50 + sd * 20, 15.8, 50 + sd * 25.2, 9.6);
+    }
+    ink(g, 1.3, '#ffcc55');
+    g.beginPath();
+    for (const sd of [-1, 1] as const) {
+      g.moveTo(50 + sd * 13.6, 24.6);
+      g.bezierCurveTo(50 + sd * 17.6, 21, 50 + sd * 21, 17, 50 + sd * 23.4, 13.4);
+      g.bezierCurveTo(50 + sd * 21.4, 18.4, 50 + sd * 18.4, 21.8, 50 + sd * 13.6, 24.6);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.75)';
+    g.fill();
     g.beginPath();
     g.moveTo(36, 28.5);
     g.bezierCurveTo(42, 23, 58, 23, 64, 28.5);
@@ -359,6 +397,7 @@ const kaiaCrimson: BustCostume = {
     g.bezierCurveTo(42, 23, 58, 23, 64, 28.5);
     ink(g, 2, '#2a2a34');
     gem(g, 50, 24.6, 2.4, '#ff2a4a');
+    g.restore();
     // red sparks crackling about her
     fxFront(g, 'kaia_crimson');
   },
@@ -451,7 +490,12 @@ const bramLion: BustCostume = {
     glowAt(g, 50, 90, 10, 'rgba(255,210,110,0.6)', 0.4 + 0.3 * wave(2.2));
   },
   front(g) {
-    // a gold circlet across his brow with a ruby
+    // a gold circlet across his brow with a ruby: set on his head, a touch right of centre and
+    // tilted with his neck
+    g.save();
+    g.translate(51, 62.75);
+    g.rotate(-0.04);
+    g.translate(-50, -62.75);
     g.beginPath();
     g.moveTo(33.5, 33);
     g.bezierCurveTo(41, 28, 59, 28, 66.5, 33);
@@ -461,6 +505,7 @@ const bramLion: BustCostume = {
     g.bezierCurveTo(41, 28, 59, 28, 66.5, 33);
     ink(g, 2.1, '#ffcf5a');
     gem(g, 50, 29.4, 2, '#ff3a3a');
+    g.restore();
     const tw = Math.max(0, wave(1.3, 1));
     if (tw > 0.7) twinkle(g, 77, 72, 4 * tw);
     // gold motes rising
@@ -481,6 +526,9 @@ const nikaFox: BustCostume = {
     fxBehind(g, 'nika_fox');
   },
   dress(g) {
+    // fitted to her bust, whose chest sits a little left of centre and lower
+    g.save();
+    g.translate(-2.5, 1.5);
     torso(g, '#3a2418');
     // criss-cross leather straps and a leaf brooch
     for (const [x0, x1] of [
@@ -519,8 +567,71 @@ const nikaFox: BustCostume = {
     g.lineTo(0, 4);
     ink(g, 0.6, '#7a2a08');
     g.restore();
+    g.restore();
   },
   front(g) {
+    // fox ears pricked up on top of her hood (which tilts with her head about her neck), the
+    // right one twitching now and then
+    const T = bustTime();
+    g.save();
+    g.translate(46, 65);
+    g.rotate(-0.05);
+    g.translate(-46, -65);
+    for (const [ax, ay, bx, by, cx, cy, ph] of [
+      [28.5, 22.5, 41.5, 15.5, 26.5, 3, 0],
+      [52, 14, 65, 19.5, 69.5, 1.5, 1],
+    ] as const) {
+      g.save();
+      const tw = T && ph ? 0.14 * Math.sin(Math.min(1, cyc(4.6, 1.3) * 7) * Math.PI) : 0;
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2;
+      g.translate(mx, my);
+      g.rotate(tw);
+      g.translate(-mx, -my);
+      const L = (u: number, p: number, q: number): number => p + (q - p) * u;
+      g.beginPath();
+      g.moveTo(ax, ay);
+      g.quadraticCurveTo(L(0.5, ax, cx) - 2.2, L(0.5, ay, cy), cx, cy);
+      g.quadraticCurveTo(L(0.5, bx, cx) + 2.2, L(0.5, by, cy), bx, by);
+      g.closePath();
+      fill(
+        g,
+        lin(g, cx, cy, mx, my, [
+          [0, '#ffb05a'],
+          [0.6, '#ff7a1a'],
+          [1, '#a8400a'],
+        ]),
+        1.4,
+      );
+      // the dark tip and the pale fluff inside
+      g.beginPath();
+      g.moveTo(L(0.66, ax, cx) - 0.8, L(0.66, ay, cy));
+      g.lineTo(cx, cy);
+      g.lineTo(L(0.66, bx, cx) + 0.8, L(0.66, by, cy));
+      g.quadraticCurveTo(L(0.6, mx, cx), L(0.74, my, cy), L(0.66, ax, cx) - 0.8, L(0.66, ay, cy));
+      g.fillStyle = '#3a1a0c';
+      g.fill();
+      g.beginPath();
+      g.moveTo(L(0.22, ax, bx), L(0.22, ay, by) - 0.4);
+      g.quadraticCurveTo(L(0.4, ax, cx), L(0.4, ay, cy), L(0.58, mx, cx), L(0.58, my, cy));
+      g.quadraticCurveTo(L(0.4, bx, cx), L(0.4, by, cy), L(0.78, ax, bx), L(0.78, ay, by) - 0.4);
+      g.closePath();
+      g.fillStyle = lin(g, cx, cy, mx, my, [
+        [0, '#ffd2a8'],
+        [1, '#fff6ea'],
+      ]);
+      g.fill();
+      g.strokeStyle = 'rgba(160,80,30,0.55)';
+      g.lineWidth = 0.6;
+      g.beginPath();
+      for (const u of [0.35, 0.5, 0.65]) {
+        g.moveTo(L(u, ax, bx), L(u, ay, by) - 0.6);
+        g.lineTo(L(0.3, L(u, ax, bx), cx), L(0.3, L(u, ay, by), cy));
+      }
+      g.stroke();
+      g.restore();
+    }
+    g.restore();
     // a big fox tail curling up over her left shoulder, swaying
     g.save();
     g.translate(14, 100);
@@ -621,7 +732,10 @@ const lyraMoon: BustCostume = {
       g.fill();
     }
     g.restore();
-    // silver collar and front panel
+    // silver collar and front panel, centred on her chest (a little right of the frame's centre);
+    // the crescent clasp low on the panel, under her sun medallion
+    g.save();
+    g.translate(2, 1.5);
     g.beginPath();
     g.moveTo(37, 67);
     g.quadraticCurveTo(50, 76, 63, 67);
@@ -642,24 +756,26 @@ const lyraMoon: BustCostume = {
       g.lineTo(50 + sd * 10, 101);
       ink(g, 1.8, '#d8dcff');
     }
-    // the crescent clasp
     g.beginPath();
-    g.arc(50, 86, 4.6, 0, TAU);
-    g.arc(52, 84.6, 4, 0, TAU, true);
+    g.arc(50, 94, 4.6, 0, TAU);
+    g.arc(52, 92.6, 4, 0, TAU, true);
     g.fillStyle = '#eef0ff';
     g.fill('evenodd');
-    glowAt(g, 49, 86, 8, 'rgba(200,210,255,0.8)', 0.5 + 0.3 * wave(2));
+    glowAt(g, 49, 94, 8, 'rgba(200,210,255,0.8)', 0.5 + 0.3 * wave(2));
+    g.restore();
   },
   front(g) {
-    // a silver crescent over the circlet's gem
+    // a silver crescent over the circlet's gem, on her brow as her head tilts
     g.save();
+    g.translate(55.6, 29.6);
+    g.rotate(0.1);
     g.beginPath();
-    g.arc(50, 29.5, 4.4, 0, TAU);
-    g.arc(52.2, 28.2, 3.8, 0, TAU, true);
+    g.arc(0, 0, 4.4, 0, TAU);
+    g.arc(2.2, -1.3, 3.8, 0, TAU, true);
     g.fillStyle = '#f4f6ff';
     g.fill('evenodd');
     g.restore();
-    glowAt(g, 49, 30, 7, 'rgba(210,215,255,0.9)', 0.6 + 0.3 * wave(2.7));
+    glowAt(g, 54.6, 30.1, 7, 'rgba(210,215,255,0.9)', 0.6 + 0.3 * wave(2.7));
     // stars twinkling and a shooting star now and then
     fxFront(g, 'lyra_moon');
   },
@@ -818,16 +934,23 @@ const daxLava: BustCostume = {
     glowAt(g, 50, 92, 16, 'rgba(255,120,40,0.5)', glow);
   },
   front(g) {
-    // the obsidian helm over his cap: horns, a lava-lit rim and a glowing crest stone
+    // the obsidian helm over his hard hat: horns, a lava-lit rim and a glowing crest stone; set on
+    // his head, which tilts (and shakes as he laughs) about his neck
+    g.save();
+    g.translate(50, 70);
+    g.rotate(-0.05 + (bustTime() ? 0.02 * wave(6.2, 0.3) : 0));
+    g.translate(0, -35.97);
+    g.scale(1.06, 1.06);
+    g.translate(-50, -38.75);
     for (const sd of [-1, 1] as const) {
       g.beginPath();
       g.moveTo(50 + sd * 18, 30);
-      g.bezierCurveTo(50 + sd * 28, 28, 50 + sd * 33, 18, 50 + sd * 31, 6);
-      g.bezierCurveTo(50 + sd * 28, 14, 50 + sd * 24, 20, 50 + sd * 16, 22);
+      g.bezierCurveTo(50 + sd * 28, 30, 50 + sd * 35, 25, 50 + sd * 34.5, 18);
+      g.bezierCurveTo(50 + sd * 30, 22, 50 + sd * 24, 25, 50 + sd * 16, 25);
       g.closePath();
       fill(
         g,
-        lin(g, 50 + sd * 16, 30, 50 + sd * 31, 6, [
+        lin(g, 50 + sd * 16, 30, 50 + sd * 34.5, 18, [
           [0, '#5a4a40'],
           [1, '#f0e0c8'],
         ]),
@@ -836,10 +959,10 @@ const daxLava: BustCostume = {
     }
     g.beginPath();
     g.moveTo(29, 39);
-    g.bezierCurveTo(29, 19, 39, 12, 50, 12);
-    g.bezierCurveTo(61, 12, 71, 19, 71, 39);
+    g.bezierCurveTo(29, 22, 39, 16, 50, 16);
+    g.bezierCurveTo(61, 16, 71, 22, 71, 39);
     g.closePath();
-    fill(g, metal(g, 29, 12, 71, 39, '#3a2e2e'), 1.6);
+    fill(g, metal(g, 29, 16, 71, 39, '#3a2e2e'), 1.6);
     g.save();
     g.clip();
     shine(g, 50, 30, 18, 14, -0.3, 0.3);
@@ -870,6 +993,7 @@ const daxLava: BustCostume = {
     g.lineWidth = 1;
     g.stroke();
     gem(g, 50, 22, 3.6, '#ff7a1a');
+    g.restore();
     // embers rising off the helm
     fxFront(g, 'dax_lava');
   },

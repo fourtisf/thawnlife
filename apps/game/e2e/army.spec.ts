@@ -288,7 +288,9 @@ test('Profile: Chief, Gear, Pets and Skins tabs', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('Hero Outfits: buy on the hero card, back to classic; all seven in the shop', async ({ page }) => {
+test('Hero Outfits: a wardrobe on the hero card (pick, buy, back to classic); the shop by rarity', async ({
+  page,
+}) => {
   test.setTimeout(90_000);
   const errors = await start(page);
   const army = () => page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.army);
@@ -301,8 +303,19 @@ test('Hero Outfits: buy on the hero card, back to classic; all seven in the shop
   await sheet(page).locator('[data-htab="team"]').click();
   await sheet(page).locator('.hcard[data-sel="sera"]').click();
   const out = sheet(page).locator('#hOut');
-  await expect(out.locator('.hoc')).toHaveCount(2);
-  await expect(out.locator('.hoc.on')).toContainText('Classic');
+  // classic, rare, epic, legendary; the classic clothes picked and worn
+  await expect(out.locator('.hot')).toHaveCount(4);
+  await expect(out.locator('.hot.sel')).toContainText('DEFAULT');
+  await expect(out.locator('.hout-name')).toContainText('Classic');
+  await expect(out.locator('.hout-own')).toHaveText('0 / 3 OWNED');
+  // picking a thumbnail previews it, with its rarity, bonus and price
+  await out.locator('[data-hpick="sera_phoenix"]').click();
+  await expect(out.locator('.hout-name')).toHaveText('Phoenix Queen Sera');
+  await expect(out.locator('.hout-main .sk-rar')).toHaveText('LEGENDARY');
+  await expect(out.locator('.hout-pow')).toHaveText('+12% Power');
+  await expect(out.locator('[data-hsbuy="sera_phoenix"]')).toContainText('3,280');
+  await out.locator('[data-hpick="sera_frost"]').click();
+  await expect(out.locator('.hout-main .sk-rar')).toHaveText('EPIC');
   await out.locator('[data-hsbuy="sera_frost"]').click();
   // the change plays above the screen: the classic hero, a flash, then the outfit
   const reveal = page.locator('#hsReveal');
@@ -310,24 +323,34 @@ test('Hero Outfits: buy on the hero card, back to classic; all seven in the shop
   await expect(reveal).toHaveClass(/\bon\b/);
   await expect(reveal.locator('h3')).toHaveText('Frostfire Sera');
   await expect(reveal).toContainText('+8% Power');
+  await expect(reveal.locator('.sk-rar')).toHaveText('EPIC');
   await reveal.locator('#hsrOk').click();
   await expect(reveal).toHaveCount(0);
-  await expect(sheet(page).locator('#hOut .hoc.on')).toContainText('Frostfire Sera');
+  await expect(sheet(page).locator('#hOut .hout-name')).toHaveText('Frostfire Sera');
+  await expect(sheet(page).locator('#hOut .hout-info .pill2')).toHaveText('EQUIPPED');
+  await expect(sheet(page).locator('#hOut .hout-own')).toHaveText('1 / 3 OWNED');
   expect((await army()).heroLook).toEqual({ sera: 'sera_frost' });
   expect(await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.gems)).toBe(5000 - 1980);
   // the hero card portrait wears it; the classic clothes are one tap away
   await expect(sheet(page).locator('.hd-port canvas')).not.toHaveAttribute('data-hskin');
+  await sheet(page).locator('#hOut [data-hpick=""]').click();
   await sheet(page).locator('#hOut [data-hswear=""]').click();
-  await expect(sheet(page).locator('#hOut .hoc.on')).toContainText('Classic');
+  await expect(sheet(page).locator('#hOut .hot.sel')).toContainText('DEFAULT');
+  await expect(sheet(page).locator('#hOut .hout-info .pill2')).toHaveText('EQUIPPED');
   expect((await army()).heroLook).toEqual({});
   expect((await army()).heroSkins).toEqual(['sera_frost']);
   await page.locator('#mClose').click();
   await page.evaluate(() =>
     (window as unknown as { THAW: { hud: { openShop(tab: string): void } } }).THAW.hud.openShop('topup'),
   );
-  const shop = sheet(page).locator('#shOutfits');
-  await expect(shop.locator('.hoc')).toHaveCount(7);
+  // the shop lists one rarity at a time: legendary first, 15 each
+  const list = sheet(page).locator('#shOfList');
+  await expect(list.locator('.hof-tab.on')).toContainText('LEGENDARY');
+  await expect(list.locator('.hoc.legendary')).toHaveCount(15);
+  await list.locator('[data-hof="epic"]').click();
+  await expect(sheet(page).locator('#shOfList .hoc.epic')).toHaveCount(15);
   // owned outfit: EQUIP; a hero not recruited yet: RECRUIT FIRST, which opens the recruit page
+  const shop = sheet(page).locator('#shOutfits');
   await expect(shop.locator('[data-hswear="sera_frost"]')).toHaveText('EQUIP');
   await shop.locator('[data-hsrec="kaia"]').click();
   await expect(sheet(page).locator('[data-hpane="rec"]')).toBeVisible();

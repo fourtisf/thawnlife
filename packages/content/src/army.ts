@@ -20,11 +20,61 @@ export interface BoostDef {
   gems: number;
 }
 
-/** Hero outfits (M10): one alternate costume per hero, bought with gems and worn per hero. */
+/**
+ * Hero outfits (M10): alternate costumes bought with gems and worn per hero. Every hero has three:
+ * a rare one (+5% power), an epic one (+8%) and a legendary one (+12%, a full transformation).
+ */
+/** How grand a hero outfit is: a new colourway and accessory, a new costume, a transformation. */
+export type HeroSkinRarity = 'rare' | 'epic' | 'legendary';
 export type HeroSkinId =
-  'sera_frost' | 'kaia_crimson' | 'bram_lion' | 'nika_fox' | 'lyra_moon' | 'oren_neon' | 'dax_lava';
+  | 'sera_rose'
+  | 'sera_frost'
+  | 'sera_phoenix'
+  | 'kaia_jade'
+  | 'kaia_crimson'
+  | 'kaia_celestial'
+  | 'bram_oak'
+  | 'bram_lion'
+  | 'bram_titan'
+  | 'nika_snow'
+  | 'nika_fox'
+  | 'nika_aurora'
+  | 'lyra_blossom'
+  | 'lyra_moon'
+  | 'lyra_archangel'
+  | 'oren_desert'
+  | 'oren_neon'
+  | 'oren_mech'
+  | 'dax_mountain'
+  | 'dax_lava'
+  | 'dax_thunder'
+  | 'kenji_ronin'
+  | 'kenji_oni'
+  | 'kenji_dragon'
+  | 'solenne_dawn'
+  | 'solenne_eclipse'
+  | 'solenne_seraph'
+  | 'torvin_ash'
+  | 'torvin_bear'
+  | 'torvin_spirit'
+  | 'zara_berry'
+  | 'zara_witch'
+  | 'zara_philosopher'
+  | 'ivy_autumn'
+  | 'ivy_frostbloom'
+  | 'ivy_worldtree'
+  | 'pip_picnic'
+  | 'pip_pirate'
+  | 'pip_feast'
+  | 'hal_night'
+  | 'hal_viking'
+  | 'hal_forest'
+  | 'finn_sunny'
+  | 'finn_skypirate'
+  | 'finn_starlight';
 export interface HeroSkinDef {
   hero: HeroId;
+  rarity: HeroSkinRarity;
   /** Gem price. */
   gems: number;
   /** Extra power for the hero wearing it (+0.08 = +8%). */
@@ -232,58 +282,369 @@ export const ARMY = {
     collection: { common: 0, rare: 0.01, epic: 0.02, legendary: 0.03 } as Record<SkinRarity, number>,
   },
   heroSkins: {
-    /** The shop's order (the heroes' order). */
+    /** The shop's order: by hero (the roster's order), rare to legendary. */
     order: [
+      'sera_rose',
       'sera_frost',
+      'sera_phoenix',
+      'kaia_jade',
       'kaia_crimson',
+      'kaia_celestial',
+      'bram_oak',
       'bram_lion',
+      'bram_titan',
+      'nika_snow',
       'nika_fox',
+      'nika_aurora',
+      'lyra_blossom',
       'lyra_moon',
+      'lyra_archangel',
+      'oren_desert',
       'oren_neon',
+      'oren_mech',
+      'dax_mountain',
       'dax_lava',
+      'dax_thunder',
+      'kenji_ronin',
+      'kenji_oni',
+      'kenji_dragon',
+      'solenne_dawn',
+      'solenne_eclipse',
+      'solenne_seraph',
+      'torvin_ash',
+      'torvin_bear',
+      'torvin_spirit',
+      'zara_berry',
+      'zara_witch',
+      'zara_philosopher',
+      'ivy_autumn',
+      'ivy_frostbloom',
+      'ivy_worldtree',
+      'pip_picnic',
+      'pip_pirate',
+      'pip_feast',
+      'hal_night',
+      'hal_viking',
+      'hal_forest',
+      'finn_sunny',
+      'finn_skypirate',
+      'finn_starlight',
     ] as HeroSkinId[],
     defs: {
       sera_frost: {
         hero: 'sera',
+        rarity: 'epic',
         gems: 1980,
         pow: 0.08,
         kit: { col: '#7fd8ff', col2: '#1d3c86', hair: '#e2f4ff', proj: '#9fe8ff' },
       },
       kaia_crimson: {
         hero: 'kaia',
+        rarity: 'epic',
         gems: 1980,
         pow: 0.08,
         kit: { col: '#ff4a6a', col2: '#3a0a18', hair: '#ffe0e8', proj: '#ff7a90' },
       },
       bram_lion: {
         hero: 'bram',
+        rarity: 'epic',
         gems: 1680,
         pow: 0.08,
         kit: { col: '#ffcf5a', col2: '#8a1420', hair: '#7a4a2a', proj: '#ffe08a' },
       },
       nika_fox: {
         hero: 'nika',
+        rarity: 'epic',
         gems: 1680,
         pow: 0.08,
         kit: { col: '#ff8a2a', col2: '#3a2418', hair: '#ffd8b8', proj: '#ffb070' },
       },
       lyra_moon: {
         hero: 'lyra',
+        rarity: 'epic',
         gems: 1680,
         pow: 0.08,
         kit: { col: '#c8ccff', col2: '#22226a', hair: '#e6e8ff', proj: '#d8dcff' },
       },
       oren_neon: {
         hero: 'oren',
+        rarity: 'epic',
         gems: 1280,
         pow: 0.08,
         kit: { col: '#36e0ff', col2: '#16243e', hair: '#3a2a20', proj: '#ff4ae0' },
       },
       dax_lava: {
         hero: 'dax',
+        rarity: 'epic',
         gems: 1280,
         pow: 0.08,
         kit: { col: '#ff6a2a', col2: '#2a1e1e', hair: '#c27a42', proj: '#ffb03a' },
+      },
+      sera_rose: {
+        hero: 'sera',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#ff6fae', col2: '#5a1036', hair: '#ff9cc8', proj: '#ffb0d8' },
+      },
+      sera_phoenix: {
+        hero: 'sera',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#ffb43a', col2: '#7a1408', hair: '#ffdf7a', proj: '#ffd060' },
+      },
+      kaia_jade: {
+        hero: 'kaia',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#3fd69a', col2: '#0f3a2c', hair: '#d8fff0', proj: '#8affc8' },
+      },
+      kaia_celestial: {
+        hero: 'kaia',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#f4f0ff', col2: '#2a2a6e', hair: '#fff6d8', proj: '#ffe27a' },
+      },
+      bram_oak: {
+        hero: 'bram',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#6fb84a', col2: '#3a2a14', hair: '#5a3a1e', proj: '#b8f08a' },
+      },
+      bram_titan: {
+        hero: 'bram',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#9fe6ff', col2: '#1a3a5e', hair: '#e8f8ff', proj: '#c8f4ff' },
+      },
+      nika_snow: {
+        hero: 'nika',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#e8f4ff', col2: '#4a6a8a', hair: '#ffffff', proj: '#cfeaff' },
+      },
+      nika_aurora: {
+        hero: 'nika',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#4a3ec0', col2: '#1a1650', hair: '#e8fff8', proj: '#5affc8' },
+      },
+      lyra_blossom: {
+        hero: 'lyra',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#ffb0d0', col2: '#7a3a5a', hair: '#ffc2da', proj: '#ffd0e4' },
+      },
+      lyra_archangel: {
+        hero: 'lyra',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#ffe8a0', col2: '#3a4a8a', hair: '#fff8e0', proj: '#fff0b0' },
+      },
+      oren_desert: {
+        hero: 'oren',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#d8b06a', col2: '#4a3418', hair: '#2a1e14', proj: '#ffd890' },
+      },
+      oren_mech: {
+        hero: 'oren',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#ff5a3a', col2: '#1e2430', hair: '#2a1e14', proj: '#ffd03a' },
+      },
+      dax_mountain: {
+        hero: 'dax',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#5a8a6a', col2: '#2a2e30', hair: '#a8642e', proj: '#9ad8a8' },
+      },
+      dax_thunder: {
+        hero: 'dax',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#5ab8ff', col2: '#1a1e3a', hair: '#e8c06a', proj: '#a8e0ff' },
+      },
+      kenji_ronin: {
+        hero: 'kenji',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#4a6fb8', col2: '#1a2440', hair: '#23203a', proj: '#9fc0ff' },
+      },
+      kenji_oni: {
+        hero: 'kenji',
+        rarity: 'epic',
+        gems: 1980,
+        pow: 0.08,
+        kit: { col: '#d8283a', col2: '#1a0a10', hair: '#f4f4f4', proj: '#ff5a4a' },
+      },
+      kenji_dragon: {
+        hero: 'kenji',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#3ab8ff', col2: '#0a2048', hair: '#cfeaff', proj: '#5ae0ff' },
+      },
+      solenne_dawn: {
+        hero: 'solenne',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#ff9ab0', col2: '#6a2a3a', hair: '#fff0e0', proj: '#ffc0c8' },
+      },
+      solenne_eclipse: {
+        hero: 'solenne',
+        rarity: 'epic',
+        gems: 1980,
+        pow: 0.08,
+        kit: { col: '#8a5aff', col2: '#160c2e', hair: '#e8dcff', proj: '#c08aff' },
+      },
+      solenne_seraph: {
+        hero: 'solenne',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#fff2c0', col2: '#2f6fd0', hair: '#ffffff', proj: '#ffe88a' },
+      },
+      torvin_ash: {
+        hero: 'torvin',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#4e474a', col2: '#8a2e1e', hair: '#d8d0c8', proj: '#ff9a5a' },
+      },
+      torvin_bear: {
+        hero: 'torvin',
+        rarity: 'epic',
+        gems: 1680,
+        pow: 0.08,
+        kit: { col: '#a8703a', col2: '#3a2414', hair: '#f0e8dc', proj: '#ffc070' },
+      },
+      torvin_spirit: {
+        hero: 'torvin',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#6ad8ff', col2: '#10203a', hair: '#e0f4ff', proj: '#8af0ff' },
+      },
+      zara_berry: {
+        hero: 'zara',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#ff5aa8', col2: '#4a1036', hair: '#ff8ad0', proj: '#ff9ad8' },
+      },
+      zara_witch: {
+        hero: 'zara',
+        rarity: 'epic',
+        gems: 1680,
+        pow: 0.08,
+        kit: { col: '#7a4adf', col2: '#140a24', hair: '#2a1a4a', proj: '#b07aff' },
+      },
+      zara_philosopher: {
+        hero: 'zara',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#c0283a', col2: '#3a0810', hair: '#ff4a5a', proj: '#ffc84a' },
+      },
+      ivy_autumn: {
+        hero: 'ivy',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#e8742a', col2: '#4a1e0e', hair: '#c83a1e', proj: '#ffb05a' },
+      },
+      ivy_frostbloom: {
+        hero: 'ivy',
+        rarity: 'epic',
+        gems: 1680,
+        pow: 0.08,
+        kit: { col: '#8ad8ff', col2: '#1a3a5a', hair: '#e0f0ff', proj: '#c0f0ff' },
+      },
+      ivy_worldtree: {
+        hero: 'ivy',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#9aff5a', col2: '#2a3a10', hair: '#ffd86a', proj: '#e8ff8a' },
+      },
+      pip_picnic: {
+        hero: 'pip',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#e84a4a', col2: '#f4f0e8', hair: '#c8c0b8', proj: '#ffd0a0' },
+      },
+      pip_pirate: {
+        hero: 'pip',
+        rarity: 'epic',
+        gems: 1280,
+        pow: 0.08,
+        kit: { col: '#2a2a3a', col2: '#8a1a1a', hair: '#b8b0a8', proj: '#ffcf5a' },
+      },
+      pip_feast: {
+        hero: 'pip',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#ffd04a', col2: '#7a1a3a', hair: '#f4f0ea', proj: '#ffe88a' },
+      },
+      hal_night: {
+        hero: 'hal',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#3a5aaa', col2: '#141e3a', hair: '#1a1410', proj: '#8ab0ff' },
+      },
+      hal_viking: {
+        hero: 'hal',
+        rarity: 'epic',
+        gems: 1280,
+        pow: 0.08,
+        kit: { col: '#8a6a4a', col2: '#2a2a30', hair: '#2a1c14', proj: '#ffb06a' },
+      },
+      hal_forest: {
+        hero: 'hal',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#4ad86a', col2: '#2a1e10', hair: '#1a1410', proj: '#9aff8a' },
+      },
+      finn_sunny: {
+        hero: 'finn',
+        rarity: 'rare',
+        gems: 680,
+        pow: 0.05,
+        kit: { col: '#ffc83a', col2: '#7a4a14', hair: '#ffe08a', proj: '#ffe07a' },
+      },
+      finn_skypirate: {
+        hero: 'finn',
+        rarity: 'epic',
+        gems: 1280,
+        pow: 0.08,
+        kit: { col: '#d83a3a', col2: '#2a1a14', hair: '#f0c86a', proj: '#ff9a5a' },
+      },
+      finn_starlight: {
+        hero: 'finn',
+        rarity: 'legendary',
+        gems: 3280,
+        pow: 0.12,
+        kit: { col: '#8a7aff', col2: '#0e0e2e', hair: '#fff2b0', proj: '#c8c0ff' },
       },
     } as Record<HeroSkinId, HeroSkinDef>,
   },

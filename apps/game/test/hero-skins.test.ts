@@ -7,6 +7,7 @@ import { drawHero } from '../src/render/painters/fighters';
 import { hasOutfitFx, outfitAura, outfitSparks } from '../src/render/painters/outfit-fx';
 import { paintHeroBust } from '../src/render/painters/hero-art';
 import { HERO_COSTUMES, heroCostume } from '../src/render/painters/hero-costumes';
+import { outfitArt } from '../src/render/painters/outfit-art';
 import { heroKitOf, setHeroLookSource, wornSkin } from '../src/render/painters/hero-looks';
 import { hueRemap, parseCss, recolorCtx, tone, toHsl } from '../src/render/painters/recolor';
 
@@ -74,45 +75,61 @@ describe('recolour', () => {
 });
 
 describe('hero outfit art', () => {
-  it('every outfit in the content has its painting', () => {
-    expect(Object.keys(HERO_COSTUMES).sort()).toEqual([...HERO_SKIN_IDS].sort());
-    for (const id of HERO_SKIN_IDS) expect(dataText.heroSkinName(id), id).not.toBe('');
+  it('every outfit in the content has its painting and its name', () => {
+    for (const id of HERO_SKIN_IDS) {
+      expect(heroCostume(id), id).not.toBeNull();
+      expect(dataText.heroSkinName(id), id).not.toBe('');
+    }
+    // the first seven live in hero-costumes.ts; the later ones in outfit-art.ts
+    expect(Object.keys(HERO_COSTUMES)).toHaveLength(7);
+    for (const id of HERO_SKIN_IDS) expect(id in HERO_COSTUMES || outfitArt(id) !== undefined, id).toBe(true);
     expect(heroCostume(null)).toBeNull();
     expect(heroCostume('')).toBeNull();
     expect(heroCostume('nope')).toBeNull();
   });
 
-  it('paints each hero in their outfit, unlike their own clothes, with save/restore paired', () => {
-    for (const id of HERO_SKIN_IDS) {
-      const hero = ARMY.heroSkins.defs[id].hero;
-      for (const t of [0, 1.3, 7.9]) {
-        const own = fakeCtx();
-        paintHeroBust(own.g, hero, t);
-        const dressed = fakeCtx();
-        paintHeroBust(dressed.g, hero, t, heroCostume(id));
-        expect(dressed.log.depth, `${id} t=${t}`).toBe(0);
-        expect(dressed.log.minDepth).toBe(0);
-        // new parts on top of the hero, and a new palette
-        expect(dressed.log.ops, id).toBeGreaterThan(own.log.ops);
-        const ownCols = new Set(own.log.cols);
-        const fresh = dressed.log.cols.filter((c) => !ownCols.has(c));
-        expect(fresh.length, id).toBeGreaterThan(dressed.log.cols.length * 0.3);
-      }
+  it.each(HERO_SKIN_IDS)('%s: paints the hero in the outfit, unlike their own clothes', (id) => {
+    const hero = ARMY.heroSkins.defs[id].hero;
+    for (const t of [0, 1.3, 7.9]) {
+      const own = fakeCtx();
+      paintHeroBust(own.g, hero, t);
+      const dressed = fakeCtx();
+      paintHeroBust(dressed.g, hero, t, heroCostume(id));
+      expect(dressed.log.depth, `${id} t=${t}`).toBe(0);
+      expect(dressed.log.minDepth).toBe(0);
+      // new parts on top of the hero, and a new palette
+      expect(dressed.log.ops, id).toBeGreaterThan(own.log.ops);
+      const ownCols = new Set(own.log.cols);
+      const fresh = dressed.log.cols.filter((c) => !ownCols.has(c));
+      expect(fresh.length, id).toBeGreaterThan(dressed.log.cols.length * 0.3);
     }
   });
 
-  it('the outfit moves: frames differ over time', () => {
-    for (const id of HERO_SKIN_IDS) {
-      const hero = ARMY.heroSkins.defs[id].hero;
-      const frames = new Set(
-        [0.2, 1.1, 2.6].map((t) => {
-          const { g, log } = fakeCtx();
-          paintHeroBust(g, hero, t, heroCostume(id));
-          return log.sig.join('|');
-        }),
-      );
-      expect(frames.size, id).toBeGreaterThan(1);
-    }
+  it.each(HERO_SKIN_IDS)('%s: the outfit portrait moves: frames differ over time', (id) => {
+    const hero = ARMY.heroSkins.defs[id].hero;
+    const frames = new Set(
+      [0.2, 1.1, 2.6].map((t) => {
+        const { g, log } = fakeCtx();
+        paintHeroBust(g, hero, t, heroCostume(id));
+        return log.sig.join('|');
+      }),
+    );
+    expect(frames.size, id).toBeGreaterThan(1);
+  });
+
+  it.each(HERO_IDS)('%s: a rare, an epic and a legendary outfit, each grander than the last', (hero) => {
+    const ops = (id: HeroSkinId) => {
+      const { g, log } = fakeCtx();
+      paintHeroBust(g, hero, 1.3, heroCostume(id));
+      return log.ops;
+    };
+    const of = (r: string) =>
+      HERO_SKIN_IDS.find(
+        (id) => ARMY.heroSkins.defs[id].hero === hero && ARMY.heroSkins.defs[id].rarity === r,
+      )!;
+    const [rare, epic, legendary] = [of('rare'), of('epic'), of('legendary')];
+    expect([rare, epic, legendary].every(Boolean), hero).toBe(true);
+    expect(ops(legendary), legendary).toBeGreaterThan(ops(rare));
   });
 });
 
@@ -170,12 +187,17 @@ describe('outfit animation', () => {
     return log;
   };
 
-  it('every outfit has a moving aura and particles, for portraits and the field', () => {
-    expect(HERO_SKIN_IDS.filter((id) => !hasOutfitFx(id))).toEqual([]);
+  it('epic and legendary outfits have moving effects; unknown ids draw nothing', () => {
+    const fancy = HERO_SKIN_IDS.filter((id) => ARMY.heroSkins.defs[id].rarity !== 'rare');
+    expect(fancy.filter((id) => !hasOutfitFx(id))).toEqual([]);
     expect(hasOutfitFx(null)).toBe(false);
     expect(hasOutfitFx('frost')).toBe(false);
     expect(frame((g) => outfitAura(g, 'nope', { t: 1, R: 30, hi: false })).ops).toBe(0);
-    for (const id of HERO_SKIN_IDS)
+  });
+
+  it.each(HERO_SKIN_IDS.filter((id) => hasOutfitFx(id)))(
+    '%s: the aura and particles move, for portraits and the field',
+    (id) => {
       for (const hi of [true, false]) {
         const sigs = new Set<string>();
         for (const t of [0.4, 1.3, 2.7, 5.1]) {
@@ -191,22 +213,26 @@ describe('outfit animation', () => {
         // it moves
         expect(sigs.size, id).toBeGreaterThan(2);
       }
-  });
+    },
+  );
 
-  it('a hero on the field wears the outfit: aura, particles, headwear, outfit-coloured weapon', () => {
+  it.each(HERO_SKIN_IDS)('%s: a hero on the field wears the outfit', (id) => {
     const pose = { t: 1.7, p: -1, walk: false, cheer: false, ph: 0 };
-    for (const id of HERO_SKIN_IDS) {
-      const hero = ARMY.heroSkins.defs[id].hero;
-      const own = frame((g) => drawHero(g, hero, heroKitOf(hero, false), pose, false));
-      const kit = { ...ARMY.heroSkins.defs[id].kit, skin: id };
-      const worn = frame((g) => drawHero(g, hero, kit, pose, false));
-      expect(worn.depth, id).toBe(0);
-      expect(worn.minDepth).toBe(0);
-      expect(worn.ops, id).toBeGreaterThan(own.ops + 10);
-      // the field figure keeps moving in the outfit
-      const later = frame((g) => drawHero(g, hero, kit, { ...pose, t: 3.2 }, false));
-      expect(later.sig.join('|')).not.toBe(worn.sig.join('|'));
-    }
+    const d = ARMY.heroSkins.defs[id];
+    const hero = d.hero;
+    const own = frame((g) => drawHero(g, hero, heroKitOf(hero, false), pose, false));
+    const kit = { ...d.kit, skin: id };
+    const worn = frame((g) => drawHero(g, hero, kit, pose, false));
+    expect(worn.depth, id).toBe(0);
+    expect(worn.minDepth).toBe(0);
+    // the outfit's colours on the figure
+    expect(worn.cols.filter((c) => !own.cols.includes(c)).length, id).toBeGreaterThan(0);
+    // epics and legendaries add headwear and moving magic round the figure
+    if (d.rarity !== 'rare') expect(worn.ops, id).toBeGreaterThan(own.ops + 10);
+    if (d.rarity === 'legendary') expect(worn.ops, id).toBeGreaterThan(own.ops + 25);
+    // the field figure keeps moving in the outfit
+    const later = frame((g) => drawHero(g, hero, kit, { ...pose, t: 3.2 }, false));
+    expect(later.sig.join('|')).not.toBe(worn.sig.join('|'));
   });
 
   it('the buy reveal charges up, flashes white at the change, then shows the outfit', () => {

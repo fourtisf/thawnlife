@@ -7,6 +7,7 @@
  */
 import { GAME_DATA } from '@thawline/content';
 import type { Ctx2D } from '../ctx';
+import { outfitArt } from './outfit-art';
 import { outfitAura, outfitSparks } from './outfit-fx';
 
 const TAU = Math.PI * 2;
@@ -702,6 +703,7 @@ function beardOf(g: Ctx2D, id: string, K: Kit, x: number, y: number, shout: bool
 
 /** Each hero's headwear and hair ornaments. */
 function headwear(g: Ctx2D, id: string, K: Kit, x: number, y: number, T: number, sw: number): void {
+  if (outfitArt(K.skin)?.bare) return;
   const r = HR;
   switch (id) {
     case 'sera': {
@@ -1880,6 +1882,8 @@ function outfitHat(g: Ctx2D, skin: string, t: number, x: number, y: number): voi
       dot(g, 1, -66, 1.8 * gl + 0.6, '#ffb03a');
       break;
     }
+    default:
+      outfitArt(skin)?.hat?.(g, t);
   }
   g.restore();
 }

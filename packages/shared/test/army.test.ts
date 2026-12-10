@@ -910,18 +910,36 @@ describe('intents', () => {
 });
 
 describe('hero outfits', () => {
-  it('give each of the first seven heroes one outfit with a price, a bonus and battle colours', () => {
-    // the second wave of heroes has no outfits yet
-    const dressed = HERO_IDS.slice(0, 7);
-    expect(HERO_SKIN_IDS).toHaveLength(dressed.length);
-    for (const hero of dressed) expect(heroSkinsOf(hero)).toHaveLength(1);
-    for (const hero of HERO_IDS.slice(7)) expect(heroSkinsOf(hero)).toHaveLength(0);
+  it('give every hero a rare, an epic and a legendary outfit with a price, a bonus and battle colours', () => {
+    expect(HERO_SKIN_IDS).toHaveLength(HERO_IDS.length * 3);
+    const pow = { rare: 0.05, epic: 0.08, legendary: 0.12 } as const;
+    for (const hero of HERO_IDS) {
+      const ids = heroSkinsOf(hero);
+      expect(
+        ids.map((id) => heroSkinDef(id).rarity),
+        hero,
+      ).toEqual(['rare', 'epic', 'legendary']);
+      // a grander outfit costs more
+      const gems = ids.map((id) => heroSkinDef(id).gems);
+      expect(gems[0]!, hero).toBeLessThan(gems[1]!);
+      expect(gems[1]!, hero).toBeLessThan(gems[2]!);
+    }
+    // the first seven heroes' original outfits are their epic ones
+    for (const id of [
+      'sera_frost',
+      'kaia_crimson',
+      'bram_lion',
+      'nika_fox',
+      'lyra_moon',
+      'oren_neon',
+      'dax_lava',
+    ] as const)
+      expect(heroSkinDef(id).rarity).toBe('epic');
     for (const id of HERO_SKIN_IDS) {
       const d = heroSkinDef(id);
       expect(id.startsWith(d.hero + '_')).toBe(true);
       expect(d.gems).toBeGreaterThan(0);
-      expect(d.pow).toBeGreaterThan(0);
-      expect(d.pow).toBeLessThanOrEqual(0.1);
+      expect(d.pow).toBe(pow[d.rarity]);
       for (const c of [d.kit.col, d.kit.col2, d.kit.hair, d.kit.proj]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
     }
     expect(isHeroSkinId('sera_frost')).toBe(true);

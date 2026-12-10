@@ -24,7 +24,8 @@ export const enTopup = {
   'shop.legend.kicker': 'LEGENDARY SKINS',
   'shop.legend.sub': 'Bundle exclusive. Equipped instantly — with a glowing aura.',
   'shop.outfits.kicker': 'HERO OUTFITS',
-  'shop.outfits.sub': 'New looks for your Heroes, in every portrait and on the battlefield. Paid with Gems.',
+  'shop.outfits.sub':
+    'Rare, Epic and Legendary looks for every Hero, in every portrait and on the battlefield. Paid with Gems.',
   'shop.fund.desc': 'Buy once and receive {g} Gems as your Furnace levels up.',
   'shop.fund.lv': 'Furnace Lv.{lv}',
   'shop.fund.progress': '{n} / {total} Gems claimed',

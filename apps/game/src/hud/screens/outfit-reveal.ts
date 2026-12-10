@@ -121,12 +121,12 @@ export function showOutfitReveal(h: ScreenHost, id: HeroSkinId): void {
   const hero = def.hero;
   const pct = Math.round(def.pow * 100);
   const el = document.createElement('div');
-  el.className = 'hsr';
+  el.className = `hsr ${def.rarity}`;
   el.id = 'hsReveal';
   el.style.setProperty('--aura', def.kit.col);
   el.innerHTML = `<div class="hsr-card" role="dialog" aria-modal="true" aria-labelledby="hsrT">
     <div class="hsr-stage"><div class="hsr-rays" aria-hidden="true"></div><canvas id="hsrCv" width="440" height="440"></canvas></div>
-    <div class="m-kicker">${esc(t('army.outfit.reveal'))}</div>
+    <div class="m-kicker">${esc(t('army.outfit.reveal'))} <span class="sk-rar ${def.rarity}">${esc(t(`army.skins.rarity.${def.rarity}`))}</span></div>
     <h3 id="hsrT">${esc(dataText.heroSkinName(id))}</h3>
     <p class="hsr-sub">${esc(GAME_DATA.heroes[hero].name)} · <b>${esc(t('army.outfit.pow', { pct }))}</b></p>
     <small>${esc(t('army.outfit.bought'))}</small>

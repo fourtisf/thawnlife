@@ -6,6 +6,7 @@
  * stage and the squad scenes small round the hero's body, so an outfit moves wherever it is worn.
  */
 import type { Ctx2D } from '../ctx';
+import { outfitArt } from './outfit-art';
 
 type G = Ctx2D;
 const TAU = Math.PI * 2;
@@ -509,21 +510,29 @@ const SPARKS: Readonly<Record<string, Fx>> = {
 const full = (o: OutfitFxOpts): Required<OutfitFxOpts> => ({ ph: 0, ...o });
 
 /** Does outfit `id` have moving effects? */
-export const hasOutfitFx = (id: string | null | undefined): boolean =>
-  !!id && Object.prototype.hasOwnProperty.call(AURA, id);
+export const hasOutfitFx = (id: string | null | undefined): boolean => {
+  if (!id) return false;
+  if (Object.prototype.hasOwnProperty.call(AURA, id)) return true;
+  const a = outfitArt(id);
+  return !!(a?.aura || a?.sparks);
+};
 
 /** The outfit's aura, behind the figure. */
 export function outfitAura(g: G, id: string | null | undefined, o: OutfitFxOpts): void {
-  if (!id || !hasOutfitFx(id)) return;
+  if (!id) return;
+  const f = Object.prototype.hasOwnProperty.call(AURA, id) ? AURA[id] : outfitArt(id)?.aura;
+  if (!f) return;
   g.save();
-  AURA[id]!(g, full(o));
+  f(g, full(o));
   g.restore();
 }
 
 /** The outfit's particles, in front of the figure. */
 export function outfitSparks(g: G, id: string | null | undefined, o: OutfitFxOpts): void {
-  if (!id || !hasOutfitFx(id)) return;
+  if (!id) return;
+  const f = Object.prototype.hasOwnProperty.call(SPARKS, id) ? SPARKS[id] : outfitArt(id)?.sparks;
+  if (!f) return;
   g.save();
-  SPARKS[id]!(g, full(o));
+  f(g, full(o));
   g.restore();
 }

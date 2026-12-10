@@ -26,6 +26,7 @@ import {
   type BustCostume,
   type G,
 } from './hero-art';
+import { outfitArt, type LegacyOutfitId } from './outfit-art';
 import { outfitAura, outfitSparks } from './outfit-fx';
 import { hueRemap, tone as shade } from './recolor';
 
@@ -999,7 +1000,8 @@ const daxLava: BustCostume = {
   },
 };
 
-export const HERO_COSTUMES: Readonly<Record<HeroSkinId, BustCostume>> = {
+/** The first seven outfits' costumes; the later ones are in `outfit-art.ts`. */
+export const HERO_COSTUMES: Readonly<Record<LegacyOutfitId, BustCostume>> = {
   sera_frost: seraFrost,
   kaia_crimson: kaiaCrimson,
   bram_lion: bramLion,
@@ -1011,4 +1013,6 @@ export const HERO_COSTUMES: Readonly<Record<HeroSkinId, BustCostume>> = {
 
 /** The costume for an outfit id; null for none or an unknown id. */
 export const heroCostume = (id: string | null | undefined): BustCostume | null =>
-  id && Object.prototype.hasOwnProperty.call(HERO_COSTUMES, id) ? HERO_COSTUMES[id as HeroSkinId] : null;
+  id && Object.prototype.hasOwnProperty.call(HERO_COSTUMES, id)
+    ? HERO_COSTUMES[id as LegacyOutfitId]
+    : (outfitArt(id)?.bust ?? null);

@@ -155,6 +155,37 @@ interface Proto {
   marchCap(): number;
 }
 
+/** Swap `from` for `to` in prototype source, failing loudly if the prototype no longer has it. */
+const patch = (src: string, from: string, to: string): string => {
+  if (!src.includes(from)) throw new Error(`prototype patch target missing: ${from}`);
+  return src.replace(from, to);
+};
+
+/**
+ * The prototype ships the first seven heroes and a two-hero banner. Our roster grew a second wave,
+ * so graft it on in the same shape (appended, as in ARMY.heroes.order), rotate the banner over
+ * ARMY's cycle and let an off-banner SSR pull pick among the other SSRs. The roll logic itself is
+ * the prototype's, so its random stream still has to line up with ours draw for draw.
+ */
+function protoRoster(): string[] {
+  const extra = Object.fromEntries(Object.entries(GAME_DATA.heroes));
+  const heroes =
+    protoBlock('const HEROES={', 'const scaleCost=') +
+    `\nfor(const [k,v] of Object.entries(${JSON.stringify(extra)}))if(!HEROES[k])HEROES[k]=v;`;
+  const roll = patch(
+    protoLine('function rollHero'),
+    "(bh==='kaia'?'sera':'kaia')",
+    "(()=>{const o=Object.keys(HEROES).filter(h=>HEROES[h].rar==='SSR'&&h!==bh);return o.length===1?o[0]:o[irand(0,o.length-1)];})()",
+  );
+  const cycle = ARMY.gacha.bannerCycle;
+  const banner = patch(
+    heroes,
+    "['kaia','sera'][Math.floor(now()/900000)%2]",
+    `${JSON.stringify(cycle)}[Math.floor(now()/900000)%${cycle.length}]`,
+  );
+  return [banner, roll];
+}
+
 function loadProto(): Proto {
   const src = [
     protoLine('const TAU=Math.PI*2'),
@@ -162,8 +193,7 @@ function loadProto(): Proto {
     'const S={pity:0,heroes:{},hlv:{},hstar:{},gear:{hood:0,coat:0,gloves:0,charm:0,boots:0,belt:0},pets:{fox:{lv:1,cd:0}},chiefLv:1,chiefXp:0,gems:0,alloy:0,wounded:{shield:[0,0,0,0],lance:[0,0,0,0],bow:[0,0,0,0]},troops:{shield:[0,0,0,0],lance:[0,0,0,0],bow:[0,0,0,0]},marches:[],afkAt:0,stage:1,skin:"frost",warcry:0,laws:[]};',
     'const B={};const law=id=>S.laws.includes(id);const setDone=()=>false;const atLv=()=>0;',
     'const grant=r=>{S.gems+=r.g||0;S.alloy+=r.a||0;};const mail=()=>{};const banner=()=>{};const Snd={sfx(){}};',
-    protoBlock('const HEROES={', 'const scaleCost='),
-    protoLine('function rollHero'),
+    ...protoRoster(),
     protoBlock('const TTYPES=', '/* bonuses */'),
     protoBlock('const GEAR=', '/* battle */'),
     protoBlock('function agg', '/* troop icons'),
@@ -880,9 +910,12 @@ describe('intents', () => {
 });
 
 describe('hero outfits', () => {
-  it('give every hero one outfit with a price, a bonus and battle colours', () => {
-    expect(HERO_SKIN_IDS).toHaveLength(HERO_IDS.length);
-    for (const hero of HERO_IDS) expect(heroSkinsOf(hero)).toHaveLength(1);
+  it('give each of the first seven heroes one outfit with a price, a bonus and battle colours', () => {
+    // the second wave of heroes has no outfits yet
+    const dressed = HERO_IDS.slice(0, 7);
+    expect(HERO_SKIN_IDS).toHaveLength(dressed.length);
+    for (const hero of dressed) expect(heroSkinsOf(hero)).toHaveLength(1);
+    for (const hero of HERO_IDS.slice(7)) expect(heroSkinsOf(hero)).toHaveLength(0);
     for (const id of HERO_SKIN_IDS) {
       const d = heroSkinDef(id);
       expect(id.startsWith(d.hero + '_')).toBe(true);

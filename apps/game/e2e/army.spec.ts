@@ -50,21 +50,27 @@ test('Heroes: odds always shown, recruit ×1 reveals a new hero', async ({ page 
   });
   await page.locator('#btnHeroes').click();
   await expect(sheet(page).locator('h2')).toHaveText('Heroes');
-  await expect(sheet(page).locator('.hcard')).toHaveCount(7);
+  await expect(sheet(page).locator('.hcard')).toHaveCount(15);
   await expect(sheet(page).locator('#odds')).toContainText('SSR 5%');
   await expect(sheet(page).locator('#odds')).toContainText('R 60%');
   await expect(sheet(page).locator('#bnEnd')).toBeVisible();
   // every hero the recruit can give is on the reel; the featured hero is marked UP
-  await expect(sheet(page).locator('#gReel .rl-card:not([aria-hidden])')).toHaveCount(7);
+  await expect(sheet(page).locator('#gReel .rl-card:not([aria-hidden])')).toHaveCount(15);
   await expect(sheet(page).locator('#gReel .rl-card.bn .rl-up').first()).toHaveText('UP');
   await sheet(page).locator('#rec1').click();
-  // the reel spins and stops on the hero recruited, then the gift box opens
+  // the reel spins and stops on the hero recruited, then the summon reveal plays over the screen
   await expect(sheet(page).locator('#gReel')).toHaveClass(/\bgo\b/);
-  await expect(sheet(page).locator('.reveal .rcard')).toHaveCount(1);
-  await expect(sheet(page).locator('.rcard .new')).toHaveText('NEW');
+  const reveal = page.locator('#rcReveal');
+  await expect(reveal).toBeVisible({ timeout: 15_000 });
+  await expect(reveal.locator('.rcc')).toHaveCount(1);
+  // SKIP jumps past the portal and the spotlight to the result card
+  await reveal.locator('#rcvSkip').click();
+  await expect(reveal).toHaveClass(/\brcv-done\b/);
+  await expect(reveal.locator('.rcc .rcc-new')).toHaveText('NEW');
   const gems = await page.evaluate(() => (window as unknown as { THAW: Thaw }).THAW.city.gems);
   expect(gems).toBe(150);
-  await sheet(page).locator('#recOk').click();
+  await reveal.locator('#recOk').click();
+  await expect(reveal).toHaveCount(0);
   await expect(sheet(page).locator('.hcard:not(.lock)')).toHaveCount(1);
   await expect(sheet(page).locator('#recGems')).toContainText('150');
   // a locked hero in the roster leads back to the recruit page, with how to get that hero

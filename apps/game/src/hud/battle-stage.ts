@@ -57,6 +57,14 @@ const HERO_ATTACK: Readonly<Record<string, Attack>> = {
   kaia: 'bolt',
   nika: 'arrow',
   lyra: 'orb',
+  kenji: 'sword',
+  solenne: 'sword',
+  torvin: 'sword',
+  zara: 'bomb',
+  ivy: 'shard',
+  pip: 'hammer',
+  hal: 'sword',
+  finn: 'arrow',
 };
 const MELEE = new Set<Attack>(['sword', 'hammer', 'bite', 'slam']);
 
@@ -577,8 +585,10 @@ export class BattleStage {
         );
         break;
       }
-      case 'bomb': {
-        // a big coal bomb lobbed into the middle of them
+      case 'bomb':
+      case 'potion': {
+        // a big coal bomb (or Zara's giant potion) lobbed into the middle of them
+        const pot = fx === 'potion';
         windUp(0.45);
         at = 0.78;
         const mid = aim[Math.floor(aim.length / 2)] ?? front;
@@ -595,14 +605,18 @@ export class BattleStage {
             y1,
             t: 0,
             dur: 0.6,
-            col: '#2b2f36',
+            col: pot ? '#5ad06a' : '#2b2f36',
             size: 2,
             lob: 80,
             gy0: c.hy,
             gy1: mid.hy,
             hit: () => {
-              this.boom(x1, y1, '#ffb35a', 1.6);
-              for (const u of aim) if (u !== mid) this.boom(u.hx, u.hy - 6 * s, '#ff9a4a', 0.8);
+              this.boom(x1, y1, pot ? '#9dff6a' : '#ffb35a', 1.6);
+              for (const u of aim)
+                if (u !== mid) this.boom(u.hx, u.hy - 6 * s, pot ? '#6ae05a' : '#ff9a4a', 0.8);
+              if (pot)
+                for (let k = 0; k < 8; k++)
+                  this.add('spark', x1, y1 - 10 * s, 0.7, k % 2 ? '#e8a0ff' : '#c8ff9a', (k / 8) * TAU);
               this.flash = Math.max(this.flash, 0.12);
             },
           });
@@ -633,6 +647,205 @@ export class BattleStage {
           }
         });
         break;
+      case 'blades': {
+        // Ash Cyclone: a dash into the front line, then fiery crescent slashes on every squad
+        windUp(0.6, true);
+        at = 0.42;
+        const tint = c.kit?.col ?? '#ff6a4a';
+        for (let k = 0; k < 10; k++)
+          this.add(
+            'spark',
+            c.hx + Math.cos((k / 10) * TAU) * 26 * s,
+            c.hy - 30 * s + Math.sin((k / 10) * TAU) * 14 * s,
+            0.6,
+            '#ffb08a',
+            (k / 10) * TAU + Math.PI / 2,
+          );
+        aim.forEach((u, i) => {
+          for (let k = 0; k < 3; k++)
+            this.later(0.22 + i * 0.06 + k * 0.07, () => {
+              const p = this.chest(u);
+              const f = this.add(
+                'slash',
+                p.x + (this.rand() - 0.5) * 16 * s,
+                p.y + (k - 1) * 8 * s,
+                0.32,
+                k === 1 ? '#fff1c8' : tint,
+                k % 2 ? -dir : dir,
+              );
+              f.size = 1.3 + k * 0.15;
+              if (k === 2) {
+                this.add('ring', u.hx, u.hy, 0.45, '#ff9a6a', 1).size = 1.2;
+                this.add('impact', p.x, p.y, 0.3, '#ffd2a8', 1).size = 1.4;
+                this.debris(p.x, p.y, '#ffb08a', 6, dir);
+              }
+            });
+        });
+        this.later(0.36, () => {
+          this.flash = Math.max(this.flash, 0.1);
+          this.shake = Math.max(this.shake, 6 * s);
+          if (front) {
+            const p = this.chest(front);
+            this.punch(p.x, p.y, 0.07, 0.035);
+          }
+        });
+        break;
+      }
+      case 'sunburst': {
+        // Solar Flare: a sun flares over the caster, then pillars of light strike every squad
+        windUp(0.55);
+        at = 0.5;
+        this.add('burst', c.hx, c.hy - 70 * s, 0.7, '#fff2a8', 1).size = 2.2;
+        this.add('ring', c.hx, c.hy - 70 * s, 0.6, '#ffd27a', 1).size = 1.4;
+        aim.forEach((u, i) =>
+          this.later(0.25 + i * 0.07, () => {
+            const p = this.chest(u);
+            this.add('pillar', u.hx, u.hy, 0.9, '#ffe27a', 1);
+            this.add('burst', p.x, p.y, 0.4, '#fff2a8', 1).size = 1.5;
+            this.add('ring', u.hx, u.hy, 0.5, '#ffd27a', 1).size = 1.3;
+            for (let k = 0; k < 5; k++) this.add('spark', p.x, p.y, 0.5, '#fff6c8', (k / 5) * TAU);
+          }),
+        );
+        this.later(0.25, () => {
+          this.flash = Math.max(this.flash, 0.28);
+          this.shake = Math.max(this.shake, 4 * s);
+        });
+        break;
+      }
+      case 'pack':
+        // Wolf Pack: snow wolves leap onto each squad, one bite after another
+        windUp(0.5);
+        at = 0.45;
+        aim.forEach((u, i) => {
+          for (let k = 0; k < 2; k++)
+            this.later(0.15 + i * 0.1 + k * 0.12, () => {
+              const p = this.chest(u);
+              this.add(
+                'claw',
+                p.x + (k ? 8 : -8) * s,
+                p.y + (k ? 6 : -4) * s,
+                0.36,
+                '#e6f0f8',
+                k ? -dir : dir,
+              ).size = 1.4;
+              this.add('puff', u.hx - dir * 18 * s, u.hy - 4 * s, 0.5, '#eef6ff', 1);
+              if (k) {
+                this.add('ring', u.hx, u.hy, 0.45, '#cfe2f2', 1);
+                this.debris(p.x, p.y, '#e6f0f8', 5, dir);
+                this.shake = Math.max(this.shake, 4 * s);
+              }
+            });
+        });
+        break;
+      case 'roots':
+        // Thorn Roots: the ground ripples out and roots burst up under every squad
+        windUp(0.5);
+        at = 0.5;
+        this.add('ring', c.hx, c.hy, 0.6, '#9dff7a', 1).size = 1.6;
+        aim.forEach((u, i) => {
+          this.later(0.2 + i * 0.07, () => {
+            const f = this.add('wave', c.hx, c.hy, 0.3, '#78c850', 1);
+            f.x2 = u.hx;
+            f.y2 = u.hy;
+          });
+          this.later(0.45 + i * 0.07, () => {
+            this.add('ring', u.hx, u.hy, 0.55, '#78c850', 1).size = 1.4;
+            this.add('shock', u.hx, u.hy, 0.5, '#9dff7a', 1).size = 1.1;
+            this.debris(u.hx, u.hy - 2 * s, '#5a9a3a', 8, 0);
+            for (let k = 0; k < 6; k++)
+              this.add(
+                'spark',
+                u.hx + (this.rand() - 0.5) * 40 * s,
+                u.hy - this.rand() * 10 * s,
+                0.6,
+                '#c8ff9a',
+                -Math.PI / 2 + (this.rand() - 0.5) * 0.5,
+              );
+          });
+        });
+        break;
+      case 'flare': {
+        // Flare Shot: a flare arcs over the enemy and bursts in a blinding flash
+        windUp(0.4);
+        at = 0.62;
+        const mid = aim[Math.floor(aim.length / 2)] ?? front;
+        if (!mid) break;
+        this.later(0.12, () => {
+          const from = this.pos(c);
+          const x1 = mid.hx;
+          const y1 = mid.hy - 60 * s;
+          this.projs.push({
+            kind: 'orb',
+            x0: from.x + dir * 10 * s,
+            y0: from.y - 36 * s,
+            x1,
+            y1,
+            t: 0,
+            dur: 0.45,
+            col: '#fff4b0',
+            size: 1.4,
+            hit: () => {
+              this.add('burst', x1, y1, 0.5, '#fff8d0', 1).size = 2.4;
+              this.add('ring', x1, y1, 0.6, '#fff4b0', 1).size = 2;
+              for (let k = 0; k < 12; k++) this.add('spark', x1, y1, 0.7, '#fff4b0', (k / 12) * TAU);
+              for (const u of aim) this.add('ring', u.hx, u.hy, 0.5, '#fff4b0', 1);
+              this.flash = Math.max(this.flash, 0.35);
+            },
+          });
+        });
+        break;
+      }
+      case 'chop':
+        // Timber: one huge axe swing into the front squad; the shock runs through the rest
+        windUp(0.6, true);
+        at = 0.32;
+        this.later(0.3, () => {
+          if (!front) return;
+          const p = this.chest(front);
+          this.add('slash', p.x, p.y, 0.36, '#ffd0a0', dir).size = 2;
+          this.add('impact', p.x, p.y, 0.32, '#ffe2c0', 1).size = 1.6;
+          this.debris(p.x, p.y, '#c8945a', 12, dir);
+          for (const u of aim) {
+            this.add('shock', u.hx, u.hy, 0.45, '#ffd0a0', 1).size = 1.2;
+            if (u !== front) {
+              const q = this.chest(u);
+              this.add('slash', q.x, q.y, 0.3, '#ffd0a0', dir).size = 1.2;
+            }
+          }
+          this.shake = Math.max(this.shake, 8 * s);
+          this.punch(p.x, p.y, 0.08, 0.04);
+        });
+        break;
+      case 'stew': {
+        // Hot Stew: a warm glow and steam rising off every allied squad
+        windUp(0.5);
+        at = 0.4;
+        const who = hit.filter((u) => u.side === side);
+        (who.length ? who : mine).forEach((u, i) =>
+          this.later(0.1 + i * 0.07, () => {
+            this.add('pillar', u.hx, u.hy, 1, '#ffc27a', 1);
+            for (let k = 0; k < 4; k++)
+              this.add(
+                'smoke',
+                u.hx + (this.rand() - 0.5) * 40 * s,
+                u.hy - 20 * s - this.rand() * 20 * s,
+                1,
+                'rgba(255,244,230,0.45)',
+                1,
+              ).size = 0.6;
+            for (let k = 0; k < 5; k++)
+              this.add(
+                'spark',
+                u.hx + (this.rand() - 0.5) * 44 * s,
+                u.hy - this.rand() * 30 * s,
+                0.8,
+                '#ffe0b0',
+                -Math.PI / 2 + (this.rand() - 0.5) * 0.6,
+              );
+          }),
+        );
+        break;
+      }
       case 'wall':
         squad(0.5);
         at = 0.3;

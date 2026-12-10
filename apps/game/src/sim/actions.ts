@@ -467,6 +467,102 @@ export function useSkill(c: City, k: SkillId): boolean {
       c.fx.fx.ring({ x: HX, y: HY - 60, r0: 30, r1: 260, dur: 0.8, c: '255,200,120', w: 20 });
       c.fx.fx.embers(HX, HY - 80, 60, 260);
       c.fx.toast(tr('sim.toast.stoked'), 'ember');
+    } else if (id === 'kenji') {
+      // Ash Cyclone: a spinning slash, very strong but short reach
+      c.fx.fx.ring({ x: P.x, y: P.y - 10, r0: 16, r1: 200, dur: 0.45, c: '255,90,70', w: 26 });
+      c.fx.fx.ring({ x: P.x, y: P.y - 10, r0: 10, r1: 150, dur: 0.6, c: '255,200,150', w: 12 });
+      c.fx.fx.embers(P.x, P.y - 20, 70, 300);
+      for (const e of alive) if (D2(P.x, P.y, e.x, e.y) < 220 * 220) hitEnemy(c, e, 10 * m, P.x, P.y);
+      c.shake = Math.min(1, c.shake + 0.2);
+    } else if (id === 'solenne') {
+      // Solar Flare: burns and blinds everything around her
+      c.fx.fx.ring({ x: P.x, y: P.y - 30, r0: 20, r1: 320, dur: 0.8, c: '255,214,110', w: 30 });
+      c.fx.fx.sparkle(P.x, P.y - 60, 40, '#fff2a8');
+      c.fx.fx.embers(P.x, P.y - 40, 60, 320);
+      for (const e of alive)
+        if (D2(P.x, P.y, e.x, e.y) < 320 * 320) {
+          e.stun = Math.max(e.stun, 2.5);
+          hitEnemy(c, e, 5 * m, P.x, P.y);
+        }
+      c.flash = 0.45;
+    } else if (id === 'torvin') {
+      // Wolf Pack: wolves jump the closest enemies
+      const tg = [...alive].sort((a, b) => D2(a.x, a.y, P.x, P.y) - D2(b.x, b.y, P.x, P.y)).slice(0, 6);
+      for (const e of tg) {
+        c.fx.fx.ring({ x: e.x, y: e.y, r0: 6, r1: 60, dur: 0.4, c: '230,240,248', w: 10 });
+        c.fx.fx.puff(e.x, e.y - 10, 6, '#eef6ff');
+        e.stun = Math.max(e.stun, 2);
+        hitEnemy(c, e, 4 * m, P.x, P.y);
+      }
+      c.fx.fx.ring({ x: P.x, y: P.y, r0: 10, r1: 110, dur: 0.4, c: '200,220,235', w: 10 });
+    } else if (id === 'zara') {
+      // Firebomb: the giant flask bursts where the enemies are thickest near her
+      const near = alive.filter((e) => D2(P.x, P.y, e.x, e.y) < 520 * 520);
+      let bx = P.x;
+      let by = P.y;
+      let best = -1;
+      for (const e of near) {
+        const n = near.reduce((k, o) => k + (D2(e.x, e.y, o.x, o.y) < 200 * 200 ? 1 : 0), 0);
+        if (n > best) {
+          best = n;
+          bx = e.x;
+          by = e.y;
+        }
+      }
+      c.fx.fx.ring({ x: bx, y: by, r0: 20, r1: 220, dur: 0.7, c: '150,255,110', w: 26 });
+      c.fx.fx.sparkle(bx, by - 20, 30, '#c8ff9a');
+      c.fx.fx.embers(bx, by - 10, 50, 260);
+      for (const e of alive) if (D2(bx, by, e.x, e.y) < 230 * 230) hitEnemy(c, e, 7 * m, bx, by);
+    } else if (id === 'ivy') {
+      // Thorn Roots: everything in a wide circle is held in place
+      c.fx.fx.ring({ x: P.x, y: P.y, r0: 20, r1: 360, dur: 0.9, c: '130,220,90', w: 22 });
+      for (const e of alive)
+        if (D2(P.x, P.y, e.x, e.y) < 360 * 360) {
+          e.stun = Math.max(e.stun, 4);
+          c.fx.fx.sparkle(e.x, e.y - 6, 6, '#c8ff9a');
+          hitEnemy(c, e, 2 * m, P.x, P.y);
+        }
+    } else if (id === 'pip') {
+      // Hot Stew: the Chief eats up; the splash scalds whoever is close
+      P.hp = Math.min(P.maxhp, P.hp + P.maxhp * 0.6);
+      c.fx.fx.ring({ x: P.x, y: P.y, r0: 10, r1: 180, dur: 0.6, c: '255,180,110', w: 18 });
+      c.fx.fx.puff(P.x, P.y - 30, 12, '#fff4e6');
+      for (const e of alive)
+        if (D2(P.x, P.y, e.x, e.y) < 180 * 180) {
+          e.stun = Math.max(e.stun, 1.5);
+          hitEnemy(c, e, 2 * m, P.x, P.y);
+        }
+      c.fx.toast(tr('sim.toast.stew'), 'good');
+    } else if (id === 'hal') {
+      // Timber: one huge axe swing all round
+      c.fx.fx.ring({ x: P.x, y: P.y - 6, r0: 14, r1: 190, dur: 0.5, c: '255,200,150', w: 24 });
+      for (let k = 0; k < 14; k++) {
+        const a = -Math.PI * (0.1 + (k / 13) * 0.8);
+        c.fx.fx.particle({
+          k: 'chip',
+          x: P.x,
+          y: P.y - 20,
+          vx: Math.cos(a) * 160,
+          vy: Math.sin(a) * 160,
+          l: 0.6,
+          m: 0.6,
+          s: 2.5,
+          c: '#d8a868',
+          g: 420,
+        });
+      }
+      for (const e of alive) if (D2(P.x, P.y, e.x, e.y) < 200 * 200) hitEnemy(c, e, 7 * m, P.x, P.y);
+      c.shake = Math.min(1, c.shake + 0.25);
+    } else if (id === 'finn') {
+      // Flare Shot: a blinding flare over the town stuns everyone in a wide radius
+      c.fx.fx.ring({ x: P.x, y: P.y - 80, r0: 10, r1: 440, dur: 0.9, c: '255,244,176', w: 18 });
+      c.fx.fx.sparkle(P.x, P.y - 90, 36, '#fff4b0');
+      for (const e of alive)
+        if (D2(P.x, P.y, e.x, e.y) < 450 * 450) {
+          e.stun = Math.max(e.stun, 3);
+          hitEnemy(c, e, 1 * m, P.x, P.y);
+        }
+      c.flash = 0.5;
     } else if (id === 'dax') {
       let n = 0;
       for (const b of Object.values(c.B))

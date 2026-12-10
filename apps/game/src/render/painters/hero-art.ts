@@ -1,9 +1,11 @@
 /**
- * Hero busts: the seven heroes as chunky, shaded cartoon portraits — head and shoulders, big
+ * Hero busts: every hero as a chunky, shaded cartoon portrait — head and shoulders, big
  * expressive eyes, hair with volume and shine, armour with metal highlights, a signature prop and
  * a themed background (rarity glow, embers / storm / snow / light / sparks / dust). Original
  * designs for THAWLINE. Everything is painted in a 100×100 logical space.
  */
+import { kenji, solenne, torvin, zara } from './hero-art-2';
+import { finn, hal, ivy, pip } from './hero-art-3';
 import type { HeroId } from '@thawline/content';
 import { TAU } from '../ctx';
 import { shade } from './fighters';
@@ -2104,7 +2106,23 @@ function dax(g: G): void {
   hand(g, 82, 74, sk, 1);
 }
 
-const PAINT: Record<HeroId, (g: G) => void> = { sera, kaia, bram, nika, lyra, oren, dax };
+const PAINT: Record<HeroId, (g: G) => void> = {
+  sera,
+  kaia,
+  bram,
+  nika,
+  lyra,
+  oren,
+  dax,
+  kenji,
+  solenne,
+  torvin,
+  zara,
+  ivy,
+  pip,
+  hal,
+  finn,
+};
 
 /** Each hero's backdrop: inner and outer colour, motif, and the fan of rays (SSR). */
 const BACK: Record<HeroId, [string, string, Motif, boolean]> = {
@@ -2115,6 +2133,14 @@ const BACK: Record<HeroId, [string, string, Motif, boolean]> = {
   lyra: ['#ffc85a', '#3a2606', 'light', false],
   oren: ['#d89a5a', '#20130a', 'sparks', false],
   dax: ['#7f9ab4', '#111a24', 'dust', false],
+  kenji: ['#e0484a', '#2a060c', 'embers', true],
+  solenne: ['#ff9a3a', '#3a1006', 'light', true],
+  torvin: ['#8ab0cc', '#0e1c2a', 'snow', false],
+  zara: ['#6ad86a', '#0c2410', 'sparks', false],
+  ivy: ['#7ad05a', '#0c2a10', 'dust', false],
+  pip: ['#f0945a', '#2e1408', 'embers', false],
+  hal: ['#c8784a', '#1e1008', 'dust', false],
+  finn: ['#5ac0f0', '#0a2236', 'snow', false],
 };
 
 /** The figure is drawn a little larger than the frame, cropped at the chest (a chunky bust). */
@@ -2129,6 +2155,14 @@ const PHASE: Record<HeroId, number> = {
   lyra: 2.1,
   oren: 3.1,
   dax: 1.2,
+  kenji: 0.6,
+  solenne: 1.8,
+  torvin: 2.9,
+  zara: 0.15,
+  ivy: 2.4,
+  pip: 1.0,
+  hal: 3.4,
+  finn: 1.35,
 };
 
 /**

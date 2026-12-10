@@ -36,7 +36,24 @@ export interface HeroSkinDef {
 export const ARMY = {
   heroes: {
     /** Order of the roster (prototype `Object.keys(HEROES)`). Random picks index into it. */
-    order: ['sera', 'kaia', 'bram', 'nika', 'lyra', 'oren', 'dax'] as HeroId[],
+    order: [
+      'sera',
+      'kaia',
+      'bram',
+      'nika',
+      'lyra',
+      'oren',
+      'dax',
+      // the second wave, appended so seeded picks of the first seven keep their index
+      'kenji',
+      'solenne',
+      'torvin',
+      'zara',
+      'ivy',
+      'pip',
+      'hal',
+      'finn',
+    ] as HeroId[],
     /** Level cap = base + perStar × stars (prototype `lvCap`). */
     lvCap: { base: 10, perStar: 10 },
     maxStars: 5,
@@ -52,8 +69,8 @@ export const ARMY = {
     teamSize: 3,
   },
   gacha: {
-    /** SSR heroes that take turns on the limited banner (prototype `['kaia','sera']`). */
-    bannerCycle: ['kaia', 'sera'] as HeroId[],
+    /** SSR heroes that take turns on the limited banner (prototype `['kaia','sera']`, then the new SSRs). */
+    bannerCycle: ['kaia', 'sera', 'kenji', 'solenne'] as HeroId[],
     /** The first recruit ever gives an unowned non-SSR hero (prototype `firstRecruit`). */
     firstRecruitNonSsr: true,
     duplicateShards: 10,
@@ -124,6 +141,14 @@ export const ARMY = {
       lyra: 'shield',
       oren: 'bow',
       dax: 'shield',
+      kenji: 'lance',
+      solenne: 'shield',
+      torvin: 'lance',
+      zara: 'bow',
+      ivy: 'bow',
+      pip: 'shield',
+      hal: 'lance',
+      finn: 'bow',
     } as Record<HeroId, 'shield' | 'lance' | 'bow'>,
     /** The beast each troop type is strong against. */
     counters: { shield: 'wolf', lance: 'wraith', bow: 'titan' } as const,

@@ -26,6 +26,7 @@ import { heroOutfitsHtml, wireOutfits } from './outfits';
 import { battlePane, battlePaneTick, wireBattlePane } from './battle';
 import { REEL_COPIES, reelOrder, spinReel } from './hero-reel';
 import type { ScreenHost } from './host';
+import { showRecruitReveal } from './recruit-reveal';
 
 const ui = { sel: null as HeroId | null, busy: false };
 const FONT = 'Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif';
@@ -357,31 +358,19 @@ export const bestRarity = (ids: readonly HeroId[]): 'SSR' | 'SR' | 'R' =>
       : 'R';
 
 /**
- * Recruit reveal: a gift box in the colour of the best hero inside shakes, bursts open, and the
- * cards flip out of it (NEW on first copies, +shards on duplicates). Tapping skips the opening.
+ * Recruit reveal: the cinematic summon over the whole screen (`recruit-reveal.ts`), then back to
+ * the Heroes screen; RECRUIT AGAIN (when the gems are there) recruits the same number again.
  */
 export function showReveal(h: ScreenHost, r: RecruitResult): void {
-  h.sfx('gacha');
-  const best = bestRarity(r.ids);
-  const cards = r.ids
-    .map((id, i) => {
-      const d = GAME_DATA.heroes[id];
-      return `<div class="rcard ${d.rar}" style="animation-delay:${(OPEN_S + i * 0.12).toFixed(2)}s">${r.news[i] ? `<span class="new">${esc(t('army.reveal.new'))}</span>` : ''}<canvas data-hero="${id}" width="140" height="140"></canvas><span class="rar ${d.rar}">${d.rar}</span><b>${esc(d.name)}</b>${r.news[i] ? '' : `<div style="font:600 10px ${FONT};color:var(--muted)">${esc(t('army.reveal.shards', { n: GACHA_ODDS.duplicateShards }))}</div>`}</div>`;
-    })
-    .join('');
-  const html = `<div class="gopen-wrap ${best}" id="gOpen"><div class="center g-late"><div class="m-kicker">${esc(t('army.reveal.kicker'))}</div><h2>${esc(t(best === 'SSR' ? 'army.reveal.legend' : 'army.reveal.allies'))}</h2></div><div class="gopen"><i class="go-rays"></i><i class="go-burst"></i>${gift(`big open ${best}`)}<span class="go-skip">${esc(t('army.gacha.skip'))}</span></div><div class="reveal">${cards}</div><div class="center g-late"><button class="btn ember" id="recOk">${esc(t('army.common.continue'))}</button></div></div>`;
-  h.modal.open(html);
-  const wrap = h.modal.$('gOpen');
-  if (wrap)
-    wrap.onclick = (e) => {
-      if ((e.target as HTMLElement).id !== 'recOk') wrap.classList.add('skip');
-    };
-  // the box bursts open: a sparkle, a bright chime for an SR, the fanfare for an SSR
-  const burst = best === 'SSR' ? 'legend' : best === 'SR' ? 'rare' : 'found';
-  setTimeout(() => h.modal.$('gOpen') && h.sfx(burst), OPEN_S * 1000 - 250);
-  const ok = h.modal.$('recOk');
-  if (ok) ok.onclick = () => openHeroes(h, ui.sel);
+  const n: 1 | 10 = r.ids.length === 1 ? 1 : 10;
+  const again = canRecruit(h.city.gems, n)
+    ? {
+        label: `${t(n === 1 ? 'army.heroes.recruit1' : 'army.heroes.recruit10')} · 💎 ${recruitCost(n)}`,
+        go: () => {
+          openHeroes(h, ui.sel);
+          doRecruit(h, n);
+        },
+      }
+    : undefined;
+  showRecruitReveal(h, r, { again, done: () => openHeroes(h, ui.sel) });
 }
-
-/** Seconds the gift box takes to burst open before the first card flips out (styles: `.gopen`). */
-const OPEN_S = 1.15;

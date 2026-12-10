@@ -385,6 +385,7 @@ export const enCity = {
   'sim.toast.overdrive': '<b>HEAT UP</b> — Heat Radius +30% for 15s (coal burns 3× faster)',
   'sim.toast.healed': 'All healed!',
   'sim.toast.stoked': 'Furnace refueled!',
+  'sim.toast.stew': 'Hot stew! The Chief is back on their feet.',
   'sim.toast.rushOne': 'Speed Up: −60s on {n} timer',
   'sim.toast.rushMany': 'Speed Up: −60s on {n} timers',
   'sim.toast.rushNone': 'No construction in progress',

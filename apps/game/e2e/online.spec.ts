@@ -126,7 +126,7 @@ test('online: the army comes from the server and the Heroes screen shows the odd
   await page.locator('#btnBegin').click();
   await page.locator('#btnHeroes').click();
   await expect(page.locator('#sheet #odds')).toContainText('SSR 5%');
-  await expect(page.locator('#sheet .hcard')).toHaveCount(7);
+  await expect(page.locator('#sheet .hcard')).toHaveCount(15);
   expect(errors).toEqual([]);
 });
 

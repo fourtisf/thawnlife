@@ -390,6 +390,7 @@ export const idCity: { [K in keyof typeof enCity]: string } = {
     '<b>HEAT UP</b> — Radius Panas +30% selama 15 dtk (batu bara terbakar 3× lebih cepat)',
   'sim.toast.healed': 'Semua telah sembuh!',
   'sim.toast.stoked': 'Tungku terisi penuh!',
+  'sim.toast.stew': 'Sup panas! Chief kembali bugar.',
   'sim.toast.rushOne': 'Kerja Kilat: −60 dtk pada {n} timer',
   'sim.toast.rushMany': 'Kerja Kilat: −60 dtk pada {n} timer',
   'sim.toast.rushNone': 'Tidak ada pembangunan yang berjalan',

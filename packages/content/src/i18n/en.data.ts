@@ -184,6 +184,37 @@ export const enData = {
   'data.hero.dax.role': 'Builder',
   'data.hero.dax.desc': '+15% building speed. Ult — Speed Up: −60s on all active builds and research.',
   'data.hero.dax.ult': 'SPEED UP',
+  'data.hero.kenji.role': 'Blade Master',
+  'data.hero.kenji.desc':
+    'Cuts down foes with a burning katana. Ult — Ash Cyclone: a spinning slash that hits every enemy close by for heavy damage.',
+  'data.hero.kenji.ult': 'ASH CYCLONE',
+  'data.hero.solenne.role': 'Sun Paladin',
+  'data.hero.solenne.desc':
+    'Strikes with a sun-forged spear. Ult — Solar Flare: a blinding burst of sunlight that burns and stuns enemies around her.',
+  'data.hero.solenne.ult': 'SOLAR FLARE',
+  'data.hero.torvin.role': 'Wolf Warden',
+  'data.hero.torvin.desc':
+    'Fights beside his snow wolf. Ult — Wolf Pack: wolves pounce on the closest enemies, biting and stunning them.',
+  'data.hero.torvin.ult': 'WOLF PACK',
+  'data.hero.zara.role': 'Alchemist',
+  'data.hero.zara.desc':
+    'Throws bubbling potions. Ult — Firebomb: a giant flask bursts and burns every enemy in a wide area.',
+  'data.hero.zara.ult': 'FIREBOMB',
+  'data.hero.ivy.role': 'Druid',
+  'data.hero.ivy.desc':
+    'Shoots thorns and calls on the forest. Ult — Thorn Roots: roots grab every enemy in a wide circle and hold them in place.',
+  'data.hero.ivy.ult': 'THORN ROOTS',
+  'data.hero.pip.role': 'Camp Cook',
+  'data.hero.pip.desc':
+    "Bonks foes with his ladle. Ult — Hot Stew: restores the Chief's health and splashes nearby enemies with scalding stew.",
+  'data.hero.pip.ult': 'HOT STEW',
+  'data.hero.hal.role': 'Woodcutter',
+  'data.hero.hal.desc': 'Swings a heavy axe. Ult — Timber: one mighty swing that hits every enemy close by.',
+  'data.hero.hal.ult': 'TIMBER',
+  'data.hero.finn.role': 'Scout',
+  'data.hero.finn.desc':
+    'Shoots pebbles with his slingshot. Ult — Flare Shot: a bright flare that stuns every enemy in a wide radius.',
+  'data.hero.finn.ult': 'FLARE SHOT',
   'data.troop.shield.name': 'Shieldwall',
   'data.troop.shield.role': 'Infantry',
   'data.troop.shield.desc': 'Holds the front line. Strong against Lancers.',

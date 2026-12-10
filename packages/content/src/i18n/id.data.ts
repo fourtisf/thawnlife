@@ -199,6 +199,38 @@ export const idData: { [K in keyof typeof enData]: string } = {
   'data.hero.dax.desc':
     '+15% kecepatan pembangunan. Ult — Kerja Kilat: −60 detik untuk semua pembangunan dan riset yang sedang berjalan.',
   'data.hero.dax.ult': 'KERJA KILAT',
+  'data.hero.kenji.role': 'Ahli Pedang',
+  'data.hero.kenji.desc':
+    'Menebas musuh dengan katana membara. Ult — Pusaran Abu: tebasan berputar yang menghantam keras semua musuh di dekatnya.',
+  'data.hero.kenji.ult': 'PUSARAN ABU',
+  'data.hero.solenne.role': 'Paladin Surya',
+  'data.hero.solenne.desc':
+    'Menyerang dengan tombak tempaan matahari. Ult — Suar Surya: ledakan cahaya menyilaukan yang membakar dan membuat musuh di sekitarnya Stun.',
+  'data.hero.solenne.ult': 'SUAR SURYA',
+  'data.hero.torvin.role': 'Penjaga Serigala',
+  'data.hero.torvin.desc':
+    'Bertarung bersama serigala saljunya. Ult — Kawanan Serigala: serigala menerkam musuh terdekat, menggigit dan membuatnya Stun.',
+  'data.hero.torvin.ult': 'KAWANAN SERIGALA',
+  'data.hero.zara.role': 'Alkemis',
+  'data.hero.zara.desc':
+    'Melempar ramuan mendidih. Ult — Bom Api: labu raksasa meledak dan membakar semua musuh di area luas.',
+  'data.hero.zara.ult': 'BOM API',
+  'data.hero.ivy.role': 'Druid',
+  'data.hero.ivy.desc':
+    'Menembakkan duri dan memanggil kekuatan hutan. Ult — Akar Duri: akar menjerat semua musuh dalam lingkaran luas dan menahan mereka di tempat.',
+  'data.hero.ivy.ult': 'AKAR DURI',
+  'data.hero.pip.role': 'Juru Masak',
+  'data.hero.pip.desc':
+    'Memukul musuh dengan sendok sayurnya. Ult — Sup Panas: memulihkan HP Chief dan menyiram musuh di dekatnya dengan sup mendidih.',
+  'data.hero.pip.ult': 'SUP PANAS',
+  'data.hero.hal.role': 'Penebang Kayu',
+  'data.hero.hal.desc':
+    'Mengayunkan kapak besar. Ult — Tebang!: satu ayunan dahsyat yang menghantam semua musuh di dekatnya.',
+  'data.hero.hal.ult': 'TEBANG!',
+  'data.hero.finn.role': 'Pengintai',
+  'data.hero.finn.desc':
+    'Menembakkan kerikil dengan ketapelnya. Ult — Tembakan Suar: suar terang yang membuat semua musuh dalam radius luas Stun.',
+  'data.hero.finn.ult': 'TEMBAKAN SUAR',
 
   // troops
   'data.troop.shield.name': 'Dinding Perisai',

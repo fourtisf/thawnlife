@@ -20,7 +20,24 @@ export const other = (s: Side): Side => (s === 'ally' ? 'enemy' : 'ally');
 
 /** What a skill looks like on the battle stage. */
 export type SkillFx =
-  'slam' | 'quake' | 'heal' | 'meteor' | 'thunder' | 'arrows' | 'bomb' | 'wall' | 'charge' | 'volley';
+  | 'slam'
+  | 'quake'
+  | 'heal'
+  | 'meteor'
+  | 'thunder'
+  | 'arrows'
+  | 'bomb'
+  | 'wall'
+  | 'charge'
+  | 'volley'
+  | 'blades'
+  | 'sunburst'
+  | 'pack'
+  | 'roots'
+  | 'flare'
+  | 'chop'
+  | 'stew'
+  | 'potion';
 export type SkillKind = 'dmg' | 'stun' | 'guard' | 'heal';
 
 export interface SkillDef {
@@ -47,6 +64,14 @@ export const HERO_SKILLS: Readonly<Record<HeroId, SkillDef>> = {
   lyra: { id: 'healAll', fx: 'heal', kind: 'heal', charge: 6, take: 0, extra: 0, power: 30 },
   oren: { id: 'coalBomb', fx: 'bomb', kind: 'dmg', charge: 5, take: 3, extra: 7, power: 0 },
   dax: { id: 'ironWall', fx: 'quake', kind: 'guard', charge: 5, take: 1, extra: 4, power: 3 },
+  kenji: { id: 'ashCyclone', fx: 'blades', kind: 'dmg', charge: 6, take: 5, extra: 9, power: 0 },
+  solenne: { id: 'solarFlare', fx: 'sunburst', kind: 'stun', charge: 6, take: 3, extra: 7, power: 2 },
+  torvin: { id: 'wolfPack', fx: 'pack', kind: 'stun', charge: 5, take: 2, extra: 5, power: 2 },
+  zara: { id: 'firebomb', fx: 'potion', kind: 'dmg', charge: 5, take: 3, extra: 7, power: 0 },
+  ivy: { id: 'thornRoots', fx: 'roots', kind: 'stun', charge: 5, take: 2, extra: 4, power: 3 },
+  pip: { id: 'hotStew', fx: 'stew', kind: 'heal', charge: 6, take: 0, extra: 0, power: 20 },
+  hal: { id: 'timber', fx: 'chop', kind: 'dmg', charge: 5, take: 3, extra: 5, power: 0 },
+  finn: { id: 'flareShot', fx: 'flare', kind: 'stun', charge: 5, take: 1, extra: 3, power: 2 },
 };
 
 /** The troops' own skill, by troop type (the army a hero leads). */

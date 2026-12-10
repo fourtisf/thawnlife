@@ -128,10 +128,12 @@ describe('army view-models', () => {
     const o = heroOdds('kaia');
     const sum = Object.values(o).reduce((a, b) => a + b, 0);
     expect(sum).toBeCloseTo(1, 9);
+    // four SSRs (the banner takes 70% of the 5%), six SRs and five Rs
     expect(o.kaia).toBeCloseTo(0.035, 9);
-    expect(o.sera).toBeCloseTo(0.015, 9);
-    expect(o.bram).toBeCloseTo(0.35 / 3, 9);
-    expect(o.oren).toBeCloseTo(0.3, 9);
+    expect(o.sera).toBeCloseTo(0.015 / 3, 9);
+    expect(o.kenji).toBeCloseTo(0.015 / 3, 9);
+    expect(o.bram).toBeCloseTo(0.35 / 6, 9);
+    expect(o.oren).toBeCloseTo(0.6 / 5, 9);
     expect(heroOdds('sera').sera).toBeCloseTo(0.035, 9);
   });
 
@@ -144,10 +146,12 @@ describe('army view-models', () => {
     ]);
     expect(rows[0]!.heroes.map((h) => [h.id, h.p, h.banner])).toEqual([
       ['kaia', '3.5%', true],
-      ['sera', '1.5%', false],
+      ['sera', '0.5%', false],
+      ['kenji', '0.5%', false],
+      ['solenne', '0.5%', false],
     ]);
-    expect(rows[1]!.heroes.map((h) => h.p)).toEqual(['11.7%', '11.7%', '11.7%']);
-    expect(rows[2]!.heroes.map((h) => h.p)).toEqual(['30%', '30%']);
+    expect(rows[1]!.heroes.map((h) => h.p)).toEqual(Array(6).fill('5.8%'));
+    expect(rows[2]!.heroes.map((h) => h.p)).toEqual(Array(5).fill('12%'));
     expect(rows.flatMap((r) => r.heroes)).toHaveLength(Object.keys(GAME_DATA.heroes).length);
   });
 

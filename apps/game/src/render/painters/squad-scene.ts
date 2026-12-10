@@ -53,6 +53,14 @@ const HERO_ATTACK: Readonly<Record<string, Attack>> = {
   kaia: 'bolt',
   nika: 'arrow',
   lyra: 'orb',
+  kenji: 'sword',
+  solenne: 'sword',
+  torvin: 'sword',
+  zara: 'bomb',
+  ivy: 'shard',
+  pip: 'hammer',
+  hal: 'sword',
+  finn: 'arrow',
 };
 const MELEE = new Set<Attack>(['sword', 'hammer', 'bite', 'slam']);
 

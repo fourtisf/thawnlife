@@ -131,6 +131,17 @@ function dot(g: Ctx2D, x: number, y: number, r: number, col: string): void {
   g.fill();
 }
 
+/** A soft round glow fading out from (x, y): `rgb` as "r,g,b", `a` its brightness at the centre. */
+function softGlow(g: Ctx2D, x: number, y: number, r: number, rgb: string, a: number): void {
+  const gl = g.createRadialGradient(x, y, 0, x, y, r);
+  gl.addColorStop(0, `rgba(${rgb},${a})`);
+  gl.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gl;
+  g.beginPath();
+  g.arc(x, y, r, 0, TAU);
+  g.fill();
+}
+
 /**
  * Armour by troop tier: Recruit leather, Veteran iron, Elite steel, Champion gold, Warlord
  * blackened steel with crimson, Legend frost crystal.
@@ -165,7 +176,7 @@ export function armAngle(p: number, melee: boolean): number {
 
 // ------------------------------------------------------------------ heroes
 
-const LONG_HAIR = new Set(['sera', 'lyra', 'kaia']);
+const LONG_HAIR = new Set(['sera', 'lyra', 'kaia', 'solenne', 'ivy']);
 
 export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean): void {
   const { t, p } = o;
@@ -243,7 +254,7 @@ export function drawHero(g: Ctx2D, id: string, K: Kit, o: Pose, melee: boolean):
     fillOut(g, '#e6eef6', 1.1);
   }
   // shoulder plate
-  const steel = id === 'bram' || id === 'dax';
+  const steel = id === 'bram' || id === 'dax' || id === 'solenne' || id === 'kenji';
   g.beginPath();
   g.ellipse(4, -45, 6.6, 4.3, -0.2, 0, TAU);
   fillOut(g, steel ? '#b8c6d4' : shade(K.col, -0.08), 1.3);
@@ -536,6 +547,189 @@ function heroHead(g: Ctx2D, id: string, K: Kit, hatT: number): void {
       g.ellipse(1, -71.5, 9, 2.6, 0, 0, TAU);
       g.stroke();
       break;
+    case 'kenji': {
+      // a topknot and a crimson headband, its tails streaming back
+      g.beginPath();
+      g.ellipse(0, -69.5, 3.4, 4.2, -0.2, 0, TAU);
+      fillOut(g, K.hair, 1.1);
+      rr(g, -9.6, -62.8, 20.2, 3.2, 1.2);
+      fillOut(g, K.col, 1.1);
+      for (const k of [0, 1]) {
+        const fl = Math.sin(hatT * 6 + k * 1.3) * 2;
+        g.beginPath();
+        g.moveTo(-9, -61.8 + k * 1.6);
+        g.quadraticCurveTo(-15, -61 + fl + k * 2, -20 + k, -57 + fl * 1.4 + k * 3);
+        g.lineTo(-18.5 + k, -55.2 + fl * 1.4 + k * 3);
+        g.quadraticCurveTo(-13.5, -58.6 + fl + k * 2, -9, -59.6 + k * 1.6);
+        g.closePath();
+        fillOut(g, shade(K.col, -0.1 * k), 1);
+      }
+      // a thin scar under the eye
+      g.strokeStyle = 'rgba(150,60,50,0.8)';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(3.2, -55.6);
+      g.lineTo(5.6, -53.2);
+      g.stroke();
+      break;
+    }
+    case 'solenne': {
+      // a gold sun crown, softly glowing
+      softGlow(g, 1, -69, 11, '255,214,110', 0.45 + 0.2 * Math.sin(hatT * 2.4));
+      for (let k = 0; k < 5; k++) {
+        const x = -6 + k * 3.6;
+        const h = k === 2 ? 9.5 : k % 2 ? 6 : 4.5;
+        g.beginPath();
+        g.moveTo(x - 1.6, -65);
+        g.lineTo(x, -65 - h);
+        g.lineTo(x + 1.6, -65);
+        g.closePath();
+        fillOut(g, '#ffcf5a', 1);
+      }
+      rr(g, -8.6, -66.4, 19.2, 3.2, 1.3);
+      fillOut(g, '#ffb43a', 1.1);
+      dot(g, 1.2, -64.8, 1.6, '#ff5a3a');
+      break;
+    }
+    case 'torvin': {
+      // a long white beard and a wolf-pelt hood: ears up, the snout over his brow
+      g.beginPath();
+      g.moveTo(-1.5, -55);
+      g.quadraticCurveTo(-1.5, -42, 5, -40.5);
+      g.quadraticCurveTo(11.5, -42, 10.8, -55);
+      g.lineTo(8.6, -53.4);
+      g.quadraticCurveTo(5, -50.6, 1.6, -53.4);
+      g.closePath();
+      fillOut(g, K.hair, 1.2);
+      dot(g, 5, -44.5, 1.3, '#9aa6b0');
+      g.beginPath();
+      g.moveTo(-11, -52);
+      g.quadraticCurveTo(-13, -64, -3, -68.5);
+      g.quadraticCurveTo(8, -71, 12, -62);
+      g.lineTo(9, -60);
+      g.quadraticCurveTo(2, -63, -6, -58);
+      g.lineTo(-8, -50);
+      g.closePath();
+      fillOut(g, '#8a96a0', 1.3);
+      for (const [x, y] of [
+        [-5, -67],
+        [3, -69.5],
+      ] as const) {
+        g.beginPath();
+        g.moveTo(x - 3, y + 1);
+        g.lineTo(x - 0.5, y - 6);
+        g.lineTo(x + 2.5, y + 1);
+        g.closePath();
+        fillOut(g, '#7a8690', 1.1);
+      }
+      g.beginPath();
+      g.ellipse(10.5, -61.4, 4.6, 2.5, 0.15, 0, TAU);
+      fillOut(g, '#9aa6b0', 1.1);
+      dot(g, 14.4, -61, 1.2, '#1d1416');
+      dot(g, 6.5, -64.4, 0.9, '#cfe2f2');
+      break;
+    }
+    case 'zara': {
+      // a messy bun with two stirring rods, round brass spectacles
+      g.beginPath();
+      g.arc(-3.5, -68, 5, 0, TAU);
+      fillOut(g, K.hair, 1.2);
+      seg(g, 1.4, '#c9a24a', -9, -73.5, 0.5, -64.5);
+      seg(g, 1.4, '#8a5a2a', 0.5, -75, -6.5, -63.5);
+      g.strokeStyle = '#c9a24a';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc(6, -57.5, 3.4, 0, TAU);
+      g.stroke();
+      dot(g, 7.2, -58.8, 0.8, 'rgba(255,255,255,0.9)');
+      break;
+    }
+    case 'ivy': {
+      // a crown of leaves with a pink blossom
+      for (let k = 0; k < 5; k++) {
+        const a = Math.PI * (1.08 + k * 0.21);
+        g.save();
+        g.translate(1 + Math.cos(a) * 10, -59 + Math.sin(a) * 10);
+        g.rotate(a + Math.PI / 2);
+        g.beginPath();
+        g.ellipse(0, -2, 1.8, 3.6, 0, 0, TAU);
+        fillOut(g, k % 2 ? '#5aa83a' : '#78c850', 1);
+        g.restore();
+      }
+      dot(g, 7.6, -66.4, 2.2, '#ff8ac0');
+      dot(g, 7.6, -66.4, 0.9, '#ffe27a');
+      break;
+    }
+    case 'pip': {
+      // a tall puffy chef's hat and a grey handlebar moustache
+      rr(g, -8, -66.5, 17.5, 4.5, 1.4);
+      fillOut(g, '#f4f0ea', 1.2);
+      g.beginPath();
+      g.arc(-4, -71, 4.6, 0, TAU);
+      g.arc(1.5, -74, 5.2, 0, TAU);
+      g.arc(6.5, -70.5, 4.4, 0, TAU);
+      fillOut(g, '#ffffff', 1.2);
+      dot(g, 4, -70, 1.4, 'rgba(60,50,40,0.25)');
+      g.beginPath();
+      g.moveTo(3, -53.4);
+      g.quadraticCurveTo(6.5, -55.8, 10, -53.2);
+      g.quadraticCurveTo(12, -51.8, 12.6, -54);
+      g.quadraticCurveTo(10, -50.2, 6.5, -52.4);
+      g.quadraticCurveTo(4, -51.6, 2, -53.6);
+      g.closePath();
+      fillOut(g, K.hair, 1);
+      break;
+    }
+    case 'hal':
+      // a bushy black beard and a mustard beanie with a pompom
+      g.beginPath();
+      g.moveTo(-2, -56);
+      g.quadraticCurveTo(-2.5, -44, 5, -44);
+      g.quadraticCurveTo(12, -45, 11, -56);
+      g.lineTo(8.6, -54);
+      g.quadraticCurveTo(5, -51, 1.6, -54);
+      g.closePath();
+      fillOut(g, K.hair, 1.2);
+      g.beginPath();
+      g.arc(0.8, -61, 10.6, Math.PI, 0);
+      g.closePath();
+      fillOut(g, '#e0a83a', 1.3);
+      rr(g, -10.4, -62.5, 22.6, 3.6, 1.4);
+      fillOut(g, '#c88a2a', 1.1);
+      g.beginPath();
+      g.arc(0.8, -72.5, 3.2, 0, TAU);
+      fillOut(g, '#f4e0b0', 1.1);
+      break;
+    case 'finn': {
+      // a leather flying cap with a fur ear flap and a feather; a sky-blue scarf
+      g.beginPath();
+      g.arc(1, -59.5, 10.6, Math.PI * 1.02, Math.PI * 1.98);
+      g.closePath();
+      fillOut(g, '#7a5232', 1.3);
+      rr(g, -9.8, -61.5, 21.6, 2.6, 1.2);
+      fillOut(g, '#f0e6d4', 1);
+      g.beginPath();
+      g.ellipse(-3.4, -55, 3.2, 5.4, 0.15, 0, TAU);
+      fillOut(g, '#7a5232', 1.1);
+      g.beginPath();
+      g.moveTo(-6, -66);
+      g.quadraticCurveTo(-13, -72 + Math.sin(hatT * 3) * 1.2, -16, -78);
+      g.quadraticCurveTo(-8, -74, -3, -66.5);
+      g.closePath();
+      fillOut(g, '#f6f2ea', 1);
+      seg(g, 0.8, '#c8b89a', -5, -66.4, -14.5, -76);
+      const fl = Math.sin(hatT * 7) * 1.8;
+      rr(g, -6, -50, 13.5, 3.6, 1.4);
+      fillOut(g, K.col, 1.1);
+      g.beginPath();
+      g.moveTo(-5, -49);
+      g.quadraticCurveTo(-13, -48 + fl, -19, -44 + fl * 1.5);
+      g.lineTo(-18, -41.5 + fl * 1.5);
+      g.quadraticCurveTo(-12, -45 + fl, -4, -46.5);
+      g.closePath();
+      fillOut(g, K.col, 1);
+      break;
+    }
     case 'kaia':
       if (K.skin === 'kaia_crimson') break;
       g.beginPath();
@@ -592,20 +786,125 @@ function heroWeapon(g: Ctx2D, id: string, K: Kit, p: number): void {
       dot(g, 4.4, -1.8, 1.4, 'rgba(255,255,255,0.45)');
       dot(g, 9.6, -9.4, 1.6 + Math.random() * 0.8, K.skin ? K.proj : '#ffd27a');
       break;
+    case 'kenji': {
+      // a katana: wrapped hilt, gold guard, a blade with an ember edge
+      seg(g, 3, '#2a1a1e', -7, 0, 3, 0);
+      g.beginPath();
+      g.ellipse(3.6, 0, 1.4, 3.6, 0, 0, TAU);
+      fillOut(g, '#ffcf5a', 1);
+      g.beginPath();
+      g.moveTo(4.6, -1.6);
+      g.quadraticCurveTo(20, -3.4, 34, -2.6);
+      g.lineTo(31, 0.4);
+      g.quadraticCurveTo(19, 1, 4.6, 1.6);
+      g.closePath();
+      fillOut(g, '#e8eef4', 1.2);
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.strokeStyle = `rgba(255,${120 + Math.round(60 * Math.sin(p * 9))},70,0.75)`;
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(6, -1.6);
+      g.quadraticCurveTo(20, -3.2, 33, -2.6);
+      g.stroke();
+      g.restore();
+      break;
+    }
+    case 'solenne':
+    case 'torvin': {
+      // a long spear: Solenne's sun blade, Torvin's bone tip with feathers
+      const sun = id === 'solenne';
+      seg(g, 2.6, sun ? '#c8902a' : '#6b4a2b', -14, 0, 27, 0);
+      if (sun) softGlow(g, 32, 0, 10, '255,226,122', 0.7);
+      g.beginPath();
+      g.moveTo(26, -3.4);
+      g.quadraticCurveTo(33, -3, 38, 0);
+      g.quadraticCurveTo(33, 3, 26, 3.4);
+      g.closePath();
+      fillOut(g, sun ? '#ffd86a' : '#efe6d0', 1.2);
+      if (!sun) {
+        g.beginPath();
+        g.ellipse(23, 3.4, 1.4, 3.6, 0.5, 0, TAU);
+        fillOut(g, '#6aa8d8', 0.9);
+        g.beginPath();
+        g.ellipse(20.5, 3.6, 1.3, 3.2, 0.4, 0, TAU);
+        fillOut(g, '#f4f6f8', 0.9);
+      }
+      break;
+    }
+    case 'zara':
+      if (p >= 0.3 && p < 0.75) break; // the flask is in the air
+      rr(g, 3.6, -7.4, 3.6, 4, 0.8);
+      fillOut(g, '#d8e8f0', 1);
+      g.beginPath();
+      g.arc(5.4, 0, 5.4, 0, TAU);
+      fillOut(g, 'rgba(216,240,255,0.9)', 1.2);
+      g.beginPath();
+      g.arc(5.4, 0.8, 4.2, 0, Math.PI);
+      g.fillStyle = K.proj;
+      g.fill();
+      dot(g, 4, 1.6 - ((p + 1) % 1) * 3, 0.9, '#ffffff');
+      break;
+    case 'pip':
+      // a big soup ladle
+      seg(g, 2, '#b8c2cc', -4, 0, 18, 0);
+      g.beginPath();
+      g.arc(22, 0, 4.6, -Math.PI / 2, Math.PI / 2);
+      g.closePath();
+      fillOut(g, '#c8d2dc', 1.2);
+      break;
+    case 'hal':
+      // a felling axe
+      seg(g, 3, '#8a5a2a', -6, 0, 24, 0);
+      g.beginPath();
+      g.moveTo(19, -2);
+      g.lineTo(21, -9);
+      g.quadraticCurveTo(27, -8, 28, -1);
+      g.lineTo(28, 1);
+      g.quadraticCurveTo(27, 8, 21, 9);
+      g.lineTo(19, 2);
+      g.closePath();
+      fillOut(g, '#b8c2cc', 1.3);
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(26.6, -5);
+      g.quadraticCurveTo(27.6, 0, 26.6, 5);
+      g.stroke();
+      break;
+    case 'finn': {
+      // a slingshot; the pebble sits in the band until it is let go
+      const pull = p >= 0 && p < 0.3 ? (p / 0.3) * 5 : 0;
+      seg(g, 2.6, '#8a5a2a', -2, 0, 7, 0);
+      seg(g, 2.2, '#8a5a2a', 7, 0, 13, -5);
+      seg(g, 2.2, '#8a5a2a', 7, 0, 13, 5);
+      g.strokeStyle = '#6a3a2a';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(13, -5);
+      g.lineTo(9 - pull, 0);
+      g.lineTo(13, 5);
+      g.stroke();
+      if (p < 0.3) dot(g, 9 - pull, 0, 1.8, '#8a8a90');
+      break;
+    }
     case 'sera':
+    case 'ivy':
     case 'lyra': {
       seg(g, 2.6, '#5a3a24', -13, 0, 24, 0);
       g.beginPath();
       g.arc(25.5, 0, 3, 0, TAU);
-      fillOut(g, '#ffcf5a', 1.1);
+      fillOut(g, id === 'ivy' ? '#5aa83a' : '#ffcf5a', 1.1);
       const orb =
-        K.skin === 'sera_frost'
-          ? ['235,250,255', '90,200,255']
-          : K.skin === 'lyra_moon'
-            ? ['246,247,255', '170,180,255']
-            : id === 'sera'
-              ? ['255,232,170', '255,128,60']
-              : ['255,250,225', '255,208,118'];
+        id === 'ivy'
+          ? ['235,255,210', '120,220,90']
+          : K.skin === 'sera_frost'
+            ? ['235,250,255', '90,200,255']
+            : K.skin === 'lyra_moon'
+              ? ['246,247,255', '170,180,255']
+              : id === 'sera'
+                ? ['255,232,170', '255,128,60']
+                : ['255,250,225', '255,208,118'];
       const r = 4.6 + (p >= 0 && p < 0.35 ? (p / 0.35) * 2.6 : 0);
       const gl = g.createRadialGradient(30, 0, 0, 30, 0, r * 2.5);
       gl.addColorStop(0, `rgba(${orb[0]},1)`);

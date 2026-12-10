@@ -14,6 +14,8 @@ export const enArmy = {
   'army.heroes.max': 'MAX',
   'army.heroes.setLeader': 'SET AS LEADER',
   'army.heroes.leader': 'LEADER',
+  'army.heroes.roster': 'ALL HEROES',
+  'army.heroes.rosterN': '{n} / {all} OWNED',
   'army.heroes.locked': 'Locked — recruit to unlock. Shards: {n}',
   'army.heroes.banner': 'LIMITED BANNER',
   'army.heroes.bannerShare': 'Featured hero · {p}% of SSR pulls',

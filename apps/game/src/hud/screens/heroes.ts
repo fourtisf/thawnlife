@@ -29,7 +29,6 @@ import type { ScreenHost } from './host';
 import { showRecruitReveal } from './recruit-reveal';
 
 const ui = { sel: null as HeroId | null, busy: false };
-const FONT = 'Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif';
 
 const stars = (n: number, of = 0): string => '★'.repeat(n) + '☆'.repeat(Math.max(0, of - n));
 
@@ -287,30 +286,49 @@ function copyReel(h: ScreenHost): void {
   }
 }
 
-/** The hero team: the chosen hero's card (level, stars, power) above the roster. */
+/** Rarity order for the roster: owned heroes first, then the rarest. */
+const RAR_ORDER: Record<string, number> = { SSR: 0, SR: 1, R: 2 };
+
+/**
+ * The hero team, laid out like a character screen: one panel for the chosen hero (a large live
+ * portrait, rarity, stars, level / power / shards, skill, actions, and their outfits), then the
+ * whole roster as compact portrait tiles, owned heroes first.
+ */
 function teamPage(h: ScreenHost, id: HeroId, ownedN: number): string {
   const c = h.city;
   const A = c.army;
-  const cards = heroCards(A)
-    .map(
-      (o) =>
-        `<div class="hcard ${o.rar} ${o.owned ? '' : 'lock'} ${o.owned && o.id === id ? 'sel' : ''} ${o.leader ? 'eq' : ''}" data-sel="${o.id}"><div class="hp"><canvas data-hero="${o.id}"${o.owned ? '' : ' data-still'} width="140" height="140"></canvas>${o.owned ? '' : `<span class="h-lock">${gift('mini')}</span>`}</div><span class="rar ${o.rar}">${o.rar}</span><h5>${esc(o.name)}</h5><div class="st">${o.owned ? `${stars(o.stars)} · ${esc(t('city.lv', { lvl: o.lvl }))}` : `<span class="h-rec">${esc(t('army.gacha.tapRecruit'))}</span>`}</div></div>`,
+  const all = heroCards(A);
+  const cards = [...all]
+    .sort(
+      (x, y) => Number(y.owned) - Number(x.owned) || RAR_ORDER[x.rar]! - RAR_ORDER[y.rar]! || y.lvl - x.lvl,
     )
+    .map((o) => {
+      const first = o.name.split(' ')[0] ?? o.name;
+      const marks = o.owned
+        ? `<span class="hc-lv">${esc(t('city.lv', { lvl: o.lvl }))}</span><span class="hc-st">${'★'.repeat(Math.max(1, o.stars))}</span>${o.leader ? `<span class="hc-lead" title="${esc(t('army.heroes.leader'))}">👑</span>` : ''}`
+        : `<span class="h-lock" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.5 7V5.2a3.5 3.5 0 0 1 7 0V7" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="7" width="10" height="7.5" rx="1.8" fill="currentColor"/></svg></span>`;
+      return `<div class="hcard ${o.rar}${o.owned ? '' : ' lock'}${o.owned && o.id === id ? ' sel' : ''}${o.leader ? ' eq' : ''}" data-sel="${o.id}" title="${esc(o.owned ? o.name : `${o.name} · ${t('army.gacha.tapRecruit')}`)}"><div class="hp"><canvas data-hero="${o.id}"${o.owned ? '' : ' data-still'} width="120" height="120"></canvas><span class="rar ${o.rar}">${o.rar}</span>${marks}</div><h5>${esc(first)}</h5></div>`;
+    })
     .join('');
+  const roster = `<div class="hx-rh"><b>${esc(t('army.heroes.roster'))}</b><span>${esc(t('army.heroes.rosterN', { n: ownedN, all: all.length }))}</span></div><div class="heroes hx-grid">${cards}</div>`;
   if (!ownedN)
-    return `<div class="hempty">${gift('big')}<p>${esc(t('army.gacha.empty'))}</p><button class="btn ember" id="hGoRec">${esc(t('army.gacha.goRecruit'))}</button></div><div class="heroes">${cards}</div>`;
+    return `<div class="hempty">${gift('big')}<p>${esc(t('army.gacha.empty'))}</p><button class="btn ember" id="hGoRec">${esc(t('army.gacha.goRecruit'))}</button></div>${roster}`;
   const d = heroDetail(A, id, c.tomes, c.kindLvl('herohall'));
   const signFree = c.signin.day < SIGNIN_DAYS();
   const lvW = Math.min(100, (d.lvl / Math.max(1, d.cap)) * 100);
   const shW = d.starNeed === null ? 100 : Math.min(100, (d.shards / Math.max(1, d.starNeed)) * 100);
+  const need = d.starNeed === null ? esc(t('army.heroes.max')) : d.starNeed;
+  const head = `<div class="hx-head"><div class="hd-chips"><span class="rar ${d.rar}">${d.rar}</span><span class="hd-role">${esc(d.role)}</span>${d.owned && d.leader ? `<span class="hx-lead">👑 ${esc(t('army.heroes.leader'))}</span>` : ''}</div><h4>${esc(d.name)}</h4><div class="hd-stars">${stars(d.stars, 5)}</div></div>`;
   const body = d.owned
-    ? `<div class="hd-stars">${stars(d.stars, 5)}</div>
-    <div class="hd-stats"><div><small>${esc(t('army.gacha.lv'))}</small><b>${d.lvl}<em>/${d.cap}</em></b><i class="hd-bar"><i style="width:${lvW.toFixed(1)}%"></i></i></div><div><small>${esc(t('army.gacha.pow'))}</small><b>${fmtN(d.pow)}</b></div><div><small>${esc(t('army.gacha.shards'))}</small><b>${d.shards}<em>/${d.starNeed === null ? esc(t('army.heroes.max')) : d.starNeed}</em></b><i class="hd-bar sh"><i style="width:${shW.toFixed(1)}%"></i></i></div></div>
-    <p>${esc(d.desc)}</p>
-    <div class="row hd-btns"><button class="btn ember sm" id="hLv" ${d.canLevel ? '' : 'disabled'}>${esc(t('army.heroes.levelUp'))} · ${icI('tome')} ${d.tomeCost}</button><button class="btn ice sm" id="hStar" ${d.canStar ? '' : 'disabled'}>${esc(t('army.heroes.starUp'))} · ${icI('shard')} ${d.shards}/${d.starNeed === null ? esc(t('army.heroes.max')) : d.starNeed}</button>${d.leader ? `<span class="pill2 good">${esc(t('army.heroes.leader'))}</span>` : `<button class="btn ghost sm" id="hEq">${esc(t('army.heroes.setLeader'))}</button>`}</div>`
-    : `<p>${esc(d.desc)}</p><div style="font:700 12px ${FONT};color:var(--muted)">${esc(t('army.heroes.locked', { n: d.shards }))}</div>${lockedHow(id, signFree)}`;
-  const det = `<div class="hdet hd2 ${d.rar}"><div class="hd-port ${d.rar}" id="hdPort">${d.owned ? heroPortHtml(h, id) : `<canvas data-hero="${id}" data-still width="200" height="200"></canvas>`}</div><div class="grow"><div class="hd-chips"><span class="rar ${d.rar}">${d.rar}</span><span class="hd-role">${esc(d.role)}</span></div><h4>${esc(d.name)}</h4>${body}</div></div>`;
-  return `${det}${d.owned ? heroOutfitsHtml(h, id) : ''}<div class="heroes">${cards}</div>`;
+    ? `<div class="hd-stats"><div><small>${esc(t('army.gacha.lv'))}</small><b>${d.lvl}<em>/${d.cap}</em></b><i class="hd-bar"><i style="width:${lvW.toFixed(1)}%"></i></i></div><div class="pow"><small>${esc(t('army.gacha.pow'))}</small><b>${fmtN(d.pow)}</b></div><div><small>${esc(t('army.gacha.shards'))}</small><b>${d.shards}<em>/${need}</em></b><i class="hd-bar sh"><i style="width:${shW.toFixed(1)}%"></i></i></div></div>
+    <p class="hx-desc">${esc(d.desc)}</p>
+    <div class="hd-btns"><button class="btn ember sm" id="hLv" ${d.canLevel ? '' : 'disabled'}>${esc(t('army.heroes.levelUp'))} · ${icI('tome')} ${d.tomeCost}</button><button class="btn ice sm" id="hStar" ${d.canStar ? '' : 'disabled'}>${esc(t('army.heroes.starUp'))} · ${icI('shard')} ${d.shards}/${need}</button>${d.leader ? '' : `<button class="btn ghost sm" id="hEq">${esc(t('army.heroes.setLeader'))}</button>`}</div>`
+    : `<div class="hx-desc"><p>${esc(d.desc)}</p><div class="hx-lockn">${esc(t('army.heroes.locked', { n: d.shards }))}</div>${lockedHow(id, signFree)}</div>`;
+  const port = d.owned
+    ? heroPortHtml(h, id)
+    : `<canvas data-hero="${id}" data-still width="200" height="200"></canvas>`;
+  const det = `<section class="hdet hx ${d.rar}"><div class="hd-port ${d.rar}" id="hdPort">${port}</div>${head}${body}${d.owned ? heroOutfitsHtml(h, id) : ''}</section>`;
+  return `${det}${roster}`;
 }
 
 /** Under a locked hero: how to get them (the sign-in hero also has its free gift). */

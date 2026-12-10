@@ -2922,26 +2922,6 @@ canvas.ici {
   border-color: rgba(143, 227, 255, 0.8);
   box-shadow: 0 0 16px rgba(110, 200, 255, 0.25);
 }
-.hcard.eq::after {
-  content: 'LEADER';
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  font:
-    900 8.5px Inter,
-    system-ui,
-    -apple-system,
-    Segoe UI,
-    Roboto,
-    Arial,
-    sans-serif;
-  letter-spacing: 0.1em;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: #ff6b2c;
-  color: #fff;
-}
 .hdet {
   display: flex;
   gap: 14px;
@@ -10421,8 +10401,7 @@ html.fx-lite .rl-track.fast {
   animation: gpulse 2.4s ease-in-out infinite;
 }
 .hempty .gift.big,
-.gp-end .gift,
-.h-lock .gift {
+.gp-end .gift {
   animation: gbob 2.8s ease-in-out infinite;
 }
 .gs-floor {
@@ -10707,19 +10686,6 @@ html.fx-lite .rl-track.fast {
   margin: 3px 0;
 }
 /* ---------------------------------------------------------------- heroes: my heroes */
-.hdet.hd2 {
-  gap: 16px;
-  padding: 14px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
-}
-.hd2.SSR {
-  border-color: rgba(255, 180, 110, 0.55);
-  box-shadow: 0 0 22px rgba(255, 140, 60, 0.15);
-}
-.hd2.SR {
-  border-color: rgba(140, 200, 255, 0.5);
-}
 .hd-port {
   width: 120px;
   height: 120px;
@@ -10738,10 +10704,6 @@ html.fx-lite .rl-track.fast {
   border-color: #7cc4ff;
   box-shadow: 0 0 14px rgba(110, 180, 255, 0.35);
   background: radial-gradient(circle at 50% 30%, #7cc4ff, #1d3a6a);
-}
-.hd2 h4 {
-  font-size: 19px;
-  margin-top: 4px;
 }
 .hd-stars {
   color: #ffcf6a;
@@ -10806,7 +10768,7 @@ html.fx-lite .rl-track.fast {
   gap: 8px;
   margin-top: 8px;
 }
-/* roster cards: owned heroes framed in their rarity, locked ones dark with a gift to recruit them */
+/* hero cards (roster and the battle team picker): owned heroes framed in their rarity */
 .hcard .hp {
   position: relative;
 }
@@ -10830,31 +10792,6 @@ html.fx-lite .rl-track.fast {
 .hcard.lock:hover {
   border-color: rgba(255, 210, 120, 0.6);
 }
-.h-lock {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 200, 110, 0.35), rgba(20, 14, 30, 0.85) 70%);
-  border: 1.5px solid rgba(255, 210, 120, 0.75);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-}
-.h-lock .gift {
-  font-size: 5.6px;
-  margin-top: -2px;
-}
-.h-rec {
-  color: #ffd36a;
-  font:
-    800 10.5px Inter,
-    system-ui,
-    sans-serif;
-  letter-spacing: 0.02em;
-}
 .hempty {
   text-align: center;
   padding: 18px 12px 6px;
@@ -10873,7 +10810,6 @@ html.fx-lite .rl-track.fast {
 @media (prefers-reduced-motion: reduce) {
   .hempty .gift.big,
   .gp-end .gift,
-  .h-lock .gift,
   .gs-rays,
   .gs-glow,
   .gs-sp {
@@ -10899,28 +10835,312 @@ html.fx-lite .rl-track.fast {
   .gr-rate {
     width: 72px;
   }
-  .hdet.hd2 {
-    gap: 12px;
+}
+
+/* ---------------------------------------------------------------- heroes: character screen */
+/* the chosen hero in one panel: big live portrait, name, stars, a stat strip, skill, actions, outfits */
+.hx {
+  --rar: #8fa6bb;
+  --rar2: #22344a;
+}
+.hx.SSR {
+  --rar: #ffb06a;
+  --rar2: #6a2a4a;
+}
+.hx.SR {
+  --rar: #7cc4ff;
+  --rar2: #1d3a6a;
+}
+.hdet.hx {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-areas:
+    'art head'
+    'art stats'
+    'art desc'
+    'art btns'
+    'out out';
+  grid-template-rows: auto auto 1fr auto auto;
+  column-gap: 18px;
+  row-gap: 10px;
+  align-items: start;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--rar) 38%, transparent);
+  background:
+    radial-gradient(60% 80% at 0% 0%, color-mix(in srgb, var(--rar) 15%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(24, 36, 58, 0.94), rgba(11, 18, 32, 0.97));
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.hx .hd-port {
+  grid-area: art;
+  width: 200px;
+  height: 200px;
+  border-radius: 18px;
+  border: 2px solid var(--rar);
+  background: radial-gradient(circle at 50% 30%, var(--rar), var(--rar2));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--rar) 14%, transparent),
+    0 10px 26px color-mix(in srgb, var(--rar) 28%, transparent);
+}
+.hx-head {
+  grid-area: head;
+  min-width: 0;
+}
+.hx h4 {
+  margin-top: 6px;
+  font:
+    900 24px/1.1 Cinzel,
+    Georgia,
+    serif;
+  color: #fff4e2;
+  text-shadow: 0 2px 12px color-mix(in srgb, var(--rar) 35%, transparent);
+}
+.hx .hd-stars {
+  margin-top: 4px;
+  font-size: 15px;
+  letter-spacing: 3px;
+}
+.hx-lead {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font:
+    900 9.5px/1 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.1em;
+  background: linear-gradient(90deg, #ff9a4a, #ff6b2c);
+  color: #fff;
+}
+.hx .hd-stats {
+  grid-area: stats;
+  gap: 0;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.hx .hd-stats > div {
+  padding: 0 12px;
+  border-radius: 0;
+  background: none;
+}
+.hx .hd-stats > div:first-child {
+  padding-left: 0;
+}
+.hx .hd-stats > div + div {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+.hx .hd-stats b {
+  font-size: 18px;
+}
+.hx .hd-stats .pow b {
+  color: #ffd98a;
+}
+.hx-desc {
+  grid-area: desc;
+  margin: 0;
+  font:
+    500 12.5px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  color: #c3d2e2;
+}
+.hx-desc .hx-lockn {
+  margin-top: 8px;
+  font:
+    700 12px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.hx .hd-btns {
+  grid-area: btns;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.hx .hd-btns .btn {
+  width: 100%;
+  padding: 10px 6px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+/* the outfits sit inside the hero's panel, under a hairline */
+.hx .hout {
+  grid-area: out;
+  margin: 2px 0 0;
+  padding: 14px 0 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+/* the roster: compact portrait tiles, owned heroes first */
+.hx-rh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 20px 2px 10px;
+}
+.hx-rh b {
+  font:
+    900 12px/1 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.14em;
+  color: #ffd98a;
+}
+.hx-rh span {
+  font:
+    800 10.5px/1 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.heroes.hx-grid {
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 12px 8px;
+  margin: 0 0 6px;
+}
+.hx-grid .hcard {
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+}
+.hx-grid .hcard .hp {
+  border-radius: 12px;
+  transition: transform 0.12s ease;
+}
+.hx-grid .hcard:hover .hp {
+  transform: translateY(-2px);
+}
+.hx-grid .hcard.sel,
+.hx-grid .hcard.lock:hover {
+  border: 0;
+  box-shadow: none;
+}
+.hx-grid .hcard.sel .hp {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.hx-grid .hcard .rar {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 7.5px;
+  letter-spacing: 0.06em;
+}
+.hx-grid .hcard h5 {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #dfe9f5;
+}
+.hx-grid .hcard.sel h5 {
+  color: #fff;
+}
+.hx-grid .hcard.lock h5 {
+  color: #6f8ba1;
+}
+.hc-lv,
+.hc-st,
+.hc-lead {
+  position: absolute;
+  font-style: normal;
+}
+.hc-lv {
+  left: 3px;
+  bottom: 3px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font:
+    900 8.5px/1 Inter,
+    system-ui,
+    sans-serif;
+  background: rgba(6, 10, 18, 0.8);
+  color: #fff;
+}
+.hc-st {
+  right: 4px;
+  bottom: 3px;
+  font-size: 9px;
+  letter-spacing: -1px;
+  color: #ffcf6a;
+  text-shadow: 0 1px 2px #000;
+}
+.hc-lead {
+  top: 2px;
+  right: 3px;
+  font-size: 12px;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.h-lock {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(6, 10, 18, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  color: #cfdbe8;
+}
+.h-lock svg {
+  width: 12px;
+  height: 12px;
+}
+@media (max-width: 600px) {
+  .hdet.hx {
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-areas:
+      'art head'
+      'stats stats'
+      'desc desc'
+      'btns btns'
+      'out out';
+    grid-template-rows: auto;
+    column-gap: 12px;
     padding: 12px;
   }
-  .hd-port {
-    width: 88px;
-    height: 88px;
+  .hx .hd-port {
+    width: 112px;
+    height: 112px;
+    border-radius: 16px;
   }
-  .hd-stats {
-    gap: 6px;
+  .hx-head {
+    align-self: center;
   }
-  .hd-stats b {
-    font-size: 13px;
+  .hx h4 {
+    font-size: 19px;
   }
-  .h-lock {
-    width: 28px;
-    height: 28px;
-    right: 4px;
-    bottom: 4px;
+  .hx .hd-stats > div {
+    padding: 0 8px;
   }
-  .h-lock .gift {
-    font-size: 4.6px;
+  .hx .hd-stats b {
+    font-size: 15px;
+  }
+  .hx .hd-btns {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+  .hx .hd-btns .btn:nth-child(3) {
+    grid-column: 1 / -1;
   }
 }
 

@@ -16,6 +16,8 @@ export const idArmy: { [K in keyof typeof enArmy]: string } = {
   'army.heroes.max': 'MAKS',
   'army.heroes.setLeader': 'JADIKAN PEMIMPIN',
   'army.heroes.leader': 'PEMIMPIN',
+  'army.heroes.roster': 'SEMUA HERO',
+  'army.heroes.rosterN': '{n} / {all} DIMILIKI',
   'army.heroes.locked': 'Terkunci — rekrut untuk membuka. Shard: {n}',
   'army.heroes.banner': 'BANNER TERBATAS',
   'army.heroes.bannerShare': 'Hero unggulan · {p}% dari tarikan SSR',
